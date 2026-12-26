@@ -63,11 +63,12 @@ add("shadowcomp2_a", {"csh": "lamps.csh"})
 add("shadowcomp3", {"csh": "gi.csh"})
 
 # The light per pixel and its filter, the caustics under water (once per 2 x 2 pixels, a pass of their own so the cost
-# meter tells them apart), the clouds (the Overworld's sky only), then the lighting.
+# meter tells them apart), the clouds (the Overworld's sky only), what shiny surfaces mirror, then the lighting.
 add("deferred", {"csh": "pixel_light.csh"})
 add("deferred1", {"csh": "pixel_light_filter.csh"})
 add("deferred2", {"csh": "caustics.csh"})
 add("deferred3", {"csh": "clouds.csh"}, sky_only=True)
+add("deferred4_a", {"csh": "surface_reflect.csh"})
 add("deferred4", {"vsh": FULLSCREEN, "fsh": "deferred_light.fsh"})
 
 # The air (lib/air.glsl): where mist can lie and how much sun gets to each place in it (the Overworld's only), then the

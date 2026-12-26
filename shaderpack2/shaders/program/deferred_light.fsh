@@ -8,6 +8,7 @@
 #include "/lib/gbuffer_read.glsl"
 #include "/lib/foliage.glsl"
 #include "/lib/lighting.glsl"
+#include "/lib/surface_light.glsl"
 #include "/lib/voxel_sample.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/sky.glsl"
@@ -19,6 +20,9 @@
 #endif
 
 uniform sampler2D colortex0; // light added before this pass (see gbuffers.fsh, LIT_GLOW)
+#ifdef SURFACE_REFLECTIONS
+uniform sampler2D colortex10; // what shiny surfaces mirror (program/surface_reflect.csh)
+#endif
 #ifdef CAUSTICS
 uniform sampler2D colortex9; // the waves' focus under water, a look per 2 x 2 pixels (program/caustics.csh)
 #endif
@@ -204,7 +208,7 @@ void main() {
 #if DEBUG_VIEW == 0
     if (s.material == MAT_HAND && !lod) {
         // What you hold: soft light from all round, nothing cast on it (lib/hand_light.glsl).
-        vec3 lit = burning(s.albedo * (1.0 - 0.7 * s.metal), s.emission)
+        vec3 lit = burning(s.albedo * (1.0 - 0.25 * s.metal), s.emission)
                 * hand_light(s.normal, vec2(s.block, s.sky), s.emission);
         out_color = vec4(lit + texelFetch(colortex0, texel, 0).rgb, 1.0);
         out_scene = out_color;
@@ -290,6 +294,8 @@ void main() {
     if (thin) {
         // Its normal is its mass's (a crown, a meadow: program/gbuffers.vsh), which the light wraps round softly.
         facing = mix(facing, 1.0, 0.15);
+    } else if (s.material == MAT_SNOW) {
+        facing = mix(facing, sqrt(facing), 0.5); // light goes round in snow: its hollows stay bright
     } else if (s.material == MAT_ENTITY) {
         facing = 0.25 + 0.75 * max(dot(n, l), 0.0); // mobs: the light wraps further, so they never turn flat black
     }
@@ -338,7 +344,13 @@ void main() {
     parts.shade = ao * side_shade(n);
     parts.glow = s.emission * 4.0;
 
-    vec3 diffuse_color = burning(s.albedo * (1.0 - 0.7 * s.metal), s.emission);
+    vec3 light = mix_light(parts);
+    // Detail lives in the light (ART.md, rule 4): where only the sky and the bounce light reach, a texture's light and
+    // dark come closer together, so the shade reads as broad quiet masses and the sunlit side as the drawn one.
+    float soft_light = luminance(parts.sky) * pow(parts.shade, 2.2) + 0.004;
+    float quiet = soft_light / (luminance(light) + 0.004);
+    vec3 paint = s.albedo * pow(s.drawing, -0.35 * clamp(quiet, 0.0, 1.0));
+    vec3 diffuse_color = burning(paint * paint_share(s), s.emission);
     vec3 color = lit_color(parts, diffuse_color);
 #if defined SUNLIGHT
     if (thin) {
@@ -346,15 +358,24 @@ void main() {
     }
 #endif
 
-    // Highlights: every nearby light's, and the sun's. Their strength follows how smooth the surface is: rough blocks
-    // (sand, dirt, stone, everything not marked polished or metal) keep only a faint sheen, so a lamp's reflection
-    // doesn't slide over them as you move; polished blocks, metal and machines keep theirs.
+    // Highlights: every nearby light's, and the sun's; and what the surface mirrors. Their strength follows how smooth it
+    // is: rough blocks (sand, dirt, stone) keep only a faint sheen, so a lamp's reflection doesn't slide over them as
+    // you move; polished blocks, metal and wet ground keep theirs, metal in its own colour.
     vec3 tint = mix(vec3(1.0), s.albedo, s.metal);
     float sheen = s.smoothness * mix(0.15, 1.0, smoothstep(0.15, 0.4, s.smoothness));
-    color += highlight * tint * sheen;
+    vec3 lamps_shine = highlight * tint * sheen * (1.0 + 5.0 * s.metal);
+    color += lamps_shine / (1.0 + 0.3 * max3(lamps_shine));
 #if defined SUNLIGHT || defined WORLD_END
     if (!lod && max3(sun_reach) > 0.0 && s.smoothness > 0.2) {
-        color += g_light_color.rgb * sun_reach * tint * ggx_specular(n, v, l, s.smoothness, mix(0.04, 0.6, s.metal));
+        color += g_light_color.rgb * sun_reach * tint * highlight_of(s, v, l);
+    }
+    if (s.material == MAT_SNOW && max3(sun_reach) > 0.0) {
+        color += g_light_color.rgb * sun_reach * snow_sparkle(scene, s.face, v, l);
+    }
+#endif
+#ifdef SURFACE_REFLECTIONS
+    if (!lod) {
+        color += texelFetch(colortex10, texel, 0).rgb * mix(1.0, ao, 0.5);
     }
 #endif
     color *= screen_ao;

@@ -7,12 +7,21 @@ profile.BEAUTY.comment=For screenshots and strong cards: finer lamp shadows and 
 
 screen.LIGHT=Light
 screen.LIGHT.comment=Lamps, bounce light and shadows.
+screen.SURFACES=Surfaces
+screen.SURFACES.comment=What blocks are made of: relief, shine and rain on the ground.
 screen.SKY=Sky
 screen.SKY.comment=The clouds, the sun and the moon.
 screen.WATER=Water
 screen.WATER.comment=Waves, and the light under them.
 screen.SPEED=Speed
 screen.SPEED.comment=What the presets set, one by one.
+
+option.RELIEF_STRENGTH=Relief
+option.RELIEF_STRENGTH.comment=How deep the blocks' own textures look under low light: grout, seams between planks, the lumps of cobblestone. Close by only. 0: flat blocks.
+option.SURFACE_REFLECTIONS=Shiny Surfaces
+option.SURFACE_REFLECTIONS.comment=Brass, copper, polished floors, ice and wet ground mirror the sky and the blocks round them.
+option.WET_GROUND=Wet Ground
+option.WET_GROUND.comment=Rain darkens the ground and makes it shine, and puddles stand in its hollows. It dries in two minutes.
 
 option.EXPOSURE=Exposure
 option.EXPOSURE.comment=The exposure is fixed (no adapting to dark or bright), so day, night and caves look as dark as they are. This shifts it, in stops.

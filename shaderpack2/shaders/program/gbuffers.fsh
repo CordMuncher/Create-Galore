@@ -173,10 +173,21 @@ void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n
         drawing = luminance(srgb_to_linear(mix(texel, average, calm))) / max(luminance(srgb_to_linear(average)), 1e-3);
     }
 
+    if (block == BLOCK_ICE) {
+        // Depth: a second look at the same drawing, a quarter of a block down in the ice, softer, darker and bluer.
+        vec3 look = v_scene_pos / max(distance_away, 1e-3);
+        float down = max(-dot(look, face), 0.15);
+        vec2 aside = vec2(dot(look, place.along), dot(look, place.down)) / down * 4.0;
+        vec3 inside = texture_beside(gtexture, place, aside, 1.5) * vec3(0.62, 0.78, 0.94);
+        albedo = mix(albedo, inside, 0.45 - 0.25 * stands);
+    } else if (block == BLOCK_SAND) {
+        albedo *= vec3(1.0, 0.98, 0.93); // the sun's warmth in it
+    }
+
     metal = kind.metal >= 0.0 ? kind.metal : metal_of_color(texel);
     smoothness = kind.gloss + kind.worn * stands;
     if (kind.metal < 0.0) {
-        smoothness = mix(smoothness, 0.58 + 0.3 * stands, metal);
+        smoothness = mix(smoothness, 0.58 + 0.18 * stands, metal);
     }
     float relief = kind.relief;
 
