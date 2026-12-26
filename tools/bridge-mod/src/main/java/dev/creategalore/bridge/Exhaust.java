@@ -46,7 +46,7 @@ public final class Exhaust {
     }
 
     /** Filter frames, chimneys, pumps, vents and ducts: smoke and exhaust pass up through them. */
-    static boolean isFlue(BlockState state) {
+    public static boolean isFlue(BlockState state) {
         Block block = state.getBlock();
         return block instanceof IFilterFrame || block instanceof ISmokeContainer || state.is(CHIMNEYS);
     }
@@ -61,13 +61,18 @@ public final class Exhaust {
         return isSealedBelt(state) || EncasedDoors.isSealed(state);
     }
 
+    /** Air that gas may take the place of. The gap between Crushing Wheels counts as air too, but does the crushing. */
+    public static boolean isFree(BlockState state) {
+        return state.isAir() && !state.hasBlockEntity();
+    }
+
     /** Air, smog or exhaust: room that gas fills. */
-    static boolean isVolume(BlockState state) {
-        return state.isAir() || state.getBlock() instanceof AbstractGas || isExhaust(state);
+    public static boolean isVolume(BlockState state) {
+        return isFree(state) || state.getBlock() instanceof AbstractGas || isExhaust(state);
     }
 
     /** Whether gas moving in direction {@code dir} can get through this cell (the same rule smog uses). */
-    static boolean passable(LevelReader level, BlockPos pos, BlockState state, Direction dir) {
+    public static boolean passable(LevelReader level, BlockPos pos, BlockState state, Direction dir) {
         if (isVolume(state)) return true;
         if (!state.getFluidState().isEmpty() || isSealed(state) || isFlue(state)) return false;
         return !state.isFaceSturdy(level, pos, dir) && !state.isFaceSturdy(level, pos, dir.getOpposite());
@@ -88,7 +93,7 @@ public final class Exhaust {
             cursor.move(Direction.UP);
             if (level.isOutsideBuildHeight(cursor) || !level.isLoaded(cursor)) return null;
             BlockState state = level.getBlockState(cursor);
-            if (state.isAir()) return cursor.immutable();
+            if (isFree(state)) return cursor.immutable();
             if (!isFlue(state) && !isVolume(state)) return null;
         }
         return null;
@@ -118,7 +123,7 @@ public final class Exhaust {
         if (outdoors(level, pos)) {
             // Out in the open it thins away within a couple of seconds, still rising while it does.
             BlockPos up = pos.above();
-            if (random.nextInt(3) != 0 && level.getBlockState(up).isAir()) move(level, pos, up);
+            if (random.nextInt(3) != 0 && isFree(level.getBlockState(up))) move(level, pos, up);
             else level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             return;
         }
@@ -135,9 +140,9 @@ public final class Exhaust {
     private static BlockPos rise(ServerLevel level, BlockPos pos) {
         BlockPos up = pos.above();
         BlockState above = level.getBlockState(up);
-        if (above.isAir()) return up;
+        if (isFree(above)) return up;
         if (isFlue(above) || isExhaust(above)) return outlet(level, pos);
-        if (!isVolume(above) && passable(level, up, above, Direction.UP) && level.getBlockState(up.above()).isAir()) return up.above();
+        if (!isVolume(above) && passable(level, up, above, Direction.UP) && isFree(level.getBlockState(up.above()))) return up.above();
         return null;
     }
 
@@ -145,7 +150,7 @@ public final class Exhaust {
         int first = random.nextInt(4);
         for (int i = 0; i < 4; i++) {
             BlockPos side = pos.relative(Direction.from2DDataValue((first + i) & 3));
-            if (level.isLoaded(side) && level.getBlockState(side).isAir()) return side;
+            if (level.isLoaded(side) && isFree(level.getBlockState(side))) return side;
         }
         return null;
     }

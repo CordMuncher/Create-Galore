@@ -1,0 +1,510 @@
+{
+ "title": "A smelt-and-cook hall that sorts, smelts and cooks 235 mixed items on a test server passes",
+ "from": "machine workshop 2026-12-26: ran on a test server with real items",
+ "roots": [
+  "R3"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Smelt-and-cook hall",
+  "size_x": 20,
+  "size_y": 18,
+  "size_z": 11,
+  "from_world": [],
+  "from_draft": 0,
+  "move": [],
+  "palette": [
+   {
+    "key": "A",
+    "block": "minecraft:bricks"
+   },
+   {
+    "key": "B",
+    "block": "create:waxed_oxidized_copper_shingle_stairs[facing=west]"
+   },
+   {
+    "key": "C",
+    "block": "create:cut_andesite_bricks"
+   },
+   {
+    "key": "D",
+    "block": "create:industrial_iron_window_pane"
+   },
+   {
+    "key": "E",
+    "block": "create:polished_cut_andesite"
+   },
+   {
+    "key": "F",
+    "block": "create:cut_andesite"
+   },
+   {
+    "key": "G",
+    "block": "create:cut_andesite_brick_slab[type=top]"
+   },
+   {
+    "key": "H",
+    "block": "minecraft:stripped_dark_oak_log[axis=y]"
+   },
+   {
+    "key": "I",
+    "block": "create:waxed_oxidized_copper_shingle_slab[type=bottom]"
+   },
+   {
+    "key": "J",
+    "block": "minecraft:brick_stairs[facing=south,half=top]"
+   },
+   {
+    "key": "K",
+    "block": "minecraft:brick_stairs[facing=north,half=top]"
+   },
+   {
+    "key": "L",
+    "block": "minecraft:brick_wall"
+   },
+   {
+    "key": "M",
+    "block": "create:belt[facing=east,slope=horizontal,part=middle]"
+   },
+   {
+    "key": "N",
+    "block": "create:cut_andesite_brick_stairs[facing=south]"
+   },
+   {
+    "key": "O",
+    "block": "create:cut_andesite_brick_stairs[facing=north]"
+   },
+   {
+    "key": "P",
+    "block": "minecraft:brick_stairs[facing=east,half=top]"
+   },
+   {
+    "key": "Q",
+    "block": "minecraft:brick_stairs[facing=west,half=top]"
+   },
+   {
+    "key": "R",
+    "block": "create:cut_andesite_brick_slab"
+   },
+   {
+    "key": "S",
+    "block": "minecraft:stripped_dark_oak_log[axis=z]"
+   },
+   {
+    "key": "T",
+    "block": "adpother:iron_filter_frame"
+   },
+   {
+    "key": "U",
+    "block": "create:cut_andesite_brick_stairs[facing=east]"
+   },
+   {
+    "key": "V",
+    "block": "create:cut_andesite_brick_stairs[facing=west]"
+   },
+   {
+    "key": "W",
+    "block": "create:framed_glass"
+   },
+   {
+    "key": "X",
+    "block": "create:belt[casing=true,facing=east,slope=horizontal,part=middle]"
+   },
+   {
+    "key": "Y",
+    "block": "create:andesite_casing"
+   },
+   {
+    "key": "Z",
+    "block": "create:encased_chain_drive[axis=z,axis_along_first=true,part=middle]"
+   },
+   {
+    "key": "a",
+    "block": "create:gearbox[axis=y]"
+   },
+   {
+    "key": "b",
+    "block": "create:cogwheel[axis=z]"
+   },
+   {
+    "key": "c",
+    "block": "create:belt[facing=east,slope=horizontal,part=start]"
+   },
+   {
+    "key": "d",
+    "block": "create:belt[facing=east,slope=horizontal,part=end]"
+   },
+   {
+    "key": "e",
+    "block": "minecraft:barrel[facing=up]"
+   },
+   {
+    "key": "f",
+    "block": "create:encased_fan[facing=east]"
+   },
+   {
+    "key": "g",
+    "block": "create:andesite_bars"
+   },
+   {
+    "key": "h",
+    "block": "create:cut_andesite_brick_stairs[facing=west,half=top]"
+   },
+   {
+    "key": "i",
+    "block": "create:cut_andesite_brick_stairs[facing=east,half=top]"
+   },
+   {
+    "key": "j",
+    "block": "create:large_cogwheel[axis=z]"
+   },
+   {
+    "key": "k",
+    "block": "create:shaft[axis=z]"
+   },
+   {
+    "key": "l",
+    "block": "create:encased_chain_drive[axis=z,axis_along_first=true,part=end]"
+   },
+   {
+    "key": "m",
+    "block": "create:encased_chain_drive[axis=z,axis_along_first=false,part=start]"
+   },
+   {
+    "key": "n",
+    "block": "create:encased_chain_drive[axis=z,axis_along_first=false,part=end]"
+   },
+   {
+    "key": "o",
+    "block": "create:brass_belt_funnel[facing=north,shape=pushing]"
+   },
+   {
+    "key": "p",
+    "block": "create:brass_belt_funnel[facing=south,shape=pushing]"
+   },
+   {
+    "key": "q",
+    "block": "create:brass_belt_funnel[facing=north,shape=pulling]"
+   },
+   {
+    "key": "r",
+    "block": "create:brass_belt_funnel[facing=south,shape=pulling]"
+   },
+   {
+    "key": "s",
+    "block": "minecraft:lava"
+   },
+   {
+    "key": "t",
+    "block": "minecraft:campfire[facing=west]"
+   },
+   {
+    "key": "u",
+    "block": "simulated:red_portable_engine[facing=north]"
+   },
+   {
+    "key": "v",
+    "block": "minecraft:dark_oak_door[facing=east,half=lower,hinge=right]"
+   },
+   {
+    "key": "w",
+    "block": "minecraft:dark_oak_door[facing=east,half=lower,hinge=left]"
+   },
+   {
+    "key": "x",
+    "block": "minecraft:dark_oak_door[facing=east,half=upper,hinge=right]"
+   },
+   {
+    "key": "y",
+    "block": "minecraft:dark_oak_door[facing=east,half=upper,hinge=left]"
+   },
+   {
+    "key": "z",
+    "block": "minecraft:dark_oak_door[facing=west,half=lower,hinge=left]"
+   },
+   {
+    "key": "0",
+    "block": "minecraft:dark_oak_door[facing=west,half=lower,hinge=right]"
+   },
+   {
+    "key": "1",
+    "block": "minecraft:dark_oak_door[facing=west,half=upper,hinge=left]"
+   },
+   {
+    "key": "2",
+    "block": "minecraft:dark_oak_door[facing=west,half=upper,hinge=right]"
+   },
+   {
+    "key": "3",
+    "block": "minecraft:lantern[hanging=true]"
+   },
+   {
+    "key": "4",
+    "block": "create:encased_chain_drive[axis=z,axis_along_first=true,part=start]"
+   }
+  ],
+  "layers": [
+   [
+    "NCNNNCNNNCNNNCNNNNCN",
+    "UCEEFFEEFFEEFFEEFFCV",
+    "UCEEFFEEFFEEFFEEFFCV",
+    "UCFFEEFFEEFFEEFFEECV",
+    "UCFFEEFFEEFFEEFFEECV",
+    "UCEEFFEEFFEEFFEEFFCV",
+    "UCEEFFEEFFEEFFEEFFCV",
+    "UCFFEEFFEEFFEEFFEECV",
+    "UCFFEEFFEEFFEEFFEECV",
+    "UCCCCCCCCCCCCCCCCCCV",
+    "OCOOOCOOOCOOOCOOOOCO"
+   ],
+   [
+    ".CGGGCGGGCGGGCGGGGC.",
+    ".ACCCACCCACCCACCCCC.",
+    ".C................z.",
+    ".C.....AAAAAAAA...0.",
+    ".C..cMMXMMMMMMXd..C.",
+    ".v..kY.AAAAAAAAY..C.",
+    ".w..cMMXMMMMMMXd..C.",
+    ".C..j..AAAAAAAA...C.",
+    ".C................C.",
+    ".ACCCACCCACCCACCCCA.",
+    ".CGGGCGGGCGGGCGGGGC."
+   ],
+   [
+    ".A...A...A...A....A.",
+    ".ADDDADDDADDDADDDDC.",
+    ".A................1.",
+    ".A.....AAAWWWWA...2.",
+    ".C...oafsg....Yq..C.",
+    ".x...eaAAAAAAAAe..D.",
+    ".y...paftg....Yr..D.",
+    ".C.b..mAAAAAAAA...D.",
+    ".A................A.",
+    ".AAAAAAAAAAAAAAAAAA.",
+    ".A...A...A...A....A."
+   ],
+   [
+    ".A...A...A...A....A.",
+    ".ADDDADDDADDDADDDDC.",
+    ".A................Ch",
+    ".A.....AAAWWWWA...Ch",
+    ".C.....AAA....A...C.",
+    "iC.....AAA....A...D.",
+    "iC.....AAA....A...D.",
+    ".C.b..nAAAAAAAA...D.",
+    ".A4ZZZl...........A.",
+    ".AuDAAADAAADAAADDAA.",
+    ".A...A...A...A....A."
+   ],
+   [
+    ".A...A...A...A....A.",
+    ".AQDPAQDPAQDPAQDDPA.",
+    ".A................A.",
+    ".A...3.AAAAAAAA...A.",
+    ".A.....AAA....A...A.",
+    ".A.....AAA....A...A.",
+    ".A.....AAA....A...A.",
+    ".A.....AAAAAAAA...A.",
+    ".A................A.",
+    ".AADAAADAAADAAADDAA.",
+    ".A...A...A...A....A."
+   ],
+   [
+    ".CJJJCJJJCJJJCJJJJC.",
+    ".AAAAAAAAAAAAAAAAAA.",
+    ".A...S...S...S....A.",
+    ".A...S.AAAAAAAA...A.",
+    ".A...S.AAA...SA...A.",
+    ".A...S.AAA...SA...A.",
+    ".A...S.AAA...SA...A.",
+    ".A...S.AAAAAAAA...A.",
+    ".A...S...S...S....A.",
+    ".AAAAAAAAAAAAAAAAAA.",
+    ".CKKKCKKKCKKKCKKKKC."
+   ],
+   [
+    "....B...B...B...BII.",
+    ".HAABHAABHAABHAABII.",
+    ".D..BD..BD..BD..BII.",
+    ".D..BD.AAAAAAAA.BII.",
+    ".D..BD.AAAATTAA.BII.",
+    ".D..BD.AAAATTAA.BII.",
+    ".D..BD.AAAATTAA.BII.",
+    ".D..BD.AAAAAAAA.BII.",
+    ".D..BD..BD..BD..BII.",
+    ".HAABHAABHAABHAABII.",
+    "....B...B...B...BII."
+   ],
+   [
+    "...B...B...B...B....",
+    ".HAB.HAB.HAB.HAB....",
+    ".D.B.D.B.D.B.D.B....",
+    ".D.B.D.B.DAAAA.B....",
+    ".D.B.D.B.DATTA.B....",
+    ".D.B.D.B.DATTA.B....",
+    ".D.B.D.B.DATTA.B....",
+    ".D.B.D.B.DAAAA.B....",
+    ".D.B.D.B.D.B.D.B....",
+    ".HAB.HAB.HAB.HAB....",
+    "...B...B...B...B...."
+   ],
+   [
+    "..B...B...B...B.....",
+    ".HB..HB..HB..HB.....",
+    ".DB..DB..DB..DB.....",
+    ".DB..DB..DAAAAB.....",
+    ".DB..DB..DA..AB.....",
+    ".DB..DB..DA..AB.....",
+    ".DB..DB..DA..AB.....",
+    ".DB..DB..DAAAAB.....",
+    ".DB..DB..DB..DB.....",
+    ".HB..HB..HB..HB.....",
+    "..B...B...B...B....."
+   ],
+   [
+    ".B...B...B...B......",
+    ".B...B...B...B......",
+    ".B...B...B...B......",
+    ".B...B...BAAAA......",
+    ".B...B...BA..A......",
+    ".B...B...BA..A......",
+    ".B...B...BA..A......",
+    ".B...B...BAAAA......",
+    ".B...B...B...B......",
+    ".B...B...B...B......",
+    ".B...B...B...B......"
+   ],
+   [
+    "....................",
+    "....................",
+    "..........JJJJ......",
+    ".........PCCCCQ.....",
+    ".........PC..CQ.....",
+    ".........PC..CQ.....",
+    ".........PC..CQ.....",
+    ".........PCCCCQ.....",
+    "..........KKKK......",
+    "....................",
+    "...................."
+   ],
+   [
+    "....................",
+    "....................",
+    "....................",
+    "..........LAAL......",
+    "..........A..A......",
+    "..........A..A......",
+    "..........A..A......",
+    "..........LAAL......",
+    "....................",
+    "....................",
+    "...................."
+   ],
+   [
+    "....................",
+    "....................",
+    "....................",
+    "..........LAAL......",
+    "..........A..A......",
+    "..........A..A......",
+    "..........A..A......",
+    "..........LAAL......",
+    "....................",
+    "....................",
+    "...................."
+   ],
+   [
+    "....................",
+    "....................",
+    "....................",
+    "..........CCCC......",
+    "..........C..C......",
+    "..........C..C......",
+    "..........C..C......",
+    "..........CCCC......",
+    "....................",
+    "....................",
+    "...................."
+   ],
+   [
+    "....................",
+    "....................",
+    "....................",
+    "..........LAAL......",
+    "..........A..A......",
+    "..........A..A......",
+    "..........A..A......",
+    "..........LAAL......",
+    "....................",
+    "....................",
+    "...................."
+   ],
+   [
+    "....................",
+    "....................",
+    "....................",
+    "..........LAAL......",
+    "..........A..A......",
+    "..........A..A......",
+    "..........A..A......",
+    "..........LAAL......",
+    "....................",
+    "....................",
+    "...................."
+   ],
+   [
+    "....................",
+    "....................",
+    "..........JJJJ......",
+    ".........PLAALQ.....",
+    ".........PA..AQ.....",
+    ".........PA..AQ.....",
+    ".........PA..AQ.....",
+    ".........PLAALQ.....",
+    "..........KKKK......",
+    "....................",
+    "...................."
+   ],
+   [
+    "....................",
+    "....................",
+    "....................",
+    "..........RRRR......",
+    "..........R..R......",
+    "..........R..R......",
+    "..........R..R......",
+    "..........RRRR......",
+    "....................",
+    "....................",
+    "...................."
+   ]
+  ],
+  "blocks": [],
+  "labels": [],
+  "caption": "",
+  "draft": false,
+  "goal": "",
+  "shows_a_fault": false,
+  "for_later": false,
+  "moving": [],
+  "speeds": [],
+  "links": [],
+  "airship": [],
+  "plane": [],
+  "submarine": [],
+  "helicopter": [],
+  "open_by_request": false,
+  "new_by_request": true,
+  "part_of_vehicle": false
+ },
+ "expect": {
+  "built": true,
+  "has": [
+   "blasting air",
+   "smoking air"
+  ],
+  "lacks": [
+   "PROBLEM"
+  ]
+ }
+}

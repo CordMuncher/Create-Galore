@@ -91,6 +91,13 @@ final class OutputCheck {
         return out.isEmpty() ? "" : "Where each basin's and millstone's finished items go, as built now" + BuildCheck.FOR_YOU + ":\n" + out;
     }
 
+    /** The side a basin pushes its results out of, or null when it keeps them. */
+    static Direction output(Level world, BlockPos p) {
+        Direction out = null;
+        for (Direction d : Iterate.horizontalDirections) if (closed(world, p, d) == null) out = d;
+        return out;
+    }
+
     private static void basin(Level world, BlockPos p, List<String> faults, List<String> notes) {
         Direction out = null;
         List<String> blocked = new ArrayList<>();
@@ -207,7 +214,7 @@ final class OutputCheck {
     }
 
     /** A chest, barrel, vault or anything else with an item inventory. */
-    private static boolean holdsItems(Level world, BlockPos pos) {
+    static boolean holdsItems(Level world, BlockPos pos) {
         BlockState state = world.getBlockState(pos);
         if (!state.hasBlockEntity()) return false;
         BlockEntity be = world.getBlockEntity(pos);
