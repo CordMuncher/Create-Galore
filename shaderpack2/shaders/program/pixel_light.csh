@@ -36,8 +36,8 @@ uniform int heldBlockLightValue2;
 uniform int heldItemId;  // item.properties: a light's number, as in block.properties
 uniform int heldItemId2;
 
-// Diffuse (compressed; a: which pixel of the square + 1) in the left half, highlights (compressed; a: how deep the
-// pixel lies, in blocks) in the right.
+// Diffuse (compressed; a: which pixel of the square + 1) in the left half, highlights (compressed; a: which way the light
+// comes from, pack_lamp_slope) in the right.
 layout(rgba16f) writeonly uniform image2D cg_pl_img;
 
 const float light_let_go = 0.015;
@@ -45,20 +45,21 @@ const float light_let_go_sky = 0.004; // of the open sky's light on it: a few hu
 
 // The light that a point p gets from a light at to, of colour (at a block) and reach, through a cone of radius at
 // the light, traced up to own blocks short of the light, or not at all where the view is known to be clear; adds its
-// highlight to spec. Not looked at where the most it could give, with what was let go before (dropped), stays within
+// highlight to spec and which way it comes from to slope. Not looked at where the most it could give, with what was let go before (dropped), stays within
 // let_go.
-// (facing_code: the surface's normal, packed, and jitter: a random point on the light, packed too: the trace leaves few
+// (face_code and lean_code: the face's normal and the surface's own, with its relief, packed, and jitter: a random point on the light, packed too: the trace leaves few
 // registers for what has to live through it.)
-vec3 light_from(vec3 p, uint facing_code, float smoothness, bool thin, vec3 to, vec3 color, float reach, float radius,
-                float own, bool clear, inout vec3 spec, inout int traces, uint jitter, float let_go,
-                inout float dropped) {
+vec3 light_from(vec3 p, uint face_code, uint lean_code, float smoothness, bool thin, vec3 to, vec3 color, float reach, float radius,
+                float own, bool clear, inout vec3 spec, inout vec2 slope, inout int traces, uint jitter,
+                float let_go, inout float dropped) {
     vec3 to_light = to - p;
     float d = length(to_light);
     if (d >= reach || d < 1e-3) {
         return vec3(0.0);
     }
     vec3 dir = to_light / d;
-    float facing = dot(decode_normal(unpackUnorm2x16(facing_code)), dir);
+    vec3 face = decode_normal(unpackUnorm2x16(face_code));
+    float facing = dot(face, dir);
     if (thin) {
         facing = abs(facing) * 0.8; // plants and leaves let light through
     }
@@ -87,8 +88,11 @@ vec3 light_from(vec3 p, uint facing_code, float smoothness, bool thin, vec3 to, 
     c *= see_through_tint(p, aim / max(aim_d, 1e-4), aim_d);
 #ifdef LIGHT_SPECULAR
     vec3 v = normalize(vox_pos(vec3(0.0)) - p);
-    spec += c * ggx_specular(decode_normal(unpackUnorm2x16(facing_code)), v, dir, smoothness, 0.04);
+    spec += c * ggx_specular(decode_normal(unpackUnorm2x16(lean_code)), v, dir, smoothness, 0.04);
 #endif
+    vec3 t, b;
+    face_ways(face, t, b);
+    slope += luminance(c) * vec2(dot(dir, t), dot(dir, b));
     return c * facing;
 }
 
@@ -124,7 +128,7 @@ void main() {
         // of the block in front stands in.
         vec3 block_light = sample_block_table(cg_blk_tex, p + s.face * 0.5).rgb;
         imageStore(cg_pl_img, sample_texel, vec4(block_light, float(turn) + 1.0));
-        imageStore(cg_pl_img, spec_texel, vec4(0.0, 0.0, 0.0, -view.z));
+        imageStore(cg_pl_img, spec_texel, vec4(0.0, 0.0, 0.0, pack_lamp_slope(vec2(0.0))));
         return;
     }
 
@@ -133,7 +137,10 @@ void main() {
     vec3 diffuse = vec3(0.0);
     vec3 spec = vec3(0.0);
     uint jitter = pcg3d(uvec3(uvec2(pixel), uint(frameCounter) * 3u + 2u)).x;
-    uint facing_code = packUnorm2x16(texelFetch(colortex2, pixel, 0).xy);
+    vec4 normals = texelFetch(colortex2, pixel, 0);
+    uint lean_code = packUnorm2x16(normals.xy);
+    uint face_code = has_relief(s.material) ? packUnorm2x16(normals.zw) : lean_code;
+    vec2 slope = vec2(0.0);
     float dropped = 0.0;
     float day_let_go = light_let_go_sky * max3(g_sky_up.rgb) * s.sky * s.sky;
 
@@ -186,9 +193,9 @@ void main() {
             }
             let_go = light_let_go * max3(diffuse) + day_let_go;
         }
-        diffuse += light_from(p, facing_code, s.smoothness, thin, l.pos, l.color, l.reach, radius, own, clear, spec, traces,
-                              jitter, let_go, dropped);
+        diffuse += light_from(p, face_code, lean_code, s.smoothness, thin, l.pos, l.color, l.reach, radius, own, clear, spec,
+                              slope, traces, jitter, let_go, dropped);
     }
     imageStore(cg_pl_img, sample_texel, vec4(compress_light(diffuse), float(turn) + 1.0));
-    imageStore(cg_pl_img, spec_texel, vec4(compress_light(spec), -view.z));
+    imageStore(cg_pl_img, spec_texel, vec4(compress_light(spec), pack_lamp_slope(slope / max(luminance(diffuse), 1e-5))));
 }
