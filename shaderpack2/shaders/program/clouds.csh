@@ -6,7 +6,8 @@
 //   goes through 0, so the picture doesn't show where the steps fell.
 // - The light is worked out at each step that shows: what is near towards the light every time, what is further off
 //   and how open it is to the sky every 14 blocks (light_far).
-// - A look that skims a long way along a cloud lengthens its stride (CLOUD_STEPS), so it always gets to its end.
+// - A look that skims a long way along a cloud lengthens its stride (CLOUD_STEPS), so it always gets to its end. Where
+//   a stride comes down deep under a surface it goes back to the surface first: a cloud is whole from every look.
 // Then, a share each frame: the clouds' shadow map, and the sky as water mirrors it (lib/sky_mirror.glsl).
 #include "/lib/settings.glsl"
 #include "/lib/gbuffer_read.glsl"
