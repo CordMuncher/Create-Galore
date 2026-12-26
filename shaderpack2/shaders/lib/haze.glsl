@@ -48,6 +48,11 @@ vec3 haze_over(vec3 color, vec3 dir, float dist, float solid, float far_end) {
     float d = min(dist, far_end);
     float density = 0.005 * haze_share(cameraPosition.y, cameraPosition.y + dir.y * d)
             * (1.0 + max(2.5 * rainStrength, 0.6 * g_water.z));
+    // Half as thick over the open sea in dry weather: its waves, its streaks and the caps on them are all that far water
+    // has to show, and the full haze takes them first and leaves a smooth sheet. It eases back within 3 blocks of the
+    // sea's level, so a shore meets the sea without a step.
+    float at_sea = 1.0 - smoothstep(0.2, 3.0, abs(cameraPosition.y + dir.y * d - 62.9));
+    density *= 1.0 - 0.5 * at_sea * (1.0 - rainStrength);
     float haze = sqr(1.0 - exp(-d * density));
     float border = smoothstep(far_end * 0.8, far_end, dist);
     haze = max(haze * mix(0.7, 0.95, rainStrength), border) * solid;

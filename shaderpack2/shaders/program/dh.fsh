@@ -70,11 +70,15 @@ void main() {
     w.slope = vec2(0.0);
     w.seen = 0.0;
     w.rough = 0.0;
+    w.swell = vec2(0.0);
     bool level = abs(face.y) > 0.5;
+    float white = 0.0; // the caps of the waves that break
     if (level) {
         float footprint;
+        float caps;
         w = water_waves_seen(v_scene_pos, to_eye, smoothstep(0.5, 0.95, v_light.y), 1.0,
-                             g_water.x * smoothstep(0.8, 0.9, v_light.y), footprint);
+                             g_water.x * smoothstep(0.8, 0.9, v_light.y), footprint, caps);
+        white = inside ? 0.0 : foam_white(water_local(v_scene_pos), caps, footprint);
     }
     WaterSurface surface = water_finish(w, level ? face : vec3(0.0, 1.0, 0.0), to_eye, inside);
     if (!level) {
@@ -123,6 +127,7 @@ void main() {
     float depth = inside ? 0.0 : max(thickness, mix(2.0, 1.0, lit));
     vec3 through;
     vec3 glow = water_body(light_here, extinction, depth, cos_v, through) + crests;
+    water_foam(white, light_here, glow, through, fresnel);
 #ifdef DH_WATER_SEES_UNDER
     // Tinted by the water between, as the near water's floor is (not greyed by a single blend).
     vec3 under_light = textureLod(colortex5, gl_FragCoord.xy / window_size(), 0.0).rgb;

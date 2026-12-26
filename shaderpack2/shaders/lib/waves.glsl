@@ -34,13 +34,18 @@ uniform sampler3D cg_water_curve; // the band's curvature, for the caustics: at 
 // 0.95, 0.65, 0.47, 0.33 and 0.24 blocks a second). shift: where the pattern is laid (so no two bands line up); every
 // other band is also turned over across the wind. rain: what rain does to it (its drops roughen the small waves, not
 // the swell).
+// The last two are the open sea's long swell, crests about 29 and 57 blocks apart: they build only where the swell has
+// all the room it wants, and they are what still shows as waves hundreds of blocks away, where the rest are finer
+// than a pixel. The caustics leave them out (they bend next to no light).
 const int wave_bands = 7;
-const float wave_span[7] = float[](256.0, 128.0, 64.0, 32.0, 16.0, 8.0, 4.0);
-const float wave_steep[7] = float[](0.036, 0.046, 0.05, 0.05, 0.046, 0.038, 0.03);
-const float wave_swings[7] = float[](470.0, 665.0, 940.0, 1330.0, 1880.0, 2660.0, 3760.0);
-const vec2 wave_shift[7] = vec2[](vec2(0.0, 0.0), vec2(0.37, 0.61), vec2(0.71, 0.19), vec2(0.13, 0.83),
-                                  vec2(0.59, 0.41), vec2(0.89, 0.07), vec2(0.23, 0.67));
-const float wave_rain[7] = float[](1.0, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0);
+const int wave_bands_all = 9;
+const float wave_span[9] = float[](256.0, 128.0, 64.0, 32.0, 16.0, 8.0, 4.0, 512.0, 1024.0);
+const float wave_steep[9] = float[](0.036, 0.046, 0.05, 0.05, 0.046, 0.038, 0.03, 0.045, 0.04);
+const float wave_swings[9] = float[](470.0, 665.0, 940.0, 1330.0, 1880.0, 2660.0, 3760.0, 332.0, 235.0);
+const vec2 wave_shift[9] = vec2[](vec2(0.0, 0.0), vec2(0.37, 0.61), vec2(0.71, 0.19), vec2(0.13, 0.83),
+                                  vec2(0.59, 0.41), vec2(0.89, 0.07), vec2(0.23, 0.67), vec2(0.47, 0.29),
+                                  vec2(0.17, 0.53));
+const float wave_rain[9] = float[](1.0, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 1.0, 1.0);
 const float wave_tex_peak = 4.0;     // tools/wave_noise.py's PEAK
 const float wave_curve_peak = 176.0; // and its CURVE_PEAK
 
@@ -48,12 +53,14 @@ struct Waves {
     vec2 slope;  // d height / dx, d height / dz
     float seen;  // the shown slopes' spread (their variance)
     float rough; // the slopes' spread finer than a pixel (their variance), from the bands faded out
+    vec2 swell;  // the shown slope of the waves long enough to break (crests 3.5 blocks apart and more)
 };
 
 // The surface's waves at a point. local: the point within 1024 blocks (water_local); strength: how strong the waves
 // are here (0 calm .. 1, more with wind and open sky); swell: how much room the long waves have to build (0..1);
-// rain: how hard it rains on it (0..1); footprint: how wide the spot one pixel covers there is (blocks).
-Waves water_waves(vec2 local, float strength, float swell, float rain, float footprint) {
+// rain: how hard it rains on it (0..1); footprint: how wide the spot one pixel covers there is (blocks); gust: how
+// much the wind roughens the small waves there (water_gust; 1 on average); bands: how many of the bands count.
+Waves water_waves(vec2 local, float strength, float swell, float rain, float footprint, float gust, int bands) {
     float hour = frameTimeCounter / 3600.0;
     const vec2 way = vec2(wind_way);
     const float way_len = length(vec2(wind_way));
@@ -63,9 +70,14 @@ Waves water_waves(vec2 local, float strength, float swell, float rain, float foo
     w.slope = vec2(0.0);
     w.seen = 0.0;
     w.rough = 0.0;
-    for (int k = 0; k < wave_bands; k++) {
+    w.swell = vec2(0.0);
+    for (int k = 0; k < bands; k++) {
         float steep = wave_steep[k] * strength * mix(1.0, wave_rain[k], rain);
-        if (k == 0) {
+        if (k >= 7) {
+            steep *= swell * swell * swell;
+        } else if (k >= 3) {
+            steep *= gust;
+        } else if (k == 0) {
             steep *= swell;
         } else if (k == 1) {
             steep *= mix(0.35, 1.0, swell);
@@ -76,7 +88,8 @@ Waves water_waves(vec2 local, float strength, float swell, float rain, float foo
         float crest = wave_span[k] / way_len / 8.0;
         float fade = 1.0 - smoothstep(0.12, 0.45, footprint / crest);
         w.rough += (1.0 - fade) * steep * steep;
-        w.seen += fade * steep * steep;
+        // (The long swell doesn't break up what the surface mirrors: it tilts whole stretches of it.)
+        w.seen += k >= 7 ? 0.0 : fade * steep * steep;
         if (fade <= 0.0 || steep <= 0.0) {
             continue;
         }
@@ -87,7 +100,11 @@ Waves water_waves(vec2 local, float strength, float swell, float rain, float foo
         vec2 s = t.xy * cos(swing) + t.zw * sin(swing); // d/du, d/dv, root mean square 1
         s.y *= flip;
         // Back to the world's x and z.
-        w.slope += vec2(s.x * way.x - s.y * way.y, s.x * way.y + s.y * way.x) / way_len * (steep * fade);
+        vec2 slope = vec2(s.x * way.x - s.y * way.y, s.x * way.y + s.y * way.x) / way_len * (steep * fade);
+        w.slope += slope;
+        if (k < 3 || k >= 7) {
+            w.swell += slope;
+        }
     }
     return w;
 }
@@ -153,6 +170,21 @@ float water_chop(vec3 scene_pos) {
     vec2 p = vec2(cameraPositionInt.xz & 8191) + cameraPositionFract.xz + scene_pos.xz;
     float a = textureLod(cg_cloud_noise, vec3(p.x / 2048.0, 0.29, p.y / 2048.0), 0.0).a;
     return mix(0.4, 1.5, smoothstep(0.3, 0.7, a));
+}
+
+// Gusts: patches tens to a few hundred blocks across, drawn out along the wind and moving with it, where it ruffles the
+// small waves (up to about 1.7) or leaves them smoother (0.5). Where those waves are finer than a pixel this is
+// what a far sea shows: darker rough patches, bright slicks and streaks between them (0.5 .. 1.7, about 1 on average).
+float water_gust(vec3 scene_pos) {
+    vec2 p = vec2(cameraPositionInt.xz & 8191) + cameraPositionFract.xz + scene_pos.xz;
+    const vec2 way = vec2(wind_way);
+    // Along the wind and across it; every repeat a whole number of times in 8192.
+    vec2 q = vec2(dot(p, way), dot(p, vec2(-way.y, way.x)));
+    float move = float(cloud_ticks() % 192000) / 192000.0; // nine blocks a second along the wind at the bigger one
+    float wide = textureLod(cg_cloud_noise, vec3(q.x / 8192.0 - 13.0 * move, 0.47, q.y / 2048.0), 0.0).a;
+    float fine = textureLod(cg_cloud_noise, vec3(q.x / 2048.0 - 37.0 * move, 0.81, q.y / 512.0), 0.0).a;
+    float a = wide * 0.55 + fine * 0.45;
+    return mix(0.5, 1.7, smoothstep(0.3, 0.7, a));
 }
 
 vec3 wave_normal(Waves w) {
@@ -247,7 +279,7 @@ float caustic_focus(vec2 local, vec3 light_dir, float strength, float rain, floa
     strength = 0.6 * WATER_WAVES + 0.4 * strength;
     float reach = caustic_reach * (1.0 - exp(-below * 1.2)) * pow(footprint / caustic_fine, 0.8);
     vec2 flat_fall = caustic_fall(vec2(0.0), light_dir, reach);
-    vec2 over = caustic_fall(water_waves(local, strength, 1.0, rain, footprint).slope, light_dir, reach);
+    vec2 over = caustic_fall(water_waves(local, strength, 1.0, rain, footprint, 1.0, wave_bands).slope, light_dir, reach);
     WaveBend w = water_waves_bent(local - (over - flat_fall), strength, 1.0, rain, footprint);
     // How the landing spot moves with the slope (Snell's law has no short form for it: two small steps), times how
     // the slope changes with the place.

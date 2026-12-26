@@ -256,20 +256,23 @@ INCLUDES += r"""
 vec3 water_open_sea(vec3 scene, ivec2 texel) {
     vec3 to_eye = normalize(-scene);
     float footprint;
-    Waves w = water_waves_seen(scene, to_eye, 1.0, 1.0, g_water.x, footprint);
+    VT_WAVES
     WaterSurface s = water_finish(w, vec3(0.0, 1.0, 0.0), to_eye, false);
     float shade = cloud_shadow(scene);
     vec3 sun = g_light_color.rgb * max(g_light_dir.y, 0.0) * shade;
     vec3 light_here = sun + g_sky_up.rgb;
     vec3 through;
     vec3 glow = water_body(light_here, water_view_extinction(vec3(0.247, 0.463, 0.894)), 64.0, s.cos_v, through);
+    float fresnel = s.fresnel;
+    glow += water_crest_glow(s, to_eye, sun);
+    VT_FOAM
     vec3 r = reflect(-to_eye, s.n);
     r.y = abs(r.y);
     vec3 mirrored = reflect_sky(r, scene, s.soft);
     if (g_light_dir.w > 0.5) {
         mirrored += sun_seen(r, s.spread) * shade;
     }
-    return (glow + water_crest_glow(s, to_eye, sun)) * (1.0 - s.fresnel) + mirrored * s.fresnel;
+    return glow * (1.0 - fresnel) + mirrored * fresnel;
 }
 #endif
 vec3 vt_sea(ivec2 texel, vec3 scene) {
@@ -287,6 +290,14 @@ vec3 vt_sea(ivec2 texel, vec3 scene) {
 }
 """.replace('VT_HAZE', 'c = haze_over(c, normalize(scene), length(scene), 1.0, %.1f);'
             % float(os.environ.get('FAR_END', '2048')) if HAS_HAZE else '')
+if (ROOT / 'lib/foam.glsl').exists():
+    INCLUDES = INCLUDES.replace('VT_WAVES', """float caps;
+    Waves w = water_waves_seen(scene, to_eye, 1.0, 1.0, g_water.x, footprint, caps);""")
+    INCLUDES = INCLUDES.replace('VT_FOAM', """float white = foam_white(water_local(scene), caps, footprint);
+    water_foam(white, light_here, glow, through, fresnel);""")
+else:
+    INCLUDES = INCLUDES.replace('VT_WAVES', 'Waves w = water_waves_seen(scene, to_eye, 1.0, 1.0, g_water.x, footprint);')
+    INCLUDES = INCLUDES.replace('VT_FOAM', '')
 if HAS_WATER:
     INCLUDES = '#define VT_WATER\n' + INCLUDES
 SURFACE = 'c = vt_sea(texel, scene);'

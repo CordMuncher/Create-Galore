@@ -13,6 +13,7 @@
 
 #include "/lib/settings.glsl"
 #include "/lib/waves.glsl"
+#include "/lib/foam.glsl"
 #include "/lib/sky.glsl"
 
 struct WaterSurface {
@@ -30,14 +31,19 @@ struct WaterSurface {
 // the long waves have to build (0..1); rain: how hard it rains on it. Flatter at a grazing look, where the waves
 // would only break the reflection into noise; what that takes off is still there, finer than the eye follows:
 // roughness.
-Waves water_waves_seen(vec3 scene_pos, vec3 to_eye, float open, float swell, float rain, out float footprint) {
+// caps: how much of the surface there is the foam of a breaking wave (lib/foam.glsl).
+Waves water_waves_seen(vec3 scene_pos, vec3 to_eye, float open, float swell, float rain, out float footprint,
+                       out float caps) {
     // A pixel's spot on the water is as long as it is wide looking straight down, and drawn out along the look at a
     // grazing one: a wave must be longer than most of that to show.
     float grazing = abs(to_eye.y);
     footprint = length(scene_pos) * pixel_angle() * pow(max(grazing, 0.01), -0.8);
     float strength = WATER_WAVES * mix(0.3, 1.0, open) * water_chop(scene_pos);
-    Waves w = water_waves(water_local(scene_pos), strength, swell, rain, footprint);
-    float flatter = mix(0.35, 1.0, smoothstep(0.0, 0.25, grazing));
+    vec2 local = water_local(scene_pos);
+    Waves w = water_waves(local, strength, swell, rain, footprint,
+                          mix(1.0, water_gust(scene_pos), open), wave_bands_all);
+    caps = wave_caps(w.swell, strength, swell, footprint, local);
+    float flatter = mix(0.5, 1.0, smoothstep(0.0, 0.25, grazing));
     w.slope *= flatter;
     w.rough += w.seen * (1.0 - flatter * flatter);
     return w;
@@ -64,6 +70,15 @@ WaterSurface water_finish(Waves w, vec3 face, vec3 to_eye, bool inside) {
     s.cos_v = max(dot(s.n, to_eye), 0.0);
     s.fresnel = fresnel_dielectric(s.cos_v, inside ? 1.0 / water_ior : water_ior);
     return s;
+}
+
+// Foam on the surface (white 0..1): it scatters the light on it like snow a little less bright, hides that much of what
+// lies under it (through) and of the water's own light, and is no mirror. Whiter than the light on it: next to blue water
+// the eye takes foam for white.
+void water_foam(float white, vec3 light_here, inout vec3 glow, inout vec3 through, inout float fresnel) {
+    glow = mix(glow, 0.75 * mix(vec3(luminance(light_here)), light_here, 0.4), white);
+    through *= 1.0 - white;
+    fresnel *= 1.0 - white;
 }
 
 // The light the water scatters towards you from depth blocks of it along the look, from the light that came in at
