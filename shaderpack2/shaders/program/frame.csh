@@ -40,7 +40,6 @@ layout(rgba32f) uniform image2D cg_globals_img;
 const vec3 sun_high = vec3(2.65, 2.08, 1.62);
 const vec3 sun_low = vec3(9.0, 4.6, 2.4);
 const vec3 moon_light = vec3(0.0064, 0.0063, 0.0104);
-const float moonlit_clouds = 8.0;
 const float sky_high = 2.7;
 const float sky_low = 6.0;
 const float sky_night = 1.8;
@@ -155,20 +154,13 @@ void main() {
     g_light_dir = vec4(light, by_sun ? 1.0 : 0.0);
     g_light_color = vec4(light_color * rise, 0.0);
 
-    // The light up at the clouds (lib/clouds.glsl): the sun's through the air from there, still on them for a little
-    // while after it has set for the land (so they glow on after sunset), then the moon's, moonlit_clouds times what
-    // the land gets, so their tops stand out about twice as bright as the night sky round them. The high sun's warm tint
-    // (sun_high, for the land) is half taken off them so they stay white by day, and comes back as it sinks, so they
-    // still turn gold and pink at dusk.
-    bool cloud_by_sun = sun.y > -0.03;
-    float cloud_y = clamp(cameraPosition.y, float(CLOUD_HEIGHT), float(CLOUD_HEIGHT) + 100.0);
-    vec3 cloud_through = air_transmittance(camera_radius(cloud_y), max(cloud_by_sun ? sun.y : moon.y, 0.004));
-    vec3 cloud_sun = cloud_through * (cloud_by_sun ? mix(sun_low, sun_high, noon) : moon_now * moonlit_clouds);
-    float cloud_white = cloud_by_sun ? 0.85 * smoothstep(0.05, 0.4, sun.y) : 0.0; // white by day, gold low down
-    cloud_sun = mix(cloud_sun, vec3(luminance(cloud_sun)), cloud_white);
+    // The light up at the clouds (lib/clouds.glsl), in the hour's own colour (tools/sky_paint.py): the sun's until well
+    // after it has set for the land, so it lights them from below through dusk; then the moon's.
+    bool cloud_by_sun = sun.y > -0.13;
+    float cloud_rise = cloud_by_sun ? smoothstep(-0.13, -0.05, sun.y) : smoothstep(0.13, 0.25, moon.y);
+    vec3 cloud_sun = texelFetch(cg_sky_tex, paint_origin + ivec2(paint_size.x, 0), 0).rgb * cloud_rise;
     cloud_sun = mix(cloud_sun, vec3(luminance(cloud_sun)), 0.6 * rain) * mix(1.0, 0.08, rain);
-    float cloud_rise = cloud_by_sun ? smoothstep(-0.03, 0.01, sun.y) : smoothstep(-0.03, 0.05, moon.y);
-    g_cloud_light = vec4(cloud_sun * cloud_rise, cloud_by_sun ? 1.0 : 0.0);
+    g_cloud_light = vec4(cloud_sun, cloud_by_sun ? 1.0 : 0.0);
 
     // The sky: day and night swap over while the sun is just under the horizon (the air's own twilight fades out on
     // its own).

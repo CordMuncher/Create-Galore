@@ -28,7 +28,7 @@ const ivec2 skyview_size = ivec2(192, 108);
 // (256 x 256, program/clouds.csh, cloud_shadow in lib/sky.glsl), then the far sun shadows' heights (256 x 512, two
 // cells a texel, lib/far_shadow.glsl), then the clouds as water mirrors them (256 x 96 and a soft copy 64 x 24,
 // program/clouds.csh, lib/sky_mirror.glsl).
-const ivec2 sky_atlas_size = ivec2(256, 1216);
+const ivec2 sky_atlas_size = ivec2(256, 1452);
 const ivec2 trans_origin = ivec2(0, 0);
 const ivec2 ms_origin = ivec2(0, 64);
 const ivec2 skyview_origin = ivec2(0, 96);
@@ -38,6 +38,10 @@ const ivec2 mirror_origin = ivec2(0, 1084);
 const ivec2 mirror_size = ivec2(256, 96);
 const ivec2 mirror_soft_origin = ivec2(0, 1184);
 const ivec2 mirror_soft_size = ivec2(64, 24);
+const ivec2 paint_origin = ivec2(0, 1216);
+const ivec2 paint_size = ivec2(192, 108);
+const ivec2 cloud_map_origin = ivec2(0, 1324);
+const ivec2 cloud_map_size = ivec2(256, 128);
 
 // A table's coordinates (0..1 over the table) in the image.
 vec2 sky_atlas_uv(vec2 uv, ivec2 size, ivec2 origin) {
