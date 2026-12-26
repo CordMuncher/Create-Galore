@@ -50,7 +50,9 @@ public final class ExhaustPressure {
         LongArrayList later = new LongArrayList();
         for (int done = 0; done < POCKETS_PER_SECOND && !seeds.isEmpty(); done++) {
             BlockPos start = BlockPos.of(seeds.removeFirstLong());
-            if (!level.isLoaded(start) || !(level.getBlockState(start).getBlock() instanceof Pollutant)) continue;
+            // The seed can be a cell that holds no smog itself (an item done under the bars that hold the lava back): what
+            // counts is the space it opens into, and a space without smog vents nothing.
+            if (!level.isLoaded(start)) continue;
             Exhaust.Pocket pocket = Exhaust.Pocket.scan(level, start, Exhaust.POCKET_LIMIT);
             pocket.cells.forEach(seeds::remove);
             // A pocket still holding smog after venting is checked again next second, so filters keep working at
