@@ -14,8 +14,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
@@ -69,6 +71,12 @@ public final class ShipShadowWater {
     private static List<Object> uploadedKey = List.of();
     private static long uploadedAt;
     private static int maxSize = -1;
+    /** Whether any program has the hull test: without one (no pack, or one it doesn't fit) there is nothing to do. */
+    private static boolean anyTest;
+    /** Whether this frame's shadow pass has worked the hulls out already (each of its terrain passes needs them). */
+    private static boolean hullsKnown;
+    /** The programs last told of some hulls; every other one's count is 0, as a program starts with. */
+    private static final Set<Integer> TOLD = new HashSet<>();
 
     private ShipShadowWater() {
     }
@@ -126,6 +134,9 @@ public final class ShipShadowWater {
 
     /** True when a linked program has the hull test (its sampler must stay off the pack's texture units). */
     public static boolean hasTest(int program) {
+        // A new program: GL may have given it the number of one that is gone, whose places mustn't be used for it.
+        LOCATIONS.remove(program);
+        TOLD.remove(program);
         return GL20C.glGetUniformLocation(program, SAMPLER) >= 0;
     }
 
@@ -134,12 +145,30 @@ public final class ShipShadowWater {
         int sampler = GL20C.glGetUniformLocation(program, SAMPLER);
         if (sampler >= 0) GL41C.glProgramUniform1i(program, sampler, UNIT);
         LOCATIONS.remove(program);
+        TOLD.remove(program);
+        anyTest = true;
     }
 
     // ------------------------------------------------------------------ per draw
 
-    /** Called when Sodium starts a terrain pass with the program now bound. Hands it this frame's hulls. */
+    /**
+     * Called when Sodium starts a terrain pass with the program now bound. Hands it this frame's hulls. Asking GL which
+     * program that is makes the driver's own thread catch up first, so it is only asked when there is something to say.
+     */
     public static void beginTerrain() {
+        if (!anyTest) return;
+        boolean shadow = NameTagDefer.inShadowPass();
+        if (!shadow) {
+            hullsKnown = false; // the shadow pass is over: the next one is another frame's
+        } else if (!hullsKnown) {
+            try {
+                update();
+            } catch (Throwable t) {
+                count = 0;
+            }
+            hullsKnown = true;
+        }
+        if (TOLD.isEmpty() && (!shadow || count == 0)) return;
         int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
         if (program <= 0) return;
         int[] loc = LOCATIONS.computeIfAbsent(program, p -> new int[] {
@@ -149,25 +178,20 @@ public final class ShipShadowWater {
                 GL20C.glGetUniformLocation(p, "cg_HullBox")});
         if (loc[0] < 0 || loc[1] < 0) return;
         GL20C.glUniform1i(loc[0], UNIT);
-        if (!NameTagDefer.inShadowPass()) {
+        int hulls = shadow && texture != 0 ? count : 0;
+        if (hulls == 0) {
             GL20C.glUniform1i(loc[1], 0);
+            TOLD.remove(program);
             return;
-        }
-        int hulls = 0;
-        try {
-            hulls = update();
-        } catch (Throwable t) {
-            hulls = 0;
         }
         int active = GL11C.glGetInteger(GL13C.GL_ACTIVE_TEXTURE);
         GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + UNIT);
         GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, texture);
         GL13C.glActiveTexture(active);
-        GL20C.glUniform1i(loc[1], texture == 0 ? 0 : hulls);
-        if (hulls > 0) {
-            if (loc[2] >= 0) GL20C.glUniformMatrix4fv(loc[2], false, MATRICES);
-            if (loc[3] >= 0) GL20C.glUniform4iv(loc[3], BOXES);
-        }
+        GL20C.glUniform1i(loc[1], hulls);
+        TOLD.add(program);
+        if (loc[2] >= 0) GL20C.glUniformMatrix4fv(loc[2], false, MATRICES);
+        if (loc[3] >= 0) GL20C.glUniform4iv(loc[3], BOXES);
     }
 
     private record Hull(BoundedBitVolume3i volume, Pose3dc pose, double distance) {
