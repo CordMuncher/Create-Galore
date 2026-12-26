@@ -687,6 +687,7 @@ public final class Models {
         // One pipeline, three lenses: does it do its job, can a player use it, can this player build it now.
         BuildCheck.Report works = join(level == null ? null : BuildCheck.check(fixed, level), RigCheck.check(cells));
         if (level != null) works = join(works, OutputCheck.check(fixed, level));
+        if (level != null && !vehicleParts(fixed)) works = join(works, FlowCheck.check(fixed, level, BuildCheck.rpm(fixed, level, new ArrayList<>()), BuildCheck.sure(fixed)));
         net.minecraft.world.item.Item goal = GoalCheck.goal(input);
         if (goal != null && level != null) works = join(works, GoalCheck.check(cells, goal, GuideText.string(input, "goal"), level));
         if (motion != null) works = join(works, motion.report());
@@ -770,6 +771,15 @@ public final class Models {
         report += saved;
         byte[] picture = !draft ? null : motion == null ? Preview.render(cells, sx, sy, sz) : Preview.render(cells, sx, sy, sz, motion.moved());
         return new Result(model, null, report, draft, picture);
+    }
+
+    /** A build with a wheel, a balloon or a propeller: its belts and funnels ride along and are the crew's to run. */
+    private static boolean vehicleParts(Map<BlockPos, BlockState> cells) {
+        for (BlockState s : cells.values()) {
+            String id = BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString();
+            if (id.contains("wheel_mount") || id.contains("propeller") || id.contains("steering_wheel") || id.contains("hot_air_burner")) return true;
+        }
+        return false;
     }
 
     /** Where a cell ends up after the slides, in order: a cell inside a slid box moves with it. */

@@ -332,8 +332,8 @@ final class BuildCheck {
                         float m = modifier(world, c, n, fed);
                         if (m == 0 || out.containsKey(n.pos)) continue;
                         Cell ctrl = controller(c, n);
-                        out.put(n.pos, ctrl == null ? out.get(c.pos) * m
-                                : Math.signum(out.get(c.pos)) * Math.abs(set.getOrDefault(ctrl.pos, 16f)));
+                        // A speed controller gives the speed on its panel, sign and all, whichever way its own shaft turns.
+                        out.put(n.pos, ctrl == null ? out.get(c.pos) * m : set.getOrDefault(ctrl.pos, 16f));
                         feed(fed, n, c);
                         todo.add(n);
                     }
@@ -565,7 +565,18 @@ final class BuildCheck {
      * faces, until its rotation setting is changed (which it does itself when lit on a line another engine already turns
      * the other way). Null for other sources.
      */
+    /** Whether every source's way round is known as placed: an engine or motor, not water, wind or a hand. */
+    static boolean sure(Map<BlockPos, BlockState> blocks) {
+        boolean sure = true;
+        for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
+            Cell c = new Cell(e.getKey(), e.getValue());
+            if (c.state.getBlock() instanceof IRotate && isSource(c) && spin(c) == null && !name(c).contains("steering_wheel")) sure = false;
+        }
+        return sure;
+    }
+
     private static Integer spin(Cell c) {
+        if (name(c).startsWith("create:creative_motor")) return c.state.getValue(BlockStateProperties.FACING).getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : -1;
         if (!name(c).contains("portable_engine") || !c.state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) return null;
         return c.state.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : -1;
     }
