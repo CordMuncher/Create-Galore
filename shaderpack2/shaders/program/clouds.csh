@@ -102,9 +102,10 @@ struct Look {
     vec3 air;        // the sky's colour behind it
 };
 
-// Whether a place is in the lower half of a closed sheet, where the sun and the open sky have no way in.
-bool cloud_buried(float z, CloudMap map) {
-    return map.deck > 0.95 && z < 0.45 * map.tall;
+// How far a place is in the lower half of a closed sheet, where the sun and the open sky have no way in (1: all the way).
+// It gets there by degrees, or a line would run over the sheet's underside where it closes.
+float cloud_buried(float z, CloudMap map) {
+    return smoothstep(0.86, 0.98, map.deck) * (1.0 - smoothstep(0.4, 0.7, z / map.tall));
 }
 
 // What of a place's light changes slowly: how much cloud there is towards the light from 40 blocks on (x), and how
@@ -112,13 +113,16 @@ bool cloud_buried(float z, CloudMap map) {
 vec2 light_far(Look k, float t, CloudMap map) {
     vec2 rel = k.from.xz + k.dir.xz * t;
     float y = k.y0 + k.dir.y * t;
-    if (cloud_buried(y - map.base, map)) {
-        return vec2(140.0, 0.2);
+    const vec2 closed = vec2(140.0, 0.2);
+    float buried = cloud_buried(y - map.base, map);
+    if (buried >= 1.0) {
+        return closed;
     }
     float d3 = cloud_distance_like(rel + k.l.xz * 60.0, y + k.l.y * 60.0, map, true);
     float d4 = cloud_distance_like(rel + k.l.xz * 130.0, y + k.l.y * 130.0, map, true);
     float over = cloud_distance_like(rel, y + 34.0, map, true);
-    return vec2(clamp(-d3 / 25.0, 0.0, 1.0) * 50.0 + clamp(-d4 / 40.0, 0.0, 1.0) * 90.0, clamp(0.5 + 0.5 * over / 34.0, 0.0, 1.0));
+    vec2 far = vec2(clamp(-d3 / 25.0, 0.0, 1.0) * 50.0 + clamp(-d4 / 40.0, 0.0, 1.0) * 90.0, clamp(0.5 + 0.5 * over / 34.0, 0.0, 1.0));
+    return mix(far, closed, buried);
 }
 
 // The light a cloud sends to the eye from t blocks along a look, d from its surface.
@@ -139,7 +143,8 @@ vec3 light_at(Look k, float t, float d, CloudMap map, vec2 far) {
     float brushed = 1.0 + 0.75 * (g_cloud_soft - 0.5);
     float crease = g_cloud_crease;
     float open = far.y; // how much of the sky it sees
-    if (!cloud_buried(z, map)) {
+    float buried = cloud_buried(z, map);
+    if (buried < 1.0) {
         d2 = cloud_distance(rel + l.xz * 26.0, y + l.y * 26.0, map);
         // What the small heaps on it add, from the noise alone: the stored distances come in steps of half a block,
         // which would show as rings over so short a way.
@@ -147,8 +152,10 @@ vec3 light_at(Look k, float t, float d, CloudMap map, vec2 far) {
         d1 = field + (d2 - field) * arm / 26.0 + cloud_worn(rel + l.xz * arm, y + l.y * arm, z + l.y * arm, blur, quiet);
         if (near > 0.0) {
             float up = cloud_worn(rel, y + 5.0, z + 5.0, blur, quiet);
-            open += near * clamp(0.6 * (up - worn) / 5.0, -0.45, 0.45);
+            open += (1.0 - buried) * near * clamp(0.6 * (up - worn) / 5.0, -0.45, 0.45);
         }
+        d1 = mix(d1, d, buried);
+        d2 = mix(d2, d, buried);
     }
     float tau = cloud_dim * (clamp(-d1 / 3.0, 0.0, 1.0) * 18.0 + clamp(-d2 / 12.0, 0.0, 1.0) * 24.0 + far.x);
     // Shade is never one flat tone: it goes a little lighter and darker, as if laid on with a broad brush (brushed), and
