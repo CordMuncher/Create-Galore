@@ -207,6 +207,7 @@ void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n
         albedo = pow(albedo, vec3(1.0 + 0.45 * soaked)) * (1.0 - 0.12 * soaked) * (1.0 - 0.45 * pool);
         // A film of water over it, smooth where it stands.
         float film = wet * step(1e-3, kind.gloss - 0.05) * mix(0.5, 1.0, face.y * 0.5 + 0.5);
+        film *= block == BLOCK_TURF ? 0.65 : 1.0; // blades break it up: wet grass is no grey sheet
         smoothness = max(smoothness, mix(smoothness, 0.62 + 0.12 * stands, film));
         smoothness = mix(smoothness, 0.95, pool);
         metal *= 1.0 - pool;
