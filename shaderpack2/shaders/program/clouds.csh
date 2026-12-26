@@ -109,7 +109,7 @@ vec3 light_at(Look k, float t, float d, CloudMap map, vec2 far) {
     vec3 l = k.l;
     float quiet = 1.0 - smoothstep(700.0, 3000.0, t);
     float d1 = cloud_distance(rel + l.xz * 9.0, y + l.y * 9.0, map)
-            + cloud_worn(rel + l.xz * 9.0, y + l.y * 9.0, z + l.y * 9.0, max(t * k.pixel * 2.0, 3.0), quiet);
+            + cloud_worn(rel + l.xz * 9.0, y + l.y * 9.0, z + l.y * 9.0, 7.0, quiet); // the finest bubbles only shape the surface, not its light
     float d2 = cloud_distance(rel + l.xz * 26.0, y + l.y * 26.0, map);
     float tau = cloud_extinction * (cloud_thick(d1) * 18.0 + clamp(-d2 / 12.0, 0.0, 1.0) * 24.0 + far.x);
     // Shade is never one flat tone: it goes a little lighter and darker, as if laid on with a broad brush.
@@ -124,8 +124,10 @@ vec3 light_at(Look k, float t, float d, CloudMap map, vec2 far) {
         // day comes through.
         float under = (1.0 - smoothstep(25.0, 90.0, z)) * map.deck;
         float lift = smoothstep(-24.0, 24.0, z);
-        c = mix(c, c * mix(0.62, 1.25, lift) + (k.shade * 0.45 + k.sun * 0.06) * map.rift * lift, under);
-        c *= 1.0 - 0.55 * map.shade * under;
+        // A storm's is a dark slate.
+        vec3 dark = mix(vec3(1.0), vec3(0.26, 0.3, 0.37), map.shade);
+        vec3 day = (k.shade * 0.45 + k.sun * 0.06) * map.rift * (1.0 - 0.65 * map.shade);
+        c = mix(c, (c * mix(0.62, 1.25, lift) * dark + day * lift), under);
     }
     float far_off = t * length(k.dir.xz);
     float haze = 1.0 - exp(-far_off / 2600.0) * (1.0 - smoothstep(0.45, 0.8, far_off / cloud_reach));

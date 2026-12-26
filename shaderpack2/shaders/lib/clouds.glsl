@@ -62,10 +62,10 @@ const float cloud_field_bend = 76.0;              // from here on a step of the 
 const float cloud_field_steep = 16.0;             // this many times as much
 const float cloud_grow = 48.0;                    // blocks a cloud swells from first to last in the order
 
-const float cloud_extinction = 0.17; // per block in a cloud's heart
-const float cloud_edge = 5.0;        // blocks from a cloud's surface to where it is that thick
+const float cloud_extinction = 0.26; // per block in a cloud's heart
+const float cloud_edge = 3.0;        // blocks from a cloud's surface to where it is that thick
 const float cloud_bumps = 10.0;      // how far the small bubbles move the surface, at most
-const float cloud_fine = 1.5;        // and the finest ones, near by
+const float cloud_fine = 2.6;        // and the finest ones, near by
 
 // Where the noise and the stored clouds sit for a place (blocks from the camera, x and z): positions are taken within
 // 8192 blocks (everything repeats evenly into it), so they stay exact far from the world's origin, less how far the
@@ -288,7 +288,7 @@ vec3 cloud_key(float tau, float cos_theta) {
 // The clouds' shade in the hour's colour (tools/sky_paint.py); in rain and under a closed sheet the grey of the sky.
 vec3 cloud_sky_light() {
     vec3 c = texelFetch(cg_sky_tex, paint_origin + ivec2(paint_size.x, 1), 0).rgb;
-    return mix(c, g_sky_up.rgb * 0.9, max(rainStrength, 0.6 * g_water.z));
+    return mix(c, g_sky_up.rgb * 0.9, max(rainStrength, 0.35 * g_water.z));
 }
 
 // The high layer along a look (only up): its light (rgb, premultiplied) and what gets through it (a). Brush strokes
