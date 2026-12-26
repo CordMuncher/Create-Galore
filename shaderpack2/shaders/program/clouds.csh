@@ -107,7 +107,7 @@ vec3 light_at(Look k, float t, float d, CloudMap map, vec2 far) {
     float brushed = 1.0 + 0.75 * (g_cloud_soft - 0.5);
     // Seen from above, a closed sheet has valleys: they lie in the shade of what stands round them.
     float crest = mix(1.0, smoothstep(-55.0, 25.0, z - map.tall) * 0.7 + 0.35, map.deck);
-    float facing = smoothstep(-0.2, 1.0, (d1 - d) / 9.0);
+    float facing = smoothstep(-0.2, 0.95, 0.55 * (d1 - d) / 9.0 + 0.45 * (d2 - d) / 26.0);
     vec3 c = k.sun * cloud_key(tau, k.cos_theta) * mix(0.5, 1.08, facing) * crest + k.shade * (mix(0.62, 1.18, far.y) * brushed)
             + k.below * (1.0 - 0.75 * map.deck) * exp(-max(z, 0.0) * 0.02);
     if (map.deck > 0.0) {
