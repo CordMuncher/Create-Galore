@@ -355,7 +355,7 @@ void main() {
     float quiet = soft_light / (luminance(light) + 0.004);
     vec3 paint = s.albedo * pow(s.drawing, -0.35 * clamp(quiet, 0.0, 1.0));
     vec3 diffuse_color = burning(paint * paint_share(s), s.emission);
-    vec3 color = lit_color(parts, diffuse_color);
+    vec3 color = lit_color(parts, diffuse_color, night_strength(s.sky, parts.sky));
 #if defined SUNLIGHT
     if (thin) {
         color += g_light_color.rgb * shadow_edge(sun_reach) * leaf_glow(s.albedo, v, l) * s.subsurface;
