@@ -46,7 +46,7 @@
     {
       "type": "modonomicon:text",
       "title": "",
-      "text": "Wind has a baseline, gusts, and extra strength in rain and thunderstorms.\n\n- Terrain upwind can block it.\n- Sailing straight into the wind keeps only part of your speed.\n- A **Rudder** at the stern tells sails which way is forward; glue it under a [#](2E5AAC)[Swivel Bearing](entry://flight/ship_building)[#]() turned by the Steering Wheel, and right-click the bearing once after assembling, to steer."
+      "text": "Wind has a baseline, gusts, and extra strength in rain and thunderstorms.\n\n- Terrain upwind can block it.\n- Sailing straight into the wind keeps only part of your speed.\n- A **Rudder** at the stern tells sails which way is forward; mount it on a [#](2E5AAC)[Swivel Bearing](entry://flight/ship_building)[#]() to steer."
     },
     {
       "type": "modonomicon:spotlight",

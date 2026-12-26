@@ -1,4 +1,4 @@
-<!-- sources sha256:13612bcc0f86e6768bb79a949588037d28c398ebefdb0208bd53725af142d549 -->
+<!-- sources sha256:12a1dd2dc6ee0849c9200982ae9f98b096040dc64f2e645c380dcdc112182bb5 -->
 # Flight (flight)
 Create Aeronautics ships, lift, thrust, steering, wind, dangers and sky destinations.
 
@@ -133,7 +133,7 @@ Create Aeronautics ships, lift, thrust, steering, wind, dangers and sky destinat
 - Rigging a sail: stack Masts (straight up), run a Yard out sideways from them (axis = way the run goes; joins Masts and Yards at its two ends); use packed Cotton or Canvas Sail on Yard, click lower opposite corner: cloth [aeronauticswinds:cotton_sail_cloth] fills cells straight below the Yard run, in its line, facing across it; empty-hand clicks trim yard in 8 steps; sneak-use cloth to reef; Cotton light and quick, Canvas heavy and durable
 - Yard [aeronauticswinds:yard]: run a rope from an Aeronautics Rope Coupling to a Rope Winch for continuous trim; shears detach it
 - Keel [aeronauticswinds:keel]: fits under hull fore and aft; stops sideways slip, turns angled wind into forward travel; extend for more grip
-- Rudder [aeronauticswinds:rudder]: driven by Create shaft setting steady angle; stack blades for deeper rudder; sneak-click to centre. On a ship in water it can spin and tip the hull: use a High Seas Rudder there (see ocean/sailing)
+- Rudder [aeronauticswinds:rudder]: driven by Create shaft setting steady angle; stack blades for deeper rudder; sneak-click to centre
 - Ship Anchor: secures ship in place; lower with top shaft; Light and Heavy Anchors also exist
 - Wind Rider [aeronauticswinds:wind_rider]: hang glider; jump while falling to open, jump again or attack to stow; campfire thermals carry you up; third person (F5) camera pulls back to show whole glider, distance in Aeronautics Winds' client config
 - Related: Airships (see flight/airships), Weather and Danger (see flight/weather_and_danger), Steering and Controls (see flight/controls)

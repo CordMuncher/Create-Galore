@@ -83,7 +83,7 @@
         "item": "aeronauticswinds:rudder"
       },
       "title": "Rudder",
-      "text": "Driven by a Create shaft that sets a steady angle. Stack blades for a deeper rudder. Sneak-click to centre.\\\n\\\nOn a ship in the water it can spin and tip the hull: steer those with a [#](2E5AAC)[High Seas Rudder](entry://ocean/sailing)[#]()."
+      "text": "Driven by a Create shaft that sets a steady angle. Stack blades for a deeper rudder. Sneak-click to centre."
     },
     {
       "type": "modonomicon:text",
