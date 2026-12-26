@@ -41,7 +41,8 @@ SurfaceKind surface_kind(int block) {
         case BLOCK_ICE: return SurfaceKind(0.2, 0.9, 0.05, 0.0, 0.0, 0.0);
         case BLOCK_SNOW: return SurfaceKind(0.15, 0.3, 0.0, 0.0, 0.0, 0.0);
         case BLOCK_SAND: return SurfaceKind(0.5, 0.15, 0.0, 0.0, 0.8, 0.3);
-        case BLOCK_GROUND: return SurfaceKind(0.5, 0.1, 0.05, 0.0, 0.8, 0.8);
+        case BLOCK_GROUND:
+        case BLOCK_TURF: return SurfaceKind(0.5, 0.1, 0.05, 0.0, 0.8, 0.8);
         case BLOCK_FLAT: return SurfaceKind(0.0, 0.25, 0.0, 0.0, 0.3, 0.3);
         default: return SurfaceKind(0.8, 0.2, 0.15, 0.0, 0.6, 0.9); // stone, bricks, ores and whatever else there is
     }
