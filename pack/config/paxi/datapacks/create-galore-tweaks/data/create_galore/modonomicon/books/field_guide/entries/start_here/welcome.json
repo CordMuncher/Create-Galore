@@ -68,7 +68,7 @@
     {
       "type": "modonomicon:text",
       "title": "",
-      "text": "**Improving your builds**\\\nAsk it to improve or fix something you built and it copies the build into a 3D model with its changes outlined: green for blocks to add or change, red for blocks to take out."
+      "text": "**Improving your builds**\\\nAsk it to improve or fix something you built and it copies the build into a 3D model with its changes outlined: green for blocks to add or change, red for blocks to take out.\\\n\\\nNothing built yet? Ask for a Create factory, such as an ore works, a bakery or a kiln, and it draws a working hall to start from."
     },
     {
       "type": "modonomicon:text",

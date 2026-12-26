@@ -102,7 +102,22 @@
         "item": "simulated:swivel_bearing"
       },
       "title": "Steering",
-      "text": "One Steering Wheel at the helm, its shafts running to a Swivel Bearing under the tail with a Wooden Propeller on it, powered through the bearing from the drive line: turned, it swings the stern round. A ship with a pair of propellers can steer by slowing one side instead."
+      "text": "Hang the tail's one Propeller Bearing under a Swivel Bearing: the same fan pushes and steers. The Steering Wheel's shaft comes down into a cogwheel beside it (from below, right would be left)."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "",
+      "text": "Limited to 4 to 8 degrees on its panel, the wheel turns a ship 9 to 13 degrees a second. In the turn the ship leans 5 to 11 degrees, open boats most."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "Lift you can set",
+      "text": "A Hot Air Burner's panel sets how much air it heats at full signal. Set it to what holds the ship at its highest height (about 1.4 m3 per mass for y 250, 1.2 for y 200) and every notch of the lift lever is a height of its own. Heavier ship, higher setting. A balloon takes 20 to 30 seconds to fill."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "Setting off",
+      "text": "An Analog Transmission turns at full speed while it gets no signal, so park the Throttle Lever before you fuel the engines. Then push it up in two steps: slammed, the push gets ahead of the ship and dips the nose up to 17 degrees."
     },
     {
       "type": "modonomicon:text",
@@ -126,18 +141,18 @@
     },
     {
       "type": "modonomicon:text",
-      "title": "A blimp that hauls",
-      "text": "[#](FFFFFF)[#]() **In depth.** An 11 by 11 by 25 envelope (about 600 m3) over a closed 7 by 10 gondola with the helm, barrels, a smoker, a crafting table and two Hot Air Burners. Four Portable Engines in its engine room turn a 28-sail Propeller Bearing behind the tail at 128 RPM."
+      "title": "An airship that hauls",
+      "text": "[#](FFFFFF)[#]() **In depth.** An 11-wide envelope, 30 long, over a cabin and an open loading bay with 12 barrels, 22 long together. Four Portable Engines in the cabin's back row turn a 20-sail Propeller Bearing under the tail at 176 RPM; two Hot Air Burners set to 294 hold it up to y 250."
     },
     {
       "type": "modonomicon:text",
       "title": "",
-      "text": "It cruises at about 9 blocks a second, climbs past y 250 and turns about 4 degrees a second. The drive shaft runs up through the belly and along the envelope's axis to the fan; a branch drives a Wooden Propeller on a Swivel Bearing under the tail, which the Steering Wheel swings."
+      "text": "It flies about 8 blocks a second and turns 10 degrees a second (flown on a test server). The drive shaft runs up through the belly and along inside the envelope to the Swivel Bearing the fan hangs under; the steering shaft runs beside it. Full barrels weigh no more than empty ones."
     },
     {
       "type": "modonomicon:text",
       "title": "Ask the Book",
-      "text": "Where the book has its voice, ask it for an airship and it lays one out to your wishes (open deck or cabin, beds, chests, speed, height), balanced to hang level, as a 3D model you can save as a schematic. Ask it for a helicopter (a scout, a rescue craft, a sky crane, a gunship, a camper) and it fits one to you."
+      "text": "Where the book has its voice, ask it for an airship: a zeppelin, a freighter, a sky galleon, a flying cottage, a whale, a small skiff, a hot air balloon or a sightseeing ferry, in your colours and with your changes. It can also fit a balloon to a cabin, house or boat of your own. Ask it for a helicopter (a scout, a rescue craft, a sky crane, a gunship, a camper) and it fits one to you."
     },
     {
       "type": "modonomicon:text",

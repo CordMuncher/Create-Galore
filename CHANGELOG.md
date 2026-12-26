@@ -5,6 +5,37 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.100
+
+Ships, submarines and Create production halls complete the book's finished designs. They were driven, dived and run with real items on a test server; nobody has used one by hand yet, so tell us how they do.
+
+### Added
+- Create Galore Bridge 1.205.0.
+- **Eight boats and four submarines from Ask the Book**, from a small launch to a brigantine and from a yellow explorer to a grand old Nautilus, plus 14 parts for ships of your own.
+- **Create production halls from Ask the Book**: ore works, bakery, kiln, smokehouse, laundry, brass, alloy and press works, precision mechanisms, a storage sorter and glasshouses, in three styles, on Water Wheels or an engine.
+- The book's check finds more builds that can't work: cars whose engine is too weak for their wheels, vehicles nothing steers, Redstone Links that only send or only listen, craft that drive backwards or turn left when steered right, sails that need a rudder, Physics Assemblers standing on the ground, lanterns, doors or torches that nothing holds, and machines that would drop, burn or jam items.
+- The Field Guide has a page on cars and trucks: engines, wheels, steering, speed and hills.
+
+### Changed
+- The book keeps an airship's height when you have it changed: the burners are set again for the new weight.
+- The book can cover a finished plane, car or ship in planks or stone, not only dye it.
+
+### Fixed
+- When the book improves a build of yours, it keeps how you set it: Tires, suspension, engine speed, link signals, filters, copycat paint and Super Glue come along into the model and its schematic. What your chests and burners hold never does.
+- The book can change a setting on your build, such as a car's suspension, and lists what to set where.
+- About 300 modded blocks (Copycat Wings, TFMG engines, supports, seats, ship rudders and more) kept pointing the old way when a schematic or structure was turned. They now turn with it, so ships printed facing east or west steer the right way.
+- Crushing Wheels sometimes spilled ore when their dust settled between them.
+- The book's camper van was printed without its side door.
+- Lanterns hung in mid-air when the book gave an airship a new balloon.
+- The boat speeds the book promises are close to what boats really do.
+- The take-off runs the book gives are longer, as measured, and the private jet's is 100 to 150 blocks.
+- The book counted a Stirling Engine nobody had set as slower than it runs.
+- The book saw sails in the wrong colour when it checked its own drafts.
+- The Field Guide's airship, sailing and submarine pages have the right steering and numbers.
+
+### Removed
+- The book's old laid-out submarine. The new designs replace it.
+
 ## 0.6.99
 
 Cars, trucks, helicopters and new planes join the book's finished designs, and the book now asks when a request is wide open. The vehicles were driven and flown on a test server; nobody has taken one out by hand yet, so tell us how they handle.

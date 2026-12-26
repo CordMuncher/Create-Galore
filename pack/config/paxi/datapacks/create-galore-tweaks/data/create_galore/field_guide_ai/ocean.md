@@ -1,4 +1,4 @@
-<!-- sources sha256:93e5eed5d431c49e2a7c18984f7c8086531b35332fe415d3a0b7219d99eb8cc9 -->
+<!-- sources sha256:09fe9b4b01c13c5bf90a54fc218f234ff4ac5b0e56818d43acf6b145c4ea40ac -->
 # The Ocean (ocean)
 Create Deep Seas (submarines, High Seas surface ships), Aquatic Ambitions, sea life mods, Aquamirae, diving, structures.
 
@@ -18,12 +18,13 @@ Create Deep Seas (submarines, High Seas surface ships), Aquatic Ambitions, sea l
 - Tip: press W over any Deep Seas block for its Ponder (see start_here/tools).
 - Submarine Propeller [create_submarine:submarine_propeller]: strong in water, useless in air. 4 in a 2x2 or 9 in a 3x3 square facing one way merge into one big propeller; a shaft into any one turns the whole square. Push direction depends on spin; a Wrench reverses it.
 - A sub that works: it counts as a submarine only while its Oxygen Diffuser runs (lever beside it, oxygen piped from an Electrolyzer with a Shaft in its module slot, own engine, switched on in its screen, sea water pumped in from a Ballast Vent). Without air it is a boat: tilts, cabin floods under water. Nothing may sit on top of an Electrolyzer or Diffuser (they break).
-- Ballast Tanks go in the roof: surfaced, a sub floats with its tanks at the waterline, so roof tanks keep hull and propellers under. Pump Controller on its own engine, piped to tanks and a floor Ballast Vent: at 32 RPM about 310 mB/s on the Computer's fast setting; ten tanks start down ~45 s after a depth is set.
+- Ballast Tanks go in the roof: surfaced, a sub floats with its tanks at the waterline, so roof tanks keep hull and propellers under. Pump Controller on its own engine, piped to tanks and a floor Ballast Vent: at 32 RPM about 310 mB/s on the Computer's fast setting; ten tanks start down ~45 s after a depth is set; at 128 RPM with the vent touching a tank a big sub starts in ~30 s.
 - Drive: a 3x3 Submarine Propeller square each side of the stern, each on its own Portable Engine through an Analog Transmission: ~5 blocks/s at 32 RPM (a 2x2 pair ~2). Squares level with the middle of the sub's weight: under it they tip the bow up and drive it to the surface; over it they push the bow down.
-- Steer: a comparator each side of the Steering Wheel linked to that side's transmission; full turn stops one square and swings the sub ~25 deg/s. A Throttle Lever linked to both sets speed. A Winds & Weather Rudder spins and tips a sub at the surface: boats only. Board through an iron trapdoor in the roof with a ladder down; full blocks, machines and shut trapdoors seal; slabs, stairs and panes leak.
+- Steer: a comparator each side of the Steering Wheel linked to that side's transmission; full turn stops one square and swings the sub ~25 deg/s. A Throttle Lever linked to both sets speed. No Winds & Weather Rudder on a sub or ship: spins and tips it at the surface. Board through an iron trapdoor in the roof with a ladder down; full blocks, machines and shut trapdoors seal; slabs, stairs and panes leak.
 - Water Thruster [create_submarine:water_thruster]: uses water and rotation for thrust; more pressure and speed = faster.
 - Hull strength, oxygen, airlocks: Hulls and Pressure (see ocean/hulls_and_pressure). Surface ships and sails: Sailing (see ocean/sailing). Where to dive: Underwater Places (see ocean/underwater_places).
 - Deep Seas also holds an unfinished Create Abyss dimension; it only switches on in development builds, so it is not in this pack.
+- Ask the Book: where the book has its voice, ask it for a submarine (small explorer, whale, long war boat, Nautilus, in the player's colours and with their changes, or put together from their parts), as a 3D model to save as a schematic
 - Related: Diving Gear (see ocean/diving)
 
 ## ocean/hulls_and_pressure | Hulls and Pressure
@@ -46,10 +47,10 @@ Create Deep Seas (submarines, High Seas surface ships), Aquatic Ambitions, sea l
 ## ocean/sailing | Sailing and Boats
 - Create High Seas (part of Deep Seas): surface ships; same kind of physical vessel as a submarine (see ocean/submarines) but they float on top and travel by wind, engine or oar.
 - A boat floats on the air in its hold: hull with a floor and four walls, open on top or not. A hole below the waterline floods the hold and it stops giving lift.
-- Sail [create_high_seas:white_sail]: all 16 dyes. Ship needs enough canvas for its size; big ships need more sails to get going.
+- Sail [create_high_seas:white_sail]: all 16 dyes. 6 to 13 sail blocks pull as hard as any number, more only adds weight; with the wind behind expect 3.5 to 7 blocks/s.
 - Wind Vane [create_high_seas:wind_vane]: shows wind direction; steer along the arrow for top speed. Goggles (see create_basics/tools_wrench) show alignment as a percent.
 - Wind: baseline, gusts, extra strength in rain and thunderstorms. Terrain upwind can block it. Sailing straight into the wind keeps only part of your speed.
-- Rudder at the stern tells sails which way is forward; mount it on a Swivel Bearing (see flight/ship_building) to steer.
+- Rudder [create_high_seas:rudder] at the stern tells sails which way is forward; to steer, glue it under a Swivel Bearing (see flight/ship_building) turned by the Steering Wheel; right-click the bearing once after assembling.
 - Boat Engine [create_high_seas:boat_engine]: compact fuel-burning propeller; mount at the stern with the propeller in the water, facing into the boat: the helmsman stands two blocks in front of it (on the side it faces), so keep deck under that spot. Burns fuel (open fuel screen to see what it takes).
   - Right-click: take the tiller; sneak: let go. Sneak-click: fuel screen. Hold use at the helm and move the mouse to set a speed limit 0 to 15.
   - The tiller needs fuel in the engine; right-click the engine with fuel in hand to load it.
@@ -59,6 +60,7 @@ Create Deep Seas (submarines, High Seas surface ships), Aquatic Ambitions, sea l
 - Seaglide [create_high_seas:seaglide]: handheld twin fans for swimming; runs on your hunger, not fuel. Break the surface at speed to leap out.
 - Steel Cables and Pulleys let a ship ride a cable. Arresting Hook under a ship grabs a cable and brakes it (like a carrier landing). Underwater Mine on a contraption (see create_basics/contraptions) detonates when entities or boats come close.
 - See also: Submarines (see ocean/submarines), Airships (see flight/airships), Trains (see transport/trains)
+- Ask the Book: where the book has its voice, ask it for a boat (launch, cabin cruiser, narrowboat, trawler, paddle steamer, sloop, longship, brigantine, in the player's colours and with their changes) or for ship parts on a hull of their own, as a 3D model to save as a schematic
 
 ## ocean/conduits | Conduit Cages
 - Create: Aquatic Ambitions ties Minecraft ocean items to Create. Centrepiece: Conduit Cage, a compact conduit fed a fluid through its bottom face; a fed cage is "awakened".
