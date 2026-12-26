@@ -110,12 +110,14 @@ vec3 texture_beside(sampler2D atlas, TexturePlace t, vec2 step_, float lod) {
     return textureLod(atlas, (t.cell + at) / t.size, lod).rgb;
 }
 
-// The average colour of the pixel's texture (sRGB): its cell is one texel at mip level 4. Without mip levels that far
-// down (the game's Mipmap Levels setting) the nearest there is.
+// The average colour of the pixel's texture (sRGB): its cell is one texel at mip level 4. Negative where there is none
+// to be had: cut-out textures (their clear texels are in it), and with the game's Mipmap Levels set under 4.
 vec3 texture_average(sampler2D atlas, TexturePlace t) {
-    int level = min(4, textureQueryLevels(atlas) - 1);
-    vec4 c = texelFetch(atlas, ivec2(t.cell) >> level, level);
-    return c.a > 0.9 ? c.rgb : vec3(-1.0); // cut-out textures average in their clear texels: not used
+    if (textureQueryLevels(atlas) < 5) {
+        return vec3(-1.0);
+    }
+    vec4 c = texelFetch(atlas, ivec2(t.cell) >> 4, 4);
+    return c.a > 0.9 ? c.rgb : vec3(-1.0);
 }
 
 // The relief: n tilted towards where the texture falls away from the pixel's texel, a level tilt per texel, so light
@@ -152,6 +154,15 @@ float ground_noise(vec2 p) {
     float c = hash33(uvec3(u + uvec2(0u, 1u), 17u)).x;
     float d = hash33(uvec3(u + uvec2(1u, 1u), 17u)).x;
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// How soft ground lies in low waves a few blocks long, so a snowfield or a beach isn't one flat tone: which way, and how
+// far, a flat face tilts there (its slope along x and z).
+vec2 soft_ground_slope(vec2 world) {
+    vec2 p = world / 3.1;
+    const float d = 0.15;
+    float here = ground_noise(p);
+    return vec2(ground_noise(p + vec2(d, 0.0)) - here, ground_noise(p + vec2(0.0, d)) - here) / d;
 }
 
 // How much rain reaches a face (0..1): Minecraft's sky light is full only right under the sky, so it stops at the drip
