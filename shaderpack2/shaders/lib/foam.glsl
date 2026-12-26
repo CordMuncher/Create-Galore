@@ -48,9 +48,10 @@ vec2 foam_cover(vec2 local, float amount, float footprint) {
 
 // How much of the surface is a breaking wave's cap (0..1). A wave breaks where it is steep on the side the wind drives
 // it: few do in a fair breeze, more over the choppy stretches, none on calm water. slope: the waves long enough to
-// break (Waves.swell); strength: how strong the waves are there; swell: how much room they have had to build.
+// break (Waves.swell); strength: how strong the waves are there and the gust on
+// them; swell: how much room they have had to build.
 float wave_caps(vec2 slope, float strength, float swell, float footprint, vec2 local) {
-    if (strength * swell < 0.7) {
+    if (strength * swell < 1.0) {
         return 0.0;
     }
     const vec2 way = vec2(wind_way) / length(vec2(wind_way));
@@ -64,7 +65,7 @@ float wave_caps(vec2 slope, float strength, float swell, float footprint, vec2 l
     }
     // Along its crest a cap comes and goes.
     float broken = textureLod(cg_cloud_noise, vec3(local.x / 32.0, 0.5, local.y / 32.0), 0.0).a;
-    return cap * smoothstep(0.35, 0.65, broken) * smoothstep(0.7, 1.1, strength * swell);
+    return cap * smoothstep(0.35, 0.65, broken) * smoothstep(1.0, 1.7, strength * swell);
 }
 
 #endif

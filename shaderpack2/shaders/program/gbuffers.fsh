@@ -515,6 +515,7 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
         none.rough = 0.0;
         none.swell = vec2(0.0);
         none.crest = 0.0;
+        none.shape = 0.0;
         waves = none;
         surface = water_finish(none, vec3(0.0, 1.0, 0.0), to_eye, inside);
         surface.n = face;

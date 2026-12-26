@@ -52,7 +52,7 @@ vec3 water_absorption_for(vec3 biome_srgb) {
 // back towards you (little, and blue-green). Only the surfaces' look at what lies under them takes it (the water
 // passes); the light going down (shadow.glsl, the lighting pass) and the water round you when you swim don't.
 const vec3 water_murk = vec3(0.15, 0.14, 0.12);
-const vec3 water_murk_glow = vec3(0.009, 0.028, 0.06);
+const vec3 water_murk_glow = vec3(0.012, 0.031, 0.043);
 
 // What a look through the surface loses per block (water_absorption_for, the scattering and the murk), and what it
 // scatters back towards you per block (the water's own glow), for the biome's water colour.
