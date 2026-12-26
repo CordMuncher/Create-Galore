@@ -44,6 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * chunks N             wait until the land around is loaded and built (at most N frames)
  * clock N              from now on every frame is 1/N of a second to the game, however long it takes (0: real time again)
  * shot FILE            save the frame just drawn
+ * heights              how many of the Bridge's far heights (FarHeights) are known by now
  * wash FILE            add a line to FILE with what the Bridge's AirWash gave the pack for this frame: the clock
  *                      (nanoseconds), the row of entries, then the row of columns (see lib/wash.glsl)
  * reload               reload the shader pack
@@ -165,6 +166,16 @@ public final class RigControl {
                     }
                 }
                 Files.writeString(Path.of(rest), line.append('\n'), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            }
+            case "heights" -> {
+                java.lang.reflect.Field field = Class.forName("dev.creategalore.bridge.grid.FarHeights").getDeclaredField("words");
+                field.setAccessible(true);
+                int[] words = (int[]) field.get(null);
+                int known = 0;
+                for (int value : words) {
+                    known += value != 0 ? 1 : 0;
+                }
+                say("heights " + known + " of " + words.length + " known");
             }
             case "reload" -> {
                 Class.forName("net.irisshaders.iris.Iris").getMethod("reload").invoke(null);
