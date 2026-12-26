@@ -67,6 +67,11 @@ public final class StructureFixes {
     private static final int CURRENT = SharedConstants.getCurrentVersion().getDataVersion().getVersion();
     /** One folder per game data version (a different game version converts differently); "1" is this cache's format. */
     private static final Path DIR = FMLPaths.GAMEDIR.get().resolve("cache").resolve("create_galore").resolve("structures-1-" + CURRENT);
+    /**
+     * Keys of files the warmer found nothing to convert in (already current, or MOD_FIXED), one per line, so it doesn't
+     * unpack and read them again in every session. Rename it when MOD_FIXED changes.
+     */
+    private static final Path NOTHING_TO_DO = DIR.resolve("nothing-to-convert.txt");
     private static final FileToIdConverter STRUCTURES = new FileToIdConverter("structure", ".nbt");
     /** Writes cache files off the server thread. */
     private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(r -> {
@@ -143,27 +148,44 @@ public final class StructureFixes {
         long start = System.nanoTime();
         int converted = 0, cached = 0, failed = 0;
         Set<String> used = new HashSet<>();
+        Set<String> knownIdle = readKeys(NOTHING_TO_DO);
+        Set<String> idle = new HashSet<>();
         try {
             Files.createDirectories(DIR);
             Map<ResourceLocation, Resource> files = STRUCTURES.listMatchingResources(server.getResourceManager());
             for (Map.Entry<ResourceLocation, Resource> file : files.entrySet()) {
-                if (stopping) return;
+                if (stopping) {
+                    // Keep what this unfinished round learned next to what was known before it.
+                    idle.addAll(knownIdle);
+                    writeKeys(NOTHING_TO_DO, idle, knownIdle);
+                    return;
+                }
                 try {
                     byte[] raw;
                     try (InputStream in = file.getValue().open()) {
                         raw = in.readAllBytes();
                     }
                     String key = key(raw);
+                    if (knownIdle.contains(key)) {
+                        idle.add(key);
+                        continue;
+                    }
                     if (Files.exists(DIR.resolve(key + ".nbt"))) {
                         used.add(key);
                         cached++;
                         continue;
                     }
                     byte[] plain = gunzip(raw);
-                    if (!prefixesIn(plain).isEmpty()) continue;
+                    if (!prefixesIn(plain).isEmpty()) {
+                        idle.add(key);
+                        continue;
+                    }
                     CompoundTag tag = NbtIo.read(new DataInputStream(new ByteArrayInputStream(plain)), NbtAccounter.unlimitedHeap());
                     int version = NbtUtils.getDataVersion(tag, 500);
-                    if (version >= CURRENT) continue;
+                    if (version >= CURRENT) {
+                        idle.add(key);
+                        continue;
+                    }
                     used.add(key);
                     write(key, DataFixTypes.STRUCTURE.updateToCurrentVersion(server.getFixerUpper(), tag, version));
                     converted++;
@@ -172,6 +194,7 @@ public final class StructureFixes {
                     LOG.debug("Create Galore: couldn't convert structure {}", file.getKey(), e);
                 }
             }
+            writeKeys(NOTHING_TO_DO, idle, knownIdle);
             int removed = 0;
             try (Stream<Path> old = Files.list(DIR)) {
                 for (Path p : old.toList()) {
@@ -183,6 +206,25 @@ public final class StructureFixes {
                     (System.nanoTime() - start) / 1_000_000_000L, converted, cached, removed, failed);
         } catch (Exception | OutOfMemoryError e) {
             LOG.warn("Create Galore: stopped converting old structure files ({}); the rest convert when the world needs them", e.toString());
+        }
+    }
+
+    private static Set<String> readKeys(Path file) {
+        try {
+            return Files.isRegularFile(file) ? new HashSet<>(Files.readAllLines(file)) : Set.of();
+        } catch (IOException | RuntimeException e) {
+            return Set.of();
+        }
+    }
+
+    private static void writeKeys(Path file, Set<String> keys, Set<String> before) {
+        if (keys.equals(before)) return;
+        try {
+            Path tmp = Files.createTempFile(DIR, "keys", ".tmp");
+            Files.write(tmp, keys);
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException | RuntimeException e) {
+            LOG.debug("Create Galore: couldn't save {}", file, e);
         }
     }
 

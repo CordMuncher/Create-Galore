@@ -5,10 +5,10 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
-## 0.6.94
+## 0.6.95
 
 ### Added
-- Create Galore Bridge 1.199.0.
+- Create Galore Bridge 1.200.0.
 - **Less work each frame with Photon and DLSS.** Water and see-through particles hidden behind something are no longer lit first and thrown away after, masks only FSR 3 uses are no longer made for DLSS, and the motion of moving things is written about a third faster. The picture stays exactly the same.
 
 ### Fixed
@@ -16,6 +16,17 @@ describe the fix (the build fails on a name it knows).
 
 ### Removed
 - Nothing.
+
+## 0.6.94
+
+The game starts faster. Nothing in it changes: the same models, blocks and structures load, only sooner.
+
+### Added
+- Create Galore Bridge 1.199.0.
+
+### Fixed
+- **Launching was slowed down by two sail blocks.** For every line of a block's model file, the game checked every state the block can be in. Aeronautics Winds' cotton and canvas sails have 30,240 states and up to 7,614 lines each, so those two blocks alone took 289 million of the pack's 368 million checks, all on one processor core while everything else waited. The Bridge now looks the states up in an index. On a 4-core test machine the menu came up after 94 s instead of 115 s.
+- **Every world start unpacked and read 2,900 structure files again** to find that nothing in them needed converting. The Bridge's structure cache now remembers those files, so the background work at every world start went from 15 s to 2 s.
 
 ## 0.6.93
 
