@@ -1,0 +1,27 @@
+{
+  "kind": "helicopter",
+  "title": "Tail cone",
+  "about": "Closes a 5-wide cabin to the boom and leaves the engines open to the cabin",
+  "joins": "Behind cabin-section, under the back of the engine deck",
+  "origin": [
+    2,
+    0,
+    -4
+  ],
+  "facts": [
+    "5 x 3 x 3, weight 7"
+  ],
+  "colors": {
+    "main": [
+      "railways:white_flat_riveted_locometal"
+    ],
+    "trim": [
+      "railways:red_flat_riveted_locometal"
+    ],
+    "accent": [
+      "railways:black_flat_riveted_locometal"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
+  "default": false
+}

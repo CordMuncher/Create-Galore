@@ -1,0 +1,24 @@
+{
+  "kind": "helicopter",
+  "title": "Rotor 28",
+  "about": "Main rotor: four slim blades of 28 sails, 15 across",
+  "joins": "On engine-deck's mast. Carried a weight of 230, not 282. Keep its disc at y 8 clear",
+  "origin": [
+    7,
+    -7,
+    7
+  ],
+  "facts": [
+    "15 x 2 x 15, weight 8"
+  ],
+  "colors": {
+    "accent": [
+      "create:black_sail"
+    ],
+    "tips": [
+      "create:yellow_sail"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
+  "default": false
+}

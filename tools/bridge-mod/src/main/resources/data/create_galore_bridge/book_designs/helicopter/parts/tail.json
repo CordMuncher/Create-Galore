@@ -1,0 +1,27 @@
+{
+  "kind": "helicopter",
+  "title": "Tail",
+  "about": "Swept fin, tail plane and two tail rotors that turn it: the stick stops one",
+  "joins": "At the end of a boom, its shaft in line with the boom's",
+  "origin": [
+    4,
+    -3,
+    -8
+  ],
+  "facts": [
+    "9 x 6 x 10, weight 18"
+  ],
+  "colors": {
+    "main": [
+      "railways:white_flat_riveted_locometal"
+    ],
+    "trim": [
+      "railways:red_flat_riveted_locometal"
+    ],
+    "accent": [
+      "create:black_sail"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
+  "default": false
+}

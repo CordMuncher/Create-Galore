@@ -1,0 +1,25 @@
+{
+  "kind": "helicopter",
+  "title": "Stub wings",
+  "about": "Stub wings with pods and launch rails, decoration only",
+  "joins": "At the sides of body-slim",
+  "origin": [
+    6,
+    0,
+    1
+  ],
+  "facts": [
+    "13 x 2 x 4, weight 16"
+  ],
+  "colors": {
+    "main": [
+      "minecraft:green_terracotta"
+    ],
+    "accent": [
+      "railways:black_flat_riveted_locometal",
+      "railways:black_locometal_boiler"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
+  "default": false
+}

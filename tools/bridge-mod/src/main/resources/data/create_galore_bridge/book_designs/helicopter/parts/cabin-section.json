@@ -1,0 +1,31 @@
+{
+  "kind": "helicopter",
+  "title": "Cabin section",
+  "about": "A stretch of cabin 5 wide with a room 3 wide and 2 high, a double door each side and a window",
+  "joins": "Runs from z -1 to 2 and repeats along z: put more at z - 4 and z + 1 for a long cabin. The engine deck stands on its roof",
+  "origin": [
+    2,
+    0,
+    1
+  ],
+  "facts": [
+    "5 x 4 x 4, weight 10"
+  ],
+  "colors": {
+    "main": [
+      "railways:white_flat_riveted_locometal"
+    ],
+    "trim": [
+      "railways:red_flat_riveted_locometal",
+      "railways:red_sliding_locometal_door"
+    ],
+    "accent": [
+      "railways:black_flat_riveted_locometal"
+    ],
+    "glass": [
+      "minecraft:light_blue_stained_glass"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
+  "default": false
+}

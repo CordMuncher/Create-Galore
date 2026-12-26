@@ -1,0 +1,27 @@
+{
+  "kind": "helicopter",
+  "title": "Cowl",
+  "about": "Rounded engine cover with intakes and a hatch over the Gyroscope",
+  "joins": "Over engine-deck, open round the head. Leave it off for bare machinery",
+  "origin": [
+    3,
+    -3,
+    4
+  ],
+  "facts": [
+    "7 x 4 x 12, weight 30"
+  ],
+  "colors": {
+    "main": [
+      "railways:white_flat_riveted_locometal"
+    ],
+    "trim": [
+      "railways:red_flat_riveted_locometal"
+    ],
+    "accent": [
+      "railways:black_flat_riveted_locometal"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
+  "default": false
+}

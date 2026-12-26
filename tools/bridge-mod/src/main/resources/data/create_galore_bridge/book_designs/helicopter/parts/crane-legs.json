@@ -1,0 +1,24 @@
+{
+  "kind": "helicopter",
+  "title": "Crane legs",
+  "about": "Tall legs with skids, 4 blocks of room under the beam",
+  "joins": "Hang from spine",
+  "origin": [
+    3,
+    1,
+    3
+  ],
+  "facts": [
+    "7 x 5 x 9, weight 13"
+  ],
+  "colors": {
+    "main": [
+      "railways:orange_flat_riveted_locometal"
+    ],
+    "accent": [
+      "railways:black_flat_riveted_locometal"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
+  "default": false
+}

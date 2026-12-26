@@ -1,0 +1,24 @@
+{
+  "kind": "helicopter",
+  "title": "Cargo pod",
+  "about": "Cargo box on four girders, fixed on",
+  "joins": "Between crane-legs, under spine",
+  "origin": [
+    1,
+    0,
+    1
+  ],
+  "facts": [
+    "3 x 3 x 5, weight 4"
+  ],
+  "colors": {
+    "accent": [
+      "railways:black_flat_riveted_locometal"
+    ],
+    "trim": [
+      "railways:light_blue_flat_riveted_locometal"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
+  "default": false
+}

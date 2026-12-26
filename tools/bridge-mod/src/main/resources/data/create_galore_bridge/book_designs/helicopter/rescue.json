@@ -1,0 +1,57 @@
+{
+  "kind": "helicopter",
+  "title": "Rescue helicopter",
+  "about": "A rounded cabin with six seats, double side doors, an engine cowl and a round boom. For carrying people; the one to recolour for police, coast guard or a VIP.",
+  "front": "north",
+  "facts": [
+    "17.8 blocks/s forward, 8.9 back",
+    "climbs up to 4.5 blocks/s low down",
+    "highest hover y 138",
+    "sinks about 27 blocks while it picks up speed, then climbs back to its height",
+    "turns 14 to 22 degrees/s, slowest at full speed",
+    "stays within 2.3 degrees of level",
+    "weight 197, 448 blocks, 15 wide, 10 high, 27 long",
+    "takes about 1060 items, 500 of them copycat slope layers"
+  ],
+  "use": [
+    "Print it on open, flat ground with room for the 15-block rotor. The schematic carries its Super Glue, every Redstone Link signal, the stick's keys and all settings.",
+    "Use the Physics Assembler (on the cabin floor behind the right-hand front seat).",
+    "Right-click the Swivel Bearing by the mast once with an empty hand (up the ladder on the left side).",
+    "Put furnace fuel in all six Portable Engines (open to the back of the cabin, under the roof). With the lever at zero it stays parked.",
+    "Raise the Throttle Lever to climb: each notch sets a height about 8 blocks higher, from y 80 to y 200, and it then holds that height by itself.",
+    "Right-click the Lectern Controller from the left seat: W and S fly forward and back, A and D turn.",
+    "To land, come down one notch at a time. Dropping the lever at once hits the ground hard."
+  ],
+  "colors": {
+    "main": [
+      "railways:white_flat_riveted_locometal",
+      "railways:white_locometal_boiler",
+      "railways:white_round_pane_locometal_window"
+    ],
+    "trim": [
+      "railways:red_flat_riveted_locometal",
+      "railways:red_locometal_boiler",
+      "railways:red_sliding_locometal_door",
+      "create:red_seat"
+    ],
+    "accent": [
+      "railways:black_flat_riveted_locometal",
+      "railways:black_locometal_trapdoor",
+      "create:black_sail"
+    ],
+    "glass": [
+      "minecraft:light_blue_stained_glass"
+    ],
+    "tips": [
+      "create:yellow_sail"
+    ]
+  },
+  "seats": 6,
+  "origin": [
+    7,
+    1,
+    9
+  ],
+  "tested": "printed by a Schematicannon, assembled and flown on a test server by a script; no person has flown it yet",
+  "default": false
+}

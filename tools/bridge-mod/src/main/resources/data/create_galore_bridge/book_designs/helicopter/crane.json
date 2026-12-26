@@ -1,0 +1,54 @@
+{
+  "kind": "helicopter",
+  "title": "Sky crane",
+  "about": "A glass cab on a bare spine with tall legs and a cargo box hung between them. Two seats, the fastest and best climber. The box is fixed on, not a load it can drop.",
+  "front": "north",
+  "facts": [
+    "19.1 blocks/s forward, 9.1 back",
+    "climbs up to 8.4 blocks/s low down",
+    "highest hover y 165",
+    "sinks about 30 blocks while it picks up speed, then climbs back to its height",
+    "turns 14 to 22 degrees/s, slowest at full speed",
+    "stays within 2.3 degrees of level",
+    "weight 150, 306 blocks, 15 wide, 10 high, 26 long",
+    "takes about 560 items"
+  ],
+  "use": [
+    "Print it on open, flat ground with room for the 15-block rotor. The schematic carries its Super Glue, every Redstone Link signal, the stick's keys and all settings.",
+    "Use the Physics Assembler (on the cab floor behind the right-hand seat).",
+    "Right-click the Swivel Bearing by the mast once with an empty hand (from the spine, left of the mast).",
+    "Put furnace fuel in all six Portable Engines (open on both sides behind the mast, from the ground or the spine). With the lever at zero it stays parked.",
+    "Raise the Throttle Lever to climb: each notch sets a height about 8 blocks higher, from y 80 to y 200, and it then holds that height by itself.",
+    "Right-click the Lectern Controller from the left seat: W and S fly forward and back, A and D turn.",
+    "To land, come down one notch at a time. Dropping the lever at once hits the ground hard."
+  ],
+  "colors": {
+    "main": [
+      "railways:orange_flat_riveted_locometal",
+      "railways:orange_locometal_boiler"
+    ],
+    "trim": [
+      "railways:light_blue_flat_riveted_locometal"
+    ],
+    "accent": [
+      "railways:black_flat_riveted_locometal",
+      "railways:gray_locometal_boiler",
+      "create:black_sail",
+      "create:black_seat"
+    ],
+    "glass": [
+      "minecraft:light_blue_stained_glass"
+    ],
+    "tips": [
+      "create:yellow_sail"
+    ]
+  },
+  "seats": 2,
+  "origin": [
+    7,
+    1,
+    8
+  ],
+  "tested": "printed by a Schematicannon, assembled and flown on a test server by a script; no person has flown it yet",
+  "default": false
+}

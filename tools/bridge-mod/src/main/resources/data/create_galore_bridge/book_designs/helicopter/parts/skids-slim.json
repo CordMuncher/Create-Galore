@@ -1,0 +1,21 @@
+{
+  "kind": "helicopter",
+  "title": "Skids slim",
+  "about": "Landing skids for a three-wide body",
+  "joins": "Under body-slim with cockpit-tandem",
+  "origin": [
+    3,
+    1,
+    7
+  ],
+  "facts": [
+    "7 x 1 x 10, weight 16"
+  ],
+  "colors": {
+    "accent": [
+      "railways:black_flat_riveted_locometal"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
+  "default": false
+}

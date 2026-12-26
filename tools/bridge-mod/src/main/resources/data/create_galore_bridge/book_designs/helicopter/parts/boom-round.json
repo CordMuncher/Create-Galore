@@ -1,0 +1,24 @@
+{
+  "kind": "helicopter",
+  "title": "Boom round",
+  "about": "Round tail boom with the tail's shaft on top",
+  "joins": "From the engine deck back, z 6 to 10, to tail. For a longer tail put a second one further back and move tail with it",
+  "origin": [
+    0,
+    -3,
+    -6
+  ],
+  "facts": [
+    "1 x 2 x 5, weight 8"
+  ],
+  "colors": {
+    "main": [
+      "railways:white_locometal_boiler"
+    ],
+    "trim": [
+      "railways:red_locometal_boiler"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
+  "default": false
+}

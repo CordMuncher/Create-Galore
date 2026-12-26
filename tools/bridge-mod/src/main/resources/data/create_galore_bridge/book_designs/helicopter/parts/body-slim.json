@@ -1,0 +1,24 @@
+{
+  "kind": "helicopter",
+  "title": "Body slim",
+  "about": "Three-wide body under the engine deck, no room inside",
+  "joins": "Takes cockpit-tandem in front and stub-wings at its sides",
+  "origin": [
+    2,
+    0,
+    3
+  ],
+  "facts": [
+    "5 x 4 x 9, weight 13"
+  ],
+  "colors": {
+    "main": [
+      "minecraft:green_terracotta"
+    ],
+    "trim": [
+      "railways:gray_flat_riveted_locometal"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
+  "default": false
+}

@@ -1,0 +1,27 @@
+{
+  "kind": "helicopter",
+  "title": "Cockpit bubble",
+  "about": "Glass bubble with a door each side, four seats, stick, height lever, Physics Assembler and a back wall",
+  "joins": "Stands under the front of cabin-section, spine or your own roof at y 3; put it 1 further forward (z - 1) with spine",
+  "origin": [
+    2,
+    0,
+    6
+  ],
+  "facts": [
+    "5 x 4 x 6, weight 68"
+  ],
+  "colors": {
+    "main": [
+      "railways:yellow_flat_riveted_locometal"
+    ],
+    "accent": [
+      "create:black_seat"
+    ],
+    "glass": [
+      "minecraft:light_blue_stained_glass"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
+  "default": false
+}

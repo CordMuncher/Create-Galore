@@ -1,0 +1,21 @@
+{
+  "kind": "helicopter",
+  "title": "Engine deck",
+  "about": "Everything that lifts and moves it: six Portable Engines, one Rotation Speed Controller at 128 RPM, a Gyroscope, and the head on a Swivel Bearing that tilts the rotor 22.5 degrees each way",
+  "joins": "Stands on a roof at y 3. Rotor on its mast; the tail's shaft leaves it at (0,4,5). Needs height-hold for its lift and a cockpit for its keys. Keep (1,4,-1) and everything beside the head empty, and no redstone beside the Gyroscope",
+  "origin": [
+    2,
+    -3,
+    2
+  ],
+  "facts": [
+    "5 x 4 x 8, weight 37"
+  ],
+  "colors": {
+    "main": [
+      "railways:white_flat_riveted_locometal"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
+  "default": false
+}

@@ -1,0 +1,21 @@
+{
+  "kind": "helicopter",
+  "title": "Height hold",
+  "about": "Holds the height the lever asks for: an Altitude Sensor and a comparator, wireless both ways",
+  "joins": "On the roof just ahead of the mast. Needs engine-deck and a cockpit",
+  "origin": [
+    1,
+    -3,
+    3
+  ],
+  "facts": [
+    "3 x 2 x 2, weight 8"
+  ],
+  "colors": {
+    "main": [
+      "railways:white_flat_riveted_locometal"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
+  "default": false
+}
