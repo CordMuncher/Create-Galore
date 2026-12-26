@@ -296,7 +296,9 @@ void main() {
         float heat = smoothstep(0.3, 0.75, luminance(srgb_to_linear(albedo)));
         albedo = mix(albedo, vec3(1.0, 0.9, 0.6), 0.7 * heat);
         glow = min(glow * 1.3 + 0.1, 1.0);
-        lava_crust(v_scene_pos, frameTimeCounter, albedo, glow);
+        if (n.y > 0.5) {
+            lava_crust(v_scene_pos, frameTimeCounter, albedo, glow);
+        }
     }
 #endif
 #if defined PROGRAM_BLOCK

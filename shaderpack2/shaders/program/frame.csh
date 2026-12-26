@@ -117,9 +117,9 @@ void main() {
     // The End's sun: a pale lilac, strong enough to draw the islands' tops. Its sky: a dark violet on every surface that
     // sees it, less on the sides, and a little of the mist's glow from below. The eye sees it as it sees a night
     // (g_night), so the islands' yellow stone turns pale in the light and violet in the shade.
-    g_light_color = vec4(vec3(0.34, 0.27, 0.56), 0.0);
-    vec3 end_sky = vec3(0.052, 0.036, 0.13);
-    g_sky_up = vec4(end_sky, 0.8);
+    g_light_color = vec4(vec3(0.27, 0.215, 0.43), 0.0);
+    vec3 end_sky = vec3(0.060, 0.043, 0.145);
+    g_sky_up = vec4(end_sky, 0.55);
     g_sky_side = vec4(end_sky * 0.75, 0.0);
     g_sky_down = vec4(end_sky * 0.55, 0.0);
     g_horizon = vec4(vec3(0.085, 0.062, 0.15), 0.0); // the far mist (lib/realm_air.glsl)
@@ -185,7 +185,8 @@ void main() {
     // The night sky's own light on the land, on a scale of its own beside the air's: it comes up as the sun goes down
     // and holds till dawn, wherever the moon stands.
     float night = 1.0 - smoothstep(-0.2, -0.02, sun.y);
-    vec3 night_sky = night_fill * moon_share * night;
+    // (Without a moon it is darker by a third, no more: a night is always one you can walk in.)
+    vec3 night_sky = night_fill * NIGHT_BRIGHTNESS * (0.65 + 0.35 * g_moon_dir.w) * night;
     float greyed = mix(0.7, 0.25, night) * grey; // a closed sky by night is still blue
     vec3 up_lit = push_from_grey(up, saturation) * sky_tint + night_sky;
     up_lit = mix(up_lit, luminance(up_lit) * overcast, greyed) * mix(1.0, 0.5, rain);
