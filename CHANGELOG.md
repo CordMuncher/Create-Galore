@@ -5,6 +5,20 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.97
+
+### Added
+- Create Galore Bridge 1.202.0.
+- **Ask the Book answers with Claude Opus 5.6** at medium effort. The price per token is the same as Opus 5.5. A server whose settings file still names Opus 5.5 moves over by itself at its next start, once; any other model in it stays, and so does Opus 5.5 if you set it back afterwards.
+- Long answers have more room: the default output limit is now 64,000 tokens.
+
+### Fixed
+- **An answer could fail when the book looked something up on the web in the same step as using its own tools**, and after one such failure it stopped using the web until the server was restarted.
+- **An answer cut off right after a paused web search could fail** instead of being asked again.
+
+### Removed
+- Nothing.
+
 ## 0.6.96
 
 ### Added
