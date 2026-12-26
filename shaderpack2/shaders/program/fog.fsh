@@ -140,6 +140,16 @@ void main() {
             }
         } else {
             vec4 air = air_before_sky(uv);
+            // What the shade takes off (below 0) is the lit air between here and the sky's far end. A cloud in front of
+            // that has none of it to lose, and no sky loses more than half its light to it, all its colours alike: under
+            // a closed deck the blue went first and left a rusty black.
+            vec3 taken = min(air.rgb, vec3(0.0));
+#if defined VOLUME_CLOUDS && DEBUG_VIEW == 0
+            taken *= clouds_here() ? clouds_at(texel, cloud_far_sky).light.a : 1.0;
+#endif
+            vec3 had = max(color * air.a, vec3(1e-5));
+            taken *= min(1.0, 0.5 / max(max3(-taken / had), 1e-5));
+            air.rgb = max(air.rgb, vec3(0.0)) + taken;
             color = max(color * air.a + air.rgb, 0.0);
         }
     }
