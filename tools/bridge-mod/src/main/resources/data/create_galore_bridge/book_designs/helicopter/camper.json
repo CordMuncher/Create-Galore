@@ -1,0 +1,55 @@
+{
+  "kind": "helicopter",
+  "title": "Camper helicopter",
+  "about": "The rescue hull as a flying home: bed, stove, chest, two barrels, lantern and four seats.",
+  "front": "north",
+  "facts": [
+    "18.1 blocks/s forward, 8.9 back",
+    "climbs 4.7",
+    "hovers up to y 138",
+    "weight 195",
+    "about 1120 items"
+  ],
+  "use": [
+    "Print it on open, flat ground with room for the 15-block rotor. The schematic carries its Super Glue, every Redstone Link signal, the stick's keys and all settings.",
+    "Use the Physics Assembler (on the cabin floor behind the right-hand front seat).",
+    "Right-click the Swivel Bearing by the mast once with an empty hand (up the ladder on the left side).",
+    "Put furnace fuel in all six Portable Engines (the front ones open to the back of the cabin, the rear pair from the roof behind the cowl). With the lever at zero it stays parked.",
+    "Raise the Throttle Lever to climb: each notch sets a height about 8 blocks higher, from y 80 to y 200, and it then holds that height by itself.",
+    "Right-click the Lectern Controller from the left seat: W and S fly forward and back, A and D turn.",
+    "To land, come down one notch at a time. Dropping the lever at once hits the ground hard."
+  ],
+  "colors": {
+    "main": [
+      "minecraft:smooth_sandstone"
+    ],
+    "trim": [
+      "railways:cyan_flat_riveted_locometal",
+      "cyan"
+    ],
+    "accent": [
+      "railways:brown_flat_riveted_locometal",
+      "brown"
+    ],
+    "seats": [
+      "orange"
+    ],
+    "windows": [
+      "minecraft:white_stained_glass"
+    ],
+    "tips": [
+      "create:white_sail"
+    ],
+    "floor": [
+      "minecraft:oak_planks"
+    ]
+  },
+  "seats": 4,
+  "origin": [
+    7,
+    1,
+    10
+  ],
+  "size": "15 x 10 x 28",
+  "tested": "printed by a Schematicannon, assembled and flown on a test server by a script; no person has flown it yet"
+}

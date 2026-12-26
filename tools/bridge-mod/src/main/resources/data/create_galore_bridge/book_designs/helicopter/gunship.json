@@ -1,0 +1,50 @@
+{
+  "kind": "helicopter",
+  "title": "Gunship",
+  "about": "Narrow, two crew in line with the pilot higher behind, stub wings with pods and launch rails. The pods and rails are decoration and do not fire.",
+  "front": "north",
+  "facts": [
+    "18.1 blocks/s forward, 8.8 back",
+    "climbs 4.4",
+    "hovers up to y 137",
+    "weight 199",
+    "about 1130 items"
+  ],
+  "use": [
+    "Print it on open, flat ground with room for the 15-block rotor. The schematic carries its Super Glue, every Redstone Link signal, the stick's keys and all settings.",
+    "Use the Physics Assembler (on the floor beside the front seat's feet).",
+    "Right-click the Swivel Bearing by the mast once with an empty hand (from the roof, left of the mast).",
+    "Put furnace fuel in all six Portable Engines (outer pair through the hatches above the stub wings, the others from the roof). With the lever at zero it stays parked.",
+    "Raise the Throttle Lever to climb: each notch sets a height about 8 blocks higher, from y 80 to y 200, and it then holds that height by itself.",
+    "Right-click the Lectern Controller from the rear seat: W and S fly forward and back, A and D turn.",
+    "To land, come down one notch at a time. Dropping the lever at once hits the ground hard."
+  ],
+  "colors": {
+    "main": [
+      "minecraft:green_terracotta"
+    ],
+    "trim": [
+      "railways:gray_flat_riveted_locometal",
+      "railways:gray_locometal_boiler",
+      "railways:gray_sliding_locometal_door"
+    ],
+    "accent": [
+      "railways:black_flat_riveted_locometal",
+      "black"
+    ],
+    "windows": [
+      "minecraft:gray_stained_glass"
+    ],
+    "tips": [
+      "yellow"
+    ]
+  },
+  "seats": 2,
+  "origin": [
+    7,
+    1,
+    11
+  ],
+  "size": "15 x 10 x 29",
+  "tested": "printed by a Schematicannon, assembled and flown on a test server by a script; no person has flown it yet"
+}

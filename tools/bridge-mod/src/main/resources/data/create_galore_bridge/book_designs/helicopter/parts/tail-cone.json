@@ -1,0 +1,33 @@
+{
+  "kind": "helicopter",
+  "title": "Tail cone",
+  "about": "Closes a 5-wide cabin to the boom and leaves the engines open to the cabin.",
+  "joins": "From z 4, behind a cabin-section at z + 1, under the back of the engine deck. Leave it out for a cabin open at the back.",
+  "origin": [
+    2,
+    0,
+    -4
+  ],
+  "size": "5 x 3 x 3, weight 7",
+  "colors": {
+    "main": [
+      "railways:white_flat_riveted_locometal",
+      "white"
+    ],
+    "trim": [
+      "railways:red_flat_riveted_locometal",
+      "red"
+    ],
+    "accent": [
+      "railways:black_flat_riveted_locometal",
+      "black"
+    ],
+    "windows": [
+      "minecraft:light_blue_stained_glass"
+    ],
+    "tips": [
+      "yellow"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server"
+}
