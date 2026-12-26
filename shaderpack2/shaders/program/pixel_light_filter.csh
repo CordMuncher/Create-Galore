@@ -3,11 +3,14 @@
 // if the surface there was another one; then eight of the nearby samples, each weighed by how close it is and how
 // alike its surface is (facing, depth). The old result is held within the new samples' range, so stale light can't
 // linger, and counts as one sample against them: a short memory of a few frames, quick to follow a torch placed or
-// taken away. Results in cg_plh_img: the diffuse light (a 1 where there is one), the highlights, and each pixel's
+// taken away. Results in cg_plh_img: the diffuse light (a 0 where there is none), the highlights, and each pixel's
 // facing and depth, one above the other, each in two halves that take turns (this frame's and last frame's).
 //
 // Where no lamp reaches (most of the land by day), a group of pixels first finds that none of the samples it could take
 // holds any light, and leaves it at that.
+//
+// With the light goes which way it comes from (lib/gbuffer_read.glsl's slope): its first number in the diffuse light's a (a
+// quarter of it over 2), its second in the highlights'.
 //
 // OWN DENOISER (temporal and spatial): comes off when Ray Reconstruction denoises the lamp light instead (see the
 // README's "Own denoisers and Ray Reconstruction").
@@ -87,7 +90,7 @@ void main() {
     float z = linear_depth(texel, depth);
 
     if (s_lit == 0u) {
-        imageStore(cg_plh_img, now, vec4(0.0, 0.0, 0.0, s_samples != 0u ? 1.0 : 0.0));
+        imageStore(cg_plh_img, now, vec4(0.0, 0.0, 0.0, s_samples != 0u ? 2.0 : 0.0));
         imageStore(cg_plh_img, now + spec_rows(), vec4(0.0));
         imageStore(cg_plh_img, now + geometry_rows(), vec4(encode_normal(normal), z, 1.0));
         return;
@@ -97,6 +100,7 @@ void main() {
     vec2 centre = (vec2(texel) + 0.5) / float(scale);
     vec3 sum = vec3(0.0);
     vec3 spec_sum = vec3(0.0);
+    vec2 slope_sum = vec2(0.0);
     float weight = 0.0;
     vec3 lo = vec3(1e9);
     vec3 hi = vec3(-1e9);
@@ -122,12 +126,13 @@ void main() {
         float d_px = length(vec2(at - texel));
         float w = exp(-d_px * d_px / (2.0 * sqr(1.2 * float(scale))))
                 * pow(max(dot(normal, sample_normal), 0.0), 16.0)
-                * exp(-abs(sample_spec.a - z) / (0.03 * z + 0.05));
+                * exp(-abs(linear_depth(at, texelFetch(depthtex0, at, 0).r) - z) / (0.03 * z + 0.05));
         if (w < 1e-3) {
             continue;
         }
         sum += sample_light.rgb * w;
         spec_sum += sample_spec.rgb * w;
+        slope_sum += unpack_lamp_slope(sample_spec.a) * w;
         weight += w;
         lo = min(lo, sample_light.rgb);
         hi = max(hi, sample_light.rgb);
@@ -140,34 +145,35 @@ void main() {
     vec2 prev = vec2(texel) + 0.5 + (motion.a > 0.5 ? motion.rg : vec2(0.0));
     ivec2 prev_texel = ivec2(floor(prev));
     vec4 history = vec4(0.0);
-    vec3 history_spec = vec3(0.0);
+    vec4 history_spec = vec4(0.0);
     if (!outside_render_area(prev) && all(greaterThanEqual(prev_texel, ivec2(0)))) {
         ivec2 then = prev_texel + ivec2((1 - now_half) * int(viewWidth), 0);
         vec4 geometry = imageLoad(cg_plh_img, then + geometry_rows());
         vec3 prev_normal = geometry.a > 0.5 ? decode_normal(geometry.xy) : vec3(0.0);
         if (dot(prev_normal, normal) > 0.8 && abs(geometry.z - z) < 0.06 * z + 0.1) {
             history = imageLoad(cg_plh_img, then);
-            history_spec = imageLoad(cg_plh_img, then + spec_rows()).rgb;
+            history_spec = imageLoad(cg_plh_img, then + spec_rows());
         }
     }
 
     vec4 result;
-    vec3 result_spec;
+    vec4 result_spec;
     if (weight > 0.0) {
         if (history.a > 0.5) {
             vec3 h = clamp(history.rgb, lo, hi);
-            vec3 hs = clamp(history_spec, spec_lo, spec_hi);
-            result = vec4((h + sum) / (1.0 + weight), 1.0);
-            result_spec = (hs + spec_sum) / (1.0 + weight);
+            vec3 hs = clamp(history_spec.rgb, spec_lo, spec_hi);
+            vec2 slope = (vec2((history.a - 2.0) * 4.0, history_spec.a) + slope_sum) / (1.0 + weight);
+            result = vec4((h + sum) / (1.0 + weight), 2.0 + 0.25 * slope.x);
+            result_spec = vec4((hs + spec_sum) / (1.0 + weight), slope.y);
         } else {
-            result = vec4(sum / weight, 1.0);
-            result_spec = spec_sum / weight;
+            result = vec4(sum / weight, 2.0 + 0.25 * slope_sum.x / weight);
+            result_spec = vec4(spec_sum, slope_sum.y) / weight;
         }
     } else {
         result = history;
         result_spec = history_spec;
     }
     imageStore(cg_plh_img, now, result);
-    imageStore(cg_plh_img, now + spec_rows(), vec4(result_spec, 1.0));
+    imageStore(cg_plh_img, now + spec_rows(), result_spec);
     imageStore(cg_plh_img, now + geometry_rows(), vec4(encode_normal(normal), z, 1.0));
 }

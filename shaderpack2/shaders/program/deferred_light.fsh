@@ -224,7 +224,7 @@ void main() {
 #endif
     vec3 p = vox_pos(scene);
     // How far the relief leans away from the face (plants carry their mass's normal instead, see program/gbuffers.fsh).
-    bool relief = s.material == MAT_BLOCK || s.material == MAT_MACHINE || s.material == MAT_SNOW;
+    bool relief = has_relief(s.material);
     vec3 lean = relief ? s.normal - s.face : vec3(0.0);
     // The light round a block is read a little to the side its relief leans to, so in a room it is the window and the
     // lamp that model a wall's bricks.
@@ -253,7 +253,13 @@ void main() {
     if (own_light) {
         block = traced.rgb;
         confidence = 1.0;
-        highlight = imageLoad(cg_plh_img, now + ivec2(0, imageSize(cg_plh_img).y / 3)).rgb * 4.0;
+        vec4 shine = imageLoad(cg_plh_img, now + ivec2(0, imageSize(cg_plh_img).y / 3));
+        highlight = shine.rgb * 4.0;
+        if (relief) {
+            // That is the light on the block's flat face: the relief, each pixel's own, is put on here.
+            float on = lamp_on_relief(s.normal, s.face, vec2((traced.a - 2.0) * 4.0, shine.a));
+            block = compress_light(expand_light(block) * on);
+        }
     }
 #endif
     vec3 vanilla_block = vanilla_block_light(s.block);
