@@ -355,8 +355,8 @@ final class DesignBriefs {
         KINDS.forEach(kinds::add);
         kind.add("enum", kinds);
         props.add("kind", kind);
-        return WorldTools.tool("design_guide", "How to design one kind of build here: its parts, the numbers that decide "
-                + "how it works, what each part takes. Read it before you design, judge or advise on a plane, "
+        return WorldTools.tool("design_guide", "How to design one kind of build here: its parts, their numbers, what "
+                + "each takes. Read it before you design, judge or advise on a plane, "
                 + "airship, helicopter, submarine or Create production line.", props);
     }
 

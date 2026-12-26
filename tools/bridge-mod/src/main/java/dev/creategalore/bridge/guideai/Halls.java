@@ -141,7 +141,7 @@ final class Halls {
         close(o, p);
         JsonObject a = new JsonObject();
         a.addProperty("type", "array");
-        a.addProperty("description", "A machine: design_guide machine.");
+        a.addProperty("description", "See design_guide machine.");
         a.add("items", o);
         return a;
     }
@@ -881,12 +881,12 @@ final class Halls {
         }
         h.b("air", a + 3, 3, 3, b - 1, high - 1, 5);
         h.b(h.s("glass"), a + 3, 2, 2, b - 1, 3, 2);
-        h.stack(a + 4, top, 2, 6, 3, 5, 2);
         for (int z = 3; z <= 5; z += 2) {
             h.casing(a, z);
             h.casing(b, z);
         }
         h.closed(spec.roof());
+        h.stack(a + 4, top, 2, 6, 3, 5, 2);
         h.chain(0, 3, 4, 3, 7);
         h.drive(spec.drive(), 0, 2 * STRESS.get("blast"));
         h.about = "A Create hall in " + spec.style() + " style with one store in and one out: one belt takes what it can "

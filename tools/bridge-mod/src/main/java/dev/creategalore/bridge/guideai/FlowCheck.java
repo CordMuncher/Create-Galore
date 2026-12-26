@@ -128,7 +128,7 @@ final class FlowCheck {
     /** Null when nothing in the model moves items. {@code sure}: the line's way round is known, not the water's or wind's. */
     static BuildCheck.Report check(Map<BlockPos, BlockState> cells, ServerLevel level, Map<BlockPos, Float> rpm, boolean sure, JsonArray wiring) {
         try {
-            Map<BlockPos, JsonObject> filters = Wiring.filters(wiring);
+            Map<BlockPos, JsonObject> filters = Wiring.filters(wiring, cells);
             FlowCheck as = new FlowCheck(cells, level, rpm, filters, 1);
             if (!as.run()) return null;
             boolean turned = false;
@@ -716,25 +716,9 @@ final class FlowCheck {
             boolean blast = t == AllFanProcessingTypes.BLASTING;
             BlockPos from = e.getKey().above();
             if (!blast && t != AllFanProcessingTypes.SMOKING || done.contains(from)) continue;
-            Set<BlockPos> seen = new HashSet<>(Set.of(from)), frames = new LinkedHashSet<>();
-            ArrayDeque<BlockPos> todo = new ArrayDeque<>(List.of(from));
-            boolean open = false;
-            int room = 0;
-            while (!todo.isEmpty() && !open) {
-                BlockPos p = todo.poll();
-                if (Exhaust.isVolume(world.getBlockState(p))) room++;
-                if (sky(p) || seen.size() > 2048) open = true;
-                for (Direction d : Direction.values()) {
-                    BlockPos q = p.relative(d);
-                    if (seen.contains(q) || q.getY() < 0) continue;
-                    BlockState s = world.getBlockState(q);
-                    if (s.getBlock() instanceof IFilterFrame) {
-                        if (d == Direction.UP) frames.add(q);
-                        continue;
-                    }
-                    if (Exhaust.passable(world, q, s, d) && seen.add(q)) todo.add(q);
-                }
-            }
+            Set<BlockPos> seen = new HashSet<>(), frames = new LinkedHashSet<>();
+            boolean open = outdoors(from, seen, frames);
+            int room = (int) seen.stream().filter(p -> Exhaust.isVolume(world.getBlockState(p))).count();
             done.addAll(seen);
             String kiln = "the " + type(t) + " around " + xyz(from);
             if (open) {
@@ -759,8 +743,12 @@ final class FlowCheck {
                 int stack = 0;
                 for (; world.getBlockState(q).getBlock() instanceof IFilterFrame; q = q.above()) stack += id(world.getBlockState(q)).contains("diamond") ? 8 : id(world.getBlockState(q)).contains("gold") ? 4 : 2;
                 rate += Math.min(8, stack);
-                while (Exhaust.isVolume(world.getBlockState(q)) && !sky(q)) q = q.above();
-                if (!sky(q)) faults.add("the Filter Frames at " + xyz(f) + " are closed at the top by " + what(q) + ", so nothing gets out through them");
+                while (Exhaust.isFlue(world.getBlockState(q))) q = q.above();
+                BlockPos lid = q;
+                while (lid.getY() <= top && Exhaust.passable(world, lid, world.getBlockState(lid), Direction.UP)) lid = lid.above();
+                if (lid.getY() > top || !lid.equals(q) && outdoors(q, new HashSet<>(), new HashSet<>())) continue;
+                faults.add("the Filter Frames at " + xyz(f) + " are closed off above by " + what(lid) + ", so nothing gets out through them and "
+                        + kiln + " blows open: keep the cells over them clear up to the open sky");
             }
             float each = blast ? 1.2f : 1f, come = flow.getOrDefault(e.getKey(), 0f);
             String keeps = "its Filter Frames take " + rate + " smog a second, the smoke of " + Math.round(rate / each * 60) + " items a minute";
@@ -771,6 +759,30 @@ final class FlowCheck {
             if (room < 12) faults.add(kiln + " is sealed with only " + room + " blocks of room: a batch of 16 items gives " + (blast ? 19 : 16)
                     + " smog at once, 3 to a block, so it blows open. Make the space over the belt taller, 12 blocks of room or more");
         }
+    }
+
+    /**
+     * Whether gas from this cell finds a way to the open sky. Fills {@code seen} with the cells it reaches and {@code frames}
+     * with the Filter Frames over them, which end the way.
+     */
+    private boolean outdoors(BlockPos from, Set<BlockPos> seen, Set<BlockPos> frames) {
+        ArrayDeque<BlockPos> todo = new ArrayDeque<>(List.of(from));
+        seen.add(from);
+        while (!todo.isEmpty()) {
+            BlockPos p = todo.poll();
+            if (sky(p) || seen.size() > 2048) return true;
+            for (Direction d : Direction.values()) {
+                BlockPos q = p.relative(d);
+                if (seen.contains(q) || q.getY() < 0) continue;
+                BlockState s = world.getBlockState(q);
+                if (s.getBlock() instanceof IFilterFrame) {
+                    if (d == Direction.UP) frames.add(q);
+                    continue;
+                }
+                if (Exhaust.passable(world, q, s, d) && seen.add(q)) todo.add(q);
+            }
+        }
+        return false;
     }
 
     /** Nothing in the model above this cell. */

@@ -118,10 +118,16 @@ final class Airships {
 
     /**
      * A vehicle the server laid out: its cells, size, speed controller settings, what it says about it, and how it is wired
-     * up ({@link Wiring} entries the schematic carries, so the Schematicannon prints it set).
+     * up ({@link Wiring} entries the schematic carries, so the Schematicannon prints it set). {@code glue} holds its Super Glue
+     * boxes ({@link GlueBoxes}); a craft without any gets them made for it.
      */
     record Layout(Map<BlockPos, BlockState> cells, int sx, int sy, int sz, Map<BlockPos, Float> speeds, String summary,
-                  com.google.gson.JsonArray wiring) {
+                  com.google.gson.JsonArray wiring, List<int[]> glue) {
+        Layout(Map<BlockPos, BlockState> cells, int sx, int sy, int sz, Map<BlockPos, Float> speeds, String summary,
+               com.google.gson.JsonArray wiring) {
+            this(cells, sx, sy, sz, speeds, summary, wiring, List.of());
+        }
+
         Layout(Map<BlockPos, BlockState> cells, int sx, int sy, int sz, Map<BlockPos, Float> speeds, String summary) {
             this(cells, sx, sy, sz, speeds, summary, new com.google.gson.JsonArray());
         }

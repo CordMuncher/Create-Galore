@@ -46,7 +46,7 @@ public final class Exhaust {
     }
 
     /** Filter frames, chimneys, pumps, vents and ducts: smoke and exhaust pass up through them. */
-    static boolean isFlue(BlockState state) {
+    public static boolean isFlue(BlockState state) {
         Block block = state.getBlock();
         return block instanceof IFilterFrame || block instanceof ISmokeContainer || state.is(CHIMNEYS);
     }

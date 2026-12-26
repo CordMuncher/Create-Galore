@@ -45,7 +45,37 @@ final class BuildCheck {
     record Report(String text, List<String> faults) {
     }
 
-    private record Cell(BlockPos pos, BlockState state) {
+    /**
+     * One turning part. A block is one, except a Swivel Bearing, which is two that turn apart: the shaft running through it
+     * and the cogwheel round its rim that swings it. The cogwheel's {@code pos} is its block's moved {@link #RIM} along x,
+     * so every map can hold both; {@code at()} is where the block stands.
+     */
+    private record Cell(BlockPos pos, BlockState state, boolean rim) {
+        Cell(BlockPos pos, BlockState state) {
+            this(pos, state, false);
+        }
+
+        BlockPos at() {
+            return rim ? pos.offset(-RIM, 0, 0) : pos;
+        }
+    }
+
+    /** How far off a Swivel Bearing's cogwheel is kept in the maps of turning parts: past any build. */
+    private static final int RIM = 1 << 20;
+
+    /** Every part of {@code blocks} that turns. */
+    private static Map<BlockPos, Cell> kinetics(Map<BlockPos, BlockState> blocks) {
+        Map<BlockPos, Cell> out = new LinkedHashMap<>();
+        blocks.forEach((pos, state) -> {
+            if (!(state.getBlock() instanceof IRotate)) return;
+            out.put(pos, new Cell(pos, state));
+            if (swivel(state)) out.put(pos.offset(RIM, 0, 0), new Cell(pos.offset(RIM, 0, 0), state, true));
+        });
+        return out;
+    }
+
+    private static boolean swivel(BlockState state) {
+        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals("simulated:swivel_bearing");
     }
 
     private BuildCheck() {
@@ -68,10 +98,7 @@ final class BuildCheck {
     private static Report run(Map<BlockPos, BlockState> blocks, ServerLevel level, Map<BlockPos, Float> set) {
         SchematicLevel world = new SchematicLevel(level);
         blocks.forEach((pos, state) -> world.setBlock(pos, state, 0));
-        Map<BlockPos, Cell> kinetic = new LinkedHashMap<>();
-        blocks.forEach((pos, state) -> {
-            if (state.getBlock() instanceof IRotate) kinetic.put(pos, new Cell(pos, state));
-        });
+        Map<BlockPos, Cell> kinetic = kinetics(blocks);
         if (kinetic.isEmpty()) return null;
         List<String> faults = new ArrayList<>(), notes = new ArrayList<>();
 
@@ -79,6 +106,7 @@ final class BuildCheck {
         // fine: a cog beside a belt it isn't meant to drive.
         Map<Cell, String> dead = new LinkedHashMap<>();
         for (Cell c : kinetic.values()) {
+            if (c.rim) continue;
             IRotate def = (IRotate) c.state.getBlock();
             for (Direction d : Direction.values()) {
                 Cell n = kinetic.get(c.pos.relative(d));
@@ -163,7 +191,8 @@ final class BuildCheck {
         // A source whose output face meets nothing that takes rotation turns nothing, however the rest is geared.
         if (kinetic.size() > sources.size()) {
             for (Cell src : sources) {
-                if (name(src).contains("steering_wheel") || neighbours(kinetic, src).stream().anyMatch(n -> modifier(world, src, n) != 0)) continue;
+                // Valve Handles with nothing behind them are ornaments (a longship's shields).
+                if (name(src).contains("steering_wheel") || name(src).contains("valve_handle") || neighbours(kinetic, src).stream().anyMatch(n -> modifier(world, src, n) != 0)) continue;
                 faults.add(name(src) + " turns nothing: it drives only through " + outputs(world, src) + ", and nothing there takes "
                         + "its rotation" + turnTo(world, kinetic, src));
             }
@@ -191,9 +220,9 @@ final class BuildCheck {
                 faults.add(slow + ": set " + name(ctrl) + " to at least " + trim((float) Math.ceil(min.getSpeedValue() / Math.abs(r)
                         * Math.abs(rpm.getOrDefault(rootOf.get(c.pos), r)))) + " RPM (give it in speeds, and tell the player)");
             else if (src.state.getBlock() instanceof WaterWheelBlock || src.state.getBlock() instanceof LargeWaterWheelBlock)
-                faults.add(slow + " (" + name(src) + " always turns at " + trim(nominalRpm(src.state)) + " RPM; speed it up with "
+                faults.add(slow + " (" + name(src) + " always turns at " + trim(nominalRpm(src)) + " RPM; speed it up with "
                         + Drives.change(Math.abs(r), min.getSpeedValue()) + ")");
-            else notes.add(slow + " with " + name(src) + " at its usual " + trim(nominalRpm(src.state)) + " RPM; set the source "
+            else notes.add(slow + " with " + name(src) + " at its usual " + trim(nominalRpm(src)) + " RPM; set the source "
                     + "faster or speed it up with " + Drives.change(Math.abs(r), min.getSpeedValue()));
         }
 
@@ -249,7 +278,7 @@ final class BuildCheck {
                             && n.state.equals(kinetic.get(p).state) && square.add(n.pos)) todo.add(n.pos);
                 }
             }
-            for (Cell c : kinetic.values()) if (!speed.containsKey(c.pos) && !square.contains(c.pos)) idle.add(name(c));
+            for (Cell c : kinetic.values()) if (!speed.containsKey(c.pos) && !square.contains(c.pos) && !otherHalf(c, speed)) idle.add(name(c));
             if (!idle.isEmpty()) {
                 notes.add("Not turning (no source reaches it): " + String.join("; ", idle));
                 // A wheel mount rolls free unturned (a plane's or a trailer's wheels); the vehicle check says when a car
@@ -275,7 +304,7 @@ final class BuildCheck {
             Cell c = kinetic.get(e.getKey());
             if (c.state.getBlock() instanceof BeltBlock && c.state.getValue(BeltBlock.PART) != BeltPart.START) continue;
             like.computeIfAbsent(BuiltInRegistries.BLOCK.getKey(c.state.getBlock()) + "|" + relative(speed.get(e.getKey())), k -> new ArrayList<>())
-                    .add(c.pos.getX() + "," + c.pos.getY() + "," + c.pos.getZ());
+                    .add((c.rim ? "(its rim) " : "") + c.at().getX() + "," + c.at().getY() + "," + c.at().getZ());
         }
         int n = 0;
         for (Map.Entry<String, List<String>> e : like.entrySet()) {
@@ -284,6 +313,11 @@ final class BuildCheck {
                     .append(' ').append(k[1]);
         }
         out.append(n == 0 ? " nothing.\n" : ".\n");
+    }
+
+    /** Whether {@code c} is a Swivel Bearing's shaft or cogwheel standing still while the other turns: each does without the other. */
+    private static boolean otherHalf(Cell c, Map<BlockPos, Float> speed) {
+        return swivel(c.state) && (c.rim || speed.containsKey(c.pos.offset(RIM, 0, 0)));
     }
 
     /** Parts that only pass rotation on (shafts, cogs, gearboxes, chain drives, belts), as against machines it drives. */
@@ -326,14 +360,11 @@ final class BuildCheck {
         try {
             SchematicLevel world = new SchematicLevel(level);
             blocks.forEach((pos, state) -> world.setBlock(pos, state, 0));
-            Map<BlockPos, Cell> kinetic = new LinkedHashMap<>();
-            blocks.forEach((pos, state) -> {
-                if (state.getBlock() instanceof IRotate) kinetic.put(pos, new Cell(pos, state));
-            });
+            Map<BlockPos, Cell> kinetic = kinetics(blocks);
             for (Cell src : kinetic.values()) {
                 // A steering wheel is a control, turned by hand only while steering: it drives nothing for long.
                 if (!isSource(src) || out.containsKey(src.pos) || name(src).contains("steering_wheel")) continue;
-                float r = nominalRpm(src.state);
+                float r = nominalRpm(src);
                 assumed.add(name(src) + " at " + trim(r) + " RPM");
                 // A Portable Engine turns its shaft along the way it faces (one facing west turns it at -32), so two
                 // engines facing apart turn their lines opposite ways round: props on them push by that, not alike.
@@ -357,26 +388,58 @@ final class BuildCheck {
         } catch (RuntimeException | LinkageError e) {
             // Speeds stay unknown; the vehicle check then says what it couldn't work out.
         }
+        out.keySet().removeIf(p -> !blocks.containsKey(p));
         return out;
     }
 
     /** The kinetic blocks connected to {@code start} (shafts, cogs, belts, machines), start included; empty if it isn't kinetic. */
     static java.util.Set<BlockPos> network(Map<BlockPos, BlockState> blocks, ServerLevel level, BlockPos start) {
-        java.util.Set<BlockPos> out = new java.util.LinkedHashSet<>();
+        return network(blocks, level, start, false);
+    }
+
+    /** The blocks joined to the cogwheel that swings the Swivel Bearing at {@code swivel}, not to the shaft through it. */
+    static java.util.Set<BlockPos> swinging(Map<BlockPos, BlockState> blocks, ServerLevel level, BlockPos swivel) {
+        return network(blocks, level, swivel, true);
+    }
+
+    /** How far the cogwheel of the Swivel Bearing at {@code swivel} turns for each turn of {@code from}, 0 when they don't join. */
+    static double gearing(Map<BlockPos, BlockState> blocks, ServerLevel level, BlockPos from, BlockPos swivel) {
         SchematicLevel world = new SchematicLevel(level);
         blocks.forEach((pos, state) -> world.setBlock(pos, state, 0));
-        Map<BlockPos, Cell> kinetic = new LinkedHashMap<>();
-        blocks.forEach((pos, state) -> {
-            if (state.getBlock() instanceof IRotate) kinetic.put(pos, new Cell(pos, state));
-        });
-        Cell first = kinetic.get(start);
+        Map<BlockPos, Cell> kinetic = kinetics(blocks);
+        Cell first = kinetic.get(from);
+        if (first == null) return 0;
+        BlockPos rim = swivel.offset(RIM, 0, 0);
+        Map<BlockPos, Float> turn = new java.util.HashMap<>(Map.of(first.pos, 1f));
+        Map<BlockPos, Direction> fed = new java.util.HashMap<>();
+        ArrayDeque<Cell> todo = new ArrayDeque<>(List.of(first));
+        while (!todo.isEmpty() && !turn.containsKey(rim)) {
+            Cell c = todo.poll();
+            for (Cell n : neighbours(kinetic, c)) {
+                float m = modifier(world, c, n, fed);
+                if (m == 0 || turn.containsKey(n.pos)) continue;
+                turn.put(n.pos, turn.get(c.pos) * m);
+                feed(fed, n, c);
+                todo.add(n);
+            }
+        }
+        return Math.abs(turn.getOrDefault(rim, 0f));
+    }
+
+    private static java.util.Set<BlockPos> network(Map<BlockPos, BlockState> blocks, ServerLevel level, BlockPos start, boolean rim) {
+        java.util.Set<BlockPos> seen = new java.util.LinkedHashSet<>(), out = new java.util.LinkedHashSet<>();
+        SchematicLevel world = new SchematicLevel(level);
+        blocks.forEach((pos, state) -> world.setBlock(pos, state, 0));
+        Map<BlockPos, Cell> kinetic = kinetics(blocks);
+        Cell first = kinetic.get(rim ? start.offset(RIM, 0, 0) : start);
         if (first == null) return out;
-        out.add(start);
+        seen.add(first.pos);
         ArrayDeque<Cell> todo = new ArrayDeque<>(List.of(first));
         while (!todo.isEmpty()) {
             Cell c = todo.poll();
-            for (Cell n : neighbours(kinetic, c)) if (modifier(world, c, n) != 0 && out.add(n.pos)) todo.add(n);
+            for (Cell n : neighbours(kinetic, c)) if (modifier(world, c, n) != 0 && seen.add(n.pos)) todo.add(n);
         }
+        for (BlockPos p : seen) out.add(kinetic.get(p).at());
         return out;
     }
 
@@ -393,10 +456,7 @@ final class BuildCheck {
         boolean source = false;
         SchematicLevel world = new SchematicLevel(level);
         blocks.forEach((pos, state) -> world.setBlock(pos, state, 0));
-        Map<BlockPos, Cell> kinetic = new LinkedHashMap<>();
-        blocks.forEach((pos, state) -> {
-            if (state.getBlock() instanceof IRotate) kinetic.put(pos, new Cell(pos, state));
-        });
+        Map<BlockPos, Cell> kinetic = kinetics(blocks);
         Cell first = kinetic.get(start);
         if (first == null) return new Throttled(out, false);
         out.add(start);
@@ -409,12 +469,13 @@ final class BuildCheck {
                 todo.add(n);
             }
         }
+        out.removeIf(p -> !blocks.containsKey(p));
         return new Throttled(out, source);
     }
 
     /** Whether a and b touch along an Analog Transmission's shaft (one of them being the transmission). */
     private static boolean alongShaft(Cell a, Cell b) {
-        BlockPos d = b.pos.subtract(a.pos);
+        BlockPos d = b.at().subtract(a.at());
         if (d.distManhattan(BlockPos.ZERO) != 1) return false;
         Direction.Axis axis = Direction.getNearest(d.getX(), d.getY(), d.getZ()).getAxis();
         for (Cell c : List.of(a, b))
@@ -423,11 +484,12 @@ final class BuildCheck {
         return false;
     }
 
-    /** The speed a source turns at when nobody has set it: what a player gets on placing it and starting it. */
-    private static float nominalRpm(BlockState state) {
-        String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+    /** The speed a source turns at: the one its panel is set to, or what a player gets on placing it and starting it. */
+    private static float nominalRpm(Cell c) {
+        String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(c.state.getBlock()).toString();
         if (id.endsWith("portable_engine")) return 32; // 64 superheated with a Blaze Cake
-        if (id.contains("stirling")) return 64;
+        // A Stirling Engine's panel has four speeds, 64 to 256 RPM.
+        if (id.contains("stirling")) return 64 * Math.max(1, Math.min(4, BlockData.at(c.pos).getInt("DualRowValue")));
         if (id.equals("create:large_water_wheel")) return 4;
         if (id.equals("create:water_wheel")) return 8;
         if (id.contains("windmill")) return 4;
@@ -446,8 +508,10 @@ final class BuildCheck {
             for (int dy = -1; dy <= 1; dy++)
                 for (int dz = -1; dz <= 1; dz++) {
                     if (dx == 0 && dy == 0 && dz == 0) continue;
-                    Cell n = kinetic.get(c.pos.offset(dx, dy, dz));
+                    BlockPos q = c.at().offset(dx, dy, dz);
+                    Cell n = kinetic.get(q), rim = kinetic.get(q.offset(RIM, 0, 0));
                     if (n != null) out.add(n);
+                    if (rim != null) out.add(rim);
                 }
         // Belts carry rotation between the shafts at their two ends, however long the belt is.
         if (c.state.getBlock() instanceof BeltBlock) {
@@ -487,19 +551,19 @@ final class BuildCheck {
     static float modifier(SchematicLevel world, Cell from, Cell to, Map<BlockPos, Direction> fed) {
         BlockState sf = from.state, st = to.state;
         IRotate df = (IRotate) sf.getBlock(), dt = (IRotate) st.getBlock();
-        BlockPos diff = to.pos.subtract(from.pos);
+        BlockPos diff = to.at().subtract(from.at());
         // Along one belt every segment turns together; two belts join only shaft to shaft, side by side.
         if (sf.getBlock() instanceof BeltBlock && st.getBlock() instanceof BeltBlock && (sameBelt(world, from.pos, to.pos) || diff.distManhattan(BlockPos.ZERO) != 1))
             return sameBelt(world, from.pos, to.pos) ? 1 : 0;
         Direction dir = Direction.getNearest(diff.getX(), diff.getY(), diff.getZ());
         boolean aligned = diff.distManhattan(BlockPos.ZERO) == 1;
-        boolean byAxis = aligned && df.hasShaftTowards(world, from.pos, sf, dir) && dt.hasShaftTowards(world, to.pos, st, dir.getOpposite());
+        boolean byAxis = aligned && !from.rim && !to.rim && df.hasShaftTowards(world, from.pos, sf, dir) && dt.hasShaftTowards(world, to.pos, st, dir.getOpposite());
         if (byAxis) {
             float back = axisModifier(st, dir.getOpposite(), fed.get(to.pos));
             return axisModifier(sf, dir, fed.get(from.pos)) * (back == 0 ? 0 : 1 / back);
         }
         if (aligned && sf.getBlock() instanceof ChainDriveBlock && st.getBlock() instanceof ChainDriveBlock)
-            return ChainDriveBlock.areBlocksConnected(sf, st, dir) ? chainModifier(sf) / chainModifier(st) : 0;
+            return ChainDriveBlock.areBlocksConnected(sf, st, dir) ? chainModifier(world, from) / chainModifier(world, to) : 0;
         if (controller(from, to) != null) return 1;
         if (ICogWheel.isLargeCog(sf) && ICogWheel.isLargeCog(st)) {
             Direction.Axis a = sf.getValue(BlockStateProperties.AXIS), b = st.getValue(BlockStateProperties.AXIS);
@@ -510,9 +574,9 @@ final class BuildCheck {
             }
             return (a.choose(diff.getX(), diff.getY(), diff.getZ()) > 0) ^ (b.choose(diff.getX(), diff.getY(), diff.getZ()) > 0) ? -1 : 1;
         }
-        if (ICogWheel.isLargeCog(sf) && smallCog(st) && largeToSmall(sf, st, dt, diff)) return -2;
-        if (ICogWheel.isLargeCog(st) && smallCog(sf) && largeToSmall(st, sf, df, diff)) return -0.5f;
-        if (smallCog(sf) && smallCog(st) && aligned && !ICogWheel.isLargeCog(st)
+        if (ICogWheel.isLargeCog(sf) && meshes(to) && largeToSmall(sf, st, dt, diff)) return -2;
+        if (ICogWheel.isLargeCog(st) && meshes(from) && largeToSmall(st, sf, df, diff)) return -0.5f;
+        if (meshes(from) && meshes(to) && aligned && !ICogWheel.isLargeCog(st)
                 && dir.getAxis() != df.getRotationAxis(sf) && df.getRotationAxis(sf) == dt.getRotationAxis(st)) return -1;
         return 0;
     }
@@ -520,18 +584,21 @@ final class BuildCheck {
     /**
      * A small cogwheel, or a block of Simulated's with a cogwheel of its own that meshes like one: the Analog Transmission
      * (unpowered its cogwheel turns with its shaft; a redstone signal slows the cogwheel, taken as full throttle here, the
-     * speed it gives at signal 0) and the Swivel Bearing (a cogwheel round its turning axis, so a cogwheel beside it
-     * swings it: a plane's ailerons and elevator are driven that way).
+     * speed it gives at signal 0). A Swivel Bearing's cogwheel is a part of its own ({@link Cell}).
      */
+    private static boolean meshes(Cell c) {
+        return c.rim || smallCog(c.state);
+    }
+
     private static boolean smallCog(BlockState state) {
         if (ICogWheel.isSmallCog(state)) return true;
         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
-        return id.equals("simulated:analog_transmission") || id.equals("simulated:swivel_bearing");
+        return id.equals("simulated:analog_transmission");
     }
 
     /** Notes the face {@code to} took its rotation in through, when it came straight along a shaft from {@code from}. */
     private static void feed(Map<BlockPos, Direction> fed, Cell to, Cell from) {
-        BlockPos d = from.pos.subtract(to.pos);
+        BlockPos d = from.at().subtract(to.at());
         if (d.distManhattan(BlockPos.ZERO) == 1) fed.put(to.pos, Direction.getNearest(d.getX(), d.getY(), d.getZ()));
     }
 
@@ -548,9 +615,20 @@ final class BuildCheck {
         return 1;
     }
 
-    /** Create's ChainGearshiftBlockEntity.getModifier for a model: a powered Adjustable Chain Gearshift taken at signal 15. */
-    private static float chainModifier(BlockState state) {
-        return state.getBlock() instanceof ChainGearshiftBlock && state.getValue(ChainGearshiftBlock.POWERED) ? 2 : 1;
+    /**
+     * Create's ChainGearshiftBlockEntity.getModifier for a model: a powered Adjustable Chain Gearshift taken at signal 15,
+     * and one a receiving Redstone Link stands on taken with its control at full.
+     */
+    private static float chainModifier(SchematicLevel world, Cell c) {
+        if (!(c.state.getBlock() instanceof ChainGearshiftBlock)) return 1;
+        if (c.state.getValue(ChainGearshiftBlock.POWERED)) return 2;
+        for (Direction d : Direction.values()) {
+            BlockState link = world.getBlockState(c.pos.relative(d));
+            if (link.getBlock() instanceof com.simibubi.create.content.redstone.link.RedstoneLinkBlock
+                    && link.getValue(com.simibubi.create.content.redstone.link.RedstoneLinkBlock.RECEIVER)
+                    && link.getValue(BlockStateProperties.FACING) == d) return 2;
+        }
+        return 1;
     }
 
     private static boolean largeToSmall(BlockState large, BlockState small, IRotate smallDef, BlockPos diff) {
@@ -673,6 +751,8 @@ final class BuildCheck {
     }
 
     static String name(Cell c) {
-        return BuiltInRegistries.BLOCK.getKey(c.state.getBlock()) + " at " + c.pos.getX() + "," + c.pos.getY() + "," + c.pos.getZ();
+        BlockPos p = c.at();
+        return (c.rim ? "the cogwheel round " : "") + BuiltInRegistries.BLOCK.getKey(c.state.getBlock()) + " at " + p.getX() + ","
+                + p.getY() + "," + p.getZ();
     }
 }
