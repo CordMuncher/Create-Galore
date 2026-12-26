@@ -1,0 +1,33 @@
+{
+  "kind": "helicopter",
+  "title": "Cockpit tandem",
+  "about": "Two crew in line, 3 wide, pilot behind and a block higher, own doors, stick, height lever and Physics Assembler.",
+  "joins": "Ahead of body-slim. Pilot (0,2,-4), stick (0,2,-5), lever (-1,2,-5), front seat (0,1,-7), assembler (0,1,-8).",
+  "origin": [
+    2,
+    1,
+    11
+  ],
+  "size": "5 x 6 x 8, weight 50",
+  "colors": {
+    "main": [
+      "railways:white_flat_riveted_locometal",
+      "white"
+    ],
+    "trim": [
+      "railways:red_flat_riveted_locometal",
+      "red"
+    ],
+    "accent": [
+      "railways:black_flat_riveted_locometal",
+      "black"
+    ],
+    "windows": [
+      "minecraft:light_blue_stained_glass"
+    ],
+    "tips": [
+      "yellow"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server"
+}

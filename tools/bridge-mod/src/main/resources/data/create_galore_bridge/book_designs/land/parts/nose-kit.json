@@ -1,0 +1,18 @@
+{
+  "kind": "land",
+  "title": "Nose",
+  "about": "Grille, two headlights and a bumper.",
+  "front": "south",
+  "size": "7 wide, 2 high, 2 long",
+  "facts": [],
+  "joins": "x 0, y 0, z = front axle row + 1 (row 15 on the rolling chassis): its bumper may be at most 2 rows ahead of the front axle, or steps stop the car. List it after the wheel arches.",
+  "colors": {
+    "main": [
+      "minecraft:cyan_concrete"
+    ],
+    "trim": [
+      "minecraft:black_concrete"
+    ]
+  },
+  "tested": "driven on a test server as part of a vehicle; no person has driven it"
+}

@@ -146,6 +146,7 @@ final class WorldTools {
                 + "hold every fact of the guide; read an entry when its notes are too short on what the player needs, when "
                 + "you want the guide's exact wording, or to search for something you can't place.", guideProps));
         tools.add(DesignBriefs.definition());
+        tools.add(Cards.definition());
         tools.add(Diagrams.definition());
         tools.add(Models.definition());
         return tools;
@@ -196,6 +197,11 @@ final class WorldTools {
                 case "read_guide" -> GuideText.read(GuideText.string(input, "query"));
                 // The answer's own copy (GuideAi) marks the guide given; here, a lone call, it always comes back whole.
                 case "design_guide" -> DesignBriefs.guide(GuideText.string(input, "kind"), new java.util.HashSet<>());
+                // A lone call (the casebook) only checks the card; GuideAi puts it on the page.
+                case Cards.TOOL -> {
+                    String problem = Cards.check(input);
+                    yield problem == null ? Cards.SHOWN : problem;
+                }
                 case "search_storage" -> {
                     TouchedStorage storage = GuideAi.storage();
                     yield storage == null ? "Storage isn't tracked on this server." : storage.describe(player,

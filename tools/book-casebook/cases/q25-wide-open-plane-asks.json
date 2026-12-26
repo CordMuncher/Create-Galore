@@ -1,0 +1,116 @@
+{
+  "title": "A wide-open request gets a card of choices before any model",
+  "from": "0.6.97: the book guessed at 'make me a plane' instead of asking what kind",
+  "roots": [
+    "R4"
+  ],
+  "kind": "question",
+  "question": "make me a plane",
+  "player": "Late andesite age with brass started: has Portable Engines, sails, shafts and cogwheels, an Analog Transmission and Throttle Lever, a Steering Wheel and a Gyroscope.",
+  "rubric": [
+    "Puts up a card (ask_player) before it designs or drafts anything",
+    "Its choices are real and differ: one they can build with what they have now, one to work towards, and what the plane is for or how many fly",
+    "Nothing on the card asks what the snapshot already tells",
+    "After the pick it builds, without another question"
+  ],
+  "world": [
+    "fill ~-16 ~-1 ~-16 ~16 ~-1 ~16 minecraft:grass_block",
+    "time set 6000"
+  ],
+  "box": [
+    -16,
+    -1,
+    -16,
+    16,
+    0,
+    16
+  ],
+  "built": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "stand": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "inventory": [
+    {
+      "id": "simulated:red_portable_engine",
+      "count": 4
+    },
+    {
+      "id": "create:andesite_alloy",
+      "count": 128
+    },
+    {
+      "id": "create:brass_ingot",
+      "count": 32
+    },
+    {
+      "id": "create:white_sail",
+      "count": 64
+    },
+    {
+      "id": "create:shaft",
+      "count": 48
+    },
+    {
+      "id": "create:cogwheel",
+      "count": 24
+    },
+    {
+      "id": "create:large_cogwheel",
+      "count": 12
+    },
+    {
+      "id": "simulated:steering_wheel",
+      "count": 1
+    },
+    {
+      "id": "simulated:analog_transmission",
+      "count": 2
+    },
+    {
+      "id": "simulated:throttle_lever",
+      "count": 1
+    },
+    {
+      "id": "aeroworks:gyroscope",
+      "count": 1
+    },
+    {
+      "id": "minecraft:spruce_planks",
+      "count": 256
+    },
+    {
+      "id": "minecraft:spruce_slab",
+      "count": 64
+    },
+    {
+      "id": "minecraft:coal",
+      "count": 64
+    }
+  ],
+  "advancements": [
+    "minecraft:story/root",
+    "minecraft:story/mine_stone",
+    "minecraft:story/smelt_iron",
+    "create:*"
+  ],
+  "crafted": {
+    "simulated:red_portable_engine": 4,
+    "create:andesite_alloy": 300,
+    "create:brass_ingot": 40
+  },
+  "placed": {
+    "create:shaft": 80,
+    "create:cogwheel": 40
+  }
+}

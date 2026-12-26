@@ -1,0 +1,10 @@
+{
+  "kind": "land",
+  "title": "Front axle, driven and steered",
+  "about": "Two engines, two burners, reverse, brakes and steering on five frame rows.",
+  "front": "south",
+  "size": "5 wide, 2 high, 5 long",
+  "facts": [],
+  "joins": "x 1, y 0, z = axle row - 2, in line with the frame; engines on the row behind the axle. Leave the cells outside the burners open.",
+  "tested": "driven on a test server as part of a vehicle; no person has driven it"
+}

@@ -1,0 +1,57 @@
+{
+  "kind": "plane",
+  "title": "Open biplane",
+  "about": "Two open seats between two wings: the pilot sits behind, a passenger in front; off the ground in no time and gentle.",
+  "front": "north",
+  "seats": 2,
+  "size": "17 wide, 9 high, 21 long",
+  "facts": [
+    "345 blocks, weight 99",
+    "take-off run 12 blocks",
+    "30 blocks/s level at full power",
+    "a loop in 9 to 10 s, a roll in 5 to 7.5 s"
+  ],
+  "use": [
+    "Print it on open flat ground with the nose toward a clear run (40 blocks); every engine cold and the throttle shut.",
+    "Climb the ladder on the left side and use the Physics Assembler on the right wall by the seat, then right-click each Swivel Bearing and the Propeller Bearing with an empty hand so each takes hold of its part.",
+    "Fuel the engines last: any furnace fuel, a stack of coal blocks lasts hours.",
+    "Right-click the Control Stand with an empty hand to fly, Esc lets go: the mouse or WASD is the stick (back is nose up), R opens the throttle, V closes it, Z and C brake the left and right wheel.",
+    "Full throttle, pull back gently at about 20 blocks/s. Bank and hold the stick back to turn; ease off if it climbs by itself. Loops and rolls only above y 100. Land at low power on the main wheels.",
+    "Open cockpit: Windproof Lining on the armour above y 128."
+  ],
+  "colors": {
+    "main": [
+      "blue"
+    ],
+    "trim": [
+      "yellow"
+    ],
+    "accent": [
+      "white"
+    ],
+    "nose": [
+      "black_concrete"
+    ]
+  },
+  "versions": {
+    "blue": "",
+    "wood": "blue_concrete=spruce_planks, yellow_concrete=white_wool, white_concrete=stripped_oak_log, black_concrete=red_concrete, blue=red, create:yellow_sail=brown, yellow=white, brown=red"
+  },
+  "open": true,
+  "cells": {
+    "Physics Assembler": "10 3 9",
+    "Control Stand": "8 4 9",
+    "Swivel Bearing 1": "3 2 13",
+    "Swivel Bearing 2": "9 3 18",
+    "Swivel Bearing 3": "13 2 13",
+    "Propeller Bearing": "8 3 2",
+    "Portable Engine 1": "7 1 3",
+    "Portable Engine 2": "7 1 5",
+    "Portable Engine 3": "8 2 10",
+    "Portable Engine 4": "8 3 8",
+    "Portable Engine 5": "9 1 4",
+    "Rotation Speed Controller": "8 1 4"
+  },
+  "tested": "printed, assembled and flown on a test server from its own cockpit; no person has flown it yet",
+  "default": true
+}

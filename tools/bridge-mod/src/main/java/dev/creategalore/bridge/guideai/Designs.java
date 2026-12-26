@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -31,6 +32,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -292,6 +294,7 @@ final class Designs {
             palette.add(paint(NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), s), rules).rotate(rotation));
         }
         Map<BlockPos, BlockState> cells = new HashMap<>();
+        Map<BlockPos, CompoundTag> saved = new LinkedHashMap<>();
         List<JsonObject> wiring = new ArrayList<>();
         Map<BlockPos, Float> speeds = new LinkedHashMap<>();
         ListTag blocks = file.getList("blocks", Tag.TAG_COMPOUND);
@@ -302,8 +305,14 @@ final class Designs {
             ListTag pos = b.getList("pos", Tag.TAG_INT);
             BlockPos at = turned(pos.getInt(0), pos.getInt(1), pos.getInt(2), w, l, turns).offset(corner);
             cells.put(at, state);
-            if (b.contains("nbt", Tag.TAG_COMPOUND)) settings(at, state, b.getCompound("nbt"), rules, rotation, wiring, speeds);
+            if (b.contains("nbt", Tag.TAG_COMPOUND)) saved.put(at, b.getCompound("nbt"));
         }
+        Set<BlockPos> turning = new HashSet<>();
+        cells.forEach((p, s) -> {
+            if (id(s).endsWith("propeller_bearing")) s.getOptionalValue(BlockStateProperties.FACING)
+                    .ifPresent(f -> turning.addAll(VehicleCheck.propeller(cells, p, f)));
+        });
+        saved.forEach((p, tag) -> settings(p, cells.get(p), tag, turning.contains(p), rules, rotation, wiring, speeds));
         if (turns != 0) for (JsonObject e : wiring)
             if (e.has("flight")) {
                 problems.add("prefab " + entry.id() + " can't be turned: its Flight Control links keep their directions");
@@ -354,9 +363,9 @@ final class Designs {
         };
     }
 
-    /** A block's saved data as the model carries it: a speed, a link's frequency, a skin, or the data itself. */
-    private static void settings(BlockPos at, BlockState state, CompoundTag data, List<Rule> rules, Rotation rotation, List<JsonObject> wiring,
-                                 Map<BlockPos, Float> speeds) {
+    /** A block's saved data as the model carries it: a speed, a link's frequency, a skin (turning: in a propeller head), or the data itself. */
+    private static void settings(BlockPos at, BlockState state, CompoundTag data, boolean turning, List<Rule> rules, Rotation rotation,
+                                 List<JsonObject> wiring, Map<BlockPos, Float> speeds) {
         String block = id(state);
         CompoundTag tag = data.copy();
         RUNNING.forEach(tag::remove);
@@ -381,7 +390,8 @@ final class Designs {
         }
         BlockState worn = block.contains("copycat") && dev.creategalore.bridge.CopycatSkins.only(tag) ? dev.creategalore.bridge.CopycatSkins.skin(tag) : null;
         if (worn != null) {
-            wiring.add(Wiring.skin(at, paint(worn, rules).rotate(rotation)));
+            BlockState skin = paint(worn, rules);
+            wiring.add(Wiring.skin(at, (turning ? noSail(skin) : skin).rotate(rotation)));
             return;
         }
         if (tag.contains("Material", Tag.TAG_COMPOUND)) {
@@ -606,6 +616,16 @@ final class Designs {
 
     private static String id(BlockState state) {
         return BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+    }
+
+    /**
+     * What a copycat in a propeller head wears instead of wool: a copycat counts as the block it wears, so a wool nose cap is
+     * one sail more than the engines were built to turn, and the whole line stalls (seen in flight).
+     */
+    static BlockState noSail(BlockState skin) {
+        if (!skin.is(DesignBriefs.WINDMILL_SAILS)) return skin;
+        String dye = dyeOf(path(id(skin)));
+        return as(skin, "minecraft:" + (dye == null ? "white" : dye) + "_concrete");
     }
 
     /** The block in its new colours, keeping its shape and facing; a block with no such colour stays as it is. */

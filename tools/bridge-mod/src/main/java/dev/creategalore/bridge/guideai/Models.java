@@ -224,7 +224,6 @@ public final class Models {
         props.add("prefabs", Designs.definition());
         props.add("plane", Planes.definition());
         props.add("submarine", Submarines.definition());
-        props.add("helicopter", Helicopters.definition());
         props.add("hall", Halls.definition());
         props.add("filters", Wiring.filtersDefinition());
         props.add("open_by_request", WorldTools.prop("boolean", "True only when the player asked for an open vehicle (no cabin)."));
@@ -402,42 +401,13 @@ public final class Models {
             laidWiring = layout.wiring();
             laidGlue = layout.glue();
         }
-        // A helicopter the server lays out the same way.
-        JsonArray helicopter = array(input, "helicopter");
-        if (helicopter.size() > 1) return Result.problem("Not built: helicopter takes one helicopter at most.");
-        if (helicopter.size() == 1 && helicopter.get(0).isJsonObject()) {
-            if (!prefabs.isEmpty() || plane.size() > 0 || submarine.size() > 0 || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
-                    || !array(input, "move").isEmpty() || !array(input, "layers").isEmpty() || !array(input, "blocks").isEmpty())
-                return Result.problem("Not built: the server lays out a helicopter by itself, so leave prefabs, plane, submarine, from_world, "
-                        + "from_draft, move, layers and blocks empty with it; change the result afterwards with from_draft.");
-            if (!flag(input, "new_by_request") && ownBuild(drafts, briefs))
-                return Result.problem("Not built: this page is about the player's own build" + ownDraft(drafts) + ", and helicopter "
-                        + "would swap it for a new design of yours. Keep improving theirs: start from their copy with from_draft "
-                        + "(or copy it again with from_world) and fix each PROBLEM in its own shape and look, keeping their "
-                        + "cabin, rotor, engines and drive where they can stay, the way the check says. Set new_by_request "
-                        + "true only if the player asked for a new design rather than theirs made better.");
-            if (level == null) return Result.problem("Not built: helicopters are laid out against the server's own checks, which "
-                    + "aren't available here.");
-            List<String> wrong = new ArrayList<>();
-            Helicopters.Spec spec = Helicopters.spec(helicopter.get(0).getAsJsonObject(), wrong);
-            Airships.Layout layout = wrong.isEmpty() ? Helicopters.design(spec, level, wrong) : null;
-            if (layout == null) return Result.problem("Not built: " + String.join("; ", wrong) + ".");
-            cells.putAll(layout.cells());
-            sx = layout.sx();
-            sy = layout.sy();
-            sz = layout.sz();
-            laidOut = layout.summary();
-            airshipSpeeds = speedsJson(layout.speeds());
-            laidWiring = layout.wiring();
-            laidGlue = layout.glue();
-        }
         // A Create machine in its own building, laid out from stations.
         JsonArray hall = array(input, "hall");
         if (hall.size() > 1) return Result.problem("Not built: hall takes one machine at most.");
         if (hall.size() == 1 && hall.get(0).isJsonObject()) {
-            if (laidOut != null || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
+            if (laidOut != null || !prefabs.isEmpty() || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
                     || !array(input, "move").isEmpty() || !array(input, "layers").isEmpty() || !array(input, "blocks").isEmpty())
-                return Result.problem("Not built: the server lays out a hall by itself, so leave the vehicles, from_world, from_draft, "
+                return Result.problem("Not built: the server lays out a hall by itself, so leave prefabs, the vehicles, from_world, from_draft, "
                         + "move, layers and blocks empty with it; change the result afterwards with from_draft.");
             if (!flag(input, "new_by_request") && ownBuild(drafts, briefs))
                 return Result.problem("Not built: this page is about the player's own build" + ownDraft(drafts) + ", and hall "
@@ -516,7 +486,11 @@ public final class Models {
         if (speedsIn.isEmpty() && draft0 != null && draft0.speeds() != null) speedsIn = draft0.speeds();
         if (speedsIn.isEmpty() && airshipSpeeds != null) speedsIn = airshipSpeeds;
         // How it is wired up (link frequencies, settings) rides with its blocks too; links written now are where they end up.
-        JsonArray wiringIn = draft0 != null && draft0.wiring() != null ? draft0.wiring() : laidWiring != null ? laidWiring : new JsonArray();
+        // A finished design or laid-out craft works on signals of this build's own, now and in later versions, so two printed near
+        // each other don't answer each other's controls.
+        long signals = draft0 != null ? draft0.signals() : java.util.concurrent.ThreadLocalRandom.current().nextLong();
+        JsonArray wiringIn = draft0 != null && draft0.wiring() != null ? draft0.wiring()
+                : laidWiring != null ? Wiring.freshSignals(laidWiring, signals) : new JsonArray();
         List<int[]> glueIn = new ArrayList<>(draft0 != null ? draft0.glue() : laidGlue);
         java.util.Set<BlockPos> looseIn = draft0 != null ? draft0.loose() : glueIn.isEmpty() ? java.util.Set.of() : GlueBoxes.loose(cells, glueIn);
         JsonArray moves = array(input, "move");
@@ -593,8 +567,7 @@ public final class Models {
             BlockPos at = slide(p, slid);
             if (cells.containsKey(at)) loose.put(at, cells.get(at));
         }
-        // Prefabs go in over it, with their settings on signals of this build's own: one swap for all parts, now and in later versions.
-        long signals = draft0 != null ? draft0.signals() : java.util.concurrent.ThreadLocalRandom.current().nextLong();
+        // Prefabs go in over it, their settings on this build's signals too: one swap for all parts.
         JsonArray brought = new JsonArray();
         for (Designs.Placed p : prefabs) {
             p.cells().keySet().forEach(wired::remove);

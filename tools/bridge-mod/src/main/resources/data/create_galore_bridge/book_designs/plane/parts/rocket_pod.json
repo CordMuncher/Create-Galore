@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Rocket pod",
+  "about": "One Solid Fuel Thruster with its link: 230 push, on or off. Always a pair, left and right, level with the centre of weight.",
+  "joins": "Against the belly or a wing at y 1.",
+  "front": "north",
+  "origin": [
+    0,
+    0,
+    0
+  ],
+  "size": "2 x 1 x 3, weight 2",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

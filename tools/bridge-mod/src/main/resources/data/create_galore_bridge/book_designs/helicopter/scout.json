@@ -1,0 +1,43 @@
+{
+  "kind": "helicopter",
+  "title": "Scout",
+  "about": "A small open helicopter: glass bubble, bare machinery, lattice tail boom. Four seats. The cheapest to build and quick to climb, so offer it first.",
+  "front": "north",
+  "facts": [
+    "18.2 blocks/s forward, 8.4 back",
+    "climbs 8.0",
+    "hovers up to y 162",
+    "weight 155",
+    "about 540 items"
+  ],
+  "use": [
+    "Print it on open, flat ground with room for the 15-block rotor. The schematic carries its Super Glue, every Redstone Link signal, the stick's keys and all settings.",
+    "Use the Physics Assembler (between the two back seats).",
+    "Right-click the Swivel Bearing by the mast once with an empty hand (from the roof, left of the mast).",
+    "Put furnace fuel in all six Portable Engines (open on both sides behind the mast, climb on the roof edge). With the lever at zero it stays parked.",
+    "Raise the Throttle Lever to climb: each notch sets a height about 8 blocks higher, from y 80 to y 200, and it then holds that height by itself.",
+    "Right-click the Lectern Controller from the left seat: W and S fly forward and back, A and D turn.",
+    "To land, come down one notch at a time. Dropping the lever at once hits the ground hard."
+  ],
+  "colors": {
+    "main": [
+      "railways:yellow_flat_riveted_locometal",
+      "yellow"
+    ],
+    "accent": [
+      "railways:black_flat_riveted_locometal",
+      "black"
+    ],
+    "windows": [
+      "minecraft:light_blue_stained_glass"
+    ]
+  },
+  "seats": 4,
+  "origin": [
+    7,
+    1,
+    7
+  ],
+  "size": "15 x 10 x 23",
+  "tested": "printed by a Schematicannon, assembled and flown on a test server by a script; no person has flown it yet"
+}

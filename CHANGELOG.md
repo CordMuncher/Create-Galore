@@ -5,6 +5,28 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.99
+
+Cars, trucks, helicopters and new planes join the book's finished designs, and the book now asks when a request is wide open. The vehicles were driven and flown on a test server; nobody has taken one out by hand yet, so tell us how they handle.
+
+### Added
+- Create Galore Bridge 1.204.0.
+- **Cars and trucks from Ask the Book that really drive**: a pickup, trail truck, sports car, rally car, buggy, two vintage cars, tractor, camper van, ice cream van, three long-nose trucks, a monster truck and a fire engine, in the colours you ask for. Right-click the Physics Assembler, add fuel, and drive with one lever (throttle and brakes) and a Steering Wheel.
+- **A car of your own.** Describe it and the book builds its body on a tested chassis, with doors, wheel arches, lights and bumpers to pick from.
+- **Five helicopters from Ask the Book**: scout, rescue, gunship, sky crane and camper. They fly about 18 blocks a second with a level cabin and hold the height you set on the lever.
+- **Helicopter parts** (cockpits, cabins, an engine deck, tail booms, skids and more), so the book can put together a helicopter to your description, in your colours.
+- **Eight finished planes from Ask the Book**, from a stunt plane to a private jet that levels itself, plus 24 plane parts. The book also puts a plane together from the wing, tail, fin and colours you pick, and its schematic prints complete.
+- **The book asks when a request is wide open.** "Make me a plane" gets a card with a few questions and choices to click. Skip any you don't mind, or type your own answer. Say what you want from the start and the book gets straight to it.
+- The book's page list and its notice say when it is waiting for your choice.
+- The Field Guide's Helicopters page explains the tilting rotor head and holding height.
+
+### Fixed
+- Trucks from the book lay on their belly, lacked the engine power to move, or rolled away as soon as they had fuel.
+
+### Removed
+- The book's old helicopter layout, which was slow and flew nose down. The new designs replace it.
+- The book's old laid-out planes, which tipped over at full power. The new ones replace them.
+
 ## 0.6.98
 
 Ask the Book starts building from finished designs that were printed and flown on a test server. Nobody has flown them by hand yet, so tell us how they handle.

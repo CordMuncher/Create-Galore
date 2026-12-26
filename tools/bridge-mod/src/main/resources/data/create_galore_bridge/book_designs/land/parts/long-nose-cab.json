@@ -1,0 +1,18 @@
+{
+  "kind": "land",
+  "title": "Long-nose cab",
+  "about": "The whole cab of the long-nose truck with its front axle.",
+  "front": "south",
+  "size": "7 wide, 8 high, 13 long",
+  "facts": [],
+  "joins": "x 0, y 0; a deck of your own joins behind it (toward z 0). It has no engines: give it two driven rear axles (four engines).",
+  "colors": {
+    "main": [
+      "minecraft:blue_concrete"
+    ],
+    "trim": [
+      "minecraft:black_concrete"
+    ]
+  },
+  "tested": "driven on a test server as part of a vehicle; no person has driven it"
+}

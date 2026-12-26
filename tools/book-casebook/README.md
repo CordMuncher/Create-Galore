@@ -63,6 +63,8 @@ One JSON file per case in `cases/`, named `<kind letter><number>-<what>.json`.
   `ANSWER:` what they read, `NOTE:` the line under it, `KEPT:` whether the turn joins the page and `CALLS:` how each
   call went out (tools open or closed, effort, the blocks of the last turn sent). A call the API would refuse for a tool
   call left without its result shows as `REFUSED:` in the note. The loop never lets an empty answer through.
+  When the book ends its turn with a card of choices, `CARD:` shows it and `BEFORE IT:` the line above it; `reply` is what
+  the player answers, and the loop goes on from there.
 - **question**: `question`, `player` (the situation in words) and `rubric` (what a good answer does). The answer eval
   uses these with a model. To set the asking player up for real, `world` is a list of commands run at a spot of its own
   (as `setup`, with `{x}` and the like), `box` what they build (cleared before the next question), `built` the part of

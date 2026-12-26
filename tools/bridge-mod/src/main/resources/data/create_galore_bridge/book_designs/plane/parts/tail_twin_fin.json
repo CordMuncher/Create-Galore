@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Twin-fin tail",
+  "about": "Two moving halves with a fin on each tip.",
+  "joins": "Its gearbox goes at 0,1,0; the halves sit one row up.",
+  "front": "north",
+  "origin": [
+    6,
+    0,
+    6
+  ],
+  "size": "13 x 5 x 10, weight 20",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

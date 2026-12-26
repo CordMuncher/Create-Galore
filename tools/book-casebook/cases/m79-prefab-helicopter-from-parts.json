@@ -1,0 +1,130 @@
+{
+ "title": "Helicopter parts put at one spot meet, share one set of signals and make a craft with no PROBLEM",
+ "from": "2026-12-26 helicopter workshop: the parts flew as this set on a test server; the tilting rotor head and its pass-through shaft used to read as faults",
+ "roots": [
+  "R3",
+  "R4"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Bush helicopter",
+  "size_x": 15,
+  "size_y": 10,
+  "size_z": 29,
+  "from_world": [],
+  "from_draft": 0,
+  "move": [],
+  "palette": [],
+  "layers": [],
+  "blocks": [],
+  "labels": [],
+  "caption": "",
+  "draft": false,
+  "goal": "",
+  "shows_a_fault": false,
+  "for_later": true,
+  "speeds": [],
+  "plane": [],
+  "open_by_request": false,
+  "new_by_request": true,
+  "part_of_vehicle": false,
+  "submarine": [],
+  "prefabs": [
+   {
+    "name": "helicopter/parts/cabin-section",
+    "x": 7,
+    "y": 1,
+    "z": 12,
+    "turn": 0,
+    "paint": "main=light_blue, trim=yellow"
+   },
+   {
+    "name": "helicopter/parts/cabin-section",
+    "x": 7,
+    "y": 1,
+    "z": 11,
+    "turn": 0,
+    "paint": "main=light_blue, trim=yellow"
+   },
+   {
+    "name": "helicopter/parts/cockpit-bubble",
+    "x": 7,
+    "y": 1,
+    "z": 11,
+    "turn": 0,
+    "paint": "main=light_blue, trim=yellow"
+   },
+   {
+    "name": "helicopter/parts/tail-cone",
+    "x": 7,
+    "y": 1,
+    "z": 11,
+    "turn": 0,
+    "paint": "main=light_blue, trim=yellow"
+   },
+   {
+    "name": "helicopter/parts/engine-deck",
+    "x": 7,
+    "y": 1,
+    "z": 11,
+    "turn": 0,
+    "paint": "main=light_blue, trim=yellow"
+   },
+   {
+    "name": "helicopter/parts/height-hold",
+    "x": 7,
+    "y": 1,
+    "z": 11,
+    "turn": 0,
+    "paint": "main=light_blue, trim=yellow"
+   },
+   {
+    "name": "helicopter/parts/rotor-28",
+    "x": 7,
+    "y": 1,
+    "z": 11,
+    "turn": 0,
+    "paint": "main=light_blue, trim=yellow"
+   },
+   {
+    "name": "helicopter/parts/boom-lattice",
+    "x": 7,
+    "y": 1,
+    "z": 11,
+    "turn": 0,
+    "paint": "main=light_blue, trim=yellow"
+   },
+   {
+    "name": "helicopter/parts/tail",
+    "x": 7,
+    "y": 1,
+    "z": 11,
+    "turn": 0,
+    "paint": "main=light_blue, trim=yellow"
+   },
+   {
+    "name": "helicopter/parts/skids",
+    "x": 7,
+    "y": 1,
+    "z": 11,
+    "turn": 0,
+    "paint": "main=light_blue, trim=yellow"
+   }
+  ]
+ },
+ "expect": {
+  "built": true,
+  "has": [
+   "Prefab helicopter/parts/engine-deck",
+   "Gyroscopic Propeller Bearing",
+   "Super Glue: the schematic carries",
+   "Nothing here stops it working"
+  ],
+  "lacks": [
+   "PROBLEM",
+   "tips over",
+   "sweep of the rotor",
+   "rotation never reaches"
+  ]
+ }
+}

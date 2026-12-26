@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Stunt wing",
+  "about": "17 across, whole tips move: a roll in 3.5 s. For a plane up to weight 80. Its engine and stick links come with it.",
+  "joins": "Its gearbox goes at 0,1,0 in the belly.",
+  "front": "north",
+  "origin": [
+    8,
+    0,
+    3
+  ],
+  "size": "17 x 2 x 6, weight 24, lift 34",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

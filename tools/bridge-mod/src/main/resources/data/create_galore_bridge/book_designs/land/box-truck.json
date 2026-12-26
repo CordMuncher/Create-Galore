@@ -1,0 +1,36 @@
+{
+  "kind": "land",
+  "title": "Long-nose box truck",
+  "about": "The long-nose truck with a closed cargo box.",
+  "front": "south",
+  "size": "7 wide, 8 high, 25 long",
+  "facts": [
+    "13.1 blocks/s",
+    "turning radius 21",
+    "stops in 9",
+    "weight 187",
+    "4 Stirling Engines at 128 RPM",
+    "climbs steps and 1-in-2 hills"
+  ],
+  "use": [
+    "Print it on flat ground with room ahead: glue, link signals, tires, suspension and lever positions come with the schematic. Right-click the Physics Assembler (in the cab behind the seats), then fuel it. It stands still until the throttle moves, because the lever prints at its brake end.",
+    "Fuel: any furnace fuel in every Solid Burner, right-clicked from outside through the wheel openings; one Coal burns about 160 seconds and a burner holds a stack. The engines start by themselves.",
+    "Get in: click the painted door panel (a Copycat Trapdoor) to flip it up, climb the ladder in the sill, right-click the seat.",
+    "Drive: hold right-click on the Throttle Lever and move the mouse. One end is brakes on, the other full speed, and the brakes hold again when it goes back. The Steering Wheel works the same way and stays where it is left, so turn it back to go straight. The small lever beside the throttle is reverse: stop first.",
+    "Two of the four burners sit between the rear axles and are fed by the hoppers beside them: put the fuel in the hoppers."
+  ],
+  "colors": {
+    "main": [
+      "minecraft:red_concrete"
+    ],
+    "trim": [
+      "minecraft:black_concrete"
+    ],
+    "accent": [
+      "minecraft:white_concrete"
+    ]
+  },
+  "seats": 2,
+  "tested": "printed with its glue, put together by the Physics Assembler and driven on a test server (flat, one-block step, 12-block hill, rough ground, full braking); no person has driven it",
+  "default": true
+}
