@@ -165,7 +165,8 @@ final class AskScreen extends Screen {
         textW = paperW - 20;
         contentTop = paperY + 26;
         // Below the text: the question line (on an open page), the row of buttons and the line about the book being AI.
-        barY = paperY + paperH - 33;
+        // The frame covers the paper's last 7 pixels.
+        barY = paperY + paperH - 38;
         inputY = barY - 20;
         contentBottom = (pageId == null || kind != GuideAiNet.KIND_CHAT ? barY : inputY) - 4;
     }
@@ -570,7 +571,7 @@ final class AskScreen extends Screen {
             g.fill(textX, y + 1, textX + textW - 43, y + 17, 0xFF3B2E22);
         }
         String note = font.plainSubstrByWidth("Ask the Book is AI and can make mistakes.", textW);
-        g.drawString(font, note, paperX + (paperW - font.width(note)) / 2, paperY + paperH - 13, FADED, false);
+        g.drawString(font, note, paperX + (paperW - font.width(note)) / 2, paperY + paperH - 18, FADED, false);
     }
 
     /** A 9-slice of a square frame texture: corners as drawn, edges and middle stretched. */
