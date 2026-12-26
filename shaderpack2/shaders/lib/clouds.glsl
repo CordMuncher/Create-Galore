@@ -125,7 +125,9 @@ CloudMap cloud_weather(vec2 rel) {
 #endif
     cover = clamp(cover + (mid.g - 0.5) * 0.25 * smoothstep(0.0, 0.2, cover) * (1.0 - closed), 0.0, 1.0);
     float fill = weather_sky(cover);
-    m.level = fill <= 0.004 ? -4.0 : 1.7 * sqrt(min(fill, 0.6)) - 0.25;
+    // At nothing the last wisps have gone too, but by a slope: a step here cut the clouds off as with a knife where one of
+    // the mod's clear regions begins.
+    m.level = 1.7 * sqrt(min(fill, 0.6)) - 0.25 - 0.75 * (1.0 - smoothstep(0.0, 0.03, fill));
     m.deck = max(smoothstep(0.55, 0.9, fill), closed);
     m.size = mix(0.72, 1.0, grown);
     float base = 16.0 * (mid.r - 0.5) + mix(-4.0, 4.0, grown);

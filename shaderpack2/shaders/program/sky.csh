@@ -175,7 +175,7 @@ void paint(ivec2 texel, vec3 sun) {
     }
     float phase = abs(float(moonPhase) - 4.0) / 4.0;
     // A new moon's night is darker.
-    float night = smoothstep(-0.1, -0.3, sun.y);
+    float night = 1.0 - smoothstep(-0.3, -0.1, sun.y);
     float scale = mix(1.0, NIGHT_BRIGHTNESS * (0.6 + 0.4 * phase), night);
     if (texel.x == paint_size.x) {
         vec3 c = texel.y == 0 ? mix(paint_lit[hour], paint_lit[next], f) : mix(paint_shade[hour], paint_shade[next], f);
