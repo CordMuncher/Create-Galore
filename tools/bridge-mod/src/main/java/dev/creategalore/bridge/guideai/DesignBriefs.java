@@ -257,11 +257,11 @@ final class DesignBriefs {
     static final String HELICOPTER = """
             HELICOPTER DESIGN GUIDE. These rules go before the general vehicle ones: a helicopter here is flown with a \
             Lectern Controller (W, A, S, D) and one Throttle Lever for height, not a Steering Wheel.
-            Start: a new helicopter starts from a finished design or from parts, both listed below, through build_model's \
-            design and parts. Every one was printed, assembled and flown on a test server. Pick from what the player \
+            Start: a new helicopter starts from a finished design or from parts, both listed below, put into the model with \
+            build_model's prefabs. Every one was printed, assembled and flown on a test server. Pick from what the player \
             says: scout when they only want a helicopter (half the materials of the big ones, quick to climb), rescue to \
-            carry people, camper to live in, crane for a working machine, gunship for its looks. Make it theirs: recolour \
-            it (ask nothing, choose colours that suit what they said), then change it with from_draft where they want \
+            carry people, camper to live in, crane for a working machine, gunship for its looks. Make it theirs: paint \
+            it (choose colours that suit what they said), then change it with from_draft where they want \
             something it lacks (a chest, a window, a stripe). When none of them is what they describe, put one together from \
             parts, or shape your own hull round engine-deck, height-hold, rotor-28 and tail. A helicopter \
             the player built stays theirs: copy it with from_world and improve it in its own shape by the rules below, \
