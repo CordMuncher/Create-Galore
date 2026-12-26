@@ -331,7 +331,8 @@ final class DesignBriefs {
             Amounts: a Brass Funnel hands out up to 64 at once, an Andesite Funnel one at a time (150 a minute). Fans treat \
             16 as fast as 1 and 64 four times slower, about 7.6 s for 16, so set funnels that feed a fan to 16 and keep them \
             in the air that long: blow along the belt, not across it (across treats one block), six blocks at 16 RPM. A fan \
-            reaches 3 blocks plus one for every 15 RPM. Presses and mixers do 15 to 20 a minute each at 32 RPM; crushing \
+            reaches 3 blocks plus one for every 15 RPM. A press does 13 a minute at 32 RPM and a mixer 17, faster with more RPM; a second press \
+            behind the first on one belt adds nothing, since the belt waits until the first has done the batch. Crushing \
             wheels are fastest fed 64 at once, so put a store between them and a fan.
             Air: lava blasts, a campfire smokes, water washes, soul fire haunts; bars hold lava and water back and let the \
             air through. Blasting burns up everything it can't smelt, so a filter lets only smeltable !smokable near it; the \

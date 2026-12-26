@@ -536,7 +536,13 @@ final class FlowCheck {
                 }
             }
             String machine = over(at);
-            if (machine != null) r.steps.add(machine);
+            if (machine != null) {
+                String last = r.steps.isEmpty() ? "" : r.steps.get(r.steps.size() - 1);
+                if (machine.startsWith("create:mechanical_press") && last.startsWith("create:mechanical_press") && !r.steps.toString().contains("create:deployer"))
+                    notes.add(machine + " has nothing to do on this belt: the belt waits under " + last + " until its whole batch is pressed, so a second "
+                            + "press in a row makes it no faster. Leave it out and turn the first one faster, or give it a belt of its own");
+                r.steps.add(machine);
+            }
             // A funnel over the belt that takes items off it.
             BlockPos top = at.above();
             BlockState f = world.getBlockState(top);

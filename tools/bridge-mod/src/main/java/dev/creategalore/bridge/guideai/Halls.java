@@ -82,11 +82,11 @@ final class Halls {
         LINES.put("bakery", new Line("mill", "gable", "crushes wheat to flour, washes it to dough and bakes it: about 50 bread a minute",
                 Station.of("crush", 5, "minecraft:wheat"), Station.of("wash", 0), Station.of("smoke", 0), Station.of("store", 0)));
         LINES.put("brass_works", new Line("brassworks", "saw", "mixes copper and zinc over a Blaze Burner and presses the brass into sheets: "
-                + "about 12 a minute; the burner needs fuel", Station.of("heat_mix", 0), Station.of("press", 2), Station.of("store", 0)));
+                + "about 12 a minute; the burner needs fuel", Station.of("heat_mix", 0), Station.of("press", 0), Station.of("store", 0)));
         LINES.put("alloy_works", new Line("foundry", "gable", "mixes andesite and iron nuggets into andesite alloy: about 18 a minute",
                 Station.of("mix", 0), Station.of("store", 0)));
-        LINES.put("press_works", new Line("brassworks", "saw", "presses ingots into sheets on three presses: about 13 a minute",
-                Station.of("load", 16), Station.of("press", 3), Station.of("store", 0)));
+        LINES.put("press_works", new Line("brassworks", "saw", "presses ingots into sheets: about 13 a minute, all one press can do",
+                Station.of("load", 16), Station.of("press", 0), Station.of("store", 0)));
         LINES.put("storage_sorter", new Line("mill", "gable", "sorts anything into six stores, the rest into a seventh",
                 Station.of("load", 0),
                 Station.of("sort", 0, "consumable #c:foods smokable", "#c:raw_materials #c:ingots #c:nuggets #c:ores #c:plates",
@@ -214,7 +214,7 @@ final class Halls {
         h.floor();
         h.shell(spec.roof());
         for (int x : h.stacks) h.chimney(x, 17);
-        h.drive(spec.drive(), engine, plan.stream().mapToInt(s -> STRESS.getOrDefault(s.does(), 0) * (s.does().equals("press") ? presses(s) : 1)).sum());
+        h.drive(spec.drive(), engine, plan.stream().mapToInt(s -> STRESS.getOrDefault(s.does(), 0)).sum());
         Line known = LINES.get(spec.design());
         h.about = "A Create hall in " + spec.style() + " style that " + (known != null && spec.stations().equals(List.of(known.stations()))
                 ? known.about() : "runs, in order: " + String.join(", ", plan.stream().map(Station::does).toList())) + ".";
@@ -250,10 +250,6 @@ final class Halls {
         }
         if (plan.isEmpty() || !plan.get(plan.size() - 1).does().equals("store")) plan.add(Station.of("store", 0));
         return plan;
-    }
-
-    private static int presses(Station s) {
-        return s.amount() > 0 ? Math.min(3, s.amount()) : 2;
     }
 
     /** The first air down the line from {@code i}, before the next store: what the store at {@code i} should hand out. */
@@ -388,7 +384,7 @@ final class Halls {
                     if (AIR.containsKey(before)) x += GRID;
                     buffer(takes, s.amount() > 0 ? s.amount() : 16);
                 }
-                case "press" -> press(presses(s));
+                case "press" -> press();
                 case "sort" -> sort(s.takes());
                 case "store" -> store();
                 default -> air(s.does());
@@ -469,12 +465,11 @@ final class Halls {
             x += GRID;
         }
 
-        void press(int count) {
-            for (int i = 1; i <= count; i++) {
-                b("mechanical_press[facing=north]", x + i, 3, B);
-                b("shaft[axis=z]", x + i, 3, 5);
-                fast.add(x + i);
-            }
+        /** One press: the belt waits under it until the whole batch is done, so a second in the row would have nothing to do. */
+        void press() {
+            b("mechanical_press[facing=north]", x + 2, 3, B);
+            b("shaft[axis=z]", x + 2, 3, 5);
+            fast.add(x + 2);
             x += GRID;
         }
 
