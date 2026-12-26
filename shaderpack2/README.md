@@ -200,9 +200,19 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
     (both judge a pixel by the same spot on the water, so none is left out by both).
 - **Light in the air**: a soft halo in the air round each of the sixteen lamps that count most from where you stand
   (night, indoors, underground, more in rain; option Light Fog), worked out exactly for each look, so it has no grain
-  and stands as still as the lamp; the same lamps' paths of light on water; haze far
-  off (as thick as the air along the look, so from high up the land below is hazed no more than it should be), water
-  and lava around you.
+  and stands as still as the lamp; the same lamps' paths of light on water; water and lava around you.
+- **Air you can see** (the Overworld's, `lib/air.glsl`), so a view goes in planes: near things crisp, the next hills
+  bluer in their shade, the farthest a pale shape in the sky's colour. Looking down from a height, the land right below
+  you keeps its darks.
+  - **Beams** where sunlight is broken: between trunks, under leaves, past an eave, through a window (stained glass
+    colours them). In the open there are none, and at noon outdoors hardly any.
+  - **Mist** in banks with a top and an edge: in valleys and over water, from late at night until the middle of the
+    morning, a little at dusk, and after rain while the land is still wet. No two mornings have the same. A low sun
+    paints it gold on its own side and cream away from it; where only the sky gets in it is blue.
+  - **Rain** closes the distance in with silver veils that drift by.
+  - **Smog**: Create: Smog's own, a dull yellow-grey haze under the clouds, as thick as the Bridge says it is.
+  - None of it has any grain: the light in the air is kept in cells fixed to the world, and each look sums up its air
+    exactly.
 - **Bloom**, with a bloom fog that softens far lights at dusk and night, in rain and underground; big bright patches
   (lava, fire, glowstone, the sun) bloom more, twice as much in the Nether.
 - **A fixed exposure**: day, night and caves look as dark as they are; the tone curve eases highlights to white and
@@ -325,7 +335,8 @@ instructions), without a card.
   the shore (`begin7`); the sun's shadow map (`shadow_*`); the distance field, the light per block (and beside it the
   lamps with a halo, `shadowcomp2_a`) and the
   bounce light (`shadowcomp1` to `3`); the world into the G-buffer; the light per pixel and its filter (`deferred`,
-  `deferred1`); the caustics (`deferred2`); the clouds (`deferred3`, the Overworld only); what shiny surfaces mirror (`deferred4_a`); the lighting (`deferred4`); water, glass and particles lit as they are drawn; the water's
+  `deferred1`); the caustics (`deferred2`); the clouds (`deferred3`, the Overworld only); what shiny surfaces mirror (`deferred4_a`); the lighting (`deferred4`); the Overworld's air (where mist can lie, how much sun gets to each place in it, the sum
+  along each look: `deferred5` to `7`); water, glass and particles lit as they are drawn; the water's
   reflection and the sun's shafts in it (`composite_a`, `composite_b`); the light in the air (`composite1`); the DLSS
   point (`composite2`); the bloom (`composite3` to `13`); the final pass.
 - **Nothing is worked out twice.** What hangs on the blocks alone is kept and only done again where a block changed:
