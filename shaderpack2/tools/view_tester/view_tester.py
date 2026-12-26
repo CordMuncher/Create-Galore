@@ -24,7 +24,8 @@ camera on, the first west of it, changing over 640 blocks; "row:FILE" the map's 
 under way, without the thing itself: "speed,seconds,half length,half width,taper,draft,volume,x,z,heading": how fast
 (blocks a second) and for how long, its outline at the water, the blocks of water its hull pushes aside (0: a swimmer
 or a mob), where it is now from the camera and Minecraft's yaw it goes along), SHIP_TURN (degrees a second it turns; WAKES: a file for
-the wide wake field as a picture, north up).
+the wide wake field as a picture, north up), MOVE ("x,y,z": how the camera has come here, in blocks a second, over
+the FRAMES of FRAME_TIME seconds; for the lane it leaves in the clouds).
 Needs numpy, Pillow and moderngl with an OpenGL 4.3 context (Mesa's llvmpipe will do; EGL, or an X display)."""
 import math, os, pathlib, re, subprocess, sys, tempfile, time
 import numpy as np, moderngl
@@ -36,6 +37,7 @@ W, H = int(os.environ.get('W', '640')), int(os.environ.get('H', '360'))
 FRAMES = int(os.environ.get('FRAMES', '10'))
 NEAR, FAR = 0.05, 8192.0
 SEA_Y = 62.0 + 8.0 / 9.0
+MOVE = np.array([float(v) for v in os.environ['MOVE'].split(',')]) if os.environ.get('MOVE') else None
 
 # ---------------------------------------------------------------- GLSL loading (Iris-style absolute includes)
 VIRTUAL = {}
@@ -486,6 +488,14 @@ def render(spec):
     for fr in range(FRAMES):
         u['frameCounter'] = fr + int(os.environ.get('FRAME0', '0'))
         u['frameTimeCounter'] = 10.0 + fr / 60.0
+        if MOVE is not None:
+            # On the way: here on the last frame.
+            now, was = (cam - MOVE * u['frameTime'] * (FRAMES - 1 - k) for k in (fr, fr - 1))
+            u['frameTimeCounter'] = 10.0 + fr * u['frameTime']
+            for name, at in (('cameraPosition', now), ('previousCameraPosition', was)):
+                u[name + 'Int'] = tuple(int(math.floor(c)) for c in at)
+                u[name + 'Fract'] = tuple(float(c - math.floor(c)) for c in at)
+            u['cameraPosition'] = tuple(now)
         for name in ('setup', 'setup1') if fr == 0 else ():
             progs[name].run(u)
         for name in ('begin', 'begin2', 'deferred3'):

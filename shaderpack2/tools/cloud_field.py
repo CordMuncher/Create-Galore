@@ -14,10 +14,11 @@ cloud also has a rank: the distance to it has GROW * rank added, and the weather
 cloud. So with little cover only the lowest ranked clouds are there; as it rises they swell and the next ones grow
 from small puffs, smoothly.
 
-cloud_field.dat, 512 x 40 x 512 R8 (x, up, z; 8 blocks a texel): (value + LOW) / (LOW + HIGH), 0..1. Texel row j is
-8 * (j + 0.5) - FLOOR blocks over the base. The rest of the pack knows these numbers as cloud_field_span,
-cloud_field_rows, cloud_field_low, cloud_field_range and cloud_grow (lib/clouds.glsl) and as the texture's size
-(shaders.properties).
+cloud_field.dat, 512 x 40 x 512 R8 (x, up, z; 8 blocks a texel): (value + LOW) / (LOW + HIGH), 0..1. Near a cloud that
+is half a block a step; further than BEND from it, where only the length of a stride hangs on it, STEEP times
+coarser. Texel row j is 8 * (j + 0.5) - FLOOR blocks over the base. The rest of the pack knows these numbers as
+cloud_field_span, cloud_field_rows, cloud_field_low, cloud_field_range, cloud_field_bend, cloud_field_steep and
+cloud_grow (lib/clouds.glsl) and as the texture's size (shaders.properties).
 
     python3 shaderpack2/tools/cloud_field.py [FILE]     # needs numpy, a few seconds
 """
@@ -34,6 +35,7 @@ N = int(SPAN / CELL)
 ROWS = 40
 FLOOR = 8.0             # blocks under the base where the lowest row's texels start
 LOW, HIGH = 40.0, 88.0  # what the bytes reach, inside and outside
+BEND, STEEP = 76.0, 16.0  # past BEND blocks a byte counts for STEEP times as many, so it reaches 268 blocks out
 GROW = 48.0             # blocks a cloud swells from first to last in the order
 TALLEST = 290.0         # blocks over the base
 LEAN = np.array([0.10, -0.20])  # how far the towers lean for each block up: with the wind (cloud_drift in lib/wind.glsl)
@@ -95,7 +97,8 @@ def tower(rng, x, z, radius, height, lean, head):
 
 
 def heap(rng, width, height, lean):
-    """One heaped cloud's bubbles, its middle at 0 and its base at height 0."""
+    """One heaped cloud's bubbles, its middle at 0 and its base at height 0, and how many of them (the first) are the
+    big ones the others sit on."""
     turn = rng.normal(0.6, 0.7)
     along = np.array([np.cos(turn), np.sin(turn)])  # clouds are longer than they are wide
     across = np.array([-along[1], along[0]])
@@ -124,7 +127,7 @@ def heap(rng, width, height, lean):
     middling = in_sight(sprout(rng, big, 14, (0.30, 0.56), -0.4, 12.0, (0.78, 0.95)), big)
     both = np.concatenate([big, middling])
     small = sprout(rng, middling[middling[:, 3] > 20.0], 9, (0.36, 0.56), -0.4, 10.0, (0.82, 0.98))
-    return np.concatenate([both, in_sight(small, both)])
+    return np.concatenate([both, in_sight(small, both)]), len(big)
 
 
 def scrap(rng, width):
@@ -138,7 +141,7 @@ def scrap(rng, width):
         big.append((np.cos(turn) * s + rng.normal(0.0, width * 0.12), r * 0.6,
                     np.sin(turn) * s + rng.normal(0.0, width * 0.12), r))
     big = np.array(big)
-    return np.concatenate([big, sprout(rng, big, 6, (0.4, 0.6), -0.2, 8.0, (0.8, 0.98))])
+    return np.concatenate([big, sprout(rng, big, 6, (0.4, 0.6), -0.2, 8.0, (0.8, 0.98))]), len(big)
 
 
 def wrapped(d):
@@ -178,9 +181,11 @@ def layout(rng):
     return out
 
 
-def cloud_distance(bubbles, at):
-    """How far the points of the grid round a cloud are from its bubbles, and which columns those are."""
-    reach = np.max(np.hypot(bubbles[:, 0], bubbles[:, 2]) + bubbles[:, 3]) + HIGH
+def cloud_distance(bubbles, big, at):
+    """How far the points of the grid round a cloud are from its bubbles, and which columns those are. Far off, only
+    the big ones (the first `big`) are measured, with something in hand for what sits on them."""
+    far = BEND + (HIGH - BEND) * STEEP
+    reach = np.max(np.hypot(bubbles[:, 0], bubbles[:, 2]) + bubbles[:, 3]) + far
     half = min(int(np.ceil(reach / CELL)) + 1, N // 2 - 1)
     middle = np.floor(at / CELL).astype(int)
     columns = [np.arange(c - half, c + half + 1) for c in middle]
@@ -196,6 +201,11 @@ def cloud_distance(bubbles, at):
                     + (gx[None, None, x0:x1] - x) ** 2) - r
         part = d[z0:z1, y0:y1, x0:x1]
         np.minimum(part, q, out=part)
+    wide = np.full_like(d, far)
+    for x, y, z, r in bubbles[:big].astype(np.float32):
+        flat = (gz[:, None, None] - z) ** 2 + (gx[None, None, :] - x) ** 2
+        np.minimum(wide, np.sqrt(flat + (HEIGHTS[None, :, None] - y) ** 2) - r, out=wide)
+    np.minimum(d, np.maximum(wide - 0.5 * bubbles[:big, 3].max(), BEND), out=d)
     return d, columns
 
 
@@ -219,18 +229,19 @@ def main():
     # The order they come in: the big ones first, then what stands round them, the scraps last.
     first = np.array([0.58 if height == 0.0 else 0.0 if width > 120.0 else 0.16 for _, width, height in clouds])
     rank = np.clip(first + rng.uniform(0.0, 0.55, len(clouds)), 0.0, 1.0)
-    field = np.full((N, ROWS, N), HIGH + GROW, np.float32)
+    field = np.full((N, ROWS, N), BEND + (HIGH - BEND) * STEEP + GROW, np.float32)
     count = 0
     for (at, width, height), order in zip(clouds, rank):
         lean = LEAN * rng.uniform(0.4, 1.4)
-        bubbles = heap(rng, width, height, lean) if height > 0.0 else scrap(rng, width)
+        bubbles, big = heap(rng, width, height, lean) if height > 0.0 else scrap(rng, width)
         count += len(bubbles)
-        d, (xs, zs) = cloud_distance(bubbles, at)
+        d, (xs, zs) = cloud_distance(bubbles, big, at)
         part = np.ix_(zs % N, np.arange(ROWS), xs % N)
         field[part] = np.minimum(field[part], d + GROW * order)
     field = spread(field)
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else OUT
-    out.write_bytes(np.clip((field + LOW) / (LOW + HIGH) * 255.0 + 0.5, 0, 255).astype(np.uint8).tobytes())
+    shown = np.where(field > BEND, BEND + (field - BEND) / STEEP, field)
+    out.write_bytes(np.clip((shown + LOW) / (LOW + HIGH) * 255.0 + 0.5, 0, 255).astype(np.uint8).tobytes())
     print("%d clouds, %d bubbles" % (len(clouds), count))
     # How much of the sky is cloud for each level the weather can ask for (CloudMap.level).
     over = field[:, HEIGHTS > 0.0].min(1)
