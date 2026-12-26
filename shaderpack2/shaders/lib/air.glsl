@@ -133,8 +133,8 @@ vec4 air_seen(vec2 uv, float dist) {
     return mix(before, air_sum_at(uv, i), clamp((dist - t0) / (t1 - t0), 0.0, 1.0));
 }
 
-// The air in front of the sky, whose own colour is dry sunlit air all the way: rgb what mist, rain and gold add to it and
-// what the shade of clouds and hills on the air takes off (so it can be below 0), a what gets through the mist.
+// The air in front of the sky, whose own colour is dry sunlit air all the way: rgb what mist, rain and gold add to it, a
+// what is left of it (through the mist, and with the shade of clouds and hills on the air).
 vec4 air_before_sky(vec2 uv) {
     return air_sum_at(uv, air_stretches);
 }
