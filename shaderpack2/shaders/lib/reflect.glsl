@@ -55,7 +55,7 @@ vec3 reflect_hit_light(Hit h, vec3 albedo, float glow) {
     }
 #endif
     parts.sun = sun;
-    return lit_color(parts, albedo);
+    return lit_color(parts, albedo, night_strength(sky_light, parts.sky));
 }
 
 // What a ray that hit a block sees there: its texture, lit. footprint: how wide the spot is that one pixel's look
