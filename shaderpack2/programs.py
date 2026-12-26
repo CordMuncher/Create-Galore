@@ -46,7 +46,7 @@ add("begin4", {"csh": "wakes.csh"})
 # The far sun shadows' heights, a sixteenth of the map a frame (lib/far_shadow.glsl).
 add("begin5", {"csh": "far_shadow.csh"}, sky_only=True)
 # The shore map, a sixteenth of it a frame (lib/shore.glsl).
-add("begin6", {"csh": "shore.csh"}, sky_only=True)
+add("begin7", {"csh": "shore.csh"}, sky_only=True)
 
 # The shadow pass (the sun's shadow map): mobs and block entities, then the world's blocks.
 add("shadow", {"vsh": "shadow.vsh", "fsh": "shadow.fsh"})

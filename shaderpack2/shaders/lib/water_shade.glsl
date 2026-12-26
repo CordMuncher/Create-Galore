@@ -64,7 +64,7 @@ Waves water_waves_seen(vec3 scene_pos, vec3 to_eye, float open, float swell, flo
     // The surface is drawn flat, but the long waves have height: a look at a crest meets it sooner than the flat
     // water, one into a trough later, so the near sides of the waves show wide and their backs narrow or not at all.
     // Followed in two steps (steep enough looks only; far off no pixel could tell).
-    float relief = (1.0 - smoothstep(80.0, 260.0, length(scene_pos))) * smoothstep(0.03, 0.12, grazing);
+    float relief = 0.6 * (1.0 - smoothstep(80.0, 260.0, length(scene_pos))) * smoothstep(0.03, 0.12, grazing);
     if (relief > 0.0 && swell > 0.1 && to_eye.y > 0.0) {
         vec2 lean = to_eye.xz / max(grazing, 0.12) * relief;
         vec2 flat_spot = local;
@@ -74,7 +74,7 @@ Waves water_waves_seen(vec3 scene_pos, vec3 to_eye, float open, float swell, flo
     }
     // Close by, every stretch keeps its ripples; the gusts' calm patches show from a way off.
     float gust = water_gust(scene_pos, footprint);
-    gust = mix(max(gust, 0.9), gust, smoothstep(16.0, 96.0, length(scene_pos)));
+    gust = mix(clamp(gust, 0.9, 1.15), gust, smoothstep(16.0, 96.0, length(scene_pos)));
     Waves w = water_waves(local, strength, swell, rain, footprint, mix(1.0, gust, open), wave_bands_all);
     caps = wave_caps(w.swell, strength, swell, footprint, local);
     float flatter = mix(0.5, 1.0, smoothstep(0.0, 0.25, grazing));
@@ -100,7 +100,7 @@ WaterSurface water_finish(Waves w, vec3 face, vec3 to_eye, bool inside) {
     // bluer; and the side of a wave towards the sun takes more of it in than the one away from it. Without this the
     // body of the sea is one flat colour however rough it is.
     float lit_side = -dot(w.slope, g_light_dir.xz) / max(g_light_dir.y, 0.3);
-    float up = clamp(3.0 * w.crest + 0.8 * lit_side, -0.7, 1.0);
+    float up = clamp(2.0 * w.crest + 0.6 * lit_side, -0.7, 0.9);
     s.form = 0.92 * exp2(up * vec3(0.85, 0.9, 0.7));
     // A wave's far side is hidden behind its crest: no normal turns away from the look.
     float turned = dot(s.n, to_eye);
@@ -173,7 +173,8 @@ vec3 water_road(Waves w, vec3 to_eye, float footprint, vec2 local, float reach) 
         return vec3(0.0);
     }
     float all = w.rough + w.seen + 0.002;         // all the waves, drawn or not
-    float fine = w.rough + 0.15 * w.seen + 0.002; // round a drawn wave's own slope
+    float high = smoothstep(0.25, 0.6, l.y);
+    float fine = w.rough + mix(0.15, 0.4, high) * w.seen + 0.002; // round a drawn wave's own slope
     vec2 off = need - w.slope;
     float drawn = w.seen / (w.seen + w.rough + 1e-4);
     float band = exp(-dot(need, need) / all);
@@ -184,12 +185,12 @@ vec3 water_road(Waves w, vec3 to_eye, float footprint, vec2 local, float reach) 
 #elif SUN_ROAD == 1
     // Under a low sun a stroke has an edge, as a brush leaves it, and lies in the faint light of the band; a high sun
     // only leaves a soft gleam on the waves' faces (white scraps on a blue sea read as torn paper, not as light).
-    drawn *= 1.0 - smoothstep(0.25, 0.6, l.y);
+    drawn *= 1.0 - high;
     float face = exp(-dot(off, off) / fine);
     float stroke = mix(0.6 * face, smoothstep(0.25, 0.6, face), drawn);
     // (Off the road a facet now and then is steep enough to flash. On its own it is a scrap of white: left out.)
     stroke *= smoothstep(0.02, 0.3, band);
-    float light = stroke + 0.12 * band;
+    float light = stroke + 0.12 * band * (1.0 - high);
     float core = stroke;
 #else
     // Glitter: points of light on facets too small to draw, each lit for a moment.
@@ -201,7 +202,7 @@ vec3 water_road(Waves w, vec3 to_eye, float footprint, vec2 local, float reach) 
     float core = light;
 #endif
     // Water sends back little of a high sun and nearly all of a low one.
-    float strength = 1.0 - exp(-10.0 * fresnel_dielectric(max(dot(normalize(h), to_eye), 0.0), water_ior));
+    float strength = 1.0 - exp(-mix(10.0, 1.5, high) * fresnel_dielectric(max(dot(normalize(h), to_eye), 0.0), water_ior));
     vec3 color;
     if (by_sun) {
         // The sun's own colour through the air, without its glare: gold, then red as it sets, the heart of a stroke

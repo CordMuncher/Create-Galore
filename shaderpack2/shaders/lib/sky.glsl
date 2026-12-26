@@ -22,7 +22,10 @@
 // --- Shared ----------------------------------------------------------------------------------------------------------
 
 uniform int moonPhase; // 0 full .. 4 new .. 7
+#if !defined RAIN_STRENGTH
+#define RAIN_STRENGTH
 uniform float rainStrength; // 0 dry .. 1 raining (Minecraft eases it in and out)
+#endif
 
 // A colour's distance from grey scaled by a power of it (under 1 pulls it towards grey), keeping its brightness.
 vec3 push_from_grey(vec3 c, float by) {
