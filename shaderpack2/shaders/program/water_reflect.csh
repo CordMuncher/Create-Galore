@@ -176,9 +176,8 @@ void main() {
         screen_look = look;
     }
     vec3 color = vec3(0.0);
-    if (isEyeInWater != 1 && water.z < down_least) {
-        color = reflect_sky(r, scene, spread);
-    } else if (look > 1.0) {
+    float round_it = isEyeInWater == 1 ? 1.0 : smoothstep(down_least, down_all, water.z);
+    if (look > 1.0 && round_it > 0.0) {
 #if WATER_QUALITY >= 2
         color = reflect_world(scene + flat_n * 0.02, r, distance_away * spread, spread, look, steps, dist);
         if (dist >= look) {
@@ -194,9 +193,6 @@ void main() {
             color = mix(color, sh.color, sh.fade);
             dist = mix(dist, sh.dist, sh.fade);
         }
-        if (isEyeInWater != 1 && water.z < down_all) {
-            color = mix(reflect_sky(r, scene, spread), color, smoothstep(down_least, down_all, water.z));
-        }
 #else
         ScreenHit sh = screen_reflect(view, view_dir, screen_steps, screen_look);
         if (isEyeInWater != 1) {
@@ -207,6 +203,9 @@ void main() {
             dist = mix(dist, sh.dist, sh.fade);
         }
 #endif
+    }
+    if (round_it < 1.0) {
+        color = mix(reflect_sky(r, scene, spread), color, round_it);
     }
     if (isEyeInWater == 1) {
         // From under the surface the mirror shows the water below, through all that water.
