@@ -32,7 +32,38 @@ final class FarHeightsDh {
     private static final long[] retryAt = new long[S * S];
     private static volatile String dimension = "";
 
+    /**
+     * Distant Horizons answers a question through a future it waits for without a limit, and now and then loses one
+     * (seen when its render data was cleared under a question): the reader then waited for good, and every height it
+     * hadn't read yet stayed unknown until the game was started again. So the render thread looks after it: a
+     * question that takes longer than this is broken off, and its section tried again a minute later.
+     */
+    private static final long LOST_MS = 10_000;
+    private static final long RETRY_LOST_MS = 60_000;
+    private static volatile Thread reader;
+    /** When the reader asked its present question, 0 between questions. */
+    private static volatile long askedAt;
+
+    /** A question Distant Horizons didn't answer. */
+    private static final class LostException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        LostException() {
+            super("no answer in " + LOST_MS / 1000 + " s", null, false, false);
+        }
+    }
+
     private FarHeightsDh() {
+    }
+
+    /** Once a frame, on the render thread. */
+    static void watch() {
+        long asked = askedAt;
+        Thread thread = reader;
+        if (asked != 0 && thread != null && System.currentTimeMillis() - asked > LOST_MS) {
+            askedAt = 0;
+            thread.interrupt();
+        }
     }
 
     static void start() {
@@ -57,6 +88,7 @@ final class FarHeightsDh {
         Thread thread = new Thread(FarHeightsDh::run, "Create Galore far heights");
         thread.setDaemon(true);
         thread.setPriority(Thread.MIN_PRIORITY);
+        reader = thread;
         thread.start();
     }
 
@@ -65,6 +97,7 @@ final class FarHeightsDh {
         int[] cx = new int[256];
         int[] cz = new int[256];
         int[] w = new int[256];
+        int reading = -1; // the slot of the section being read
         while (true) {
             try {
                 IDhApiWorldProxy world = DhApi.Delayed.worldProxy;
@@ -126,6 +159,7 @@ final class FarHeightsDh {
                     heldZ[slot] = sz;
                     state[slot] = 1; // a change while it's read sets it back to 0
                 }
+                reading = slot;
                 int n = 0;
                 // A cache of its own for each section (one of Distant Horizons' data sources, 64 x 64 blocks), so a
                 // section read again after a change never gets the copy from before it.
@@ -163,7 +197,13 @@ final class FarHeightsDh {
                 }
                 Thread.sleep(1); // leave Distant Horizons its own threads' time
             } catch (InterruptedException e) {
-                return;
+                // Only watch() interrupts it, and the question it meant has been answered after all.
+            } catch (LostException e) {
+                LOG.info("Far heights: Distant Horizons gave {} for a section; trying it again in a minute", e.getMessage());
+                synchronized (LOCK) {
+                    state[reading] = 2;
+                    retryAt[reading] = System.currentTimeMillis() + RETRY_LOST_MS;
+                }
             } catch (RuntimeException e) {
                 LOG.warn("Far heights: reading Distant Horizons' terrain failed ({}); trying again shortly", e.toString());
                 try {
@@ -177,7 +217,15 @@ final class FarHeightsDh {
 
     /** The top of the ground in one column (the highest block that isn't air or a liquid), or UNKNOWN. */
     private static int top(IDhApiTerrainDataRepo repo, IDhApiLevelWrapper level, int x, int z, IDhApiTerrainDataCache cache) {
+        long asked = System.currentTimeMillis();
+        askedAt = asked;
         DhApiResult<DhApiTerrainDataPoint[]> result = repo.getColumnDataAtBlockPos(level, x, z, cache);
+        boolean lost = askedAt == 0;
+        askedAt = 0;
+        if (lost) {
+            Thread.interrupted(); // Distant Horizons takes the interrupt as a failed answer; none is left behind
+            throw new LostException();
+        }
         if (result == null || !result.success || result.payload == null || result.payload.length == 0) {
             return UNKNOWN;
         }
