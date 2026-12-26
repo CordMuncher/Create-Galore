@@ -22,6 +22,7 @@
 #include "/lib/frame.glsl"
 #include "/lib/view.glsl"
 #include "/lib/wind.glsl"
+#include "/lib/gust.glsl"
 #include "/lib/water_color.glsl"
 
 uniform sampler2D cg_water_waves; // one band of waves: rg its slope now, ba a quarter of a swing later (see above)
@@ -48,20 +49,52 @@ const vec2 wave_shift[9] = vec2[](vec2(0.0, 0.0), vec2(0.37, 0.61), vec2(0.71, 0
 const float wave_rain[9] = float[](1.0, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 1.0, 1.0);
 const float wave_tex_peak = 4.0;     // tools/wave_noise.py's PEAK
 const float wave_curve_peak = 176.0; // and its CURVE_PEAK
+const float wave_sharp = 0.3;        // how much steeper than its troughs a wave's crest is
 
 struct Waves {
     vec2 slope;  // d height / dx, d height / dz
     float seen;  // the shown slopes' spread (their variance)
     float rough; // the slopes' spread finer than a pixel (their variance), from the bands faded out
     vec2 swell;  // the shown slope of the waves long enough to break (crests 3.5 blocks apart and more)
+    float crest; // how far up its waves the point is, all shown waves together, the small ones a third (their height
+                 // times their wave number, as steep as their slopes: about -0.2 in a trough .. 0.3 on a sharp crest)
 };
+
+// The moment of a band's swing (radians).
+float wave_swing(int k) {
+    return TAU * fract(wave_swings[k] * (frameTimeCounter / 3600.0));
+}
+
+// Where a band's pattern is read for a point across the wind's grid (see water_waves).
+vec2 wave_uv(vec2 q, int k) {
+    return vec2(q.x, (k & 1) == 0 ? q.y : -q.y) / wave_span[k] + wave_shift[k];
+}
+
+// How high the long waves stand over the flat water at a point (blocks): the swell and the biggest wind waves, which
+// is what the eye reads as the sea's shape. The pattern holds each wave's slope now and a quarter of a swing later,
+// and for a wave running along the wind that second one is its height, so one read a band gives it.
+float wave_height(vec2 local, float strength, float swell) {
+    const vec2 way = vec2(wind_way);
+    const float way_len = length(vec2(wind_way));
+    vec2 q = vec2(dot(local, way), dot(local, vec2(-way.y, way.x)));
+    const int long_bands[3] = int[](0, 7, 8);
+    float h = 0.0;
+    for (int i = 0; i < 3; i++) {
+        int k = long_bands[i];
+        vec4 t = textureLod(cg_water_waves, wave_uv(q, k), 0.0) * 2.0 - 1.0;
+        float swing = wave_swing(k);
+        float room = k == 0 ? swell : swell * swell * swell;
+        h += (t.z * cos(swing) - t.x * sin(swing)) * wave_steep[k] * room * wave_span[k];
+    }
+    // (A crest's wave number is TAU over an eighth of the pattern's size.)
+    return h * strength * wave_tex_peak / (TAU * 8.0 * way_len);
+}
 
 // The surface's waves at a point. local: the point within 1024 blocks (water_local); strength: how strong the waves
 // are here (0 calm .. 1, more with wind and open sky); swell: how much room the long waves have to build (0..1);
 // rain: how hard it rains on it (0..1); footprint: how wide the spot one pixel covers there is (blocks); gust: how
 // much the wind roughens the small waves there (water_gust; 1 on average); bands: how many of the bands count.
 Waves water_waves(vec2 local, float strength, float swell, float rain, float footprint, float gust, int bands) {
-    float hour = frameTimeCounter / 3600.0;
     const vec2 way = vec2(wind_way);
     const float way_len = length(vec2(wind_way));
     // Along the wind and across it (to the wind's left), in blocks times the way's length.
@@ -71,6 +104,7 @@ Waves water_waves(vec2 local, float strength, float swell, float rain, float foo
     w.seen = 0.0;
     w.rough = 0.0;
     w.swell = vec2(0.0);
+    w.crest = 0.0;
     for (int k = 0; k < bands; k++) {
         float steep = wave_steep[k] * strength * mix(1.0, wave_rain[k], rain);
         if (k >= 7) {
@@ -94,10 +128,15 @@ Waves water_waves(vec2 local, float strength, float swell, float rain, float foo
             continue;
         }
         float flip = (k & 1) == 0 ? 1.0 : -1.0;
-        vec2 uv = vec2(q.x, q.y * flip) / wave_span[k] + wave_shift[k];
-        vec4 t = (textureLod(cg_water_waves, uv, 0.0) * 2.0 - 1.0) * wave_tex_peak;
-        float swing = TAU * fract(wave_swings[k] * hour);
-        vec2 s = t.xy * cos(swing) + t.zw * sin(swing); // d/du, d/dv, root mean square 1
+        vec4 t = (textureLod(cg_water_waves, wave_uv(q, k), 0.0) * 2.0 - 1.0) * wave_tex_peak;
+        float swing = wave_swing(k);
+        float c = cos(swing), d = sin(swing);
+        vec2 s = t.xy * c + t.zw * d; // d/du, d/dv, root mean square 1
+        // Real waves aren't even: their crests are narrow and steep, their troughs long and flat. The pattern's other
+        // half says where on its wave a point is (1 about a crest, -1 a trough), and the slope grows up there.
+        float up = t.z * c - t.x * d;
+        s *= clamp(1.0 + wave_sharp * up, 0.3, 1.8);
+        w.crest += up * steep * fade * (k < 3 || k >= 7 ? 1.0 : 0.35);
         s.y *= flip;
         // Back to the world's x and z.
         vec2 slope = vec2(s.x * way.x - s.y * way.y, s.x * way.y + s.y * way.x) / way_len * (steep * fade);
@@ -172,19 +211,20 @@ float water_chop(vec3 scene_pos) {
     return mix(0.4, 1.5, smoothstep(0.3, 0.7, a));
 }
 
-// Gusts: patches tens to a few hundred blocks across, drawn out along the wind and moving with it, where it ruffles the
-// small waves (up to about 1.7) or leaves them smoother (0.5). Where those waves are finer than a pixel this is
-// what a far sea shows: darker rough patches, bright slicks and streaks between them (0.5 .. 1.7, about 1 on average).
-float water_gust(vec3 scene_pos) {
+// How much the wind ruffles the small waves at a place (0.45 .. 2, about 1 on average): the gusts that come down off the
+// land and run out over the water (lib/gust.glsl, the ones the grass bends under), and between them slicks, long smooth
+// lanes laid out along the wind that hardly move. Where the small waves are finer than a pixel this is what a far sea
+// shows: dark ruffled patches on their way somewhere, pale lanes between them. footprint: how wide the spot one pixel
+// covers there is (blocks): a gust front narrower than that counts as the average one.
+float water_gust(vec3 scene_pos, float footprint) {
     vec2 p = vec2(cameraPositionInt.xz & 8191) + cameraPositionFract.xz + scene_pos.xz;
     const vec2 way = vec2(wind_way);
     // Along the wind and across it; every repeat a whole number of times in 8192.
     vec2 q = vec2(dot(p, way), dot(p, vec2(-way.y, way.x)));
-    float move = float(cloud_ticks() % 192000) / 192000.0; // nine blocks a second along the wind at the bigger one
-    float wide = textureLod(cg_cloud_noise, vec3(q.x / 8192.0 - 13.0 * move, 0.47, q.y / 2048.0), 0.0).a;
-    float fine = textureLod(cg_cloud_noise, vec3(q.x / 2048.0 - 37.0 * move, 0.81, q.y / 512.0), 0.0).a;
-    float a = wide * 0.55 + fine * 0.45;
-    return mix(0.5, 1.7, smoothstep(0.3, 0.7, a));
+    float move = float(cloud_ticks() % 192000) / 192000.0;
+    float lanes = textureLod(cg_cloud_noise, vec3(q.x / 8192.0 - 7.0 * move, 0.47, q.y / 1024.0), 0.0).a;
+    float gust = mix(gust_at(gust_place(scene_pos), frameTimeCounter), 0.22, smoothstep(12.0, 45.0, footprint));
+    return mix(0.45, 1.0, smoothstep(0.34, 0.6, lanes)) + 1.05 * gust;
 }
 
 vec3 wave_normal(Waves w) {

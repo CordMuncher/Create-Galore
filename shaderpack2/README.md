@@ -38,9 +38,18 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   can't show on a pixel is skipped there.
 - **Bounce light.** Sunlight, skylight and block light bounce off the blocks around you and take on their colour
   (far off, every other frame).
-- **Light that mixes like display colours**: the sun, the sky and the lamps add up the way the look we follow does,
-  so sunlit and shaded parts, and a lamp's pool and the dark around it, stand well apart. Warm sun and blue shade,
-  golden afternoons and evenings, nights lit faintly and only a little blue; rain takes the sun away and greys the sky.
+- **Lamps make pools**: nearly even light for the few blocks round a lamp, then a soft step down, so the light has an
+  edge you can stand outside of. Pale round the flame, deeper in colour towards the rim, gold on grass (a lamp's colour
+  takes over most of a green's there instead of turning it olive). What a lamp lights sends its colour on: a lantern-lit
+  red carpet warms the beams over it. Where daylight falls a lamp counts for less, so a room with a window is lit by
+  the window. Fires, torches and lanterns breathe: a few hundredths brighter and dimmer over seconds, never a flicker.
+- **Nights are blue and readable**: the moon draws the land, the night sky fills its shadows, and both show a surface
+  more by its lightness than by its colour, as eyes see by moonlight, while a lamp beside it still shows the colours.
+  A cloud before the moon takes half its light at most.
+- **The lights of home**: a lamp too far off to fill a pixel is drawn a pixel and a half wide, all in its flame's
+  colour, so it neither flickers nor goes out; a lamplit room seen from afar at night shines brighter through its
+  windows; Distant Horizons' wooden and metal walls with lamplight on them get their windows drawn in (it keeps
+  neither windows nor rooms), and its lamps shine by how bright they are.
 - **Ambient occlusion** on screen for nooks and corners, from nearby walls only, over everything but mobs and the hand.
 - **Hot texels glow**: a torch's flame, not its stick; lava, glowstone and froglights all over.
 - **Lava lights its surroundings** wide and soft, one light for each 2 x 2 patch of it that shows, from the hot air
@@ -53,9 +62,11 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   stand in at sunset. The map's last quarter fades into them (and into what Minecraft's sky light says), so its edge
   never shows as a line. The heights come from Distant Horizons through the Bridge 1.175.0 (pack 0.6.65) or later,
   which reads only what changed; without them the map fades into the sky light alone.
-- **The sky**: a physically based atmosphere, pushed to the look we follow: a deep blue overhead by day paling to a
-  light blue horizon that never burns out to white, an orange glow round the setting sun and a pink belt across from
-  it, a deep blue night that is no darker at dusk and dawn (when the moon is still low) than at midnight. Under the
+- **The sky**: painted hour by hour. Seven hours of the day (noon, afternoon, gold, sunset, dusk, the blue hour,
+  night) each have the sky's colours from the horizon up, on the sun's side and across from it, written down as they
+  should look on the finished screen (`tools/sky_paint.py`, which works out the light that gets them there): a deep
+  blue noon, a long gold, dusk in bands of gold, rose, lilac and blue, a blue hour, a night that is blue and never
+  black. The light the sky gives the land still comes from a physically based atmosphere. Under the
   horizon, past the edge of the land that is drawn, the sky goes on in the horizon's own colour, so no dark band shows
   there. Stars by the thousand in their own colours, steady (no twinkle) and at least a pixel and a half wide so the
   upscaler keeps them: the brightest come out first at dusk, and a bright moon hides the faint ones and the Milky Way,
@@ -67,12 +78,14 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   drawn yet. The far haze takes the sky's colour. Sunlight on the land turns warmer at
   dawn and dusk. Rain closes the sky into an even grey, a little brighter overhead than low down, thickens the far
   haze, and hides the sun, the moon and the stars.
-- **Clouds**: heaped white cumulus drawn as real volumes, their flat bases gathering round Y 230 (option Cloud
-  Height), always above the pollution's smog, so they never hide what goes on below them. A slow weather map says
-  where the sky is clear blue, scattered, broken or nearly closed, and how high the clouds there grow: small flat
-  fair-weather ones, cumulus, or big towers where the cover is thick; as the cover rises the clouds swell and new
-  ones grow from small puffs between them, and a sky that closes fills in with a grey sheet. Rain closes it into one
-  deck. **With the Winds & Weather mod the
+- **Clouds**: tall heaps of cumulus drawn as real volumes, their flat bases gathering round Y 230 (option Cloud
+  Height), always above the pollution's smog, so they never hide what goes on below them: cream heads, soft
+  lilac-blue undersides, a shining edge towards the sun, and few enough of them to have shapes you remember. A slow
+  weather map says where the sky is clear blue, scattered, broken or nearly closed, and how high the clouds there
+  grow; as the cover rises the clouds swell and new ones grow from small puffs between them, and a sky that closes
+  fills in with a sheet: long rolls from below, dark where they hang low, with the day coming through where it is
+  thin, and from above a sea of heads and valleys with the tallest heaps standing out of it. Rain closes the whole
+  sky. **With the Winds & Weather mod the
   weather is the mod's** (option Follow Winds & Weather, on by default; the Bridge 1.194.0, pack 0.6.89, or later).
   (The Bridge 1.207.0 or later also holds the clouds' shapes steady in an old world, where the mod's own weather map
   drifts faster the longer the world has been played, until every cloud changes shape several times a second.)
@@ -89,26 +102,40 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   to no sun through and the cloud bases get little light back from the ground; rain is the game's own, as before,
   and still closes the whole sky. Without the mod, with an older Bridge or with the option off, the weather is the
   pack's own slow map. The clouds
-  are modelled, not grown out of noise: a few hundred of them, each a cluster of turrets heaped up from round bubbles
-  that carry smaller bubbles, built once and stored as how far every point of a sky 4096 blocks across is from the
-  nearest cloud (`tools/cloud_field.py`). So they have the shapes real cumulus have, and a look through the sky crosses
-  clear air in long strides, lands on a cloud's surface exactly, and finds the same cloud there in every frame. The
-  finest bubbles, and the frayed undersides, are added while drawing. A cloud thickens inwards from its surface (soft
-  edges, a solid heart). Far above, thin curling streaks (cirrus) in places. Lit by the sun through the cloud between, the light scattered again
-  and again inside: a top in the sun is white, its shaded side and the folds between its billows grey, the base of a
-  thick cloud dark, a thin edge towards the sun silver, and the sun burns through thin cloud. The sky lights them
-  from above and the ground from below; gold and pink at dusk and dawn, moonlit at night; they fade into the sky's
-  colour far off and reach 5000 blocks. Seen from above, they stay in front of the land's haze, the water and glass.
-  Inside a cloud each pixel's look goes in short steps that lengthen with depth and distance, from a start that moves
-  a little each frame; detail too fine to show at a distance gives way to its average, so nothing far off flickers. The
-  game's clock moves them (they don't jump, they are where they were when you reload, and with the daylight cycle
+  are modelled, not grown out of noise: about ninety of them, each a tower of bubbles with lower shoulders, that carry
+  smaller bubbles, built once and stored as how far every point of a sky 4096 blocks across is from the nearest cloud
+  (`tools/cloud_field.py`). So a look through the sky crosses clear air in long strides, lands on a cloud's surface
+  exactly, and finds the same cloud there in every frame. The bubbles of a few blocks are added while drawing, and only
+  near by. What colour a cloud has in the sun and in the shade is the hour's (`tools/sky_paint.py` again), its shape
+  says which of the two shows: cream where the sun strikes it, warmer where it turns away, lilac deep inside, lighter
+  where it is open to the sky. They fade into the sky's colour far off and reach 6000 blocks. Seen from above, they
+  stay in front of the land's haze, the water and glass. Far above them a few long brush strokes of high cloud
+  (`tools/cloud_streaks.py`). **Fly through a cloud and you leave a lane in it**: it opens 20 blocks round you, so a
+  crew can see their own deck, and closes behind you over most of a minute; standing still it closes round you too.
+  Only your own way opens one (the Bridge doesn't list what flies). The
+  game's clock moves the clouds (they don't jump, they are where they were when you reload, and with the daylight cycle
   stopped they stop too) at about a block a second (option Cloud Speed), the wind's direction wandering over days.
-  Every pixel is worked out every frame at half the render size each way and smoothed over a few frames, never a
-  fraction of the pixels per frame (which makes clouds crawl in motion); where last frame's can't be kept (a cloud's
-  edge on the move, the sky a turn just brought in) the looks round the pixel stand in for it, so no pattern shows
-  while you turn; DLSS gets their own motion. Their shadows cross the land and the sea (option Cloud Shadows) and
+  Every pixel is worked out every frame from scratch, at the full render size, with no noise in it and nothing kept
+  from the frame before, so nothing crawls, trails or has to settle; DLSS gets their own motion. Option Cloud Quality
+  says how finely a look steps through them. Their shadows cross the land and the sea (option Cloud Shadows) and
   hold still while you climb or drop. Option Realistic Clouds off gives Minecraft's clouds, lit orange and pink at
   dusk and dawn.
+- **One wind** (`lib/gust.glsl`) moves everything out of doors: gusts come over the land as long bent fronts some 75
+  blocks apart, one every eight or nine seconds, each with strong and weak stretches of its own, along the way the
+  clouds and the waves go; rain and storms blow harder and leave no lulls. The pattern repeats every 2048 blocks and
+  every hour exactly.
+  - **Plants** (`lib/plants.glsl`): grass, flowers and crops bend from the root, both halves of a tall one as one, and
+    show the pale side of their blades, so a gust runs over a meadow as a light; leaves lean and roll by the limb and stir
+    by the twig; vines lift off their wall, water plants wave, hanging lanterns swing. Under a roof and in caves it is
+    still. Plants of the pack's mods are in the list too (`block.properties`). All of it has true motion vectors, and the
+    shadows sway along up to 44 blocks from you. What your machines blow about and who walks through the grass comes from
+    the Bridge (`lib/wash.glsl`).
+  - **Trees** are lit as round masses: the block copy says how deep in its crown a leaf sits and which way is out
+    (`program/crown.csh`, `lib/crown.glsl`), so a crown has a lit side, a cool heart with quiet texture and a rim that
+    glows against the sun, and its outline is frayed with leaves (each leaf face reaches a little past its block and
+    tilts its own way; no corner is added).
+  - **Greens** come in slow patches of warmer and cooler grass, and trees differ (`lib/foliage.glsl`), Distant
+    Horizons' land included.
 - **Water** (its own options screen):
   - **Waves**: a wind sea in nine sizes, from a long swell with crests some 50 blocks apart down to ripples a fifth
     of a block apart, each half the size of the one before. Every size is the same baked pattern of real wind waves
@@ -169,7 +196,9 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   - Distant Horizons' water uses the same waves, colour, floor and sky with clouds, so a sea looks the same across
     the edge of the loaded chunks, and takes over from Minecraft's pixel by pixel over the last 16 blocks before it
     (both judge a pixel by the same spot on the water, so none is left out by both).
-- **Light in the air**: a coloured haze around lamps (strongest at night, underground and in the Nether), haze far
+- **Light in the air**: a soft halo in the air round each of the sixteen lamps that count most from where you stand
+  (night, indoors, underground, more in rain; option Light Fog), worked out exactly for each look, so it has no grain
+  and stands as still as the lamp; the same lamps' paths of light on water; haze far
   off (as thick as the air along the look, so from high up the land below is hazed no more than it should be), water
   and lava around you.
 - **Bloom**, with a bloom fog that softens far lights at dusk and night, in rain and underground; big bright patches
@@ -177,12 +206,31 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
 - **A fixed exposure**: day, night and caves look as dark as they are; the tone curve eases highlights to white and
   deepens the mid-tones a little.
 - **Create's machines and contraptions** (Colorwheel) and **Distant Horizons** are lit like the rest of the world.
-- **The Nether**: its light and its haze take its biome's colour, the haze as thick as the biome's fog says (basalt
-  deltas' ash and the soul sand valley's the thickest, the warped forest the clearest), thicker under the ceiling
-  and lit orange from below where you look out over the lava sea.
-- **The End**: a violet sky with a slow drifting nebula of purple and pink clouds with green wisps, stars that
-  twinkle, and a small pink-white sun whose pink-lavender light casts the islands' shadows; the shade is violet,
-  and a violet haze lies low round the islands.
+- **The Nether**: embers and smoke in three planes. Near by its things keep their own colours, lit dimly from above in
+  its biome's hue and twice as strongly from below by the embers' glow, so ledges and ceilings have a lit edge; the
+  middle distance sinks into dark smoke, as thick as the biome's fog says (basalt deltas' ash and the soul sand
+  valley's the thickest, the warped forest the clearest) and thicker under the ceiling; behind it the far air glows,
+  orange over the lava sea, and what stands in between is a dark shape before it.
+- **The End**: pale lilac light on dark violet. A violet sky with a slow drifting nebula of purple and pink clouds with
+  green wisps, stars that twinkle, and a small pink-white sun whose light draws the islands' tops and casts their
+  shadows; dark violet air between, and a pale lilac mist low round the islands and far out, before which the far
+  islands stand as shapes.
+- **Surfaces out of the game's own textures** (`lib/surface.glsl`, options under Surfaces): no resource pack needed, and
+  it works for every mod in the pack. A texture's light and dark is read as its height, so grout, the seams of planks
+  and the lumps of cobblestone catch low light and lamps, close by and fading out by 40 blocks. What is lighter than
+  the rest of its texture is worn smooth, what is darker is rough. What a block is made of comes from thirteen groups
+  (`block.properties`, written by `tools/block_groups.py` from the names of all blocks in the pack); in Create's
+  machines, which mix wood and metal in one texture, each texel's colour says which it is, so a brass casing's frame
+  shines and its planks don't. Further off a texture quietens to its broad colour, and in the shade its light and
+  dark come closer together.
+- **Shiny surfaces mirror** (option Shiny Surfaces, `program/surface_reflect.csh`): brass, copper, iron and zinc take
+  the colour of the sky and the light round them in their own tone, polished floors, glazed tiles, ice and puddles show
+  the blocks round them, traced through the voxel copy as the water's reflection is, and stained glass shows the sky at
+  a slant. One look a pixel, no noise, nothing filtered.
+- **Rain wets the ground** (option Wet Ground): in half a minute it darkens and shines, puddles gather in hollows, at
+  the foot of walls and in the texture's deep spots, with rings where drops fall, and lanterns draw long streaks over
+  it. Under a roof it stays dry. It dries in two minutes.
+- **Snow** sparkles in the sun and takes light softly, **packed and blue ice** have depth.
 - **Highlights** from every nearby lamp on polished blocks, metal and machines; rough blocks keep a faint sheen.
 - **DLSS and FSR** get the surface behind particles, so slow smoke doesn't turn into a shifted window onto the scene.
 - **The bad frame mark**: every pass that hands the frame on replaces an infinite or invalid value with nothing (one
@@ -200,8 +248,7 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
 
 ## Later milestones
 
-Material maps and block reflections (reusing the water's reflection
-trace); soft sun shadows traced through the copy; moving Create contraptions and ships in the copy, and mobs and the player shading lamp light (now they only
+Material maps from resource packs; soft sun shadows traced through the copy; moving Create contraptions and ships in the copy, and mobs and the player shading lamp light (now they only
 cast sun shadows).
 
 ## Own denoisers and Ray Reconstruction
@@ -215,8 +262,8 @@ off:
   each frame (RR doesn't take one pixel in a square at a time).
 - `program/gi.csh`: the bounce light, gathered per block over frames. A light store in the world rather than a
   filter on the screen, so it can likely stay.
-- `program/clouds.csh`: the clouds, kept over frames to smooth away where each look into them starts. Off under Ray
-  Reconstruction, which wants the raw looks.
+
+The clouds have none: each pixel's look is exact (`program/clouds.csh`).
 
 ## Building
 
@@ -224,8 +271,11 @@ off:
     python3 shaderpack2/tools/compile_check.py  # compiles every program and option variant with glslangValidator
     shaderpack2/build.sh                     # zips the pack into shaderpack2/dist/
     python3 shaderpack2/tools/cloud_field.py # models the clouds again (shaders/textures/cloud_field.dat)
+    python3 shaderpack2/tools/cloud_streaks.py # paints the high thin ones (shaders/textures/cloud_streaks.dat)
+    python3 shaderpack2/tools/sky_paint.py   # the sky's and the clouds' colours by the hour (shaders/lib/sky_paint.glsl); again after a change to lib/post.glsl
     python3 shaderpack2/tools/cloud_noise.py # remakes the clouds' noise (shaders/textures/cloud_noise.dat)
     python3 shaderpack2/tools/wave_noise.py  # remakes the waves and their curvature (shaders/textures/water_waves.dat, water_curve.dat)
+    python3 -I shaderpack2/tools/block_groups.py  # sorts the mods' blocks by what they are made of (block.properties)
     python3 shaderpack2/tools/moon_map.py    # remakes the moon's surface (shaders/textures/moon.png) from NASA's maps
     python3 shaderpack2/tools/light_tester/light_tester.py SCENE.py OUT.png  # the block light without Minecraft
 
@@ -241,10 +291,15 @@ cloud and water code in a stand-in for Iris) in a second or two a view, at any t
 Winds & Weather mod's weather as the Bridge hands it over (`"0.7,0.5,0.6"` the same everywhere, `"a,d,h;a,d,h@X"` a
 front X blocks east; see the script's notes).
 
+`tools/wind_tester.py` films the wind in seconds, without the game: a meadow, a few trees and a lantern moved by the pack's
+own `lib/plants.glsl`, to tune how things move (`wind_tester.py OUT.mp4 seconds=8 start=20 rain=1`, or `OUT.png frames=9
+step=0.7` for stills).
+
 `tools/rig/` runs the real game without a screen or a graphics card (a slim client under Xvfb, drawn on the CPU at
 about a frame a second, so slow but exact): `setup.sh` once, `launch.sh WORLD`, `sync.sh` to copy the pack in
 (`FREEZE=` holds the water's clock for stills), `view.sh OUT.png X Y Z YAW PITCH` for a picture from a spot,
-`motion.sh` for pictures while the camera turns or flies, `cmd.sh` and `key.sh` for commands and keys. `setup.sh`
+`motion.sh` for pictures while the camera turns or flies, `clip.sh OUT.mp4 SECONDS` for a film at real speed of what the
+pack moves (from a copy made with `STEP=24`, whose clock counts frames), `cmd.sh` and `key.sh` for commands and keys. `setup.sh`
 copies the modpack's own settings for every mod (`pack/config`), so the mods behave as they do in the pack: on its
 own defaults Winds & Weather draws local rain the pack has switched off. Weather for a picture: `aeroweather set
 TYPE INTENSITY TICKS RADIUS` holds the mod's weather round the player (`aeroweather query` reads it back), and
@@ -264,10 +319,11 @@ instructions), without a card.
   written by `programs.py`.
 - `shaders/lib/` holds what the programs share.
 - The passes, in order: the air's tables (`setup`, `begin`), the frame's light (`begin2`), the voxel copy from the
-  Bridge's block grid (`begin3`), the wakes (`begin4`), the far sun shadows (`begin5`); the sun's shadow map
-  (`shadow_*`); the distance field, the light per block and the
+  Bridge's block grid (`begin3`), the wakes (`begin4`), the far sun shadows (`begin5`), the trees' crowns (`begin6`),
+  the shore (`begin7`); the sun's shadow map (`shadow_*`); the distance field, the light per block (and beside it the
+  lamps with a halo, `shadowcomp2_a`) and the
   bounce light (`shadowcomp1` to `3`); the world into the G-buffer; the light per pixel and its filter (`deferred`,
-  `deferred1`); the caustics (`deferred2`); the clouds (`deferred3`, the Overworld only); the lighting (`deferred4`); water, glass and particles lit as they are drawn; the water's
+  `deferred1`); the caustics (`deferred2`); the clouds (`deferred3`, the Overworld only); what shiny surfaces mirror (`deferred4_a`); the lighting (`deferred4`); water, glass and particles lit as they are drawn; the water's
   reflection and the sun's shafts in it (`composite_a`, `composite_b`); the light in the air (`composite1`); the DLSS
   point (`composite2`); the bloom (`composite3` to `13`); the final pass.
 - The pack keeps all its data in images, no storage buffers: Iris takes those only at bindings 0 to 8, and Flywheel

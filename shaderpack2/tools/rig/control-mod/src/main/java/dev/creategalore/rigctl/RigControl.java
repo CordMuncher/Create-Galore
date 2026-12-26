@@ -5,9 +5,17 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.commands.CommandSource;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
@@ -28,6 +36,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * <pre>
  * cmd COMMAND          run as the player, with every permission, and wait for it; its feedback goes to out.txt
+ * use X Y Z            right-click that block with an empty hand (a bearing puts its contraption together); not as a spectator
  * view X Y Z YAW PITCH put the camera there (feet, as tp does)
  * frames N             let N frames go by
  * chunks N             wait until the land around is loaded and built (at most N frames)
@@ -115,6 +124,10 @@ public final class RigControl {
         String rest = space < 0 ? "" : order.substring(space + 1).strip();
         switch (word) {
             case "cmd" -> command(mc, rest);
+            case "use" -> {
+                String[] at = rest.split(" +");
+                use(mc, new BlockPos(Integer.parseInt(at[0]), Integer.parseInt(at[1]), Integer.parseInt(at[2])));
+            }
             case "view" -> {
                 command(mc, "tp @s " + rest);
                 wait = 2;
@@ -155,6 +168,24 @@ public final class RigControl {
             case "done" -> say("done " + rest);
             default -> say("unknown order: " + order);
         }
+    }
+
+    private void use(Minecraft mc, BlockPos pos) {
+        IntegratedServer server = mc.getSingleplayerServer();
+        commands.incrementAndGet();
+        server.execute(() -> {
+            try {
+                ServerPlayer player = server.getPlayerList().getPlayer(mc.player.getUUID());
+                BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+                ServerLevel level = player.serverLevel();
+                ItemInteractionResult with = level.getBlockState(pos).useItemOn(ItemStack.EMPTY, level, player, InteractionHand.MAIN_HAND, hit);
+                say("use " + (with.consumesAction() ? with : level.getBlockState(pos).useWithoutItem(level, player, hit)));
+            } catch (Throwable t) {
+                say("error in use: " + t);
+            } finally {
+                commands.decrementAndGet();
+            }
+        });
     }
 
     private void command(Minecraft mc, String command) {

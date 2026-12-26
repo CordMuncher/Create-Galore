@@ -24,7 +24,8 @@ camera on, the first west of it, changing over 640 blocks; "row:FILE" the map's 
 under way, without the thing itself: "speed,seconds,half length,half width,taper,draft,volume,x,z,heading": how fast
 (blocks a second) and for how long, its outline at the water, the blocks of water its hull pushes aside (0: a swimmer
 or a mob), where it is now from the camera and Minecraft's yaw it goes along), SHIP_TURN (degrees a second it turns; WAKES: a file for
-the wide wake field as a picture, north up).
+the wide wake field as a picture, north up), MOVE ("x,y,z": how the camera has come here, in blocks a second, over
+the FRAMES of FRAME_TIME seconds; for the lane it leaves in the clouds).
 Needs numpy, Pillow and moderngl with an OpenGL 4.3 context (Mesa's llvmpipe will do; EGL, or an X display)."""
 import math, os, pathlib, re, subprocess, sys, tempfile, time
 import numpy as np, moderngl
@@ -36,6 +37,7 @@ W, H = int(os.environ.get('W', '640')), int(os.environ.get('H', '360'))
 FRAMES = int(os.environ.get('FRAMES', '10'))
 NEAR, FAR = 0.05, 8192.0
 SEA_Y = 62.0 + 8.0 / 9.0
+MOVE = np.array([float(v) for v in os.environ['MOVE'].split(',')]) if os.environ.get('MOVE') else None
 
 # ---------------------------------------------------------------- GLSL loading (Iris-style absolute includes)
 VIRTUAL = {}
@@ -168,7 +170,8 @@ sky = tex2((256, sky_rows), 4, 'f2')
 globals_tex = tex2((int(re.search(r'image\.cg_globals_img = .* (\d+) 1$', (ROOT / 'shaders.properties').read_text(), re.M).group(1)), 1), 4, 'f4', moderngl.NEAREST)
 data_rows = int(re.search(r'image\.cg_data_img = .* 4096 (\d+)', (ROOT / 'shaders.properties').read_text()).group(1))
 data = tex2((4096, data_rows), 1, 'u4', moderngl.NEAREST)
-cloud = tex2((W, H), 4, 'f2', moderngl.NEAREST)
+cloud_size = re.search(r'image\.cg_cloud_img = .* ([\d.]+) ([\d.]+)$', (ROOT / 'shaders.properties').read_text(), re.M).groups()
+cloud = tex2((round(W * float(cloud_size[0])), round(H * float(cloud_size[1]))), 4, 'f2', moderngl.NEAREST)
 out_img = tex2((W, H), 4, 'f4', moderngl.NEAREST)
 depth = tex2((W, H), 1, 'f4', moderngl.NEAREST)
 blank = tex2((W, H), 4, 'f1', moderngl.NEAREST)
@@ -187,7 +190,8 @@ noise.repeat_x = noise.repeat_y = noise.repeat_z = True
 shape_path = ROOT / 'textures/cloud_shape.dat'
 shape = ctx.texture3d((128,) * 3, 1, shape_path.read_bytes() if shape_path.exists() else bytes(128 ** 3))
 field_path = pathlib.Path(os.environ.get('FIELD', str(ROOT / 'textures/cloud_field.dat')))
-field = ctx.texture3d((512, 24, 512), 1, field_path.read_bytes() if field_path.exists() else bytes(512 * 24 * 512))
+field_bytes = field_path.read_bytes() if field_path.exists() else bytes(512 * 24 * 512)
+field = ctx.texture3d((512, len(field_bytes) // 512 // 512, 512), 1, field_bytes)
 field.filter = (moderngl.LINEAR, moderngl.LINEAR)
 field.repeat_x = field.repeat_y = field.repeat_z = True
 shape.filter = (moderngl.LINEAR, moderngl.LINEAR)
@@ -196,13 +200,17 @@ waves_path = ROOT / 'textures/water_waves.dat'
 waves = ctx.texture((128, 128), 4, waves_path.read_bytes() if waves_path.exists() else bytes(128 * 128 * 4))
 waves.filter = (moderngl.LINEAR, moderngl.LINEAR)
 waves.repeat_x = waves.repeat_y = True
+streaks_path = ROOT / 'textures/cloud_streaks.dat'
+streaks = ctx.texture((1024, 1024), 1, streaks_path.read_bytes() if streaks_path.exists() else bytes(1024 * 1024))
+streaks.filter = (moderngl.LINEAR, moderngl.LINEAR)
+streaks.repeat_x = streaks.repeat_y = True
 moon_im = Image.open(ROOT / 'textures/moon.png').convert('RGBA')
 moon = ctx.texture(moon_im.size, 4, moon_im.tobytes())
 moon.filter = (moderngl.LINEAR, moderngl.LINEAR)
 
 IMAGES = {'cg_sky_img': sky, 'cg_globals_img': globals_tex, 'cg_data_img': data, 'cg_cloud_img': cloud,
           'vt_out': out_img, 'cg_vox_img': vox, 'cg_sdf_img': sdf}
-SAMPLERS = {'cg_water_waves': waves, 'cg_sky_tex': sky, 'cg_globals_tex': globals_tex, 'cg_cloud_noise': noise, 'cg_cloud_shape': shape, 'cg_cloud_field': field, 'cg_moon': moon,
+SAMPLERS = {'cg_water_waves': waves, 'cg_sky_tex': sky, 'cg_globals_tex': globals_tex, 'cg_cloud_noise': noise, 'cg_cloud_shape': shape, 'cg_cloud_field': field, 'cg_moon': moon, 'cg_cloud_streaks': streaks,
             'depthtex0': depth, 'depthtex1': depth, 'colortex0': blank, 'colortex1': blank, 'colortex2': blank,
             'colortex3': blank, 'colortex4': blank, 'cg_world_tex': vox, 'cg_palette_tex': palette, 'cg_sdf_tex': sdf}
 
@@ -267,17 +275,15 @@ vec3 water_open_sea(vec3 scene, ivec2 texel) {
     vec3 sun = g_light_color.rgb * max(g_light_dir.y, 0.0) * shade;
     vec3 light_here = sun + g_sky_up.rgb;
     vec3 through;
-    vec3 glow = water_body(light_here, water_view_extinction(vec3(0.247, 0.463, 0.894)), 64.0, s.cos_v, through);
+    vec3 glow = VT_BODY;
     float fresnel = s.fresnel;
     glow += water_crest_glow(s, to_eye, sun);
     VT_FOAM
     vec3 r = reflect(-to_eye, s.n);
     r.y = abs(r.y);
     vec3 mirrored = reflect_sky(r, scene, s.soft);
-    if (g_light_dir.w > 0.5) {
-        mirrored += sun_seen(r, s.spread) * shade;
-    }
-    return glow * (1.0 - fresnel) + mirrored * fresnel;
+    VT_ROAD
+    return glow * (1.0 - fresnel) + mirrored * fresnel + road;
 }
 #endif
 vec3 vt_sea(ivec2 texel, vec3 scene) {
@@ -306,14 +312,26 @@ if (ROOT / 'lib/foam.glsl').exists():
     vec3 wide = wide_wake(scene);
     w.slope += wake_slope(scene) + wide.xy;
     caps = max(caps, wide.z);""")
-    INCLUDES = INCLUDES.replace('VT_FOAM', """float white = foam_white(water_local(scene), caps, footprint);
-    water_foam(white, light_here, glow, through);
+    INCLUDES = INCLUDES.replace('VT_FOAM', """float white = VT_COVER(water_local(scene), caps, footprint)VT_PART;
+    water_foam(VT_WHITE, light_here, glow, through);
     fresnel *= 1.0 - white;""")
+    COVER = 'vec2 foam_cover(' in (ROOT / 'lib/foam.glsl').read_text()
+    INCLUDES = INCLUDES.replace('float white = VT_COVER', 'vec2 cover = foam_cover' if COVER else 'float white = foam_white')
+    INCLUDES = INCLUDES.replace('VT_PART;', ';\n    float white = cover.x;' if COVER else ';')
+    INCLUDES = INCLUDES.replace('VT_WHITE', 'cover, s.form' if COVER else 'white')
 else:
     INCLUDES = INCLUDES.replace('VT_WAVES', 'Waves w = water_waves_seen(scene, to_eye, 1.0, 1.0, g_water.x, footprint);\n'
                                 'w.slope += wake_slope(scene);' if HAS_WAKES else
                                 'Waves w = water_waves_seen(scene, to_eye, 1.0, 1.0, g_water.x, footprint);')
     INCLUDES = INCLUDES.replace('VT_FOAM', '')
+# The sun's glint: the road of light on the waves where the pack has one, else the mirrored disc.
+SHADE = (ROOT / 'lib/water_shade.glsl').read_text() if HAS_WATER else ''
+INCLUDES = INCLUDES.replace('VT_BODY', 'water_body(%s through)' % (
+    's, light_here, water_view_extinction(vec3(0.247, 0.463, 0.894)), 64.0,' if 'water_body(WaterSurface' in SHADE else
+    'light_here, water_view_extinction(vec3(0.247, 0.463, 0.894)), 64.0, s.cos_v,'))
+INCLUDES = INCLUDES.replace('VT_ROAD', 'vec3 road = water_road(w, to_eye, footprint, water_local(scene), road_through_clouds(scene)) * (1.0 - white);'
+                            if 'vec3 water_road(' in SHADE else 'vec3 road = vec3(0.0);\n'
+                            '    if (g_light_dir.w > 0.5) {\n        mirrored += sun_seen(r, s.spread) * shade;\n    }')
 if HAS_WATER:
     INCLUDES = '#define VT_WATER\n' + INCLUDES
 SURFACE = 'c = vt_sea(texel, scene);'
@@ -480,6 +498,14 @@ def render(spec):
     for fr in range(FRAMES):
         u['frameCounter'] = fr + int(os.environ.get('FRAME0', '0'))
         u['frameTimeCounter'] = 10.0 + fr / 60.0
+        if MOVE is not None:
+            # On the way: here on the last frame.
+            now, was = (cam - MOVE * u['frameTime'] * (FRAMES - 1 - k) for k in (fr, fr - 1))
+            u['frameTimeCounter'] = 10.0 + fr * u['frameTime']
+            for name, at in (('cameraPosition', now), ('previousCameraPosition', was)):
+                u[name + 'Int'] = tuple(int(math.floor(c)) for c in at)
+                u[name + 'Fract'] = tuple(float(c - math.floor(c)) for c in at)
+            u['cameraPosition'] = tuple(now)
         for name in ('setup', 'setup1') if fr == 0 else ():
             progs[name].run(u)
         for name in ('begin', 'begin2', 'deferred3'):
