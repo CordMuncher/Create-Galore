@@ -61,11 +61,29 @@ struct LightParts {
     float glow;   // the surface's own light, hot texels (display space)
 };
 
-// The mix. Returns the light on the surface (linear): times its colour for what leaves it.
-vec3 mix_light(LightParts p) {
+// The light on the surface (linear), in its two halves: the day's (sun, sky, the surface's own glow) and the lamps'.
+vec3 day_light(LightParts p) {
     float shade = pow(p.shade, 2.2);
-    vec3 lamps = pow(max(sqr(p.shade) * (p.block + p.minimum), 0.0), vec3(1.1));
-    return lamps + max(p.sun, 0.0) * mix(1.0, shade, 0.35) + max(p.sky, 0.0) * shade + pow(p.glow, 2.2);
+    return max(p.sun, 0.0) * mix(1.0, shade, 0.35) + max(p.sky, 0.0) * shade + pow(p.glow, 2.2);
+}
+
+vec3 lamp_light(LightParts p) {
+    return pow(max(sqr(p.shade) * (p.block + p.minimum), 0.0), vec3(1.1));
+}
+
+// Both at once, for a surface whose colour is put on afterwards.
+vec3 mix_light(LightParts p) {
+    return day_light(p) + lamp_light(p);
+}
+
+// What leaves a surface of a colour. Under a lamp the eye takes the lamp's colour for the ground's: a strong amber light
+// on green grass, multiplied out, is a murky olive, and nobody remembers a lit garden that way. So a part of the
+// surface's own colour gives way to the lamp's, and a lamp's pool on grass is gold.
+const float lamp_paints = 0.38;
+
+vec3 lit_color(LightParts p, vec3 albedo) {
+    vec3 under_lamp = mix(albedo, vec3(luminance(albedo)), lamp_paints);
+    return albedo * day_light(p) + under_lamp * lamp_light(p);
 }
 
 // The soft edge of a shadow burns a little: the sun's light through the thin air at an edge reads warm before it goes
