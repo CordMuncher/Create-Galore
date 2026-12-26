@@ -334,6 +334,9 @@ public final class GuideAi {
             sendPages(player, book, "That page is gone.");
             return;
         }
+        // The answer to a card belongs to the request it was asked about: no wait, and not another of the day's questions.
+        // The book can't answer a card with a card, so one question never buys more than one of these.
+        boolean answersCard = page != null && Cards.justAsked(page.entries);
         String refusal = null;
         long now = System.currentTimeMillis();
         String today = LocalDate.now().toString();
@@ -348,13 +351,13 @@ public final class GuideAi {
         if (page != null && isPending(id, page.id)) refusal = "The book is still writing its answer on this page.";
         else if (pendingCount(id) >= MAX_AT_ONCE)
             refusal = "The book is already writing " + MAX_AT_ONCE + " answers for you. Ask again when one of them is done.";
-        else if (lastAsked.containsKey(id) && now - lastAsked.get(id) < l.settings.cooldownSeconds * 1000L)
+        else if (!answersCard && lastAsked.containsKey(id) && now - lastAsked.get(id) < l.settings.cooldownSeconds * 1000L)
             refusal = "Give the book a few seconds between questions.";
         else if (!player.hasPermissions(l.settings.minPermission))
             refusal = "On this server only operators can ask the book.";
-        else if (serverAskedToday >= l.settings.serverDailyQuestions)
+        else if (!answersCard && serverAskedToday >= l.settings.serverDailyQuestions)
             refusal = "The book has answered all the questions this server allows for today. It can answer again tomorrow.";
-        else if (book.askedToday >= l.settings.dailyQuestions)
+        else if (!answersCard && book.askedToday >= l.settings.dailyQuestions)
             refusal = "The book has answered " + l.settings.dailyQuestions + " of your questions today and needs to rest until tomorrow.";
         else if (page != null && page.kind != ThreadStore.KIND_CHAT)
             refusal = "This page keeps a saved drawing. Start a new page to ask.";
@@ -367,11 +370,14 @@ public final class GuideAi {
         }
         boolean fresh = page == null;
         if (page == null) page = l.store.newPage(book, GuideAiNet.clip(question.replace('\n', ' '), 60), ThreadStore.KIND_CHAT);
+        boolean cardOpen = Cards.open(page.entries);
         ThreadStore.touch(book, page);
         page.entries.add(new GuideAiNet.Entry(GuideAiNet.WHO_PLAYER, question));
         page.unread = false;
-        book.askedToday++;
-        serverAskedToday++;
+        if (!answersCard) {
+            book.askedToday++;
+            serverAskedToday++;
+        }
         lastAsked.put(id, now);
         synchronized (pending) {
             pending.computeIfAbsent(id, k -> new HashSet<>()).add(page.id);
@@ -391,8 +397,6 @@ public final class GuideAi {
         // The API sees the conversation so far plus this question; the page only keeps it once it has an answer.
         JsonArray messages = page.messages.deepCopy();
         unbindThinking(messages);
-        JsonObject user = new JsonObject();
-        user.addProperty("role", "user");
         // What the book can tell about them now goes with the question, so it starts from their situation.
         String snapshot;
         try {
@@ -401,15 +405,14 @@ public final class GuideAi {
             snapshot = "";
             LOG.warn("Field Guide voice: couldn't sum up {} for the book ({})", player.getGameProfile().getName(), e.toString());
         }
-        user.addProperty("content", player.getGameProfile().getName() + " asks: " + question
+        say(messages, player.getGameProfile().getName() + (cardOpen ? " answers your card: " : " asks: ") + question
                 + (snapshot.isEmpty() ? "" : "\n\n" + snapshot));
-        messages.add(user);
         String playerName = player.getGameProfile().getName();
         ThreadStore.Page target = page;
         l.workers.execute(() -> {
             Outcome outcome;
             try {
-                outcome = converse(l, id, target.id, messages);
+                outcome = converse(l, id, target.id, messages, !cardOpen);
             } catch (InterruptedException e) {
                 return; // server stopping
             } catch (RuntimeException e) {
@@ -419,6 +422,19 @@ public final class GuideAi {
             Outcome done = outcome;
             l.server.execute(() -> finish(l, id, target, messages, done));
         });
+    }
+
+    /** The player's words as the next user turn; after a card they join the turn that holds its tool result. */
+    private static void say(JsonArray messages, String text) {
+        JsonObject last = messages.isEmpty() ? null : messages.get(messages.size() - 1).getAsJsonObject();
+        if (last != null && GuideText.string(last, "role").equals("user")) {
+            addText(last, text);
+            return;
+        }
+        JsonObject user = new JsonObject();
+        user.addProperty("role", "user");
+        user.addProperty("content", text);
+        messages.add(user);
     }
 
     private static void finish(Live l, UUID id, ThreadStore.Page page, JsonArray messages, Outcome outcome) {
@@ -432,16 +448,19 @@ public final class GuideAi {
         writing.remove(page.id);
         if (live != l) return;
         if (outcome.answer != null) {
-            page.entries.add(new GuideAiNet.Entry(GuideAiNet.WHO_BOOK, GuideAiNet.clipText(outcome.answer)));
+            if (outcome.card == null || !outcome.answer.isBlank() || !outcome.diagrams.isEmpty())
+                page.entries.add(new GuideAiNet.Entry(GuideAiNet.WHO_BOOK, GuideAiNet.clipText(outcome.answer)));
             for (String d : outcome.diagrams) page.entries.add(new GuideAiNet.Entry(GuideAiNet.WHO_DIAGRAM, d));
             if (outcome.keep) {
                 dropPictures(messages);
                 page.messages = messages;
-                page.questions++;
+                // A card is half an answer: the page counts the question once it is answered.
+                if (outcome.card == null) page.questions++;
             }
         }
         if (outcome.note != null) page.entries.add(new GuideAiNet.Entry(GuideAiNet.WHO_NOTE, outcome.note));
-        if (outcome.answer != null && page.questions == ThreadStore.SUGGEST_NEW_PAGE)
+        if (outcome.card != null) page.entries.add(new GuideAiNet.Entry(GuideAiNet.WHO_CARD, outcome.card));
+        if (outcome.answer != null && outcome.card == null && page.questions == ThreadStore.SUGGEST_NEW_PAGE)
             page.entries.add(new GuideAiNet.Entry(GuideAiNet.WHO_NOTE, "This page is getting long. A new page answers faster and "
                     + "costs less; the book still knows the whole guide there."));
         ThreadStore.Book book = l.store.book(id);
@@ -452,7 +471,7 @@ public final class GuideAi {
         l.store.save(id);
         ServerPlayer player = l.server.getPlayerList().getPlayer(id);
         if (player == null || !book.pages.contains(page)) return;
-        send(player, new GuideAiNet.Answered(page.id, GuideAiNet.clip(page.title, 64), outcome.answer != null));
+        send(player, new GuideAiNet.Answered(page.id, GuideAiNet.clip(page.title, 64), outcome.answer != null, outcome.card != null));
         if (open) sendView(player, page, "");
         else if (!viewing.containsKey(id)) sendPages(player, book, "");
     }
@@ -526,7 +545,7 @@ public final class GuideAi {
         List<GuideAiNet.Summary> list = new ArrayList<>();
         for (ThreadStore.Page p : book.pages)
             list.add(new GuideAiNet.Summary(p.id, GuideAiNet.clip(p.title, 64), p.questions, p.updated, p.kind,
-                    isPending(player.getUUID(), p.id), p.unread));
+                    isPending(player.getUUID(), p.id), p.unread, Cards.open(p.entries)));
         send(player, new GuideAiNet.Pages(true, notice, list));
     }
 
@@ -567,8 +586,15 @@ public final class GuideAi {
 
     // ---------- the conversation with the API (worker thread) ----------
 
-    /** What came of a question: the text to show, its drawings, a note under it, and whether it joins the page's history. */
-    private record Outcome(String answer, List<String> diagrams, String note, boolean keep) {
+    /**
+     * What came of a question: the text to show, its drawings, a note under it, whether it joins the page's history, and
+     * the card of choices it ends with when the book asks instead of answering (else null).
+     */
+    private record Outcome(String answer, List<String> diagrams, String note, boolean keep, String card) {
+        Outcome(String answer, List<String> diagrams, String note, boolean keep) {
+            this(answer, diagrams, note, keep, null);
+        }
+
         static Outcome failed(String note) {
             return new Outcome(null, List.of(), note, false);
         }
@@ -648,7 +674,20 @@ public final class GuideAi {
         }
     }
 
-    private static Outcome converse(Live l, UUID playerId, String pageId, JsonArray messages) throws InterruptedException {
+    /** The card of choices of one answer: whether the book may still put one up, and the one it did. */
+    private static final class Asking {
+        final boolean allowed;
+        String card;
+
+        Asking(boolean allowed) {
+            this.allowed = allowed;
+        }
+    }
+
+    /** mayAsk: whether the book may answer with a card of choices; not when the player has just answered one. */
+    private static Outcome converse(Live l, UUID playerId, String pageId, JsonArray messages, boolean mayAsk)
+            throws InterruptedException {
+        Asking asking = new Asking(mayAsk);
         Usage usage = new Usage();
         StringBuilder note = new StringBuilder();
         List<String> diagrams = new ArrayList<>();
@@ -713,8 +752,14 @@ public final class GuideAi {
                             // Its tool calls have no results, which the API refuses on the page's next question.
                             return finishText(messages, diagrams, note, false);
                         }
-                        JsonObject results = toolResults(l, playerId, content, diagrams, drafts, briefs, lastProblems, streamer);
+                        JsonObject results = toolResults(l, playerId, content, diagrams, drafts, briefs, lastProblems, asking, streamer);
                         messages.add(results);
+                        if (asking.card != null) {
+                            // The player's turn: their choice joins these results, so no web lookup may be left waiting.
+                            dropWaiting(messages);
+                            usage.log(playerId, round, "card");
+                            return new Outcome(text(content), List.copyOf(diagrams), null, true, asking.card);
+                        }
                         if (limit < DESIGN_ROUNDS && calls(content, "build_model")) limit = DESIGN_ROUNDS;
                         int left = limit - round - 1;
                         if (left == 0) {
@@ -885,9 +930,10 @@ public final class GuideAi {
 
     /**
      * The casebook's replay of how an answer ends: the book's loop run against scripted API turns, with no model. Gives
-     * what the player would read, the note under it, and how each call was asked (tools open or closed, effort).
+     * what the player would read, the note under it, and how each call was asked (tools open or closed, effort). When it
+     * ends with a card, reply is what the player answers it with, and the loop goes on from there.
      */
-    static String replay(MinecraftServer server, String question, List<JsonObject> turns) throws InterruptedException {
+    static String replay(MinecraftServer server, String question, String reply, List<JsonObject> turns) throws InterruptedException {
         List<String> asked = new ArrayList<>();
         java.util.Iterator<JsonObject> next = turns.iterator();
         AnthropicClient.Api scripted = (body, listener) -> {
@@ -901,13 +947,18 @@ public final class GuideAi {
         Live l = new Live(server, GuideAiSettings.defaults(), scripted, new JsonArray(), WorldTools.definitions(), new JsonArray(),
                 null, null);
         JsonArray messages = new JsonArray();
-        JsonObject user = new JsonObject();
-        user.addProperty("role", "user");
-        user.addProperty("content", "Casebook asks: " + question);
-        messages.add(user);
-        Outcome o = converse(l, UUID.nameUUIDFromBytes("create_galore:casebook".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-                "casebook", messages);
-        return "ANSWER: " + (o.answer() == null || o.answer().isBlank() ? "(none)" : o.answer()) + "\nNOTE: "
+        say(messages, "Casebook asks: " + question);
+        UUID tester = UUID.nameUUIDFromBytes("create_galore:casebook".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Outcome o = converse(l, tester, "casebook", messages, true);
+        String card = "";
+        if (o.card() != null) {
+            card = "CARD: " + o.card() + "\nBEFORE IT: " + o.answer() + "\n";
+            if (!reply.isEmpty()) {
+                say(messages, "Casebook answers your card: " + reply);
+                o = converse(l, tester, "casebook", messages, false);
+            }
+        }
+        return card + "ANSWER: " + (o.answer() == null || o.answer().isBlank() ? "(none)" : o.answer()) + "\nNOTE: "
                 + (o.note() == null ? "(none)" : o.note()) + "\nKEPT: " + o.keep() + "\nCALLS: " + String.join("; ", asked);
     }
 
@@ -1218,7 +1269,7 @@ public final class GuideAi {
 
     /** Runs the book's tool calls on the server thread, for the player who asked, and returns them as one user turn. */
     private static JsonObject toolResults(Live l, UUID playerId, JsonArray content, List<String> diagrams,
-            List<Models.Draft> drafts, Set<String> briefs, int[] lastProblems, Streamer streamer)
+            List<Models.Draft> drafts, Set<String> briefs, int[] lastProblems, Asking asking, Streamer streamer)
             throws InterruptedException {
         JsonArray results = new JsonArray();
         for (JsonElement e : content) {
@@ -1246,6 +1297,10 @@ public final class GuideAi {
                     } else {
                         result = problem;
                     }
+                } else if (name.equals(Cards.TOOL)) {
+                    String problem = !asking.allowed ? Cards.ASKED_ALREADY : asking.card != null ? Cards.ONE_CARD : Cards.check(input);
+                    if (problem == null) asking.card = input.toString();
+                    result = problem == null ? Cards.SHOWN : problem;
                 } else if (name.equals("design_guide")) {
                     result = DesignBriefs.guide(GuideText.string(input, "kind"), briefs);
                 } else if (name.equals("build_model")) {

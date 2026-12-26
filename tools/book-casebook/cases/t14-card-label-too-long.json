@@ -1,0 +1,59 @@
+{
+  "title": "A choice too long for its card is named, with what fits",
+  "from": "0.6.97: the book guessed at 'make me a plane' instead of asking what kind",
+  "roots": [
+    "R5"
+  ],
+  "kind": "tool",
+  "tool": "ask_player",
+  "input": {
+    "questions": [
+      {
+        "topic": "When",
+        "question": "Do you want to fly it now, or work towards it?",
+        "options": [
+          {
+            "label": "Something small and simple that I could go and build right this minute",
+            "detail": "A small propeller biplane from andesite and wood.",
+            "icon": "create:andesite_alloy"
+          },
+          {
+            "label": "A goal to work towards",
+            "detail": "A jet, once you have steel and brass.",
+            "icon": "create:precision_mechanism"
+          }
+        ]
+      },
+      {
+        "topic": "Seats",
+        "question": "How many of you fly?",
+        "options": [
+          {
+            "label": "Just me",
+            "detail": "Lighter, so it climbs faster.",
+            "icon": "minecraft:feather"
+          },
+          {
+            "label": "Two of us",
+            "detail": "A second seat behind you.",
+            "icon": "create:white_seat"
+          },
+          {
+            "label": "A whole crew",
+            "detail": "A cabin and a longer runway.",
+            "icon": "not_a_mod:missing_icon"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "has": [
+      "Not shown: the label",
+      "40 fit"
+    ],
+    "lacks": [
+      "on the page"
+    ]
+  }
+}
