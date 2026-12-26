@@ -41,6 +41,8 @@ add("begin", {"csh": "sky.csh"}, ["SKY_VIEW"], sky_only=True)
 add("begin1", {"csh": "clear.csh"})
 add("begin2", {"csh": "frame.csh"})
 add("begin3", {"csh": "world.csh"})
+# How leafy it is round each block, for the look of trees (lib/crown.glsl): only where blocks changed.
+add("begin6", {"csh": "crown.csh"})
 # The wakes' ripples, a step a frame (lib/wakes.glsl).
 add("begin4", {"csh": "wakes.csh"})
 # The far sun shadows' heights, a sixteenth of the map a frame (lib/far_shadow.glsl).

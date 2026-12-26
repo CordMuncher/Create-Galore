@@ -283,7 +283,8 @@ void main() {
 #if defined SUNLIGHT || defined WORLD_END
     float facing = sun_facing(n, l);
     if (thin) {
-        facing = mix(facing, 1.0, 0.45);
+        // Its normal is its mass's (a crown, a meadow: program/gbuffers.vsh), which the light wraps round softly.
+        facing = mix(facing, 1.0, 0.15);
     } else if (s.material == MAT_ENTITY) {
         facing = 0.25 + 0.75 * max(dot(n, l), 0.0); // mobs: the light wraps further, so they never turn flat black
     }
@@ -335,7 +336,7 @@ void main() {
     vec3 color = lit_color(parts, diffuse_color);
 #if defined SUNLIGHT
     if (thin) {
-        color += g_light_color.rgb * shadow_edge(sun_reach) * leaf_glow(s.albedo, v, l) * mix(1.0, ao, 0.5);
+        color += g_light_color.rgb * shadow_edge(sun_reach) * leaf_glow(s.albedo, v, l) * s.subsurface;
     }
 #endif
 

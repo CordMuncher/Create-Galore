@@ -6,6 +6,11 @@
 #include "/program/gbuffers_kind.glsl"
 #include "/lib/motion.glsl"
 #include "/lib/blocks.glsl"
+#if defined PROGRAM_TERRAIN
+#include "/lib/plants.glsl"
+#include "/lib/crown.glsl"
+#include "/lib/foliage.glsl"
+#endif
 
 out vec2 v_uv;
 out vec4 v_color;      // Minecraft's vertex colour: the biome tint, and for entities the hurt flash's base
@@ -17,6 +22,11 @@ out vec2 v_light;      // block and sky light, 0..1
 out float v_ao;        // the corner shading Sodium hands over (separateAo), 1 in the open
 flat out int v_block;  // the block's number in block.properties (terrain and water), else 0
 flat out float v_emission; // the light the block gives, 0..1
+#if defined PROGRAM_TERRAIN
+out vec4 v_plant;      // plants and leaves: xyz the way they are lit from (their normal as a mass), w how deep in the
+                       // plant this is (0 a tip .. 1 the root, or a crown's heart)
+uniform float frameTime;
+#endif
 
 #if defined PROGRAM_TERRAIN || defined PROGRAM_WATER
 in vec4 mc_Entity;
@@ -43,8 +53,8 @@ uniform mat4 cg_object_motion;
 #endif
 
 #ifdef OWN_MOTION
-// Last frame's clip position of this vertex, unjittered.
-vec4 previous_clip_position(vec3 scene_pos, vec4 clip) {
+// Last frame's clip position of this vertex, unjittered. scene_was: where it was if only the wind moved it (a plant).
+vec4 previous_clip_position(vec3 scene_pos, vec3 scene_was, vec4 clip) {
 #if defined COLORWHEEL
     // A spinning shaft or a contraption on the move: last frame's position as Flywheel had it.
     bool moved = cg_flw_prev_pos.w > 0.0 && cg_flw_prev_pos.xyz != gl_Vertex.xyz;
@@ -54,7 +64,7 @@ vec4 previous_clip_position(vec3 scene_pos, vec4 clip) {
 #ifdef HAND
     vec4 clip_prev = clip; // the hand moves with the camera
 #else
-    vec3 scene_prev = cg_object_motion[3][3] != 0.0 ? (cg_object_motion * vec4(scene_pos, 1.0)).xyz : scene_pos;
+    vec3 scene_prev = cg_object_motion[3][3] != 0.0 ? (cg_object_motion * vec4(scene_was, 1.0)).xyz : scene_was;
 #endif
 #ifdef ENTITY_FORMAT
     bool drawn_moving = (cg_prev_pos.w == 2.0 || cg_prev_pos.w == 3.0) && cg_prev_pos.xyz != gl_Vertex.xyz;
@@ -77,14 +87,87 @@ vec4 previous_clip_position(vec3 scene_pos, vec4 clip) {
 }
 #endif
 
+#if defined PROGRAM_TERRAIN
+// The wind on this vertex (lib/plants.glsl): moves it, and says where it was last frame. Returns which way and how far
+// its plant leans at the vertex, for the light on it.
+vec3 sway(int number, inout vec4 view_pos, inout vec3 scene_pos, out vec3 scene_was) {
+    vec3 rest = scene_pos;
+    vec3 to_middle = at_midBlock.xyz / 64.0;
+    vec3 normal = mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal);
+    float sky = clamp(gl_MultiTexCoord1.y / 240.0, 0.0, 1.0);
+    bool aboard = cg_object_motion[3][3] != 0.0;
+    vec3 foot = plant_foot(number, rest, to_middle);
+    float before = frameTimeCounter - frameTime;
+    vec3 now = plant_offset(number, rest, to_middle, normal, sky, aboard, 160.0, frameTimeCounter, wash_at(foot), crowd_at(foot));
+    vec3 was = plant_offset(number, rest, to_middle, normal, sky, aboard, 160.0, before, wash_before(foot), crowd_before(foot));
+    scene_pos = rest + now;
+    scene_was = rest + was;
+    view_pos.xyz += mat3(gbufferModelView) * now;
+    return now;
+}
+
+// The same, and how a plant is lit: as part of a mass, not as the flat cards it is made of.
+void sway_and_shade(int number, inout vec4 view_pos, inout vec3 scene_pos, out vec3 scene_was) {
+    vec3 rest = scene_pos;
+    scene_was = rest;
+    vec3 lean = plant_moves(number) ? sway(number, view_pos, scene_pos, scene_was) : vec3(0.0);
+    vec3 to_middle = at_midBlock.xyz / 64.0;
+    vec2 place = gust_place(rest + to_middle);
+    bool tinted = min(v_color.r, min(v_color.g, v_color.b)) < 0.99; // the biome's colour is on it: not dirt, not petals
+    float open = plant_open(clamp(gl_MultiTexCoord1.y / 240.0, 0.0, 1.0));
+    if (number == BLOCK_LEAVES) {
+        vec3 face = mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal);
+        v_plant = crown_at(rest, face);
+        vec3 block = floor(vec3(place.x, rest.y + to_middle.y + cameraPositionFract.y + float(cameraPositionInt.y), place.y));
+        vec3 ruffle = leaf_ruffle(to_middle, face, hash33(uvec3(ivec3(block) + 512)), length(rest));
+        scene_pos += ruffle;
+        scene_was += ruffle;
+        view_pos.xyz += mat3(gbufferModelView) * ruffle;
+        if (tinted) {
+            v_color.rgb *= leaf_family(gust_place(rest));
+        }
+        return;
+    }
+    if (number == BLOCK_TURF) {
+        if (tinted) {
+            v_color.rgb *= meadow_family(gust_place(rest)) * gust_sheen(gust_at(gust_place(rest), frameTimeCounter) * open);
+        }
+        return;
+    }
+    bool rooted = number >= BLOCK_GRASS && number <= BLOCK_TALL_UPPER;
+    if (rooted) {
+        bool tall = number >= BLOCK_TALL_LOWER;
+        float height = clamp(0.5 - to_middle.y + (number == BLOCK_TALL_UPPER ? 1.0 : 0.0), 0.0, 2.0) / (tall ? 2.0 : 1.0);
+        // A blade that leans shows its upper side, which looks back up the wind.
+        v_plant = vec4(normalize(vec3(0.0, 1.0, 0.0) - vec3(lean.x, 0.0, lean.z) * 0.9), 1.0 - height);
+        if (tinted) {
+            v_color.rgb *= meadow_family(place) * gust_sheen(gust_at(place, frameTimeCounter) * open);
+        }
+    } else {
+        v_plant = vec4(0.0, 1.0, 0.0, 0.3);
+    }
+}
+#endif
+
 void main() {
     vec4 view_pos = gl_ModelViewMatrix * gl_Vertex;
-    vec4 clip = gl_ProjectionMatrix * view_pos;
     vec3 scene_pos = view_to_scene(view_pos.xyz);
+    vec3 scene_was = scene_pos;
+    v_color = gl_Color;
+#if defined PROGRAM_TERRAIN
+    int number = int(mc_Entity.x + 0.5);
+    v_plant = vec4(0.0, 1.0, 0.0, 0.0);
+    if (number == BLOCK_LEAVES || number == BLOCK_TURF || is_plant(number)) {
+        sway_and_shade(number, view_pos, scene_pos, scene_was);
+    } else if (plant_moves(number)) {
+        sway(number, view_pos, scene_pos, scene_was);
+    }
+#endif
+    vec4 clip = gl_ProjectionMatrix * view_pos;
 
     v_clip_now = clip;
 #ifdef OWN_MOTION
-    v_clip_prev = previous_clip_position(scene_pos, clip);
+    v_clip_prev = previous_clip_position(scene_pos, scene_was, clip);
 #else
     v_clip_prev = clip;
 #endif
@@ -98,7 +181,6 @@ void main() {
     v_uv = vec2(0.0);
 #endif
 
-    v_color = gl_Color;
     v_ao = 1.0;
 #if defined PROGRAM_TERRAIN || defined PROGRAM_WATER
     // Sodium hands the smooth lighting's corners over in the alpha (separateAo).
