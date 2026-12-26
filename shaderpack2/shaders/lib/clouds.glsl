@@ -254,6 +254,13 @@ float cloud_thick(float d) {
     return clamp(-d / cloud_edge, 0.0, 1.0);
 }
 
+// How little there is to see inside a cloud: 1 at night and under a closed sky, where its parts are all but one tone, 0 by
+// day. The looks save there: flat undersides go without the smallest heaps, and more pixels are told from their neighbours.
+// (Working out the light fewer times was tried too: it saves nothing and frays every edge between light and shade.)
+float cloud_calm() {
+    return max(g_night, max(rainStrength, g_water.z));
+}
+
 float g_cloud_soft; // the broad part of the noise at the last place cloud_worn looked (0.5 where it didn't look)
 float g_cloud_crease; // and whether it is a crease between two heaps (1) or the crown of one (-1)
 
@@ -272,13 +279,12 @@ float cloud_worn(vec2 rel, float y, float z, float blur, float far) {
     float upper = smoothstep(2.0, 26.0, z);
     float worn = cloud_bumps * 2.0 * mix(0.3 * (n.a - 0.5), heads, upper);
     float crease = 1.2 * heads;
-    float near = 1.0 - smoothstep(2.5, 10.0, blur);
+    float near = (1.0 - smoothstep(2.5, 10.0, blur)) * mix(0.25 - 0.25 * cloud_calm(), 1.0, upper);
     if (near > 0.0) {
         // Turned a little against the big ones, and pushed about by them, so no two heaps carry the same.
         vec3 w = q + (n.rgb - 0.5) * 10.0;
         vec4 h = textureLod(cg_cloud_noise, vec3(0.8 * w.x + 0.6 * w.z, w.y, 0.8 * w.z - 0.6 * w.x) / 102.4, 0.0);
         float small = 0.5 - (0.65 * h.g + 0.35 * h.b);
-        near *= mix(0.25, 1.0, upper);
         worn += cloud_heaps * 2.0 * small * near;
         crease += 1.3 * small * near;
         float close = 1.0 - smoothstep(0.8, 4.0, blur);
