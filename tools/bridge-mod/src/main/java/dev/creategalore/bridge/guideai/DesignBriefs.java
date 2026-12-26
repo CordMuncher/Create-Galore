@@ -120,7 +120,7 @@ final class DesignBriefs {
             engines last (any furnace fuel, a stack of coal blocks lasts hours). Right-click the Control Stand with an empty \
             hand to fly: the mouse or WASD is the stick, R opens and V closes the throttle, Z and C brake the wheels, B lights \
             boosters, Esc lets go. Full throttle, pull back gently at about 20 blocks/s; bank and hold the stick back to turn; \
-            loops and rolls only above y 100 (a roll loses 30 to 35 blocks); land at low power on the main wheels. No person \
+            loops and rolls only with 60 blocks of air below (a roll loses 30 to 35); land at low power on the main wheels. No person \
             has flown these yet, only a test script through their own cockpits: say so when you quote numbers.
             How a plane flies here: a wing's lift grows with speed and fades with height, and doesn't change with its angle, \
             so there is no stall. The speed at which it holds itself up is weight x 11 / (0.98 x lift). Aim it at 23 to 28 \
@@ -130,7 +130,8 @@ final class DesignBriefs {
             behind it: less and it wanders, more and it won't pitch. The propeller's line is level with the centre of weight; \
             above it, power pushes the nose down.
             Lift and weight per block, facing up: Copycat Wing (12m) 0.95, (8m) 0.71, (4m) 0.48, a sail or Wing 0.48, each \
-            weighing 0.25. Symmetric Sails lift nothing and resist: fins, tails, moving tips, propeller blades. Weights: \
+            weighing 0.25. A wing block pushes the way it faces: on edge as a fin it drags the plane round (120 degrees in one \
+            climb). Symmetric Sails lift nothing and resist: fins, tails, moving tips, propeller blades. Weights: \
             wool, wooden slabs and stairs, fences, ladders, sails, links and encased envelope shafts 0.25; planks, cogwheels, \
             shafts and seats 0.5; most machines 1; a Wheel Mount and stone 2; metal blocks 4.
             Push: a Propeller Bearing gives 0.2 x sails^1.5 x RPM for 2 stress per sail per RPM and fades toward its airflow, \
