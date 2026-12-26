@@ -1,0 +1,17 @@
+{
+  "title": "A Physics Assembler on the ground and a lantern hanging from nothing are named",
+  "from": "The Opus 5.6 design workshops (2026-12-26), the tested scout helicopter with both put wrong",
+  "roots": [
+    "R3"
+  ],
+  "kind": "schematic",
+  "schematic": "scout-loose-parts",
+  "expect": {
+    "built": false,
+    "has": [
+      "the Physics Assembler at 7,0,5 is held by the ground under it",
+      "can't stay where they are",
+      "Lantern at 9,4,9"
+    ]
+  }
+}

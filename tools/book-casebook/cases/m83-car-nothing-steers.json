@@ -1,0 +1,15 @@
+{
+  "title": "A car with no signal at any wheel can only go straight",
+  "from": "The Opus 5.6 design workshops (2026-12-26), the tested buggy without its steering links",
+  "roots": [
+    "R3"
+  ],
+  "kind": "schematic",
+  "schematic": "buggy-no-steering",
+  "expect": {
+    "built": false,
+    "has": [
+      "nothing steers it"
+    ]
+  }
+}

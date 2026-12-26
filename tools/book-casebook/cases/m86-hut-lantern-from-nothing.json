@@ -1,0 +1,67 @@
+{
+  "title": "A hut's lantern, torch and flower that nothing holds are named, and the hut is still built",
+  "from": "A live test of the Book's freighter (2026-12-26): the Schematicannon left out two hanging lanterns",
+  "roots": [
+    "R3"
+  ],
+  "kind": "model",
+  "model": {
+    "title": "Hut",
+    "size_x": 5,
+    "size_y": 5,
+    "size_z": 5,
+    "blocks": [
+      {
+        "block": "minecraft:oak_planks",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "x2": 4,
+        "y2": 0,
+        "z2": 4
+      },
+      {
+        "block": "minecraft:oak_fence",
+        "x": 4,
+        "y": 1,
+        "z": 4
+      },
+      {
+        "block": "minecraft:oak_planks",
+        "x": 4,
+        "y": 2,
+        "z": 4
+      },
+      {
+        "block": "minecraft:wall_torch[facing=west]",
+        "x": 3,
+        "y": 2,
+        "z": 4
+      },
+      {
+        "block": "minecraft:lantern[hanging=true]",
+        "x": 1,
+        "y": 3,
+        "z": 1
+      },
+      {
+        "block": "minecraft:poppy",
+        "x": 2,
+        "y": 2,
+        "z": 2
+      }
+    ]
+  },
+  "expect": {
+    "built": true,
+    "has": [
+      "can't stay where they are",
+      "Lantern at 1,3,1",
+      "Poppy at 2,2,2"
+    ],
+    "lacks": [
+      "PROBLEM",
+      "Torch at"
+    ]
+  }
+}
