@@ -5,6 +5,19 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.103
+
+No more walls of block textures hanging in the air.
+
+### Added
+- Create Galore Bridge 1.208.0.
+
+### Fixed
+- Giant flat sheets of block textures could hang in the air and the water they came from could vanish, now and then and mostly around a busy base, until the area was redrawn. A wrong sum in Sodium could make the graphics card read water and glass faces from the wrong place in memory after a nearby block changed. The Bridge corrects the sum, with and without shaders. If it ever steps in, the game log says so once.
+
+### Removed
+- Nothing.
+
 ## 0.6.102
 
 Clouds that hold their shape in old worlds.
