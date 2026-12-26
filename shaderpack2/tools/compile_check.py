@@ -67,12 +67,12 @@ VARIANTS = [
     ("nopixel", [], [flip("PIXEL_LIGHT", False)]),
     ("nogi-nossao", [], [flip("GI", False), flip("SSAO", False)]),
     ("nohand-nospec", [], [flip("HAND_LIGHT", False), flip("LIGHT_SPECULAR", False)]),
-    ("box0-scale1", [], [value("VOXEL_BOX", 1, 0), value("PIXEL_LIGHT_SCALE", 3, 1)]),
-    ("box2-scale6", ["DISTANT_HORIZONS"], [value("VOXEL_BOX", 1, 2), value("PIXEL_LIGHT_SCALE", 3, 6)]),
+    ("box0-scale4", [], [value("VOXEL_BOX", 1, 0), value("PIXEL_LIGHT_SCALE", 3, 4)]),
+    ("dh-scale2", ["DISTANT_HORIZONS"], [value("PIXEL_LIGHT_SCALE", 3, 2)]),
     ("noall", [], [flip("PIXEL_LIGHT", False), flip("GI", False), flip("SSAO", False), flip("HAND_LIGHT", False)]),
     ("noclouds", [], [flip("REAL_CLOUDS", False)]),
     ("noweather", [], [flip("MOD_WEATHER", False)]),
-] + [(f"debug-{n}", [], [value("DEBUG_VIEW", 0, n)]) for n in range(1, 15)]
+] + [(f"debug-{n}", [], [value("DEBUG_VIEW", 0, n)]) for n in range(1, 11)]
 
 
 def expand(path, edits):

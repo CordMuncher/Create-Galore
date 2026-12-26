@@ -5,12 +5,14 @@
 //
 // Each sample takes the lights of the 8-block tile of the world its surface is in (the records program/voxel_light.csh
 // keeps, those that lit something there first, then the strongest), never a list that depends on what the screen
-// shows: the same spot gets the same lights from wherever you look at it. For each light in reach that its surface
-// faces, up to PIXEL_LIGHT_TRACES of them: a cone trace through the voxel copy (the light's size over its distance:
-// near lights give soft shadows, far ones sharp), a walk to a random point on the light for the colour of any glass
-// on the way, and a GGX highlight. The held light (HAND_LIGHT) is always looked at. A light too faint to matter beside
-// what the sample already has isn't traced: those let go add up to at most light_let_go of the sample's light, and
-// the strongest come first in the records anyway.
+// shows: the same spot gets the same lights from wherever you look at it. Which of them its block can see at all, and
+// which nothing stands in front of from anywhere in it, was worked out with the records (sight_index in
+// lib/lights.glsl): the first are never looked at, the second need no trace. What is left, the edges of shadows and
+// what lies behind fences and machines, gets a cone trace through the voxel copy (the light's size over its distance:
+// near lights give soft shadows, far ones sharp), up to PIXEL_LIGHT_TRACES of them. Every light gets a walk to a random
+// point on it for the colour of any glass on the way, and a GGX highlight. The held light (HAND_LIGHT) is always looked
+// at. A light too faint to matter beside what the sample already has, or beside the daylight on it, isn't looked at:
+// those let go add up to at most light_let_go of the sample's light, and the strongest come first in the records anyway.
 
 #include "/lib/settings.glsl"
 #include "/lib/trace.glsl"
@@ -21,14 +23,10 @@
 
 layout(local_size_x = 16, local_size_y = 16) in;
 // One thread per sample: the window's size over the scale (Iris divides by the work group's size itself).
-#if PIXEL_LIGHT_SCALE == 1
-const vec2 workGroupsRender = vec2(1.0, 1.0);
-#elif PIXEL_LIGHT_SCALE == 2
+#if PIXEL_LIGHT_SCALE == 2
 const vec2 workGroupsRender = vec2(0.5, 0.5);
 #elif PIXEL_LIGHT_SCALE == 4
 const vec2 workGroupsRender = vec2(0.25, 0.25);
-#elif PIXEL_LIGHT_SCALE == 6
-const vec2 workGroupsRender = vec2(0.16667, 0.16667);
 #else
 const vec2 workGroupsRender = vec2(0.33334, 0.33334);
 #endif
@@ -38,16 +36,21 @@ uniform int heldBlockLightValue2;
 uniform int heldItemId;  // item.properties: a light's number, as in block.properties
 uniform int heldItemId2;
 
-// Diffuse (compressed; a: which pixel of the square + 1) in the left half, highlights (compressed) in the right.
+// Diffuse (compressed; a: which pixel of the square + 1) in the left half, highlights (compressed; a: how deep the
+// pixel lies, in blocks) in the right.
 layout(rgba16f) writeonly uniform image2D cg_pl_img;
 
 const float light_let_go = 0.015;
+const float light_let_go_sky = 0.004; // of the open sky's light on it: a few hundredths of a step on the screen
 
-// The light that one point gets from a light at to, of colour (at a block) and reach, through a cone of radius at
-// the light, traced from start up to own blocks short of the light; adds its highlight to spec. Not traced where
-// the most it could give, with what was let go before (dropped), stays within let_go.
-vec3 light_from(vec3 p, vec3 start, vec3 n, vec3 v, float smoothness, bool thin, vec3 to, vec3 color, float reach,
-                float radius, float own, inout vec3 spec, inout int traces, vec3 jitter, float let_go,
+// The light that a point p gets from a light at to, of colour (at a block) and reach, through a cone of radius at
+// the light, traced up to own blocks short of the light, or not at all where the view is known to be clear; adds its
+// highlight to spec. Not looked at where the most it could give, with what was let go before (dropped), stays within
+// let_go.
+// (facing_code: the surface's normal, packed, and jitter: a random point on the light, packed too: the trace leaves few
+// registers for what has to live through it.)
+vec3 light_from(vec3 p, uint facing_code, float smoothness, bool thin, vec3 to, vec3 color, float reach, float radius,
+                float own, bool clear, inout vec3 spec, inout int traces, uint jitter, float let_go,
                 inout float dropped) {
     vec3 to_light = to - p;
     float d = length(to_light);
@@ -55,7 +58,7 @@ vec3 light_from(vec3 p, vec3 start, vec3 n, vec3 v, float smoothness, bool thin,
         return vec3(0.0);
     }
     vec3 dir = to_light / d;
-    float facing = dot(n, dir);
+    float facing = dot(decode_normal(unpackUnorm2x16(facing_code)), dir);
     if (thin) {
         facing = abs(facing) * 0.8; // plants and leaves let light through
     }
@@ -71,18 +74,20 @@ vec3 light_from(vec3 p, vec3 start, vec3 n, vec3 v, float smoothness, bool thin,
         dropped += most;
         return vec3(0.0);
     }
-    traces++;
-    vec3 from_start = to - start;
-    float start_d = length(from_start);
-    float visible = cone_visibility(start, from_start / max(start_d, 1e-3), start_d, 0.0, radius, own, 64);
-    if (visible <= 0.0) {
-        return vec3(0.0);
+    if (!clear) {
+        traces++;
+        float visible = cone_visibility(p, dir, d, 0.0, radius, own, 64);
+        if (visible <= 0.0) {
+            return vec3(0.0);
+        }
+        c *= visible;
     }
-    vec3 aim = to + jitter * radius - p;
+    vec3 aim = to + unpackSnorm4x8(jitter).xyz * radius - p;
     float aim_d = length(aim);
-    c *= visible * see_through_tint(p, aim / max(aim_d, 1e-4), aim_d);
+    c *= see_through_tint(p, aim / max(aim_d, 1e-4), aim_d);
 #ifdef LIGHT_SPECULAR
-    spec += c * ggx_specular(n, v, dir, smoothness, 0.04);
+    vec3 v = normalize(vox_pos(vec3(0.0)) - p);
+    spec += c * ggx_specular(decode_normal(unpackUnorm2x16(facing_code)), v, dir, smoothness, 0.04);
 #endif
     return c * facing;
 }
@@ -112,7 +117,6 @@ void main() {
     }
     vec3 view = pixel_to_view(pixel, depth);
     vec3 scene = view_to_scene_pos(view);
-    vec3 v = normalize(-scene);
     vec3 p = vox_pos(scene) + s.face * 0.04;
 
     if (start_inside(p)) {
@@ -120,7 +124,7 @@ void main() {
         // of the block in front stands in.
         vec3 block_light = sample_block_table(cg_blk_tex, p + s.face * 0.5).rgb;
         imageStore(cg_pl_img, sample_texel, vec4(block_light, float(turn) + 1.0));
-        imageStore(cg_pl_img, spec_texel, vec4(0.0, 0.0, 0.0, 1.0));
+        imageStore(cg_pl_img, spec_texel, vec4(0.0, 0.0, 0.0, -view.z));
         return;
     }
 
@@ -128,38 +132,63 @@ void main() {
     int traces = 0;
     vec3 diffuse = vec3(0.0);
     vec3 spec = vec3(0.0);
-    vec3 jitter = hash33(uvec3(uvec2(pixel), uint(frameCounter) * 3u + 2u)) * 2.0 - 1.0;
+    uint jitter = pcg3d(uvec3(uvec2(pixel), uint(frameCounter) * 3u + 2u)).x;
+    uint facing_code = packUnorm2x16(texelFetch(colortex2, pixel, 0).xy);
     float dropped = 0.0;
-#ifdef HAND_LIGHT
-    // Each hand's light, in its own colour (item.properties), from where that hand holds it.
-    for (int h = 0; h < 2; h++) {
-        int held = h == 0 ? heldBlockLightValue : heldBlockLightValue2;
-        if (held <= 0) {
-            continue;
-        }
-        vec3 hand_view = vec3(h == 0 ? 0.25 : -0.25, -0.25, -0.35);
-        vec3 hand_scene = mat3(gbufferModelViewInverse) * hand_view + gbufferModelViewInverse[3].xyz;
-        vec4 kind = held_light(h == 0 ? heldItemId : heldItemId2, float(held));
-        // The last half block is the hand's own (it can sit inside a block beside you).
-        diffuse += light_from(p, p, s.normal, v, s.smoothness, thin, vox_pos(hand_scene),
-                              kind.rgb * light_brightness(kind.a), light_reach(kind.a), 0.12, 0.5, spec, traces,
-                              jitter, 0.0, dropped);
-    }
-#endif
+    float day_let_go = light_let_go_sky * max3(g_sky_up.rgb) * s.sky * s.sky;
+
+    // The lights of this tile that this block sees, and those it sees whole (a bit each, in the records' order).
     ivec3 tile;
+    uint records = 0u;
+    uint sights = 0u;
+    uvec2 may = uvec2(0u);
     if (block_tile_of(p, tile)) {
-        uint records = record_index(tile);
-        uint count = min(data_load(records), record_max);
-        for (uint j = 0u; j < count && traces < PIXEL_LIGHT_TRACES; j++) {
-            float radius;
-            Light l = load_record(records + 1u + 3u * j, radius);
-            if (burns(l.kind)) {
-                l.color *= fire_breath(data_load(records + 1u + 3u * j), frameTimeCounter);
+        records = record_index(tile);
+        sights = sight_index(vox_slot(ivec3(floor(p)), 0));
+        may = uvec2(data_load(sights), data_load(sights + 1u));
+    }
+    // One loop with one call for the held lights (first) and the tile's: the program holds the trace once.
+    int hand = 0;
+    while (traces < PIXEL_LIGHT_TRACES) {
+        Light l;
+        float radius = 0.12;
+        float own = 0.0;
+        bool clear = false;
+        float let_go = 0.0;
+        if (hand < 2) {
+            // Each hand's light, in its own colour (item.properties), from where that hand holds it.
+            int h = hand++;
+            int held = h == 0 ? heldBlockLightValue : heldBlockLightValue2;
+#ifndef HAND_LIGHT
+            held = 0;
+#endif
+            if (held <= 0) {
+                continue;
             }
-            diffuse += light_from(p, p, s.normal, v, s.smoothness, thin, l.pos, l.color, l.reach, radius, 0.0, spec,
-                                  traces, jitter, light_let_go * max3(diffuse), dropped);
+            vec3 hand_view = vec3(h == 0 ? 0.25 : -0.25, -0.25, -0.35);
+            vec4 kind = held_light(h == 0 ? heldItemId : heldItemId2, float(held));
+            l.pos = vox_pos(mat3(gbufferModelViewInverse) * hand_view + gbufferModelViewInverse[3].xyz);
+            l.color = kind.rgb * light_brightness(kind.a);
+            l.reach = light_reach(kind.a);
+            own = 0.5; // the last half block is the hand's own (it can sit inside a block beside you)
+        } else {
+            uint w = may.x != 0u ? 0u : 1u;
+            if (may[w] == 0u) {
+                break;
+            }
+            uint b = uint(findLSB(may[w]));
+            may[w] &= may[w] - 1u;
+            clear = ((data_load(sights + 2u + w) >> b) & 1u) != 0u;
+            uint record = records + 1u + 3u * (w * 32u + b);
+            l = load_record(record, radius);
+            if (burns(l.kind)) {
+                l.color *= fire_breath(data_load(record), frameTimeCounter);
+            }
+            let_go = light_let_go * max3(diffuse) + day_let_go;
         }
+        diffuse += light_from(p, facing_code, s.smoothness, thin, l.pos, l.color, l.reach, radius, own, clear, spec, traces,
+                              jitter, let_go, dropped);
     }
     imageStore(cg_pl_img, sample_texel, vec4(compress_light(diffuse), float(turn) + 1.0));
-    imageStore(cg_pl_img, spec_texel, vec4(compress_light(spec), 1.0));
+    imageStore(cg_pl_img, spec_texel, vec4(compress_light(spec), -view.z));
 }

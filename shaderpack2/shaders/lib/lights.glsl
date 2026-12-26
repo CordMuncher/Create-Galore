@@ -28,6 +28,13 @@ const uint own_list_stride = own_list_max + 1u;
 const uint record_max = 64u;
 const uint record_stride = 3u * record_max + 1u;
 
+// What a block's cell sees of its tile's records, worked out with them (program/voxel_light.csh) so that the light per
+// pixel needn't trace what is the same for the whole cell: two words with a bit for each light that some point in the
+// cell may see, then two with a bit for each that every point in it sees whole (nothing at all in between).
+uint sight_index(ivec3 slot) {
+    return data_sight_base + 4u * uint(slot.x + VOX_X * (slot.y + VOX_Y * slot.z));
+}
+
 // A tile (counted from the box's corner) as its slot's number.
 uint tile_slot_index(ivec3 tile) {
     ivec3 slot = imod3((vox_box_world_lo(cameraPositionInt) >> 3) + tile, vox_tiles);
@@ -63,6 +70,11 @@ uint sdf_changed_stamp_index(ivec3 tile) {
 
 uint sdf_done_stamp_index(ivec3 tile) {
     return data_sdf_stamps_base + data_stamps_tiles + tile_slot_index(tile);
+}
+
+// Which frame a tile's bounce light last took its turn, and how many busy turns it had left then (program/gi.csh).
+uint gi_turn_index(ivec3 tile) {
+    return data_gi_turns_base + tile_slot_index(tile);
 }
 
 bool tile_in_box(ivec3 tile) {

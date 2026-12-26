@@ -50,6 +50,7 @@ shared float s_level[tile_list_max];
 shared uint s_group[tile_list_max];
 shared int s_kind[tile_list_max];
 shared uint s_contribution[tile_list_max];
+shared uint s_seen[tile_list_max]; // some cell beside a surface may see it; then its record's number, 64 for none
 
 const int own_reach_tiles = 2; // the tiles whose own lights are candidates: up to this many away on each axis
 const int changed_reach_tiles = 3; // the tiles whose changes this one's light follows
@@ -58,6 +59,65 @@ const int sweep_frames = 64;
 
 shared uint s_dirty;
 shared int s_traced_ago;
+
+// What a whole cell sees of a light (a ball of this radius): 0 nothing, 2 all of it from everywhere in the cell, 1
+// anything between or not known. Everything between the two lies in the hull of the cell's cube and the ball's, whose
+// cut at any depth is a rectangle, so it goes block layer by block layer along the way's longest axis and looks at the
+// blocks each rectangle touches: none that stops light in any of them is a clear view, and one layer of nothing but
+// full blocks a wall. Both hold for every ray, so no thin shadow is missed and no light let through.
+uint cell_sight(ivec3 cell, vec3 light, float radius) {
+    vec3 a_lo = vec3(cell);
+    vec3 b_lo = light - radius;
+    vec3 b_hi = light + radius;
+    vec3 way = light - (a_lo + 0.5);
+    vec3 far = abs(way);
+    int k = far.x >= far.y && far.x >= far.z ? 0 : far.y >= far.z ? 1 : 2;
+    int u = (k + 1) % 3;
+    int v = (k + 2) % 3;
+    int ahead = way[k] >= 0.0 ? 1 : -1;
+    // How far the near and the far side of the cut move along the axis from the cell to the light.
+    float go_back = float(ahead) * (ahead > 0 ? b_lo[k] - a_lo[k] : b_hi[k] - a_lo[k] - 1.0);
+    float go_front = float(ahead) * (ahead > 0 ? b_hi[k] - a_lo[k] - 1.0 : b_lo[k] - a_lo[k]);
+    int layers = max(int(ceil(go_front)), 0);
+    bool clear = true;
+    for (int i = 0; i <= layers; i++) {
+        // The part of the way (0 at the cell, 1 at the light) whose cut reaches into this layer.
+        float s0 = go_front > 1e-3 ? clamp((float(i) - 1.0) / go_front, 0.0, 1.0) : 0.0;
+        float s1 = go_back > 1e-3 ? clamp((float(i) + 1.0) / go_back, 0.0, 1.0) : 1.0;
+        vec2 from = vec2(a_lo[u], a_lo[v]);
+        vec2 lo_way = vec2(b_lo[u], b_lo[v]) - from;
+        vec2 hi_way = vec2(b_hi[u], b_hi[v]) - from - 1.0;
+        ivec2 lo = ivec2(floor(from + min(lo_way * s0, lo_way * s1) + 1e-3));
+        ivec2 hi = ivec2(floor(from + 1.0 + max(hi_way * s0, hi_way * s1) - 1e-3));
+        ivec3 at = cell;
+        at[k] += i * ahead;
+        // Nothing near the middle of the cut: one look at the distance field for the lot.
+        ivec2 middle = (lo + hi) >> 1;
+        at[u] = middle.x;
+        at[v] = middle.y;
+        if (!vox_in_box(at, 0)) {
+            break; // past the box's edge nothing stops light (cone_visibility)
+        }
+        ivec2 out_by = max(hi - middle, middle - lo);
+        if (int(sdf_at(at, 0)) > max(out_by.x, out_by.y)) {
+            continue;
+        }
+        bool wall = true;
+        for (int q = lo.y; q <= hi.y; q++) {
+            for (int p = lo.x; p <= hi.x; p++) {
+                at[u] = p;
+                at[v] = q;
+                uint word = vox_in_box(at, 0) ? vox_word(at) : 0u;
+                wall = wall && vox_full(word) && at != cell;
+                clear = clear && (word & VOX_SOLID) == 0u;
+            }
+        }
+        if (wall) {
+            return 0u;
+        }
+    }
+    return clear ? 2u : 1u;
+}
 
 void add_candidate(uint key) {
     uint h = pcg3d(uvec3(key, 3u, 5u)).x & uint(set_size - 1);
@@ -220,13 +280,34 @@ void main() {
             }
             s_radius[index] = radius;
             s_contribution[index] = 0u;
+            s_seen[index] = 0u;
             atomicMax(s_list_count, index + 1u);
         }
     }
     barrier();
 
-    // This cell's light.
+    // What this cell sees of each light, for the light per pixel (a bit each, in the list's order).
+    uint may_see[4] = uint[](0u, 0u, 0u, 0u);
+    uint sees_all[4] = uint[](0u, 0u, 0u, 0u);
     uint word = vox_word(cell);
+    uint lights = s_list_count;
+    bool beside = sdf_at(cell, 0) <= 1u; // where surfaces are; in the open only what moves is ever lit
+    for (uint j = 0u; j < lights && !vox_full(word); j++) {
+        vec3 nearest = clamp(s_pos[j], vec3(cell), vec3(cell + 1));
+        if (distance(nearest, s_pos[j]) >= s_reach[j]) {
+            continue;
+        }
+        uint sight = beside ? cell_sight(cell, s_pos[j], s_radius[j]) : 1u;
+        if (sight > 0u) {
+            may_see[j >> 5u] |= 1u << (j & 31u);
+            // (Not a light squeezed against something: its own neighbour dims it, see cone_visibility.)
+            sees_all[j >> 5u] |= (s_radius[j] > 0.05 ? sight >> 1u : 0u) << (j & 31u);
+            if (beside) {
+                atomicOr(s_seen[j], 1u);
+            }
+        }
+    }
+    // This cell's light.
     ivec3 slot = vox_slot(cell, 0);
     if ((word & VOX_SOLID) != 0u && (word & VOX_PART) == 0u) {
         imageStore(cg_blk_img, slot, vec4(0.0)); // a full block or leaves: nothing inside
@@ -235,7 +316,6 @@ void main() {
         vec3 p = cell_light_point(cell, word, normal);
         vec3 sum = vec3(0.0);
         int traces = 0;
-        uint lights = s_list_count;
         for (uint j = 0u; j < lights && traces < traces_max; j++) {
             vec3 to_light = s_pos[j] - p;
             float d = length(to_light);
@@ -264,19 +344,27 @@ void main() {
     }
     barrier();
 
-    // The lights that lit something here, for next time; and the records, those first.
+    // The lights that lit something here, for next time; and the records, those first, then the ones that may still show
+    // on a surface here though no cell's own look at them got through. What none of the tile sees is left out.
     if (index == 0u) {
         data_store(traced_stamp_index(tile), uint(frameCounter));
         uint base = block_tile_index(tile);
         uint records = record_index(tile);
         uint n = 0u;
         uint r = 0u;
-        for (uint j = 0u; j < s_list_count; j++) {
-            if (uintBitsToFloat(s_contribution[j]) > 2e-4) {
+        for (int round = 0; round < 2; round++) {
+            for (uint j = 0u; j < s_list_count; j++) {
+                bool lit = uintBitsToFloat(s_contribution[j]) > 2e-4;
+                if (lit != (round == 0)) {
+                    continue;
+                }
                 uint key = s_key[s_order[j]];
-                data_store(base + 1u + n, key);
-                n++;
-                if (r < record_max) {
+                if (lit) {
+                    data_store(base + 1u + n, key);
+                    n++;
+                }
+                uint number = record_max;
+                if (r < record_max && (lit || s_seen[j] != 0u)) {
                     Light l;
                     l.pos = s_pos[j];
                     l.color = s_color[j];
@@ -284,23 +372,33 @@ void main() {
                     l.group = s_group[j];
                     l.kind = s_kind[j];
                     store_record(records + 1u + 3u * r, key, l, s_radius[j]);
+                    number = r;
                     r++;
                 }
+                s_seen[j] = number;
             }
         }
         data_store(base, n);
-        for (uint j = 0u; j < s_list_count && r < record_max; j++) {
-            if (uintBitsToFloat(s_contribution[j]) <= 2e-4) {
-                Light l;
-                l.pos = s_pos[j];
-                l.color = s_color[j];
-                l.level = s_level[j];
-                l.group = s_group[j];
-                l.kind = s_kind[j];
-                store_record(records + 1u + 3u * r, s_key[s_order[j]], l, s_radius[j]);
-                r++;
-            }
-        }
         data_store(records, r);
     }
+    barrier();
+
+    // The cell's sights, in the records' order.
+    uvec2 may = uvec2(0u);
+    uvec2 all_of = uvec2(0u);
+    for (uint w = 0u; w < 4u; w++) {
+        for (uint bits = may_see[w]; bits != 0u; bits &= bits - 1u) {
+            uint b = uint(findLSB(bits));
+            uint number = s_seen[w * 32u + b];
+            if (number < record_max) {
+                may[number >> 5u] |= 1u << (number & 31u);
+                all_of[number >> 5u] |= ((sees_all[w] >> b) & 1u) << (number & 31u);
+            }
+        }
+    }
+    uint sights = sight_index(slot);
+    data_store(sights, may.x);
+    data_store(sights + 1u, may.y);
+    data_store(sights + 2u, all_of.x);
+    data_store(sights + 3u, all_of.y);
 }

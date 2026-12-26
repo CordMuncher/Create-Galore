@@ -14,9 +14,6 @@
 #include "/lib/trace.glsl"
 #include "/lib/hand_light.glsl"
 #include "/lib/far_lights.glsl"
-#if DEBUG_VIEW == 12
-#include "/lib/lights.glsl"
-#endif
 
 uniform sampler2D colortex0; // light added before this pass (see gbuffers.fsh, LIT_GLOW)
 #ifdef CAUSTICS
@@ -173,14 +170,6 @@ void main() {
         out_color = vec4(0.0); out_scene = out_color;
         return;
     }
-#if DEBUG_VIEW == 13
-    // The frame's light, at half its value, in four bands from the top: the sun's (or moon's), the sky's on a
-    // surface facing up, facing the horizon and facing down.
-    int band = clamp(int(4.0 - 4.0 * gl_FragCoord.y / render_size().y), 0, 3);
-    vec4 frame_light = band == 0 ? g_light_color : band == 1 ? g_sky_up : band == 2 ? g_sky_side : g_sky_down;
-    out_color = vec4(frame_light.rgb * 0.5, 1.0); out_scene = out_color;
-    return;
-#endif
     float depth = texelFetch(depthtex0, texel, 0).r;
     vec3 view;
     bool lod = false;
@@ -382,33 +371,8 @@ void main() {
     Hit h = trace_ray(vox_pos(vec3(0.0)), -v, 128.0, 128);
     color = h.hit ? vox_color(h.block).rgb * (0.55 + 0.45 * abs(dot(h.normal, vec3(0.3, 0.9, 0.5)))) : vec3(0.0, 0.0, 0.2);
 #elif DEBUG_VIEW == 8
-    color = vec3(float(sdf_at(ivec3(floor(in_front)), 0)) / 16.0);
-#elif DEBUG_VIEW == 9
     color = vec3(ao * screen_ao);
-#elif DEBUG_VIEW == 10
-    // The surface's own block in the voxel copy: red stops light (yellow a part block, orange leaves), green
-    // see-through, blue a light; dim where the Bridge hasn't read the block yet.
-    uint word = vox_word(ivec3(floor(p - s.face * 0.02)));
-    color = vec3(float((word & VOX_SOLID) != 0u), float((word & VOX_SEE) != 0u), float((word & VOX_LIGHT) != 0u));
-    color.g += (word & VOX_PART) != 0u ? 0.8 : (word & VOX_LEAVES) != 0u ? 0.4 : 0.0;
-    color *= (word & VOX_KNOWN) != 0u ? 1.0 : 0.3;
-#elif DEBUG_VIEW == 11
-    color = vox_color(ivec3(floor(p - s.face * 0.02))).rgb;
-#elif DEBUG_VIEW == 12
-    // The light list of the block tile in front of the surface: red its length (16 = full), green how many of its
-    // first eight lights are still there (8 = full), blue the per-block table's confidence.
-    ivec3 tile;
-    color = vec3(0.0, 0.0, per_block.a);
-    if (block_tile_of(in_front, tile)) {
-        uint base = block_tile_index(tile);
-        uint count = min(data_load(base), tile_list_max);
-        float valid = 0.0;
-        for (uint i = 0u; i < min(count, 8u); i++) {
-            valid += light_from_key(data_load(base + 1u + i)).valid ? 1.0 : 0.0;
-        }
-        color.rg = vec2(float(count) / 16.0, valid / 8.0);
-    }
-#elif DEBUG_VIEW == 14
+#elif DEBUG_VIEW == 9
     {
         // In strips from the left: the lit picture (a fifth), then the block light used, the per-block table, the
         // traced per-pixel light (blue where there is none), the bounce light, and flags (red: traced light there;
@@ -434,23 +398,6 @@ void main() {
 #endif
             color = vec3(valid * 0.5, start_inside(dp) ? 1.0 : 0.0, float(vox_level(dp) + 1));
         }
-    }
-#elif DEBUG_VIEW == 16
-    {
-        // The far sun shadows (lib/far_shadow.glsl): red where the Bridge has no height for the ground here, else the
-        // ground's height in green bands (a band every 16 blocks); blue how much light gets past the far ground
-        // (bright: all), dimmed by how much the shadow map's own cells say.
-        vec3 wp = scene + cameraPosition;
-        ivec2 cell = ivec2(floor(wp.xz / far_cell));
-        ivec2 slot = cell & (far_size - 1);
-        int i = slot.y * far_size + slot.x;
-        uint w = texelFetch(cg_palette_tex, ivec2(i & 4095, 816 + (i >> 12)), 0).r;
-        uint place = uint((cell.x >> 9) & 15) | (uint((cell.y >> 9) & 15) << 4u);
-        bool known = (w & 0x80000000u) != 0u && ((w >> 16u) & 255u) == place;
-        float h = float(w & 0xffffu) - 4096.0;
-        vec2 far = far_sun(scene);
-        color = known ? vec3(0.0, 0.3 + 0.7 * fract(h / 16.0), far.x) : vec3(1.0, 0.0, far.x);
-        color *= 0.5 + 0.5 * far.y;
     }
 #endif
     color += texelFetch(colortex0, texel, 0).rgb;

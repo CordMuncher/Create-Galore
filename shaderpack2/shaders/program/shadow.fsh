@@ -48,6 +48,13 @@ float map_caustic_focus(vec3 scene_pos) {
 #endif
 
 void main() {
+#ifdef PROGRAM_SHADOW_SOLID
+    // Full of stone and earth, nothing to cut out: no look at the texture, and with no discard here the card throws out
+    // what lies behind before it gets this far.
+    out_color = vec4(1.0);
+    out_player = vec4(0.0);
+    return;
+#else
     vec4 texel = texture(gtexture, vs_uv);
     float alpha = texel.a;
 #ifdef PROGRAM_SHADOW_TERRAIN
@@ -82,6 +89,7 @@ void main() {
     out_player = vec4(0.0);
 #else
     out_player = vec4(entityId == ENTITY_PLAYER ? 1.0 : 0.0);
+#endif
 #endif
 #endif
 }

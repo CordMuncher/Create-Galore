@@ -465,7 +465,7 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
         through *= 1.0 - white;
     }
 
-#if DEBUG_VIEW == 15
+#if DEBUG_VIEW == 10
     // The water's own: red your feet are in water, green eighths of the seconds since you last went in or out (to
     // 8), blue how much room the swell has here.
     float since = frameTimeCounter - g_splash.w;

@@ -90,7 +90,7 @@ blk = tex3(4, 'f2', moderngl.LINEAR)
 world = tex3(1, 'u4')
 gi = ctx.texture3d((VX * 2, VY, VX), 4, dtype='f2'); gi.filter = (moderngl.LINEAR, moderngl.LINEAR)
 palette = ctx.texture((4096, 304), 1, dtype='u4'); palette.filter = (moderngl.NEAREST, moderngl.NEAREST)
-data = ctx.texture((4096, 1889), 1, dtype='u4'); data.filter = (moderngl.NEAREST, moderngl.NEAREST)
+data = ctx.texture((4096, 3682), 1, dtype='u4'); data.filter = (moderngl.NEAREST, moderngl.NEAREST)
 globals_tex = ctx.texture((9, 1), 4, dtype='f4')
 out_img = ctx.texture((W, H), 4, dtype='f4')
 
@@ -238,6 +238,20 @@ LET_GO_ARGS = ''
 if 'let_go' in light_from:
     let_go = re.search(r'const float light_let_go = ([0-9.]+);', pl)
     LET_GO_ARGS = f', {os.environ.get("LET_GO", let_go.group(1) if let_go else "0.0")} * max3(diffuse), dropped'
+# The fork's lamp pass takes its normal packed and knows from the records which lights a cell can't see and which it sees
+# whole (sight_index in lib/lights.glsl). SIGHTS=0 traces them all the same: the two pictures must match.
+LIGHT_CALL = 'light_from(p, p, n, v, 0.0, false, l.pos, l.color, l.reach, radius, 0.0, spec, traces, vec3(0.0)LET_GO_ARGS)'
+SIGHT = ''
+if 'facing_code' in light_from:
+    LIGHT_CALL = ('light_from(p, packUnorm2x16(encode_normal(n)), 0.0, false, l.pos, l.color, l.reach, radius, 0.0, '
+                  'clear, spec, traces, 0u LET_GO_ARGS)')
+    if os.environ.get('SIGHTS', '1') == '1':
+        SIGHT = '''
+                uint sights = sight_index(vox_slot(ivec3(floor(p)), 0));
+                if (((data_load(sights + (j >> 5u)) >> (j & 31u)) & 1u) == 0u) {
+                    continue;
+                }
+                clear = ((data_load(sights + 2u + (j >> 5u)) >> (j & 31u)) & 1u) != 0u;'''
 DRAW = r'''
 #include "/lib/settings.glsl"
 #include "/lib/trace.glsl"
@@ -277,9 +291,9 @@ void main() {
             uint count = min(data_load(records), record_max);
             for (uint j = 0u; j < count && traces < PIXEL_LIGHT_TRACES; j++) {
                 float radius;
+                bool clear = false;SIGHT
                 Light l = load_record(records + 1u + 3u * j, radius);
-                diffuse += light_from(p, p, n, v, 0.0, false, l.pos, l.color, l.reach, radius, 0.0, spec, traces,
-                                      vec3(0.0)LET_GO_ARGS);
+                diffuse += LIGHT_CALL;
             }
         }
         diffuse = compress_light(diffuse);
@@ -303,7 +317,8 @@ void main() {
     imageStore(lh_out, px, vec4(c * 4.0 * alb.rgb * grid + 0.004 * alb.rgb, 1.0));
 }
 '''
-VIRTUAL['lh_draw'] = DRAW.replace('LET_GO_ARGS', LET_GO_ARGS)
+VIRTUAL['lh_draw'] = (DRAW.replace('LIGHT_CALL', LIGHT_CALL).replace('SIGHT\n', SIGHT + '\n')
+                      .replace('LET_GO_ARGS', LET_GO_ARGS))
 draw = compute(program_src('lh_draw'), 'draw')
 
 def setu(prog, name, v):
