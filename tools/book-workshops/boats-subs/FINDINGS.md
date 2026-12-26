@@ -88,6 +88,8 @@ Short enough to go in the design guide the Book reads when it is asked for a boa
 
 In `schematics/`: `<name>.nbt` (place it), `<name>.model.json` (the build_model call that makes it, 4 to 24 KB) and `<name>.check.txt` (the Book's check). Pictures in `renders/`. The five `.nbt` files with a Throttle Lever are saved with it at stop, which the `.model.json` can't carry (bug 3).
 
+**Before a player can use the files.** The test server made each ship with a command that takes every block in a box, so no glue and no Physics Assembler was needed or tried. None of the twelve files has glue saved in it, and `uboat.nbt` has no Physics Assembler. The rudder blades on the brigantine, steamer, longship and U-boat were glued by the test, and must be glued to each other and the bearing but not to the hull. The pack's Pre-glue switch on the Schematicannon could glue the hulls, but nobody has tried it on these, and it may stick the rudder blades to the hull.
+
 | Design | Size | Mass | Speed | Turn | Notes from the drive |
 |---|---|---|---|---|---|
 | Launch | 5 x 3 x 16 | 65 | 17.6 | 80 | open runabout, four seats |
