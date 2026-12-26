@@ -1,6 +1,13 @@
 // The air between you and what you see, over the whole lit scene (translucents included):
-// - the air itself (lib/air.glsl): distance, the sun's beams, mist, rain, and the light of lamps in it, summed up along
-//   looks over the screen by program/air_volume.csh and read here at the pixel's own distance;
+// - the coloured light in the air: the per-block light (see program/voxel_light.csh; cells in the open take light
+//   from every side, so this is the light in the air itself), gathered along the view ray in 8-block steps up to
+//   the first surface or half the voxel box; bright spots count much more than dim ones, the fourth root of the
+//   average's strength makes even faint light show (in its own colour), and it fades in from nothing at your feet to
+//   full 32 blocks out (your own torch doesn't fog your view). It darkens what is behind it a little, then adds
+//   itself (in display space): haze, not a glow on top. In the Overworld it is faint by day out in the open and full
+//   at night and underground;
+// - in the Overworld, the air itself (lib/air.glsl): distance, the sun's beams, mist and rain, summed up along looks over
+//   the screen by program/air_volume.csh and read here at the pixel's own distance;
 // - in the Nether, its biome's haze (colour and thickness, see lib/sky.glsl), thicker under the ceiling and lit
 //   orange from below by the lava sea; in the End, a violet haze low round the islands;
 // - water around you (when the camera is under water) and lava.
@@ -8,11 +15,15 @@
 #include "/lib/settings.glsl"
 #include "/lib/gbuffer_read.glsl"
 #include "/lib/globals.glsl"
+#include "/lib/voxel_sample.glsl"
+#include "/lib/lighting.glsl"
 #include "/lib/water.glsl"
 #include "/lib/sky.glsl"
 #include "/lib/haze.glsl"
+#if defined SUNLIGHT
 #define AIR_SUM_READ
 #include "/lib/air.glsl"
+#endif
 
 uniform sampler2D colortex0;
 uniform sampler2D colortex6; // the water's surface (see lib/buffers.glsl)
@@ -37,6 +48,39 @@ in vec2 v_uv;
 
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 out_color;
+
+vec3 light_in_air(vec3 dir, float reach, ivec2 texel) {
+    float start = fract(ign(vec2(texel)) + float(frameCounter % 64) * GOLDEN);
+    vec3 origin = vox_pos(vec3(0.0));
+    vec3 sum = vec3(0.0);
+    float count = 0.0;
+    for (int i = 0; i < 8; i++) {
+        float t = (float(i) + start) * 8.0;
+        if (t >= reach) {
+            break;
+        }
+        vec3 p = origin + dir * t;
+        vec3 r = abs(p - vox_box_middle()) / vec3(vox_half);
+        // Fades towards the box's edge, sooner up and down (the box is flatter).
+        float edge = (1.0 - smoothstep(0.6, 0.95, max(r.x, r.z))) * (1.0 - smoothstep(0.5, 0.9, r.y));
+        float near_fade = smoothstep(0.0, 32.0, t);
+        vec4 light = sample_block_table(cg_blk_tex, p);
+        vec3 c = light.rgb * light.a;
+        // Bright spots count far more than dim ones, so the haze gathers round strong lights.
+        float lum = max3(c);
+        c *= lum * lum * 4.0;
+        sum += c * edge * near_fade;
+        count += 1.0;
+    }
+    if (count == 0.0) {
+        return vec3(0.0);
+    }
+    vec3 avg = sum / count;
+    // The fourth root of its strength, so even faint light shows, in the light's own colour (a root per channel
+    // would wash a lava sea's orange out to beige).
+    float top = max3(avg);
+    return top > 0.0 ? avg / top * sqrt(sqrt(top)) * 0.25 : vec3(0.0);
+}
 
 // The water's reflection at a water pixel (WATER_QUALITY 1 to 3), traced for each pixel in program/water_reflect.csh.
 vec3 water_reflection(ivec2 texel) {
@@ -81,7 +125,6 @@ void main() {
     float dist = sky_pixel ? 1e4 : length(scene);
     vec3 dir = normalize(scene);
     float solid = sky_pixel ? 0.0 : 1.0;
-    vec2 uv = (vec2(texel) + 0.5 - vec2(cg_dlss_jitter_x, cg_dlss_jitter_y)) / render_size();
     if (depth < 1.0 && texelFetch(depthtex1, texel, 0).r >= 1.0) {
         // Minecraft's clouds, or glass or a particle with only the sky behind it: no haze, like the sky. Water is
         // hazed by its own distance whatever lies under it (a floor only Distant Horizons has, or none), as Distant
@@ -123,8 +166,9 @@ void main() {
         }
     }
 #endif
-    // The air (lib/air.glsl): its distance, beams and mist, and the lamps' light in it.
+    // The air (lib/air.glsl).
     if (isEyeInWater == 0) {
+        vec2 uv = (vec2(texel) + 0.5 - vec2(cg_dlss_jitter_x, cg_dlss_jitter_y)) / render_size();
         if (solid > 0.0) {
             vec4 air = air_seen(uv, dist);
             color = color * haze_through(dir, dist) * air.a + air.rgb;
@@ -173,14 +217,29 @@ void main() {
     }
 #endif
 
-    // The lamps' light in the air of the Nether and the End, and in water anywhere (lib/air.glsl).
+    // The coloured light in the air.
+    if (LIGHT_FOG > 0.0 && isEyeInWater != 2) {
+        float reach = min(dist, float(vox_half.x));
+        vec3 fog = light_in_air(dir, reach, texel);
 #if defined SUNLIGHT
-    bool only_lamps = isEyeInWater == 1;
+        float open = float(eyeBrightnessSmooth.y) / 240.0;
+        float strength = mix(1.0, 0.15, open * smoothstep(-0.05, 0.15, g_sun_dir.w));
+#elif defined WORLD_NETHER
+        float strength = 2.0;
 #else
-    bool only_lamps = isEyeInWater != 2;
+        float strength = 1.0;
 #endif
-    if (only_lamps) {
-        color += air_seen(uv, dist).rgb * (isEyeInWater == 1 ? vec3(0.4, 0.8, 1.0) : vec3(1.0));
+        fog *= strength * LIGHT_FOG;
+        if (isEyeInWater == 1) {
+            fog *= vec3(0.4, 0.8, 1.0);
+        }
+        // Mixed in display space, like the light on surfaces (see lib/lighting.glsl): faint haze stays faint.
+        // (Skipped where no light lies in the air, most of the outdoors by day.)
+        if (max3(fog) > 0.0) {
+            vec3 shown = pow(max(color, 0.0), vec3(1.0 / 2.2));
+            shown = shown * (1.0 - clamp(max3(fog) * 0.5, 0.0, 0.5)) + fog * 0.65;
+            color = pow(shown, vec3(2.2));
+        }
     }
 
     out_color = vec4(color, 1.0);
