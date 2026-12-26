@@ -1,0 +1,46 @@
+{
+  "kind": "submarine",
+  "title": "Nautilus",
+  "about": "Captain Nemo's submarine in old copper: a salon with books, table and round windows, two beds, a wheelhouse on top and a ram at the bow.",
+  "size": "11 wide, 11 high, 31 long",
+  "front": "north",
+  "facts": ["4.2 blocks/s", "turns 17 degrees/s", "mass 759", "level within 6 degrees", "dry in every test"],
+  "use": [
+    "Print it over open water 12 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Right-click the Physics Assembler and it settles in and floats by itself.",
+    "Fuel the four Portable Engines from inside; it stays put, because the Throttle Lever is printed at stop.",
+    "Put a Shaft in the Electrolyzer's module slot and switch it on in its screen. After about 20 seconds the air is on: wait for her to settle and shut the hatch before you dive or open the throttle.",
+    "Set a depth on the Onboard Computer: the first dive starts about 30 seconds later, then it holds that depth; set 0 to come up.",
+    "The Throttle Lever sets the speed; the Steering Wheel slows one propeller to turn."
+  ],
+  "colors": {
+    "hull": ["minecraft:waxed_oxidized_cut_copper", "minecraft:waxed_oxidized_cut_copper_stairs", "minecraft:waxed_oxidized_cut_copper_slab"],
+    "plates": ["create:waxed_oxidized_copper_shingles"],
+    "ribs": ["minecraft:waxed_weathered_cut_copper", "minecraft:waxed_weathered_cut_copper_stairs", "minecraft:waxed_weathered_cut_copper_slab"],
+    "brass": ["minecraft:waxed_cut_copper", "minecraft:waxed_cut_copper_stairs"],
+    "inside": ["dark_oak"],
+    "cloth": ["red"]
+  },
+  "versions": {
+    "copper": "",
+    "deepslate": "hull=create:cut_deepslate, plates=create:small_deepslate_bricks, ribs=waxed_cut_copper, brass=create:polished_cut_deepslate"
+  },
+  "paint": "versions deepslate; groups hull (waxed_oxidized_cut_copper), plates (create:waxed_oxidized_copper_shingles), ribs (waxed_weathered_cut_copper), brass (waxed_cut_copper), inside (dark_oak), cloth (red).",
+  "tested": "printed with a Schematicannon, assembled with its own Physics Assembler and dived and driven on a test server; no person has taken it yet",
+  "default": true,
+  "cells": {
+    "barrel": "3 3 9",
+    "port propeller engine": "3 3 21",
+    "ballast engine": "3 5 21",
+    "air engine": "4 3 21",
+    "Electrolyzer": "4 3 22",
+    "Oxygen Diffuser": "4 3 24",
+    "Onboard Computer": "4 7 10",
+    "Pump Controller": "5 5 23",
+    "Steering Wheel": "5 7 9",
+    "hatch": "5 10 12",
+    "chest": "6 3 9",
+    "Throttle Lever": "6 7 10",
+    "starboard propeller engine": "7 3 21",
+    "Physics Assembler": "8 3 11"
+  }
+}

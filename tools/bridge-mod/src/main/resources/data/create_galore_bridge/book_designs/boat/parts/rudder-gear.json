@@ -1,0 +1,15 @@
+{
+  "kind": "boat",
+  "title": "Wheel and rudder",
+  "about": "Steering Wheel, seven encased cogwheels under the deck, a Swivel Bearing and a High Seas Rudder of six blocks: steers any ship with way on, 4 to 14 degrees/s.",
+  "size": "3 wide, 5 high, 9 long",
+  "front": "north",
+  "joins": "x y z is the wheel's cell on the deck; the cogwheels run aft in the layer under it and the bearing hangs outside the stern. For another length keep the number of cogwheels odd, or it steers the wrong way. The blade's glue touches only blade and bearing. Tell the player to right-click the bearing once after assembling.",
+  "origin": [
+    1,
+    4,
+    0
+  ],
+  "tested": "driven on a test server as part of a finished craft",
+  "default": true
+}

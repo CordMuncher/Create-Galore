@@ -1,0 +1,15 @@
+{
+  "kind": "submarine",
+  "title": "Submarine helm",
+  "about": "Steering Wheel, Throttle Lever (printed at stop), Onboard Computer and the links and comparators that run submarine/twin-drive.",
+  "size": "5 wide, 2 high, 2 long",
+  "front": "north",
+  "joins": "x y z is the wheel's cell on the floor, behind the glass; 5 wide, 2 deep, the pilot stands south of it and looks north.",
+  "origin": [
+    2,
+    1,
+    0
+  ],
+  "tested": "driven on a test server as part of a finished craft",
+  "default": true
+}

@@ -1,0 +1,15 @@
+{
+  "kind": "submarine",
+  "title": "Air plant",
+  "about": "Engine, Electrolyzer, pumps and Oxygen Diffuser in one line: the hull counts as a submarine about 20 seconds after it starts.",
+  "size": "5 wide, 3 high, 7 long",
+  "front": "north",
+  "joins": "x y z is the engine's cell on the floor; 3 wide, 2 high, 5 long, and one pipe down to a Ballast Vent that is a cell of the bottom. Nothing goes on top of the Electrolyzer or the Diffuser, or they break. The player puts a Shaft in the Electrolyzer and switches it on.",
+  "origin": [
+    1,
+    2,
+    1
+  ],
+  "tested": "driven on a test server as part of a finished craft",
+  "default": true
+}

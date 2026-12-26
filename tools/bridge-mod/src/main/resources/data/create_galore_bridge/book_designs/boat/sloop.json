@@ -1,0 +1,33 @@
+{
+  "kind": "boat",
+  "title": "Sloop",
+  "about": "A sailing yacht with a mainsail and two jibs, a snug cabin with bed and crafting table, and a Boat Engine for speed and for going upwind.",
+  "size": "7 wide, 18 high, 23 long",
+  "front": "north",
+  "facts": [
+    "18.1 blocks/s under engine",
+    "4.8 on sails alone",
+    "turns 58 to 68 degrees/s under engine",
+    "mass 201",
+    "sits 2.7 deep",
+    "the bow lifts 10 degrees at full throttle"
+  ],
+  "use": [
+    "Print it over open water 4 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Right-click the Physics Assembler and it settles in and floats by itself.",
+    "Put any furnace fuel in the Boat Engine at the stern, stand at its tiller and hold on: it is throttle and rudder in one.",
+    "The sails pull by themselves when there is wind, best from the side. Keep the High Seas Rudder block at the stern: without one, these sails drive a ship backwards."
+  ],
+  "colors": {
+    "hull": ["betterend:umbrella_tree_planks", "betterend:umbrella_tree_stairs"],
+    "stripe": ["minecraft:smooth_quartz", "minecraft:smooth_quartz_stairs"],
+    "bottom": ["mangrove"],
+    "deck": ["spruce"],
+    "sails": ["white"],
+    "cloth": ["red"]
+  },
+  "versions": {"white": "", "red_sails": "hull=mangrove_planks, stripe=birch_planks, bottom=dark_oak, sails=red"},
+  "paint": "versions red_sails; groups hull (betterend:umbrella_tree_planks), stripe (smooth_quartz), bottom (mangrove), deck (spruce), sails (white), cloth (red).",
+  "tested": "printed with a Schematicannon, assembled with its own Physics Assembler and driven on a test server; no person has steered it yet",
+  "default": true,
+  "cells": {"Boat Engine": "3 3 22", "chest": "4 2 11", "barrel": "4 2 13", "Physics Assembler": "5 3 20"}
+}

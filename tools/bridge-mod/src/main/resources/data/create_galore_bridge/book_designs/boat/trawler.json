@@ -1,0 +1,24 @@
+{
+  "kind": "boat",
+  "title": "Trawler",
+  "about": "A sturdy blue and white fishing boat: wheelhouse with stove and bunk, a hold, Tackle Bench, Cleaning Table, crab pot, derrick and a smoking funnel.",
+  "size": "7 wide, 11 high, 21 long",
+  "front": "north",
+  "facts": ["16.4 blocks/s", "turns 55 to 69 degrees/s", "mass 282", "sits 2.4 deep", "the bow lifts 12 degrees at full throttle, stay below it for a level deck"],
+  "use": [
+    "Print it over open water 4 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Right-click the Physics Assembler and it settles in and floats by itself.",
+    "Put any furnace fuel in the Boat Engine at the stern, stand at its tiller and hold on: it is throttle and rudder in one."
+  ],
+  "colors": {
+    "hull": ["create:cut_asurine", "create:cut_asurine_stairs"],
+    "house": ["minecraft:smooth_quartz", "minecraft:smooth_quartz_stairs"],
+    "bottom": ["mangrove"],
+    "deck": ["birch"],
+    "wood": ["spruce"]
+  },
+  "versions": {"blue": "", "wooden": "hull=mangrove_planks, house=bamboo_planks, bottom=dark_oak, wood=warped"},
+  "paint": "versions wooden; groups hull (create:cut_asurine), house (smooth_quartz), bottom (mangrove), deck (birch), wood (spruce).",
+  "tested": "printed with a Schematicannon, assembled with its own Physics Assembler and driven on a test server; no person has steered it yet",
+  "default": true,
+  "cells": {"chest": "2 3 14", "hatch": "3 2 8", "Boat Engine": "3 3 20", "Physics Assembler": "4 3 18", "barrel": "5 3 9"}
+}

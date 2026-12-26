@@ -1,0 +1,15 @@
+{
+  "kind": "boat",
+  "title": "Cargo derrick",
+  "about": "A mast and boom with a crate on a chain, for the look of a working boat.",
+  "size": "3 wide, 8 high, 6 long",
+  "front": "north",
+  "joins": "x y z is the mast's foot on the deck; the boom reaches 4 blocks forward.",
+  "origin": [
+    1,
+    1,
+    4
+  ],
+  "tested": "driven on a test server as part of a finished craft",
+  "default": true
+}
