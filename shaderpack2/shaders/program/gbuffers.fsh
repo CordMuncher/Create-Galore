@@ -521,7 +521,18 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
     // The light the water takes in from above (its own surface never shades it, a03).
     // A fall takes it from before it as well.
     vec3 lit_face = side ? normalize(face + vec3(0.0, 1.0, 0.0)) : vec3(0.0, 1.0, 0.0);
-    vec3 light_here = forward_light(lit_face, v_scene_pos, levels, 1.0, 1.0, true);
+    // How much of the sun or the moon gets there, looked up once for its light, its road and the crests: what the land
+    // lets through, and the clouds.
+    float land = 0.0;
+    float clouds = 0.0;
+#if defined SUNLIGHT || defined WORLD_END
+    land = forward_sky_gate(levels.y);
+    if (land > 0.0) {
+        land *= shadow_solid(shadow_offset_point(v_scene_pos, lit_face, g_light_dir.xyz), 1.0, sun_beyond_map(levels.y));
+        clouds = cloud_shadow(v_scene_pos);
+    }
+#endif
+    vec3 light_here = forward_light(lit_face, v_scene_pos, levels, 1.0, vec3(land * clouds));
 
 #if WATER_QUALITY >= 1 && defined PROGRAM_WATER
     reflected = fresnel;
@@ -542,13 +553,10 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
     vec3 sun_glint = vec3(0.0);
     vec3 crests = vec3(0.0);
 #ifdef SUNLIGHT
-    float sky_gate = smoothstep(0.05, 0.3, levels.y);
-    if (!inside && sky_gate > 0.0) {
-        float land = shadow_solid(v_scene_pos + vec3(0.0, 0.05, 0.0), 1.0, sun_beyond_map(levels.y));
-        float reach = land * sky_gate * cloud_shadow(v_scene_pos);
-        sun_glint = side ? sun_seen(reflect(-to_eye, n), spread) * fresnel * reach * g_light_dir.w
-                         : water_road(waves, to_eye, sky_gate * road_reach(v_scene_pos, land)) * (1.0 - white);
-        crests = water_crest_glow(surface, to_eye, g_light_color.rgb * reach);
+    if (!inside && levels.y > 0.05) {
+        sun_glint = side ? sun_seen(reflect(-to_eye, n), spread) * fresnel * land * clouds * g_light_dir.w
+                         : water_road(waves, to_eye, road_reach(land, clouds) * forward_sky_gate(levels.y)) * (1.0 - white);
+        crests = water_crest_glow(surface, to_eye, g_light_color.rgb * land * clouds);
     }
 #endif
 
