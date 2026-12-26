@@ -5,7 +5,6 @@ how they look (rig/clip.sh).
 
     wind_tester.py OUT.mp4 [seconds=8] [start=0] [rain=0] [eye=x,y,z] [at=x,y,z] [size=960x540] [fps=24]
     wind_tester.py OUT.png frames=6 ...      # stills a second apart, side by side
-    wind_tester.py steady [near=8]           # how much the edge of plants' shadows hops about (see steady())
 
 Needs moderngl (EGL), numpy, Pillow, ffmpeg, and the game's jar for the textures (JAR=, default the rig's)."""
 import io, math, os, pathlib, re, subprocess, sys, zipfile

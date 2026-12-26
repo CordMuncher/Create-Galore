@@ -30,7 +30,7 @@ vec3 leaf_family(vec2 place) {
 
 // Grass the wind lays over shows the pale side of its blades: the light that runs over a meadow with a gust.
 vec3 gust_sheen(float gust) {
-    return mix(vec3(1.0), vec3(1.16, 1.14, 1.12), gust);
+    return mix(vec3(0.98), vec3(1.26, 1.24, 1.18), gust);
 }
 
 // What comes through a leaf towards you, for each unit of sun that reaches it: albedo its colour, v towards you, l
