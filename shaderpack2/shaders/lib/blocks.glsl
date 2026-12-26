@@ -12,6 +12,17 @@
 #define BLOCK_LEAVES 3
 #define BLOCK_METAL 5
 #define BLOCK_POLISHED 6
+#define BLOCK_MACHINE 7 // wood and metal in one texture: Create's casings and machines
+#define BLOCK_WOOD 8
+#define BLOCK_CERAMIC 9
+#define BLOCK_GLAZED 10
+#define BLOCK_CLOTH 11
+#define BLOCK_ICE 12
+#define BLOCK_SNOW 13
+#define BLOCK_SAND 14
+#define BLOCK_GROUND 15
+#define BLOCK_GLASS 16
+#define BLOCK_FLAT 17 // a drawn picture: no relief
 #define BLOCK_LIGHT 100 // and up: the kind of light (number - 100), see light_kind
 #define LIGHT_KINDS 38
 

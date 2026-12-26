@@ -31,6 +31,8 @@ layout(location = 9) in vec4 cg_prev_pos;
 #endif
 
 #ifdef COLORWHEEL
+in vec4 mc_Entity;          // the block a contraption's vertex belongs to (Colorwheel hands it over)
+uniform int blockEntityId;  // and a machine's own, for its moving parts
 // Where Flywheel had this vertex last frame (w 1), in Flywheel's world space: the Create Galore Bridge's Colorwheel
 // hook works it out and sets it before this main runs; w stays 0 without the Bridge.
 vec4 cg_flw_prev_pos = vec4(0.0);
@@ -123,5 +125,8 @@ void main() {
 #if defined PROGRAM_TERRAIN || defined PROGRAM_WATER
     v_block = int(mc_Entity.x + 0.5);
     v_emission = clamp(at_midBlock.w / 15.0, 0.0, 1.0);
+#elif defined COLORWHEEL
+    v_block = int(mc_Entity.x + 0.5);
+    v_block = v_block > 0 ? v_block : max(blockEntityId, 0);
 #endif
 }

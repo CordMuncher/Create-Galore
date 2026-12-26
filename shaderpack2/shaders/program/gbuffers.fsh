@@ -95,6 +95,18 @@ layout(location = 2) out vec4 out_light;
 layout(location = 3) out vec4 out_material;
 layout(location = 4) out vec4 out_motion;
 
+// Blocks and machines: their relief, gloss and wetness come off their textures.
+#if defined PROGRAM_TERRAIN || defined COLORWHEEL
+#define TEXTURE_SURFACE
+#include "/lib/globals.glsl"
+#include "/lib/surface.glsl"
+#if defined PROGRAM_TERRAIN && defined WET_GROUND
+#define RAIN_ON_GROUND
+#include "/lib/waves.glsl"
+uniform mat4 cg_object_motion; // set while Sable draws a ship (see gbuffers.vsh)
+#endif
+#endif
+
 #if defined PROGRAM_BLOCK
 uniform int blockEntityId; // block.properties' number of the block entity being drawn
 
@@ -127,6 +139,76 @@ vec4 end_portal_look(vec3 dir, vec3 n) {
 }
 #endif
 
+#if defined TEXTURE_SURFACE
+// A block's surface out of its texture (lib/surface.glsl). color: the texel as drawn (sRGB, tinted); face: the way the
+// face looks. Changes albedo and n and gives the rest.
+void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n, out float smoothness, out float metal,
+                          out float drawing) {
+#if defined COLORWHEEL
+    int block = v_block > 0 && v_block < BLOCK_LIGHT ? v_block : BLOCK_MACHINE;
+#else
+    int block = v_block;
+#endif
+    SurfaceKind kind = surface_kind(block);
+    float distance_away = length(v_scene_pos);
+    TexturePlace place = texture_place(gtexture, v_uv, v_scene_pos);
+
+    // The texel against its texture: lighter or darker than the average by how much.
+    vec3 average = texture_average(gtexture, place);
+    vec3 texel = texture(gtexture, v_uv, cg_mip_bias).rgb;
+    float stands = 0.0; // -1 deep .. 1 proud
+    drawing = 1.0;
+    if (average.r >= 0.0) {
+        float light = texel_light(texel);
+        float usual = texel_light(average);
+        stands = clamp((light - usual) / (usual + 0.12) * 2.0, -1.0, 1.0);
+        // Further off the drawing quietens towards the broad colour of the whole texture.
+        float calm = 0.6 * smoothstep(14.0, 70.0, distance_away);
+        vec3 tint = color / max(texel, vec3(1.0 / 255.0));
+        albedo = mix(albedo, clamp(average * tint, 0.0, 1.0), calm);
+        drawing = luminance(srgb_to_linear(mix(texel, average, calm))) / max(luminance(srgb_to_linear(average)), 1e-3);
+    }
+
+    metal = kind.metal >= 0.0 ? kind.metal : metal_of_color(texel);
+    smoothness = kind.gloss + kind.worn * stands;
+    if (kind.metal < 0.0) {
+        smoothness = mix(smoothness, 0.58 + 0.3 * stands, metal);
+    }
+    float relief = kind.relief;
+
+#if defined RAIN_ON_GROUND
+    float wet = g_water.w * rain_reach(v_light.y, face);
+    if (wet > 0.0) {
+        float pool = 0.0;
+        if (face.y > 0.9 && kind.pools > 0.0 && cg_object_motion[3][3] == 0.0) {
+            vec2 world = vec2(cameraPositionInt.xz) + (cameraPositionFract.xz + v_scene_pos.xz);
+            pool = puddle_at(world, wet, clamp(v_ao, 0.0, 1.0), -stands, kind.pools);
+        }
+        // Soaked, it is darker and deeper in colour, as the water in it swallows light.
+        float soaked = wet * kind.soaks;
+        albedo = pow(albedo, vec3(1.0 + 0.45 * soaked)) * (1.0 - 0.12 * soaked - 0.15 * pool);
+        // A film of water over it, smooth where it stands.
+        float film = wet * step(1e-3, kind.gloss - 0.05) * mix(0.5, 1.0, face.y * 0.5 + 0.5);
+        smoothness = max(smoothness, mix(smoothness, 0.62 + 0.12 * stands, film));
+        smoothness = mix(smoothness, 0.95, pool);
+        metal *= 1.0 - pool;
+        relief *= 1.0 - pool;
+        n = texture_relief(gtexture, place, face, relief, distance_away);
+#ifdef RAIN_RINGS
+        if (pool > 0.0 && g_water.x > 0.0) {
+            float rough = 0.0;
+            vec2 ring = rain_rings(water_local(v_scene_pos), g_water.x * (1.0 - smoothstep(10.0, 28.0, distance_away)),
+                                   place.wide / 16.0, rough);
+            n = normalize(n - 0.6 * pool * vec3(ring.x, 0.0, ring.y));
+        }
+#endif
+    } else
+#endif
+    n = texture_relief(gtexture, place, face, relief, distance_away);
+    smoothness = clamp(smoothness, 0.0, 0.97);
+}
+#endif
+
 void main() {
     if (outside_render_area(gl_FragCoord.xy)) {
         discard;
@@ -153,17 +235,13 @@ void main() {
     } else if (v_block == BLOCK_LEAVES) {
         material = MAT_LEAVES;
         subsurface = 0.5;
-    } else if (v_block == BLOCK_METAL) {
-        smoothness = 0.55;
-        metal = 1.0;
-    } else if (v_block == BLOCK_POLISHED) {
-        smoothness = 0.45;
+    } else if (v_block == BLOCK_SNOW) {
+        material = MAT_SNOW;
     }
 #elif defined HAND
     material = MAT_HAND;
 #elif defined COLORWHEEL
     material = MAT_MACHINE;
-    smoothness = 0.25;
 #elif defined ENTITY_FORMAT
     material = MAT_ENTITY;
 #endif
@@ -190,11 +268,18 @@ void main() {
     }
 #endif
 
+    vec3 face = n;
+    float drawing = 1.0;
+#if defined TEXTURE_SURFACE
+    if (material != MAT_PLANT && material != MAT_LEAVES && glow <= 0.0) {
+        read_texture_surface(color.rgb, face, albedo, n, smoothness, metal, drawing);
+    }
+#endif
+
     out_albedo = vec4(albedo, float(material) / 255.0);
-    vec2 e = encode_normal(n);
-    out_normal = vec4(e, e);
+    out_normal = vec4(encode_normal(n), encode_normal(face));
     out_light = vec4(light_levels(), clamp(v_ao, 0.0, 1.0), glow);
-    out_material = vec4(smoothness, metal, subsurface, 1.0);
+    out_material = vec4(smoothness, metal, subsurface, drawing_code(drawing));
     out_motion = motion_out();
 }
 

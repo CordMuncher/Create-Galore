@@ -74,6 +74,19 @@ const ivec3 vox_tiles = vox_size / 8;
 #define SSAO
 #define AO_STRENGTH 1.0 // [0.0 0.5 0.75 1.0 1.25 1.5]
 
+// --- Surfaces --------------------------------------------------------------------------------------------------------
+
+// How deep the relief read off the textures is (lib/surface.glsl); 0 for flat blocks.
+#define RELIEF_STRENGTH 1.0 // [0.0 0.5 0.75 1.0 1.25 1.5 2.0]
+// Rain wets the ground: it darkens and shines, and puddles stand in its hollows.
+#define WET_GROUND
+#ifdef WET_GROUND
+#endif
+// The sky and the world mirrored in polished floors, metal and wet ground (program/surface_reflect.csh).
+#define SURFACE_REFLECTIONS
+#ifdef SURFACE_REFLECTIONS
+#endif
+
 // --- Look ------------------------------------------------------------------------------------------------------------
 
 // The exposure is fixed: the image never brightens in a cave or dims in the sun by itself. The light levels carry
