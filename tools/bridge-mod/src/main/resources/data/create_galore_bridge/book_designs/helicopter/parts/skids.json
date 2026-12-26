@@ -2,7 +2,7 @@
   "kind": "helicopter",
   "title": "Skids",
   "about": "Landing skids, a step under each door and a ladder up the left side to the Swivel Bearing.",
-  "joins": "Under a 5-wide cabin with cockpit-glazed or cockpit-bubble.",
+  "joins": "Under a 5-wide cabin with cockpit-glazed or cockpit-bubble. Ladder at (-3,1,-2).",
   "origin": [
     3,
     1,

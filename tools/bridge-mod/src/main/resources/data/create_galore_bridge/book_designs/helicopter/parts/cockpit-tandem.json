@@ -2,7 +2,7 @@
   "kind": "helicopter",
   "title": "Cockpit tandem",
   "about": "Two crew in line, 3 wide, pilot behind and a block higher, own doors, stick, height lever and Physics Assembler.",
-  "joins": "Goes ahead of body-slim.",
+  "joins": "Ahead of body-slim. Pilot (0,2,-4), stick (0,2,-5), lever (-1,2,-5), front seat (0,1,-7), assembler (0,1,-8).",
   "origin": [
     2,
     1,

@@ -2,7 +2,7 @@
   "kind": "helicopter",
   "title": "Cockpit glazed",
   "about": "Rounded nose with big windows, two seats, stick, height lever and Physics Assembler.",
-  "joins": "Goes ahead of cabin-section, both 5 wide. Its doors are the cabin's.",
+  "joins": "Ahead of a cabin-section at z - 4, whose doors it uses. Stick (-1,1,-7), lever (0,1,-7), seats (-1,1,-6) and (1,1,-6) with the assembler between them.",
   "origin": [
     2,
     0,
