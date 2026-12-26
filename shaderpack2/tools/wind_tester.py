@@ -49,7 +49,7 @@ void main() {
     if (number >= 20 && number <= 23) v_color *= mix(0.6, 1.08, h);
     if (number == LEAVES) v_color *= 0.72 + 0.28 * normal.y + 0.1 * normal.x;
     if (number == TURF || number == GRASS || number == LOW || number == HIGH) {
-        v_color *= meadow_family(gust_place(scene)) * gust_sheen(gust_at(gust_place(number == TURF ? scene : foot), seconds));
+        v_color = meadow_green(v_color, gust_place(scene)) * gust_sheen(gust_at(gust_place(number == TURF ? scene : foot), seconds));
     }
     v_world = pos + moved;
     gl_Position = clip_from_world * vec4(v_world, 1.0);
