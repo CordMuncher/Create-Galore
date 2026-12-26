@@ -192,6 +192,9 @@ void main() {
     float night = 1.0 - smoothstep(-0.2, -0.02, sun.y);
     // (Without a moon it is darker by a third, no more: a night is always one you can walk in.)
     vec3 night_sky = night_fill * NIGHT_BRIGHTNESS * (0.65 + 0.35 * g_moon_dir.w) * night;
+    // A low moon only grazes the ground, which would make the first and the last hour of a night its darkest: what it
+    // can't give then comes from the sky all round.
+    night_sky += 0.8 * moon_now * night * (1.0 - smoothstep(0.1, 0.65, moon.y));
     float greyed = mix(0.7, 0.25, night) * grey; // a closed sky by night is still blue
     vec3 up_lit = push_from_grey(up, saturation) * sky_tint + night_sky;
     up_lit = mix(up_lit, luminance(up_lit) * overcast, greyed) * mix(1.0, 0.5, rain);
