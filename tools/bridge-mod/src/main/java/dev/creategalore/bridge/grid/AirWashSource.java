@@ -28,6 +28,10 @@ final class AirWashSource {
     /** When it last said something of itself (nanoseconds). */
     long seen;
 
+    // Where a craft was at the last look, when that was, and how fast it goes over the ground.
+    double lookX, lookZ, fast;
+    long looked;
+
     // A jet, as its machine told it: in the blocks of its own level (a ship's own, when it is on one).
     ClientSubLevel ship;
     double x, y, z, wayX, wayY, wayZ, radius, speed, farthest;
