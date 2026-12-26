@@ -44,7 +44,7 @@ void main() {
     int now_half = frameCounter & 1;
     ivec2 now = texel + ivec2(now_half * int(viewWidth), 0);
     float depth = texelFetch(depthtex0, texel, 0).r;
-    if (depth >= 1.0) {
+    if (depth >= 1.0 || is_hand_depth(depth)) { // (the hand has no traced light, see lib/hand_light.glsl)
         imageStore(cg_plh_img, now, vec4(0.0));
         imageStore(cg_plh_img, now + spec_rows(), vec4(0.0));
         imageStore(cg_plh_img, now + geometry_rows(), vec4(0.0));

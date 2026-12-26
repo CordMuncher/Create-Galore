@@ -165,7 +165,7 @@ def tex2(size, comps, dtype, filt=moderngl.LINEAR, repeat=False):
 
 sky_rows = int(re.search(r'image\.cg_sky_img = .* 256 (\d+)', (ROOT / 'shaders.properties').read_text()).group(1))
 sky = tex2((256, sky_rows), 4, 'f2')
-globals_tex = tex2((11, 1), 4, 'f4', moderngl.NEAREST)
+globals_tex = tex2((int(re.search(r'image\.cg_globals_img = .* (\d+) 1$', (ROOT / 'shaders.properties').read_text(), re.M).group(1)), 1), 4, 'f4', moderngl.NEAREST)
 data_rows = int(re.search(r'image\.cg_data_img = .* 4096 (\d+)', (ROOT / 'shaders.properties').read_text()).group(1))
 data = tex2((4096, data_rows), 1, 'u4', moderngl.NEAREST)
 cloud = tex2((W, H), 4, 'f2', moderngl.NEAREST)

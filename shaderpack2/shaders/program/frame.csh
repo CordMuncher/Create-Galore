@@ -226,6 +226,7 @@ void main() {
     }
     g_water = vec4(rain_on, wet ? 1.0 : 0.0, closed, 0.0);
     g_splash = splash;
+    g_hand_sun = imageLoad(cg_globals_img, ivec2(11, 0)); // the lighting pass's own: carried on
 
     // A value that came out infinite or not a number keeps last frame's (lib/bad_frame.glsl); the bad frame record
     // moves on a frame.

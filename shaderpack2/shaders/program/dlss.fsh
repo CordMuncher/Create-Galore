@@ -94,7 +94,10 @@ void main() {
         bool hand = depth < hand_depth_limit;
         float z = hand ? (depth - 0.5) / MC_HAND_DEPTH + 0.5 : depth;
         vec3 view = unproject(gbufferProjectionInverse, ndc, z);
-        depth_out = dlss_depth(view);
+        // The hand's distance as Iris squeezes it, a tenth of a block or so for all of it, where DLSS and frame
+        // generation take it for what it is, something fixed to the camera in front of everything; at its real one
+        // they tried to carry it along with the ground right behind it, and it tore and shook.
+        depth_out = dlss_depth(hand ? unproject(gbufferProjectionInverse, ndc, depth) : view);
         // The hand moves with the camera; the rest of the world stands still unless it said otherwise.
         motion = hand ? vec2(0.0) : motion_to(previous_clip(view_to_scene(view), gbufferPreviousProjection), ndc, size);
     } else {

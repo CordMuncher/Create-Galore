@@ -9,11 +9,18 @@
 #include "/lib/voxel_sample.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/sky.glsl"
+#ifdef PROGRAM_HAND_WATER
+#include "/lib/hand_light.glsl"
+#endif
 
 // The light on a surface at scene_pos facing n. light: Minecraft's block and sky light (0..1); ao: its corner
 // shading; sun_shadow_radius: the shadow filter's width in texels (0: no shadow look-up, the sky light decides);
 // solid_only: only what light can't pass shades it (the water's surface, see shadow_solid).
 vec3 forward_light(vec3 n, vec3 scene_pos, vec2 light, float ao, float sun_shadow_radius, bool solid_only) {
+#ifdef PROGRAM_HAND_WATER
+    // What you hold (glass, ice, a bucket's water): as the rest of the hand, with nothing cast on it.
+    return hand_light(n, light, 0.0);
+#endif
     vec3 p = vox_pos(scene_pos) + n * 0.5;
     float fade = box_fade(p);
     vec4 blk = sample_block_table(cg_blk_tex, p);
@@ -37,16 +44,11 @@ vec3 forward_light(vec3 n, vec3 scene_pos, vec2 light, float ao, float sun_shado
     float sky_gate = 1.0;
 #endif
     if (facing > 0.0 && sky_gate > 0.0) {
-#ifdef PROGRAM_HAND_WATER
-        const bool held = true; // what you hold looks past your own body (see shadow_light)
-#else
-        const bool held = false;
-#endif
         vec3 lit_point = shadow_offset_point(scene_pos, n, g_light_dir.xyz);
         vec3 reach = vec3(1.0);
         if (sun_shadow_radius > 0.0) {
             reach = solid_only ? vec3(shadow_solid(lit_point, sun_shadow_radius, sun_beyond_map(light.y)))
-                               : shadow_light(lit_point, sun_shadow_radius, 0.0, sun_beyond_map(light.y), held);
+                               : shadow_light(lit_point, sun_shadow_radius, 0.0, sun_beyond_map(light.y));
         }
         sun = g_light_color.rgb * facing * reach * sky_gate * cloud_shadow(scene_pos);
     }

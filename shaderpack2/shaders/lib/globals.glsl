@@ -5,7 +5,7 @@
 #if !defined LIB_GLOBALS
 #define LIB_GLOBALS
 
-#define GLOBALS_COUNT 11
+#define GLOBALS_COUNT 12
 
 #if defined WRITE_GLOBALS
 shared vec4 g_globals[GLOBALS_COUNT];
@@ -27,5 +27,6 @@ uniform sampler2D cg_globals_tex;
 #define g_water GLOBAL(9)       // x how hard it rains on open water here (eased), y 1 while your feet are in water,
                                 // z how far the mod's weather closes the sky over you (eased; lib/weather.glsl)
 #define g_splash GLOBAL(10)     // where you last went into or out of water: xz world, y its surface, w when (frameTimeCounter)
+#define g_hand_sun GLOBAL(11)   // rgb how much of the sun reaches you (eased; program/deferred_light.fsh, last frame's)
 
 #endif

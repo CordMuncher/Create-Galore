@@ -104,14 +104,19 @@ void main() {
     }
 
     Surface s = read_surface(pixel);
+    if (s.material == MAT_HAND) {
+        // What you hold takes soft light only (lib/hand_light.glsl): nothing is traced for it.
+        imageStore(cg_pl_img, sample_texel, vec4(0.0));
+        imageStore(cg_pl_img, spec_texel, vec4(0.0));
+        return;
+    }
     vec3 view = pixel_to_view(pixel, depth);
     vec3 scene = view_to_scene_pos(view);
     vec3 v = normalize(-scene);
-    bool hand = s.material == MAT_HAND;
-    vec3 p = vox_pos(scene) + s.face * (hand ? 0.15 : 0.04);
+    vec3 p = vox_pos(scene) + s.face * 0.04;
 
     if (start_inside(p)) {
-        // A surface the copy doesn't hold (a mob, the hand) pressed into a full block: no ray gets out, so the light
+        // A surface the copy doesn't hold (a mob) pressed into a full block: no ray gets out, so the light
         // of the block in front stands in.
         vec3 block_light = sample_block_table(cg_blk_tex, p + s.face * 0.5).rgb;
         imageStore(cg_pl_img, sample_texel, vec4(block_light, float(turn) + 1.0));

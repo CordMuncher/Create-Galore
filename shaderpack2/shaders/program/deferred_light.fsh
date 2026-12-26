@@ -11,6 +11,7 @@
 #include "/lib/shadow.glsl"
 #include "/lib/sky.glsl"
 #include "/lib/trace.glsl"
+#include "/lib/hand_light.glsl"
 #if DEBUG_VIEW == 12
 #include "/lib/lights.glsl"
 #endif
@@ -32,6 +33,14 @@ uniform mat4 dhProjectionInverse;
 
 #ifdef PIXEL_LIGHT
 layout(rgba16f) readonly uniform image2D cg_plh_img; // see pixel_light_filter.csh
+#endif
+
+#if defined SUNLIGHT || defined WORLD_END
+layout(rgba32f) uniform image2D cg_globals_img; // only g_hand_sun is written here
+uniform float frameTime;
+#ifdef SUNLIGHT
+uniform ivec2 eyeBrightnessSmooth;
+#endif
 #endif
 
 in vec2 v_uv;
@@ -100,8 +109,64 @@ vec3 with_clouds(vec3 color, ivec2 texel, float dist, float surface_y) {
 #endif
 }
 
+#if defined SUNLIGHT || defined WORLD_END
+// How much of the sun reaches you, for the hand (lib/hand_light.glsl): nine looks through the shadow map in and
+// around your upper body, past your own shadow, with the water and the clouds over you, eased over a quarter of a
+// second. One pixel works it out for the frame.
+void find_hand_sun() {
+    vec3 l = g_light_dir.xyz;
+    vec3 reach = vec3(0.0);
+#if defined SUNLIGHT
+    float open = float(eyeBrightnessSmooth.y) / 240.0;
+    float gate = smoothstep(0.05, 0.3, open);
+    float beyond = sun_beyond_map(open);
+#else
+    float gate = 1.0;
+    float beyond = sun_beyond_map(1.0);
+#endif
+    if (gate > 0.0) {
+        vec3 t, b;
+        basis(l, t, b);
+        g_water_path = water_path(vox_pos(vec3(0.0)), l, 48);
+        for (int i = 0; i < 9; i++) {
+            // Across the light: the middle, four close by and four further out; the lower ones at chest height.
+            float a = TAU * float(i) / 4.0 + (i > 4 ? TAU / 8.0 : 0.0);
+            float away = i == 0 ? 0.0 : i > 4 ? 0.45 : 0.22;
+            vec3 at = (t * cos(a) + b * sin(a)) * away - vec3(0.0, i > 4 ? 0.4 : 0.1, 0.0);
+            reach += shadow_light(at, 2.0, 0.0, beyond, true);
+        }
+        g_water_path = -1.0;
+        reach *= gate / 9.0;
+#if defined SUNLIGHT
+        reach *= cloud_shadow(vec3(0.0));
+#endif
+    }
+    vec3 was = imageLoad(cg_globals_img, ivec2(11, 0)).rgb;
+    bool usable = all(greaterThanEqual(was, vec3(0.0))) && all(lessThanEqual(was, vec3(4.0)));
+    vec3 now = usable ? mix(reach, was, exp(-frameTime / 0.25)) : reach;
+    if (all(greaterThanEqual(now, vec3(0.0))) && all(lessThanEqual(now, vec3(4.0)))) {
+        imageStore(cg_globals_img, ivec2(11, 0), vec4(now, 0.0));
+    }
+}
+#endif
+
+// Hot texels burn in a deeper version of their own colour: a torch's pale yellow flame orange, a soul flame cyan.
+vec3 burning(vec3 color, float emission) {
+    if (emission > 0.0) {
+        float top = max(max3(color), 1e-4);
+        vec3 deeper = pow(color / top, vec3(1.6)) * top;
+        color = mix(color, deeper, smoothstep(0.0, 0.5, emission));
+    }
+    return color;
+}
+
 void main() {
     ivec2 texel = ivec2(gl_FragCoord.xy);
+#if defined SUNLIGHT || defined WORLD_END
+    if (texel == ivec2(0)) {
+        find_hand_sun();
+    }
+#endif
     if (outside_render_area(gl_FragCoord.xy)) {
         out_color = vec4(0.0); out_scene = out_color;
         return;
@@ -142,6 +207,16 @@ void main() {
     }
 
     Surface s = read_surface(texel);
+#if DEBUG_VIEW == 0
+    if (s.material == MAT_HAND && !lod) {
+        // What you hold: soft light from all round, nothing cast on it (lib/hand_light.glsl).
+        vec3 lit = burning(s.albedo * (1.0 - 0.7 * s.metal), s.emission)
+                * hand_light(s.normal, vec2(s.block, s.sky), s.emission);
+        out_color = vec4(lit + texelFetch(colortex0, texel, 0).rgb, 1.0);
+        out_scene = out_color;
+        return;
+    }
+#endif
     vec3 scene = view_to_scene_pos(view);
     vec3 v = normalize(-scene);
     vec3 n = s.normal;
@@ -157,7 +232,7 @@ void main() {
 #else
     bool own_light = false;
 #endif
-    bool needs_block = !own_light || s.material == MAT_HAND || DEBUG_VIEW != 0;
+    bool needs_block = !own_light || DEBUG_VIEW != 0;
     vec4 per_block = fade > 0.0 && needs_block ? sample_block_table(cg_blk_tex, in_front) : vec4(0.0);
     vec3 block = per_block.rgb;
     float confidence = per_block.a;
@@ -169,12 +244,6 @@ void main() {
         highlight = imageLoad(cg_plh_img, now + ivec2(0, imageSize(cg_plh_img).y / 3)).rgb * 4.0;
     }
 #endif
-    if (s.material == MAT_HAND && fade > 0.0) {
-        // What you hold also takes the light all around you, from every side, so it picks up the colour of a portal
-        // or lava next to you even where its faces turn away.
-        block = max(block, per_block.rgb * 0.7);
-        confidence = max(confidence, per_block.a);
-    }
     vec3 vanilla_block = vanilla_block_light(s.block);
     LightParts parts;
     parts.block = mix(vanilla_block, block * 4.0, fade * confidence);
@@ -234,9 +303,9 @@ void main() {
     float sky_gate = 1.0; // the End has no sky light: its light reaches wherever the shadow map lets it
 #endif
     if (facing > 0.0 && sky_gate > 0.0 && !lod) {
-        // What you hold and plants get a little softer edge. Leaves let the light through the outside of their
+        // Plants get a little softer edge. Leaves let the light through the outside of their
         // clump, and grass doesn't shade itself.
-        float radius = (s.material == MAT_HAND || thin ? 2.0 : 1.5) * SHADOW_SOFTNESS;
+        float radius = (thin ? 2.0 : 1.5) * SHADOW_SOFTNESS;
         float ignore = s.material == MAT_LEAVES ? 1.0 : s.material == MAT_PLANT ? 0.5 : 0.0;
         // Under water, the light's way down through it comes from the block copy (lib/shadow.glsl).
         g_water_path = light_water > -2.0 ? light_water : water_path(p + s.face * 0.05, l, 48);
@@ -248,8 +317,8 @@ void main() {
             g_caustic = textureLod(colortex9, at / window_size(), 0.0).r;
         }
 #endif
-        sun_reach = shadow_light(shadow_offset_point(scene, s.face, l), radius, ignore, sun_beyond_map(sky_level),
-                                 s.material == MAT_HAND) * sky_gate;
+        sun_reach = shadow_light(shadow_offset_point(scene, s.face, l), radius, ignore, sun_beyond_map(sky_level))
+                * sky_gate;
         if (max3(sun_reach) > 0.0) { // the clouds only matter where the ground lets the sun through
             sun_reach *= cloud_shadow(scene);
         }
@@ -263,23 +332,17 @@ void main() {
     parts.sun = sun;
 
     // Shade: the corners' shading and the face's turn, inside the mix. The screen's ambient occlusion darkens the
-    // whole lit colour afterwards (not mobs or the hand, which it would outline).
+    // whole lit colour afterwards (not mobs, which it would outline).
     float ao = mix(1.0, s.ao, AO_STRENGTH);
     float screen_ao = 1.0;
-    if (s.material != MAT_HAND && s.material != MAT_ENTITY && !lod) {
+    if (s.material != MAT_ENTITY && !lod) {
         screen_ao = mix(1.0, ssao(view, mat3(gbufferModelView) * s.face, texel), AO_STRENGTH);
     }
     parts.shade = ao * side_shade(n);
     parts.glow = s.emission * 4.0;
 
     vec3 light = mix_light(parts);
-    vec3 diffuse_color = s.albedo * (1.0 - 0.7 * s.metal);
-    // Hot texels burn in a deeper version of their own colour: a torch's pale yellow flame orange, a soul flame cyan.
-    if (s.emission > 0.0) {
-        float top = max(max3(diffuse_color), 1e-4);
-        vec3 deeper = pow(diffuse_color / top, vec3(1.6)) * top;
-        diffuse_color = mix(diffuse_color, deeper, smoothstep(0.0, 0.5, s.emission));
-    }
+    vec3 diffuse_color = burning(s.albedo * (1.0 - 0.7 * s.metal), s.emission);
     vec3 color = diffuse_color * light;
 
     // Highlights: every nearby light's, and the sun's. Their strength follows how smooth the surface is: rough blocks
