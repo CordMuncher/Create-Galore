@@ -127,7 +127,8 @@ void sway_and_shade(int number, inout vec4 view_pos, inout vec3 scene_pos, out v
         scene_was += ruffle;
         view_pos.xyz += mat3(gbufferModelView) * ruffle;
         if (tinted) {
-            v_color.rgb *= leaf_family(gust_place(rest));
+            // Leaves turn over in a gust too and show their pale backs, so it can be followed on through a wood.
+            v_color.rgb *= leaf_family(gust_place(rest)) * gust_sheen(0.7 * gust_at(gust_place(rest), frameTimeCounter) * open);
         }
         return;
     }
