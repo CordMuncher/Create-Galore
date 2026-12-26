@@ -575,7 +575,7 @@ final class Envelopes {
         for (BlockPos p : b.burnerLinks()) wiring.put(p, Wiring.link(p, lift[0], lift[1]));
         int limit = b.place().hull().wide() == 7 ? 6 : n.mass() < 230 ? 4 : n.mass() < 290 ? 6 : 8;
         CompoundTag wheel = data("simulated:steering_wheel", limit);
-        CompoundTag had = wiring.containsKey(g.wheel()) ? Wiring.nbt(wiring.get(g.wheel())) : null;
+        CompoundTag had = wiring.containsKey(g.wheel()) ? Wiring.nbt(wiring.get(g.wheel()), g.cells().get(g.wheel())) : null;
         if (had != null && had.contains("Material")) wheel.put("Material", had.get("Material"));
         wiring.put(g.wheel(), Wiring.data(g.wheel(), wheel));
         // The fan pushes the ship toward the bow when its line turns forward (over 0 RPM into a bearing facing aft), else it is set to run back.

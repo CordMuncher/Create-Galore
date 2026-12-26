@@ -664,6 +664,10 @@ public final class GuideAi {
         int retakes = 0;
         // After a turn spent its whole output before answering: think less for the rest of this answer.
         boolean tight = false;
+        // Turns thrown away because a tool call never fitted its schema (see schema_enforcement_failed).
+        int misfits = 0;
+        // Where the API runs code for the web tools; sent back so a paused or waiting lookup carries on where it was.
+        String[] container = {""};
         int[] lastProblems = {0};
         int limit = MAX_ROUNDS;
         try {
@@ -671,8 +675,10 @@ public final class GuideAi {
                 // Past the limit only for the extra rounds that ask an empty answer to be written.
                 boolean last = round >= limit;
                 if (round > 1) streamer.newRound();
-                JsonObject response = call(l, messages, last, tight, streamer);
+                JsonObject response = call(l, messages, last, tight, container, streamer);
                 logDropped(response);
+                if (response.has("container") && response.get("container").isJsonObject())
+                    container[0] = GuideText.string(response.getAsJsonObject("container"), "id");
                 streamer.flush("");
                 usage.add(response);
                 JsonArray content = response.has("content") ? response.getAsJsonArray("content") : new JsonArray();
@@ -680,6 +686,20 @@ public final class GuideAi {
                 if (stop.equals("refusal")) {
                     usage.log(playerId, round, "refused");
                     return new Outcome("The book would rather not answer that one. Ask it something else about the pack.", List.of(), null, false);
+                }
+                if (stop.equals("schema_enforcement_failed")) {
+                    // The turn didn't fit a tool's schema: none of it counts and none of its calls may run. The same
+                    // question again usually works; after that the tools close, which leaves no schema to miss.
+                    LOG.warn("Field Guide voice: round {} didn't fit a tool's schema (blocks: {}); asking again", round, blockTypes(content));
+                    if (last || misfits > MAX_MISFITS) {
+                        usage.log(playerId, round, stop);
+                        return new Outcome(diagrams.isEmpty() ? NOTHING_WRITTEN : ONLY_DRAWN, List.copyOf(diagrams), null, false);
+                    }
+                    if (++misfits > MAX_MISFITS || limit - round <= 1) {
+                        backToQuestion(messages, WRAP_UP);
+                        round = Math.max(round, limit - 1);
+                    }
+                    continue;
                 }
                 JsonObject assistant = new JsonObject();
                 assistant.addProperty("role", "assistant");
@@ -697,8 +717,13 @@ public final class GuideAi {
                         messages.add(results);
                         if (limit < DESIGN_ROUNDS && calls(content, "build_model")) limit = DESIGN_ROUNDS;
                         int left = limit - round - 1;
-                        if (left == 0) addText(results, WRAP_UP);
-                        else if (!drafts.isEmpty() || left <= 3) addText(results, state(drafts.size(), lastProblems[0], diagrams.size(), left));
+                        if (left == 0) {
+                            dropWaiting(messages);
+                            addText(results, WRAP_UP);
+                        } else if (!waiting(messages).isEmpty()) {
+                            // A web lookup called next to these tools runs once their results are back. Any text after the
+                            // results would end the turn with that lookup open, and the API refuses that.
+                        } else if (!drafts.isEmpty() || left <= 3) addText(results, state(drafts.size(), lastProblems[0], diagrams.size(), left));
                     }
                     case "pause_turn" -> {
                         // A long web search paused the turn; sending the conversation back lets it carry on.
@@ -790,10 +815,64 @@ public final class GuideAi {
         return true;
     }
 
+    /** Resends of a turn that didn't fit a tool's schema, before the tools close. */
+    private static final int MAX_MISFITS = 2;
+
     /** Takes the book's last turn back and adds why to the turn before it, so the next call writes it again. */
     private static void retake(JsonArray messages, String why) {
         messages.remove(messages.size() - 1);
+        backToQuestion(messages, why);
+    }
+
+    /**
+     * Adds a line to the last user turn. Turns of the book's after it (a web search that paused) go, since a line can't
+     * follow them, and so does any web call still waiting to run, since text after it would leave it open.
+     */
+    private static void backToQuestion(JsonArray messages, String why) {
+        while (GuideText.string(messages.get(messages.size() - 1).getAsJsonObject(), "role").equals("assistant"))
+            messages.remove(messages.size() - 1);
+        dropWaiting(messages);
         addText(messages.get(messages.size() - 1).getAsJsonObject(), why);
+    }
+
+    /**
+     * The API's own tool calls (web search, web fetch, the code that filters them) with no result yet: called next to the
+     * book's tools, they run when the book's results go back. The result comes in a later turn, matched by id.
+     */
+    private static Set<String> waiting(JsonArray messages) {
+        Set<String> open = new HashSet<>(), done = new HashSet<>();
+        for (JsonElement m : messages) {
+            if (!m.getAsJsonObject().has("content") || !m.getAsJsonObject().get("content").isJsonArray()) continue;
+            for (JsonElement e : m.getAsJsonObject().getAsJsonArray("content")) {
+                if (!e.isJsonObject()) continue;
+                JsonObject block = e.getAsJsonObject();
+                if (GuideText.string(block, "type").equals("server_tool_use")) open.add(GuideText.string(block, "id"));
+                else if (block.has("tool_use_id")) done.add(GuideText.string(block, "tool_use_id"));
+            }
+        }
+        open.removeAll(done);
+        return open;
+    }
+
+    /** Takes out the API's tool calls that never ran, with anything called from inside them. */
+    private static void dropWaiting(JsonArray messages) {
+        Set<String> gone = waiting(messages);
+        if (gone.isEmpty()) return;
+        for (JsonElement m : messages) {
+            JsonObject o = m.getAsJsonObject();
+            if (!GuideText.string(o, "role").equals("assistant") || !o.has("content") || !o.get("content").isJsonArray()) continue;
+            JsonArray kept = new JsonArray();
+            for (JsonElement e : o.getAsJsonArray("content")) {
+                JsonObject block = e.getAsJsonObject();
+                String caller = block.has("caller") && block.get("caller").isJsonObject()
+                        ? GuideText.string(block.getAsJsonObject("caller"), "tool_id") : "";
+                String id = GuideText.string(block, "id");
+                if (gone.contains(caller) && !id.isEmpty()) gone.add(id);
+                if (gone.contains(id) || gone.contains(caller) || gone.contains(GuideText.string(block, "tool_use_id"))) continue;
+                kept.add(block);
+            }
+            o.add("content", kept);
+        }
     }
 
     private static long outputTokens(JsonObject response) {
@@ -813,7 +892,9 @@ public final class GuideAi {
         java.util.Iterator<JsonObject> next = turns.iterator();
         AnthropicClient.Api scripted = (body, listener) -> {
             asked.add((asked.size() + 1) + " tools " + (body.has("tool_choice") ? "closed" : "open") + ", effort "
-                    + GuideText.string(body.getAsJsonObject("output_config"), "effort"));
+                    + GuideText.string(body.getAsJsonObject("output_config"), "effort") + ", ends " + ending(body.getAsJsonArray("messages")));
+            String refused = refusal(body.getAsJsonArray("messages"));
+            if (refused != null) throw new AnthropicClient.ApiException(400, "invalid_request_error: " + refused, "REFUSED: " + refused);
             if (!next.hasNext()) throw new AnthropicClient.ApiException(0, "casebook", "(the case has no more turns)");
             return next.next().deepCopy();
         };
@@ -828,6 +909,46 @@ public final class GuideAi {
                 "casebook", messages);
         return "ANSWER: " + (o.answer() == null || o.answer().isBlank() ? "(none)" : o.answer()) + "\nNOTE: "
                 + (o.note() == null ? "(none)" : o.note()) + "\nKEPT: " + o.keep() + "\nCALLS: " + String.join("; ", asked);
+    }
+
+    /** The block types of the last turn sent, for the casebook ("user:tool_result,text"). */
+    private static String ending(JsonArray messages) {
+        JsonObject m = messages.get(messages.size() - 1).getAsJsonObject();
+        return GuideText.string(m, "role") + ":" + (m.get("content").isJsonArray() ? blockTypes(m.getAsJsonArray("content")) : "text");
+    }
+
+    /**
+     * The API's rules on tool calls and their results, for the casebook's replay: why it would refuse this conversation,
+     * or null. Each of the book's calls needs its result in the next turn, results first; the API's own calls may wait
+     * only while nothing but results follows them.
+     */
+    private static String refusal(JsonArray messages) {
+        Set<String> open = waiting(messages);
+        for (int i = 0; i < messages.size(); i++) {
+            JsonObject m = messages.get(i).getAsJsonObject();
+            if (!GuideText.string(m, "role").equals("assistant")) continue;
+            JsonArray content = m.getAsJsonArray("content");
+            if (content.isEmpty()) return "an assistant turn is empty";
+            JsonArray next = i + 1 < messages.size() && messages.get(i + 1).getAsJsonObject().get("content").isJsonArray()
+                    ? messages.get(i + 1).getAsJsonObject().getAsJsonArray("content") : new JsonArray();
+            Set<String> results = new HashSet<>();
+            boolean onlyResults = !next.isEmpty();
+            for (JsonElement e : next) {
+                if (!GuideText.string(e.getAsJsonObject(), "type").equals("tool_result")) onlyResults = false;
+                else if (onlyResults) results.add(GuideText.string(e.getAsJsonObject(), "tool_use_id"));
+            }
+            for (JsonElement e : content) {
+                String type = GuideText.string(e.getAsJsonObject(), "type"), id = GuideText.string(e.getAsJsonObject(), "id");
+                if (type.equals("tool_use") && !results.contains(id)) return "tool_use ids were found without tool_result blocks";
+                if (type.equals("server_tool_use") && open.contains(id) && i + 1 < messages.size()
+                        && !(onlyResults && i + 2 == messages.size()))
+                    return GuideText.string(e.getAsJsonObject(), "name") + " tool use was found without a corresponding result block";
+            }
+            if (i == messages.size() - 1 && open.isEmpty()
+                    && !GuideText.string(content.get(content.size() - 1).getAsJsonObject(), "type").endsWith("_tool_result"))
+                return "the conversation must end with a user message";
+        }
+        return null;
     }
 
     /** Where the answer stands after a round of tools: facts to steer by, in place of reminders. */
@@ -1020,16 +1141,23 @@ public final class GuideAi {
         return out.toString().strip();
     }
 
-    private static JsonObject call(Live l, JsonArray messages, boolean last, boolean tight, Streamer streamer)
+    private static JsonObject call(Live l, JsonArray messages, boolean last, boolean tight, String[] container, Streamer streamer)
             throws AnthropicClient.ApiException, InterruptedException {
         try {
             JsonObject body = body(l, messages, last);
             if (tight) body.getAsJsonObject("output_config").addProperty("effort", "low");
+            if (!container[0].isEmpty()) body.addProperty("container", container[0]);
             return l.client.stream(body, streamer);
         } catch (AnthropicClient.ApiException e) {
             String t = e.type.toLowerCase(Locale.ROOT);
             if (e.status != 400) throw e;
-            if (!webRejected && l.webTools.size() > 0 && (t.contains("web_") || t.contains("domain"))) {
+            if (t.contains("container") && !container[0].isEmpty()) {
+                LOG.warn("Field Guide voice: the API no longer has the web tools' container ({}); asking without it", e.type);
+                container[0] = "";
+            } else if (t.contains("without a corresponding") || t.contains("were found without")) {
+                // A call without its result: the conversation is wrong, not the web tools it may name.
+                throw e;
+            } else if (!webRejected && l.webTools.size() > 0 && (t.contains("web_") || t.contains("domain"))) {
                 webRejected = true;
                 LOG.warn("Field Guide voice: the API rejected the web tools ({}); asking without them from now on", e.type);
             } else if (!fallbacksRejected && t.contains("fallback")) {
@@ -1041,7 +1169,7 @@ public final class GuideAi {
             } else if (!bindingRejected && (t.contains("block_binding") || t.contains("thinking-binding"))) {
                 bindingRejected = true;
                 LOG.warn("Field Guide voice: the API rejected the thinking binding setting ({}); asking without it from now on", e.type);
-            } else if (t.contains("signature") && hasThinking(messages)) {
+            } else if ((t.contains("signature") || t.contains("bound to a different")) && hasThinking(messages)) {
                 // A thinking block the API no longer matches to this page refuses the whole question. Earlier thinking is
                 // optional: take all of it out (a leading run, which keeps the rest valid) and ask again.
                 LOG.warn("Field Guide voice: the API refused a page's earlier thinking ({}); asking again without it", e.type);
@@ -1049,7 +1177,7 @@ public final class GuideAi {
             } else {
                 throw e;
             }
-            return call(l, messages, last, tight, streamer);
+            return call(l, messages, last, tight, container, streamer);
         }
     }
 

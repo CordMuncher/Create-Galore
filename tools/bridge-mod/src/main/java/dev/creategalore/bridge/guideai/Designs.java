@@ -380,7 +380,8 @@ final class Designs {
             if (t instanceof ListTag list && list.isEmpty() || t instanceof CompoundTag c && c.isEmpty()
                     || key.equals("Inventory") && t instanceof CompoundTag slots && slots.size() == 1 && slots.contains("index")) tag.remove(key);
         }
-        if (tag.size() > (tag.contains("id") ? 1 : 0)) wiring.add(Wiring.data(at, tag));
+        JsonObject kept = Wiring.data(at, tag);
+        if (kept != null) wiring.add(kept);
     }
 
     private static String summary(Entry e, BlockPos corner, int w, int l, int turns) {

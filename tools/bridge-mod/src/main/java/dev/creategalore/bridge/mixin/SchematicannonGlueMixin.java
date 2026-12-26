@@ -54,6 +54,9 @@ public abstract class SchematicannonGlueMixin implements SchematicannonGlue.Cann
 
     @Unique
     private boolean create_galore_bridge$preGlue;
+    /** The build being printed brings its own glue, piece by piece: see SchematicannonGlue.ownGlue. */
+    @Unique
+    private boolean create_galore_bridge$ownGlue;
     @Unique
     private int create_galore_bridge$charges;
     /** Uses added to the shot being weighed now; paid once it fires. */
@@ -95,6 +98,11 @@ public abstract class SchematicannonGlueMixin implements SchematicannonGlue.Cann
     }
 
     @Unique
+    private boolean create_galore_bridge$gluing() {
+        return create_galore_bridge$preGlue && !create_galore_bridge$ownGlue;
+    }
+
+    @Unique
     private static StackRequirement create_galore_bridge$glueUse() {
         return new StackRequirement(AllItems.SUPER_GLUE.asStack(), ItemUseType.DAMAGE);
     }
@@ -104,7 +112,7 @@ public abstract class SchematicannonGlueMixin implements SchematicannonGlue.Cann
     private ItemRequirement create_galore_bridge$withGlue(SchematicPrinter printer) {
         ItemRequirement requirement = printer.getCurrentRequirement();
         create_galore_bridge$asking = 0;
-        if (!create_galore_bridge$preGlue || requirement.isInvalid()) return requirement;
+        if (!create_galore_bridge$gluing() || requirement.isInvalid()) return requirement;
         SchematicLevel schematic = ((SchematicPrinterAccessor) printer).create_galore_bridge$schematic();
         if (printer.getPrintStage() == SchematicPrinter.PrintStage.ENTITIES) {
             // The build's own glue boxes: pre-glue covers every pair they would, so they aren't printed (or paid for).
@@ -138,7 +146,7 @@ public abstract class SchematicannonGlueMixin implements SchematicannonGlue.Cann
             target = "Lcom/simibubi/create/content/schematics/cannon/LaunchedItem;update(Lnet/minecraft/world/level/Level;)Z"))
     private boolean create_galore_bridge$glueLanded(LaunchedItem shot, Level level) {
         boolean landed = shot.update(level);
-        if (landed && create_galore_bridge$preGlue && !level.isClientSide)
+        if (landed && create_galore_bridge$gluing() && !level.isClientSide)
             SchematicannonGlue.landed((SchematicannonBlockEntity) (Object) this, shot);
         return landed;
     }
@@ -153,6 +161,7 @@ public abstract class SchematicannonGlueMixin implements SchematicannonGlue.Cann
     private void create_galore_bridge$keepBuild(ItemStack blueprint, CallbackInfo ci) {
         if (!printer.isLoaded() || printer.isErrored()) return;
         create_galore_bridge$schematic = ((SchematicPrinterAccessor) printer).create_galore_bridge$schematic();
+        create_galore_bridge$ownGlue = SchematicannonGlue.ownGlue(create_galore_bridge$schematic);
         // A new print starts with no boxes of its own; one picked up again (after a restart) keeps growing its boxes.
         if (blocksPlaced == 0) create_galore_bridge$boxes.clear();
     }
@@ -161,7 +170,7 @@ public abstract class SchematicannonGlueMixin implements SchematicannonGlue.Cann
     @Inject(method = "updateChecklist", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
             target = "Lcom/simibubi/create/content/schematics/SchematicPrinter;markAllEntityRequirements(Lcom/simibubi/create/content/schematics/cannon/MaterialChecklist;)V"))
     private void create_galore_bridge$listGlue(CallbackInfo ci) {
-        if (create_galore_bridge$preGlue && create_galore_bridge$charges < 1)
+        if (create_galore_bridge$gluing() && create_galore_bridge$charges < 1)
             checklist.require(new ItemRequirement(create_galore_bridge$glueUse()));
     }
 

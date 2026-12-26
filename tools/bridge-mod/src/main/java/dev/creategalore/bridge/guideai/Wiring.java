@@ -3,6 +3,7 @@ package dev.creategalore.bridge.guideai;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import dev.creategalore.bridge.CopycatSkins;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -18,17 +19,23 @@ import net.minecraft.world.level.block.state.BlockState;
  * frequency and a block's value panel (written as {@code FrequencyFirst}/{@code FrequencyLast} and {@code ScrollValue}),
  * a mount's Tire, which the Bridge marks (WheelMountSchematics; the cannon takes a Tire from its chest for it), and
  * Flight Control's links and settings, which the Bridge marks too (FlightControlSchematics; a thruster's Nozzle is
- * charged like a block). Anything else on a block (a Control Stand's modules, fuel) the player sets by hand.
+ * charged like a block). Fuel the player adds by hand.
  *
  * <p>An entry is {@code {x, y, z, link: [first item, last item]}} or {@code {x, y, z, value: n}}, a mount's with
  * {@code tire: item} too, or {@code {x, y, z, flight: snbt}} with a Flight Control block's whole data (the server writes
- * those for the jets it lays out; the book never does); the model JSON carries them as {@code wiring}, the client turns
- * each into the block's data in the schematic it saves.
+ * those for the jets it lays out; the book never does), {@code {x, y, z, skin: block state}} for what a copycat wears, or
+ * {@code {x, y, z, nbt: snbt}} for any other data a tested design's block was saved with (a lever's position, a Control
+ * Stand's modules; the server's own designs only). One entry can hold several of them. The model JSON carries them as
+ * {@code wiring}, and the skins, which are many, as runs in {@code skins}; the client turns each into the block's data in
+ * the schematic it saves.
  */
 public final class Wiring {
     private static final String LINK = "create:redstone_link";
     private static final String SPEED_CONTROLLER = "create:rotation_speed_controller";
     private static final String WHEEL_MOUNT = "offroad:wheel_mount";
+    private static final String THROTTLE = "simulated:throttle_lever";
+    /** Measured: holds 118 weight a wheel with the least drag. */
+    private static final int SUSPENSION = 5;
     private static final String FLIGHT = "create_flight_control:";
 
     private Wiring() {
@@ -69,26 +76,47 @@ public final class Wiring {
         return o;
     }
 
-    /** What a copycat block wears. */
+    /** What the copycat at {@code at} wears. */
     static JsonObject skin(BlockPos at, BlockState skin) {
         JsonObject o = cell(at);
         o.addProperty("skin", net.minecraft.commands.arguments.blocks.BlockStateParser.serialize(skin));
         return o;
     }
 
-    /** Any other saved data of a block (a lever's position, a burner's setting), as its block entity writes it. */
-    static JsonObject data(BlockPos at, CompoundTag data) {
+    /** What a block was doing when it was saved, not how it is set: never carried. */
+    private static final java.util.Set<String> RUNTIME = java.util.Set.of("id", "x", "y", "z", "Speed", "UUID", "Network", "Source",
+            "ChangeTimer", "LastKnownPosition", "ReceivedChanged", "Receive", "GeneratedSpeed", "NeedsSpeedUpdate", "ExtraCogwheel", "SwivelCog");
+
+    /**
+     * The entry for a block of a saved schematic: its data as saved, less what it was doing at the time; a copycat's as
+     * its skin. Null when nothing in it is worth carrying.
+     */
+    static JsonObject data(BlockPos at, CompoundTag saved) {
+        CompoundTag t = saved.copy();
+        RUNTIME.forEach(t::remove);
+        if (t.isEmpty()) return null;
+        BlockState worn = CopycatSkins.only(t) ? CopycatSkins.skin(t) : null;
+        if (worn != null) return skin(at, worn);
+        if (CopycatSkins.only(t)) return null;
         JsonObject o = cell(at);
-        o.addProperty("nbt", data.toString());
+        o.addProperty("nbt", t.toString());
         return o;
     }
 
-    private static CompoundTag dataTag(JsonObject o) {
+    private static CompoundTag nbtTag(JsonObject o) {
         try {
-            return net.minecraft.nbt.TagParser.parseTag(o.get("nbt").getAsString());
+            return o.get("nbt").isJsonPrimitive() ? net.minecraft.nbt.TagParser.parseTag(o.get("nbt").getAsString()) : null;
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | RuntimeException e) {
             return null;
         }
+    }
+
+    /** The two entries for one cell as one: what {@code now} sets wins. */
+    static JsonObject merged(JsonObject before, JsonObject now) {
+        if (before == null) return now;
+        JsonObject o = before.deepCopy();
+        now.entrySet().forEach(e -> o.add(e.getKey(), e.getValue()));
+        return o;
     }
 
     private static CompoundTag flightTag(JsonObject o) {
@@ -104,19 +132,29 @@ public final class Wiring {
 
     /**
      * Gives every Wheel Mount in {@code cells} a Tire in {@code wiring}, the standard one where its entry names none, so a
-     * schematic never prints a bare mount (a mount without a Tire carries nothing).
+     * schematic never prints a bare mount (a mount without a Tire carries nothing), and the suspension that holds the
+     * craft up best where none is set (a new mount has none, and the body lies on the ground). An inverted Throttle Lever
+     * with no position set is saved at 15, which it sends as 0: a new one sends full power as soon as there is fuel.
      */
     static void fitTires(JsonArray wiring, Map<BlockPos, BlockState> cells) {
         Map<BlockPos, JsonObject> at = new java.util.HashMap<>();
         for (JsonElement e : wiring) if (e.isJsonObject()) at.putIfAbsent(at(e.getAsJsonObject()), e.getAsJsonObject());
         cells.forEach((p, st) -> {
-            if (!BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString().equals(WHEEL_MOUNT)) return;
+            String id = BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString();
+            boolean parked = id.equals(THROTTLE) && st.getOptionalValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.INVERTED).orElse(false);
+            if (!id.equals(WHEEL_MOUNT) && !parked) return;
             JsonObject o = at.get(p);
             if (o == null) {
                 o = cell(p);
                 wiring.add(o);
             }
-            if (!o.has("tire")) o.addProperty("tire", TIRE);
+            CompoundTag has = o.has("nbt") ? nbtTag(o) : null;
+            if (parked) {
+                if (has == null) o.addProperty("nbt", "{State:15}");
+                return;
+            }
+            if (!o.has("tire") && (has == null || !has.contains("CurrentStack"))) o.addProperty("tire", TIRE);
+            if (!o.has("value") && (has == null || !has.contains("ScrollValue"))) o.addProperty("value", SUSPENSION);
         });
     }
 
@@ -155,27 +193,34 @@ public final class Wiring {
                 if (rl == null || !BuiltInRegistries.ITEM.containsKey(rl) || rl.getPath().equals("air"))
                     return "links at " + where + " names " + item + ", which isn't an item";
             }
-            return null;
         }
         if (o.has("flight")) {
             if (!id.startsWith(FLIGHT)) return "Flight Control settings at " + where + ", which holds " + id + ", not a Flight Control block";
-            return flightTag(o) == null ? "unreadable Flight Control settings at " + where : null;
+            if (flightTag(o) == null) return "unreadable Flight Control settings at " + where;
         }
-        if (o.has("skin")) return id.contains("copycat") ? null : "a skin at " + where + ", which holds " + id;
-        if (o.has("nbt")) {
-            CompoundTag data = dataTag(o);
-            var type = data == null ? null : BuiltInRegistries.BLOCK_ENTITY_TYPE.get(ResourceLocation.parse(data.getString("id")));
-            return type != null && state != null && type.isValid(state) ? null : "settings at " + where + " that " + id + " doesn't take";
+        if (o.has("skin")) {
+            if (!CopycatSkins.wears(state)) return "a skin at " + where + ", which holds " + id + " (only copycat blocks wear another block)";
+            if (skinState(o) == null) return "the skin at " + where + " names " + o.get("skin") + ", which isn't a block";
         }
+        if (o.has("nbt") && (state == null || nbtTag(o) == null)) return "saved settings at " + where + ", which holds " + id;
         if (o.has("tire")) {
             if (!id.equals(WHEEL_MOUNT)) return "a Tire at " + where + ", which holds " + id + ", not a Wheel Mount";
             if (!o.get("tire").isJsonPrimitive() || !dev.creategalore.bridge.WheelMountSchematics.isTire(ResourceLocation.tryParse(id(o.get("tire").getAsString()))))
                 return "the Tire at " + where + " names " + o.get("tire") + ", which isn't one of Offroad's Tires";
         }
-        if (o.has("value")) return id.equals(WHEEL_MOUNT) || id.equals(SPEED_CONTROLLER) ? null
-                : "a setting at " + where + ", which holds " + id + " (only Wheel Mounts and speed controllers keep one)";
-        if (o.has("tire")) return null;
-        return "a wiring entry at " + where + " with nothing to set";
+        if (o.has("value") && !id.equals(WHEEL_MOUNT) && !id.equals(SPEED_CONTROLLER))
+            return "a setting at " + where + ", which holds " + id + " (only Wheel Mounts and speed controllers keep one)";
+        return List.of("link", "flight", "skin", "nbt", "tire", "value").stream().anyMatch(o::has) ? null
+                : "a wiring entry at " + where + " with nothing to set";
+    }
+
+    private static BlockState skinState(JsonObject o) {
+        try {
+            return net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(),
+                    o.get("skin").getAsString(), false).blockState();
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | RuntimeException e) {
+            return null;
+        }
     }
 
     /** Keeps the entries whose cells still hold a block they fit (a later version may have changed or removed it). */
@@ -201,33 +246,26 @@ public final class Wiring {
 
     /**
      * The block's data the entry sets, as its block entity writes it (what a schematic's block carries as {@code nbt});
-     * null if the entry sets nothing. Used by the client when it saves a model as a schematic.
+     * null if the entry sets nothing. {@code state} is the block at its cell. Used by the client when it saves a model as a
+     * schematic, and by the checks.
      */
-    public static CompoundTag nbt(JsonObject o) {
-        if (o.has("flight")) return flightTag(o);
-        if (o.has("nbt")) return dataTag(o);
-        CompoundTag tag = new CompoundTag();
-        if (o.has("skin")) {
-            CompoundTag state = new CompoundTag(), item = new CompoundTag();
-            try {
-                BlockState skin = net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(),
-                        o.get("skin").getAsString(), false).blockState();
-                state = net.minecraft.nbt.NbtUtils.writeBlockState(skin);
-                item = stack(BuiltInRegistries.ITEM.getKey(skin.getBlock().asItem()).toString());
-            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
-                return null;
-            }
-            tag.put("Material", state);
-            tag.put("Item", item);
-            tag.putBoolean("EnableCT", true);
-            return tag;
+    public static CompoundTag nbt(JsonObject o, BlockState state) {
+        CompoundTag tag = o.has("nbt") ? nbtTag(o) : null;
+        if (tag == null) tag = new CompoundTag();
+        if (o.has("flight")) {
+            CompoundTag f = flightTag(o);
+            if (f != null) tag.merge(f);
+        }
+        if (o.has("skin") && CopycatSkins.wears(state)) {
+            BlockState skin = skinState(o);
+            if (skin != null) tag.merge(CopycatSkins.data(state, skin));
         }
         if (o.has("link") && o.get("link").isJsonArray()) {
             List<String> items = items(o);
-            if (items == null) return null;
-            tag.put("FrequencyFirst", stack(items.get(0)));
-            tag.put("FrequencyLast", stack(items.get(1)));
-            return tag;
+            if (items != null) {
+                tag.put("FrequencyFirst", stack(items.get(0)));
+                tag.put("FrequencyLast", stack(items.get(1)));
+            }
         }
         if (o.has("value") && o.get("value").isJsonPrimitive()) tag.putInt("ScrollValue", o.get("value").getAsInt());
         if (o.has("tire") && o.get("tire").isJsonPrimitive()) {
@@ -237,6 +275,140 @@ public final class Wiring {
             if (tire != null) tag.put("CurrentStack", tire);
         }
         return tag.isEmpty() ? null : tag;
+    }
+
+    /** Each block's data as the model's schematic will carry it, for the checks. */
+    static Map<BlockPos, CompoundTag> dataAt(JsonArray wiring, Map<BlockPos, BlockState> cells) {
+        Map<BlockPos, CompoundTag> out = new java.util.HashMap<>();
+        for (JsonElement e : wiring) {
+            if (!e.isJsonObject()) continue;
+            BlockPos p = at(e.getAsJsonObject());
+            CompoundTag t = cells.containsKey(p) ? nbt(e.getAsJsonObject(), cells.get(p)) : null;
+            if (t != null) out.merge(p, t, CompoundTag::merge);
+        }
+        return out;
+    }
+
+    /** What each copycat wears. */
+    static Map<BlockPos, BlockState> skins(JsonArray wiring) {
+        Map<BlockPos, BlockState> out = new java.util.HashMap<>();
+        for (JsonElement e : wiring) {
+            if (!e.isJsonObject()) continue;
+            JsonObject o = e.getAsJsonObject();
+            BlockState worn = o.has("skin") ? skinState(o) : o.has("nbt") ? CopycatSkins.skin(nbtTag(o)) : null;
+            if (worn != null) out.put(at(o), worn);
+        }
+        return out;
+    }
+
+    /** The entries without their skins, which the model's JSON keeps as runs. */
+    static JsonArray withoutSkins(JsonArray wiring) {
+        JsonArray out = new JsonArray();
+        for (JsonElement e : wiring) {
+            JsonObject o = e.getAsJsonObject().deepCopy();
+            o.remove("skin");
+            if (o.size() > 3) out.add(o);
+        }
+        return out;
+    }
+
+    /** How the model being checked is wired up; empty while a live build is read. */
+    private static final ThreadLocal<JsonArray> CURRENT = ThreadLocal.withInitial(JsonArray::new);
+
+    static JsonArray current() {
+        return CURRENT.get();
+    }
+
+    static void setCurrent(JsonArray wiring) {
+        if (wiring == null) CURRENT.remove();
+        else CURRENT.set(wiring);
+    }
+
+    /** The second item of a tested design's signals is swapped for one of these, so two builds don't work each other's parts. */
+    private static final List<String> SIGNAL_ITEMS = signalItems();
+
+    private static List<String> signalItems() {
+        List<String> out = new java.util.ArrayList<>();
+        for (net.minecraft.world.item.DyeColor c : net.minecraft.world.item.DyeColor.values())
+            for (String kind : new String[] {"dye", "wool", "carpet", "concrete", "terracotta", "candle"}) out.add("minecraft:" + c.getName() + "_" + kind);
+        for (String s : new String[] {"apple", "bread", "carrot", "potato", "beetroot", "wheat", "sugar_cane", "cactus", "pumpkin", "melon_slice",
+                "egg", "feather", "string", "leather", "bone", "flint", "clay_ball", "brick", "paper", "book", "bowl", "stick", "bucket", "bamboo", "kelp",
+                "ink_sac", "charcoal", "coal", "copper_ingot", "iron_nugget", "gold_nugget", "sand", "gravel", "dirt", "cobblestone", "andesite",
+                "diorite", "granite", "glass", "torch", "ladder", "oak_sapling", "birch_sapling", "spruce_sapling", "poppy", "dandelion",
+                "cornflower", "azure_bluet", "oxeye_daisy", "sugar", "snowball", "arrow"}) out.add("minecraft:" + s);
+        return List.copyOf(out);
+    }
+
+    /**
+     * Gives the signals in {@code wiring} a key of their own: every pair's second item is swapped for a fresh one,
+     * the same one in the links, a Lectern Controller's keys and a Control Stand's modules, so the parts of one build
+     * still find each other. Call it once for everything a build is made of, before the player's or book's own links.
+     * The same {@code key} gives the same items, so a part added in a later version works with the parts already there.
+     */
+    static JsonArray freshSignals(JsonArray wiring, long key) {
+        java.util.Set<String> used = new java.util.HashSet<>(), lasts = new java.util.TreeSet<>();
+        java.util.function.BinaryOperator<String> collect = (first, last) -> {
+            used.add(first);
+            used.add(last);
+            lasts.add(last);
+            return last;
+        };
+        for (JsonElement e : wiring) if (e.isJsonObject()) signals(e.getAsJsonObject(), collect);
+        Map<String, String> swap = new java.util.HashMap<>();
+        for (String last : lasts) {
+            int from = (int) Math.floorMod(new java.util.Random(key * 31 + last.hashCode()).nextLong(), (long) SIGNAL_ITEMS.size());
+            for (int i = 0; i < SIGNAL_ITEMS.size() && !swap.containsKey(last); i++) {
+                String item = SIGNAL_ITEMS.get((from + i) % SIGNAL_ITEMS.size());
+                if (used.add(item)) swap.put(last, item);
+            }
+        }
+        JsonArray out = new JsonArray();
+        for (JsonElement e : wiring) out.add(e.isJsonObject() ? signals(e.getAsJsonObject(), (first, last) -> swap.getOrDefault(last, last)) : e);
+        return out;
+    }
+
+    /** The entry with every signal pair's second item as {@code last} gives it (from the pair's first and second). */
+    private static JsonObject signals(JsonObject entry, java.util.function.BinaryOperator<String> last) {
+        JsonObject o = entry.deepCopy();
+        List<String> items = o.has("link") && o.get("link").isJsonArray() ? items(o) : null;
+        if (items != null) {
+            JsonArray a = new JsonArray();
+            a.add(items.get(0));
+            a.add(last.apply(items.get(0), items.get(1)));
+            o.add("link", a);
+        }
+        CompoundTag t = o.has("nbt") ? nbtTag(o) : null;
+        if (t != null) {
+            signals(t, last);
+            o.addProperty("nbt", t.toString());
+        }
+        return o;
+    }
+
+    private static void signals(CompoundTag t, java.util.function.BinaryOperator<String> last) {
+        if (t.contains("FrequencyFirst", net.minecraft.nbt.Tag.TAG_COMPOUND) || t.contains("FrequencyLast", net.minecraft.nbt.Tag.TAG_COMPOUND))
+            pair(t.getCompound("FrequencyFirst"), t.getCompound("FrequencyLast"), last);
+        // A Lectern Controller's keys: two slots a key, the pair's items in turn.
+        net.minecraft.nbt.ListTag keys = t.getList("ControllerData", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        Map<Integer, CompoundTag> slots = new java.util.HashMap<>();
+        for (int i = 0; i < keys.size(); i++) slots.put(keys.getCompound(i).getInt("slot"), keys.getCompound(i).getCompound("item"));
+        slots.forEach((slot, item) -> {
+            if (slot % 2 == 1) pair(slots.getOrDefault(slot - 1, new CompoundTag()), item, last);
+        });
+        for (String k : t.getAllKeys()) {
+            net.minecraft.nbt.Tag v = t.get(k);
+            if (v instanceof CompoundTag c) signals(c, last);
+            else if (v instanceof net.minecraft.nbt.ListTag l && l.getElementType() == net.minecraft.nbt.Tag.TAG_COMPOUND && !k.equals("ControllerData")) {
+                // A Control Stand module's channel: its pairs one after the other.
+                if (k.equals("frequency_items")) for (int i = 1; i < l.size(); i += 2) pair(l.getCompound(i - 1), l.getCompound(i), last);
+                else for (int i = 0; i < l.size(); i++) signals(l.getCompound(i), last);
+            }
+        }
+    }
+
+    private static void pair(CompoundTag first, CompoundTag second, java.util.function.BinaryOperator<String> last) {
+        if (!second.contains("id", net.minecraft.nbt.Tag.TAG_STRING)) return;
+        second.putString("id", last.apply(first.getString("id"), second.getString("id")));
     }
 
     /** One of the item, as Create writes a frequency slot's stack. */
@@ -251,18 +423,25 @@ public final class Wiring {
      * What the book is told about the model's wiring: what its schematic sets, and which Redstone Links it leaves blank
      * (the player sets those by hand); null for a model with neither.
      */
-    static String report(JsonArray wiring, Map<BlockPos, Float> speeds, Map<BlockPos, BlockState> cells) {
-        int links = 0, values = 0, tires = 0, flight = 0;
+    static String report(JsonArray wiring, Map<BlockPos, Float> speeds, Map<BlockPos, BlockState> cells, int glue) {
+        int skins = 0, settings = 0, links = 0, values = 0, tires = 0, flight = 0;
+        int stands = 0;
         boolean nozzles = false;
         java.util.Set<BlockPos> linked = new java.util.HashSet<>();
         for (JsonElement e : wiring) {
             JsonObject o = e.getAsJsonObject();
+            CompoundTag saved = o.has("nbt") ? nbtTag(o) : null;
+            if (saved != null && saved.contains("Modules")) stands++;
+            if (saved != null && saved.contains("FrequencyFirst")) linked.add(at(o));
+            if (saved != null && saved.contains("CurrentStack")) tires++;
             if (o.has("link")) {
                 links++;
                 linked.add(at(o));
             } else if (o.has("value") && cells.get(at(o)) != null
                     && BuiltInRegistries.BLOCK.getKey(cells.get(at(o)).getBlock()).toString().equals(WHEEL_MOUNT)) values++;
             if (o.has("tire")) tires++;
+            if (o.has("skin")) skins++;
+            if (o.has("nbt")) settings++;
             if (o.has("flight")) {
                 flight++;
                 CompoundTag f = flightTag(o);
@@ -274,7 +453,7 @@ public final class Wiring {
             if (!linked.contains(p) && BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString().equals(LINK))
                 blank.add(p.getX() + "," + p.getY() + "," + p.getZ());
         });
-        if (links + values + tires + flight + speeds.size() == 0 && blank.isEmpty()) return null;
+        if (links + values + tires + flight + skins + settings + glue + speeds.size() == 0 && blank.isEmpty()) return null;
         List<String> set = new java.util.ArrayList<>();
         if (links > 0) set.add(links + " Redstone Link frequenc" + (links == 1 ? "y" : "ies"));
         if (!speeds.isEmpty()) set.add(speeds.size() + " speed controller setting" + (speeds.size() == 1 ? "" : "s"));
@@ -284,6 +463,8 @@ public final class Wiring {
                 + "it faces, where the wheel hangs)");
         if (flight > 0) set.add("every Create: Flight Control link and setting on its " + flight + " Flight Control blocks"
                 + (nozzles ? " (and each thruster's Nozzle, which the Schematicannon takes from its chest like a block)" : ""));
+        if (settings > 0) set.add("the saved settings of " + settings + " blocks (levers, keys, sensors, frequencies)");
+        if (skins > 0) set.add("the block each of " + skins + " copycats wears (one of that block each, from the cannon's chest)");
         StringBuilder s = new StringBuilder("Wiring: ");
         if (!set.isEmpty()) s.append("its schematic sets ").append(String.join(", ", set)).append(", so the Schematicannon "
                 + "prints them ready (tell the player; built by hand, they set each as you say)");
@@ -293,11 +474,14 @@ public final class Wiring {
                     .append(" no frequency in links (").append(String.join(" ", blank.subList(0, Math.min(8, blank.size()))))
                     .append(blank.size() > 8 ? " ..." : "").append("): give each its two items in links so the schematic carries them");
         }
+        if (glue > 0) s.append(set.isEmpty() && blank.isEmpty() ? "" : ". ").append("Super Glue: the schematic carries ").append(glue)
+                .append(glue == 1 ? " glue box" : " glue boxes").append(", one use of Super Glue each from the cannon's chest, so a printed "
+                        + "craft assembles whole and what turns on a bearing stays free; built by hand, the player glues it");
         // What a schematic can't carry, for the parts this model has.
         java.util.Set<String> ids = new java.util.HashSet<>();
         cells.values().forEach(st -> ids.add(BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString()));
         List<String> byHand = new java.util.ArrayList<>();
-        if (ids.stream().anyMatch(id -> id.startsWith("aeroworks:") && id.endsWith("control_stand")))
+        if (stands == 0 && ids.stream().anyMatch(id -> id.startsWith("aeroworks:") && id.endsWith("control_stand")))
             byHand.add("the Control Stand's modules and their frequencies");
         long mounts = cells.values().stream().filter(st -> BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString().equals(WHEEL_MOUNT)).count();
         if (mounts > tires) byHand.add("a Tire in each Wheel Mount without one in the schematic (right-click the mount's front, "

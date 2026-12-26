@@ -1,0 +1,93 @@
+{
+  "title": "When the tool calls keep missing their schema, the tools close and the player still gets an answer in words",
+  "from": "0.6.95: moving the book to Opus 5.6, whose turns can end with schema_enforcement_failed",
+  "roots": [
+    "R5",
+    "R6"
+  ],
+  "kind": "loop",
+  "question": "how do I heat a steam engine to its top level",
+  "turns": [
+    {
+      "stop_reason": "schema_enforcement_failed",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "(working it out)",
+          "signature": "casebook"
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_bad",
+          "name": "build_model",
+          "input": {}
+        }
+      ],
+      "usage": {
+        "output_tokens": 500
+      }
+    },
+    {
+      "stop_reason": "schema_enforcement_failed",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "(working it out)",
+          "signature": "casebook"
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_bad",
+          "name": "build_model",
+          "input": {}
+        }
+      ],
+      "usage": {
+        "output_tokens": 500
+      }
+    },
+    {
+      "stop_reason": "schema_enforcement_failed",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "(working it out)",
+          "signature": "casebook"
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_bad",
+          "name": "build_model",
+          "input": {}
+        }
+      ],
+      "usage": {
+        "output_tokens": 500
+      }
+    },
+    {
+      "stop_reason": "end_turn",
+      "content": [
+        {
+          "type": "text",
+          "text": "Eight blaze burners take it to the top level."
+        }
+      ],
+      "usage": {
+        "output_tokens": 500
+      }
+    }
+  ],
+  "expect": {
+    "has": [
+      "ANSWER: Eight blaze burners take it to the top level.",
+      "KEPT: true",
+      "3 tools open",
+      "4 tools closed"
+    ],
+    "lacks": [
+      "REFUSED",
+      "ANSWER: (none)"
+    ]
+  }
+}
