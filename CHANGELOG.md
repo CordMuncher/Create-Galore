@@ -5,6 +5,18 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.95
+
+### Added
+- Create Galore Bridge 1.200.0.
+- **Less work each frame with Photon and DLSS.** Water and see-through particles hidden behind something are no longer lit first and thrown away after, masks only FSR 3 uses are no longer made for DLSS, and the motion of moving things is written about a third faster. The picture stays exactly the same.
+
+### Fixed
+- **Photon lit every hidden bit of water in full.** The Bridge's additions to Photon had switched off the graphics card's own early check for what is hidden.
+
+### Removed
+- Nothing.
+
 ## 0.6.94
 
 The game starts faster. Nothing in it changes: the same models, blocks and structures load, only sooner.
