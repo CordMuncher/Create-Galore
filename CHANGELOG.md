@@ -5,6 +5,31 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.98
+
+Ask the Book starts building from finished designs that were printed and flown on a test server. Nobody has flown them by hand yet, so tell us how they handle.
+
+### Added
+- Create Galore Bridge 1.203.0.
+- **Eight new airships from Ask the Book**: a zeppelin, a freighter with a loading bay, a sky galleon, a flying cottage, a whale, a small skiff, a hot air balloon and a sightseeing ferry, in 32 colour versions. Ask for one, or for ideas, and the book fits it to your wishes.
+- **A balloon made to measure.** The book can fit one to a cabin, cottage, ship hull or boat, so it hangs level and stops climbing at the height you want.
+- **The book's schematics are complete.** A vehicle you save from the book prints with its Super Glue, lever positions, link signals and wheel suspension, so it can be assembled as it stands. Parts that turn are glued apart from the hull.
+- **Painted copycats in the book's models.** The picture on the page shows the block each copycat wears, and the Schematicannon prints it dressed.
+- The book's models can be up to 48 blocks long (was 32).
+
+### Fixed
+- **Ask the Book called working vehicles broken.** Its check now understands tilting helicopter rotors, planes that lift off with the nose raised or have their elevator in front, steering through Redstone Links, ship and submarine rudders, and gearing on Swivel Bearings. An engine that sits high up on a parked vehicle is mentioned, not refused.
+- Ask the Book now reads the settings of a vehicle that stands in the world (engine speed, wheel suspension, what copycats wear), so its advice on your own build is closer to how it really drives.
+- Ask the Book now notices fence and wall posts that stand on slopes and hang half a block in the air.
+- **Assembling a big ship could leave part of it behind** where two Super Glue areas meet. It depended on where in the world the ship stood.
+- **A schematic turned before printing ran everything behind a Rotation Speed Controller backwards.**
+- **The Schematicannon skipped potted plants and tall Steam 'n' Rails smokestacks** without saying so. It prints them now.
+- **Pre-glue glued moving parts to the hull** on schematics that bring their own glue. It now leaves those schematics as they are.
+- Wheels in the book's cars were printed with no suspension, so the body lay on the ground, and an inverted Throttle Lever started at full power.
+
+### Removed
+- The book's old laid-out airships, which didn't leave the ground as drawn. The new designs replace them.
+
 ## 0.6.97
 
 ### Added
