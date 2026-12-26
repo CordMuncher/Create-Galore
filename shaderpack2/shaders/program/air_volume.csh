@@ -144,6 +144,7 @@ void main() {
     vec3 mist_sky = 0.5 * g_sky_up.rgb + 0.25 * g_sky_side.rgb;
     vec3 mist_sun = g_light_color.rgb * (0.16 + 0.1 * forward(cos_light, 0.55));
     float hour = mist_hour();
+    bool looks_low = hour > 0.0 || gold > 0.0; // whether anything needs the land's low ground: most of the day nothing does
     float dry_density = haze_thickness() * (1.0 + 0.6 * low_sun);
     vec3 rain_light = luminance(g_sky_up.rgb) * vec3(1.35, 1.45, 1.6) * (0.75 + 0.5 * smoothstep(-0.1, 0.4, dir.y));
     vec3 smog_light = (g_sky_up.rgb + 0.35 * g_light_color.rgb) * vec3(0.42, 0.34, 0.25);
@@ -171,7 +172,10 @@ void main() {
         vec3 dry_light = dry_color * (1.0 - dry_sun + dry_sun * light.rgb);
 
         // The mist.
-        Mist m = mist_at(p.xz, hour, span);
+        Mist m = Mist(0.0, 1.0, 0.0, 0.0, 0.0);
+        if (looks_low) {
+            m = mist_at(p.xz, hour, span);
+        }
         float wide = look_wide * t * 0.4;
         m.soft = sqrt(m.soft * m.soft + wide * wide);
         float sheet_soft = sqrt(1.4 + wide * wide);
