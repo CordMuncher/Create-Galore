@@ -214,7 +214,7 @@ void main() {
         // What only shows with the sun in it.
         float floating = gold * outside * smoothstep(4.0, 48.0, t) * (1.0 - smoothstep(100.0, 240.0, t))
                 * (1.0 - smoothstep(30.0, 90.0, 0.5 * (y0 + y1) - m.sheet))
-                * (1.0 - 0.7 * smoothstep(0.03, 0.2, -dir.y)); // (and not over the land below you)
+                * (1.0 - 0.9 * smoothstep(0.03, 0.2, -dir.y)); // (and hardly any over the land below you)
         // A beam is light with shade round it: this place against the 16 blocks about it.
         float beam = 0.0;
         if (t < 128.0 && max3(light.rgb) > 0.0) {
@@ -238,5 +238,13 @@ void main() {
         imageStore(colorimg13, air_sum_tile(i) + look, vec4(added, clear));
         t0 = t1;
     }
-    imageStore(colorimg13, air_sum_tile(air_stretches) + look, vec4(added - sky_less - clear * plain, clear));
+    // What the sky gets on top of its own air. Where that is less than nothing (the air lies in the shade of clouds or a
+    // hill) the sky goes darker instead, all colours alike and never by more than half: taken off colour by colour, the
+    // blue would go first and leave a closed deck red.
+    vec3 sky = added - sky_less - clear * plain;
+    vec3 more = max(sky, 0.0);
+    float less = luminance(max(-sky, 0.0));
+    more *= luminance(more) / max(luminance(more) + less, 1e-6);
+    clear *= 1.0 - 0.5 * clamp(less / max(luminance(dry_color), 1e-6), 0.0, 1.0);
+    imageStore(colorimg13, air_sum_tile(air_stretches) + look, vec4(more, clear));
 }
