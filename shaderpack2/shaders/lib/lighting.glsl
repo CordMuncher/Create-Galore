@@ -182,7 +182,7 @@ float ggx_specular(vec3 n, vec3 v, vec3 l, float smoothness, float f0, float f90
     float nh = max(dot(n, h), 0.0);
     float nl = max(dot(n, l), 0.0);
     float nv = max(dot(n, v), 1e-3);
-    float vh = max(dot(v, h), 0.0);
+    float vh = clamp(dot(v, h), 0.0, 1.0); // rounding can take it past 1 with the light right behind you
     float d = a2 / (PI * sqr(nh * nh * (a2 - 1.0) + 1.0));
     float k = roughness * 0.5;
     float g = nl / (nl * (1.0 - k) + k) / (nv * (1.0 - k) + k);

@@ -217,7 +217,12 @@ void main() {
     vec3 v = normalize(-scene);
     vec3 n = s.normal;
     vec3 p = vox_pos(scene);
-    vec3 in_front = p + s.face * 0.5;
+    // How far the relief leans away from the face (plants carry their mass's normal instead, see program/gbuffers.fsh).
+    bool relief = s.material == MAT_BLOCK || s.material == MAT_MACHINE || s.material == MAT_SNOW;
+    vec3 lean = relief ? n - s.face : vec3(0.0);
+    // The light round a block is read a little to the side its relief leans to, so in a room it is the window and the
+    // lamp that model a wall's bricks.
+    vec3 in_front = p + s.face * 0.5 + lean;
 #if defined SUNLIGHT
     if (s.material == MAT_BLOCK && !lod && s.sky > 0.3) {
         shore_wet(scene, s.face, s.albedo, s.smoothness); // the line the waves leave on the sand (lib/shore.glsl)
@@ -255,6 +260,11 @@ void main() {
 
     // Sky and bounce light.
     vec4 gi = fade > 0.0 ? sample_block_table(cg_gi_tex, in_front) : vec4(0.0);
+    if (relief) {
+        // And what leans up takes more of the sky than what leans down, in the shade too.
+        float turned = luminance(sky_light_on(normalize(s.face + 1.4 * lean))) / max(luminance(sky_light_on(s.face)), 1e-5);
+        gi.rgb *= clamp(turned, 0.6, 1.6);
+    }
     float sky_level = s.sky;
     // Under water, both come down through the water above (about straight up, a fifth longer as the sky's light
     // comes from all over it), which soaks up red first: deep floors go blue-green and dim, not lit by bounce light
@@ -365,7 +375,7 @@ void main() {
     float soft_light = luminance(parts.sky) * pow(parts.shade, 2.2) + 0.004;
     float quiet = soft_light / (luminance(light) + 0.004);
     vec3 paint = s.albedo * pow(s.drawing, -0.35 * clamp(quiet, 0.0, 1.0));
-    vec3 diffuse_color = burning(paint * paint_share(s), s.emission);
+    vec3 diffuse_color = burning(paint * paint_share(s, v), s.emission);
     vec3 color = lit_color(parts, diffuse_color);
 #if defined SUNLIGHT
     if (thin) {
