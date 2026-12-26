@@ -1,0 +1,32 @@
+{
+  "kind": "airship",
+  "title": "Flying cottage",
+  "about": "A flying home: gable-roofed house with a porch, flower beds, bed and kitchen; the helm stands by the front window.",
+  "size": "12 wide, 23 high, 27 long",
+  "front": "north",
+  "facts": ["8.2 blocks/s", "turns 13 degrees/s", "stops climbing at y 250", "mass 377", "3 Portable Engines"],
+  "use": [
+    "Right-click the Physics Assembler, then fuel the engines (the burner needs no fuel).",
+    "Raise the lift lever beside the wheel and wait 20 to 30 seconds while the balloon fills; its top notch stops at y 250, lower notches lower.",
+    "It stays parked until the Throttle Lever goes up: push it up in two steps, since slamming it dips the nose. The wheel steers: right is right."
+  ],
+  "colors": {"body": ["white"], "ends": ["lime"], "stripe": ["green"], "wood": ["spruce"], "roof": ["dark_oak"], "walls": ["birch"]},
+  "versions": {
+    "meadow": "",
+    "rose": "lime=pink, green=red, spruce=cherry, dark_oak=mangrove, flowering_azalea_leaves=cherry_leaves, dandelion=allium, cornflower=poppy, poppy=pink_tulip, azure_bluet=lily_of_the_valley",
+    "honey": "lime=yellow, green=orange, spruce=oak, dark_oak=spruce, birch=bamboo, flowering_azalea_leaves=oak_leaves, dandelion=oxeye_daisy, cornflower=orange_tulip, poppy=dandelion, azure_bluet=torchflower",
+    "winter": "lime=light_blue, green=blue, dark_oak=spruce, flowering_azalea_leaves=spruce_leaves, dandelion=cornflower, cornflower=azure_bluet, poppy=blue_orchid, azure_bluet=white_tulip"
+  },
+  "tested": "printed with a Schematicannon, assembled and flown on a test server; no person has flown it yet",
+  "default": true,
+  "cells": {
+    "Steering Wheel": "6 2 7",
+    "Throttle Lever": "5 2 7",
+    "lift lever": "7 2 7",
+    "Physics Assembler": "4 2 9",
+    "first Portable Engine": "5 2 10",
+    "burner": "6 9 8",
+    "fan on its Swivel Bearing": "6 15 24"
+  },
+  "free": [[5, 2, 8, 8, 2, 9], [8, 2, 10, 8, 2, 11]]
+}

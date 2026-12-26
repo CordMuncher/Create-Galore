@@ -904,7 +904,6 @@
       "for_later": false,
       "moving": [],
       "speeds": [],
-      "airship": [],
       "open_by_request": false,
       "part_of_vehicle": false
     },
@@ -938,7 +937,6 @@
       "for_later": false,
       "moving": [],
       "speeds": [],
-      "airship": [],
       "open_by_request": false,
       "part_of_vehicle": false
     }
@@ -953,7 +951,7 @@
     ],
     "lacks": [
       "Design brief for this kind of build",
-      "Start every airship",
+      "start from one of the finished",
       "The model's blocks against what the player holds"
     ]
   }

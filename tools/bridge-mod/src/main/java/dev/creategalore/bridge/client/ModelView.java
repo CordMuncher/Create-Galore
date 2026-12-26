@@ -105,8 +105,8 @@ final class ModelView {
     private final BlockState[] cells;
     private final List<Label> labels = new ArrayList<>();
     private final List<Change> changes = new ArrayList<>();
-    /** What the schematic sets on a block (a Redstone Link's frequency, a setting), by cell index. */
-    private final Map<Integer, net.minecraft.nbt.CompoundTag> wiring = new HashMap<>();
+    /** What its schematic carries besides the blocks: settings, what each copycat wears, glue. */
+    private dev.creategalore.bridge.guideai.ModelSchematic schematic;
     private final Map<BlockState, Boolean> hasQuads = new HashMap<>(), hasWorldQuads = new HashMap<>();
     /**
      * Block entities for the blocks whose moving parts are drawn by a block entity renderer (Create's shafts, cogs, water
@@ -115,6 +115,17 @@ final class ModelView {
      */
     private BlockEntity[] movers;
     private boolean moversMade;
+    /**
+     * What a block's own saved data gives its model, by cell: the block a copycat wears. Null where a block has no such
+     * data, and for the whole model when none has.
+     */
+    private ModelData[] worn;
+    /** The faces of those blocks, kept after the first draw: a copycat cuts its faces out of the block it wears each time it is asked. */
+    private final Map<Integer, List<Faces>> wornFaces = new HashMap<>();
+
+    /** A block's faces of one kind of texture (solid, see-through), by the side they lie on; the last list is for the rest. */
+    private record Faces(RenderType type, List<List<BakedQuad>> sides) {
+    }
     /** The model's blocks in a small world of their own (Create's), so water and lava flow and look as placed; null without it. */
     private net.minecraft.world.level.BlockAndTintGetter world;
     /**
@@ -169,23 +180,9 @@ final class ModelView {
         ModelView m = new ModelView(str(o, "title"), str(o, "caption"), sx, sy, sz);
         Map<String, BlockState> parsed = new HashMap<>();
         if (o.has("palette") && o.get("palette").isJsonArray()) {
-            // Compact form: a palette of states and runs [palette index, x, y, z, x2, y2, z2].
-            JsonArray palette = o.getAsJsonArray("palette");
-            BlockState[] states = new BlockState[palette.size()];
-            for (int i = 0; i < states.length; i++) states[i] = state(palette.get(i).getAsString());
-            for (JsonElement e : o.getAsJsonArray("blocks")) {
-                try {
-                    JsonArray r = e.getAsJsonArray();
-                    BlockState state = states[r.get(0).getAsInt()];
-                    if (state == null) continue;
-                    for (int x = Math.max(0, r.get(1).getAsInt()); x <= Math.min(sx - 1, r.get(4).getAsInt()); x++)
-                        for (int y = Math.max(0, r.get(2).getAsInt()); y <= Math.min(sy - 1, r.get(5).getAsInt()); y++)
-                            for (int z = Math.max(0, r.get(3).getAsInt()); z <= Math.min(sz - 1, r.get(6).getAsInt()); z++)
-                                m.cells[m.index(x, y, z)] = state.isAir() ? null : state;
-                } catch (RuntimeException ignored) {
-                    // skip the run
-                }
-            }
+            dev.creategalore.bridge.guideai.ModelSchematic.runs(o, (p, state) -> {
+                if (p.getX() < sx && p.getY() < sy && p.getZ() < sz) m.cells[m.index(p.getX(), p.getY(), p.getZ())] = state.isAir() ? null : state;
+            });
         } else for (JsonElement e : o.getAsJsonArray("blocks")) {
             try {
                 JsonObject b = e.getAsJsonObject();
@@ -210,19 +207,7 @@ final class ModelView {
                 }
             }
         }
-        if (o.has("wiring") && o.get("wiring").isJsonArray()) {
-            for (JsonElement e : o.getAsJsonArray("wiring")) {
-                try {
-                    JsonObject w = e.getAsJsonObject();
-                    int[] c = dev.creategalore.bridge.guideai.Wiring.cellOf(w);
-                    net.minecraft.nbt.CompoundTag tag = dev.creategalore.bridge.guideai.Wiring.nbt(w);
-                    if (tag != null && c[0] >= 0 && c[0] < sx && c[1] >= 0 && c[1] < sy && c[2] >= 0 && c[2] < sz)
-                        m.wiring.put(m.index(c[0], c[1], c[2]), tag);
-                } catch (RuntimeException ignored) {
-                    // skip the entry
-                }
-            }
-        }
+        m.schematic = new dev.creategalore.bridge.guideai.ModelSchematic(o, m::at);
         if (o.has("moving") && o.get("moving").isJsonArray()) m.moving(o.getAsJsonArray("moving"));
         if (o.has("labels") && o.get("labels").isJsonArray()) {
             for (JsonElement e : o.getAsJsonArray("labels")) {
@@ -356,6 +341,10 @@ final class ModelView {
 
     private int index(int x, int y, int z) {
         return (y * sz + z) * sx + x;
+    }
+
+    private BlockState at(net.minecraft.core.BlockPos p) {
+        return at(p.getX(), p.getY(), p.getZ());
     }
 
     private BlockState at(int x, int y, int z) {
@@ -494,49 +483,9 @@ final class ModelView {
         savedUntil = System.currentTimeMillis() + 5000;
     }
 
-    /**
-     * The model as a structure file (the format Create's Schematic and Quill writes and its Schematic Table reads): every
-     * block but air, so a placed schematic never asks to clear what is around it. Flowing water and lava are left out:
-     * their sources make them again once placed. A build with moving parts is saved standing at its start, as it is
-     * built: the motion on the model is only drawn, the cells never move. How it is wired up goes with its blocks
-     * (each Redstone Link's frequency, each speed controller's speed, each Wheel Mount's suspension), which Create's
-     * Schematicannon copies onto what it prints. Null for a model with nothing in it.
-     */
+    /** The model as a structure file, or null for one with nothing in it: see ModelSchematic. */
     net.minecraft.nbt.CompoundTag structure() {
-        Map<BlockState, Integer> index = new HashMap<>();
-        net.minecraft.nbt.ListTag palette = new net.minecraft.nbt.ListTag(), blocks = new net.minecraft.nbt.ListTag();
-        for (int y = 0; y < sy; y++)
-            for (int z = 0; z < sz; z++)
-                for (int x = 0; x < sx; x++) {
-                    BlockState state = cells[index(x, y, z)];
-                    if (state == null || state.isAir() || !state.getFluidState().isEmpty() && pureFluid(state)
-                            && !state.getFluidState().isSource()) continue;
-                    Integer i = index.get(state);
-                    if (i == null) {
-                        i = index.size();
-                        index.put(state, i);
-                        palette.add(net.minecraft.nbt.NbtUtils.writeBlockState(state));
-                    }
-                    net.minecraft.nbt.CompoundTag b = new net.minecraft.nbt.CompoundTag();
-                    b.put("pos", ints(x, y, z));
-                    b.putInt("state", i);
-                    net.minecraft.nbt.CompoundTag data = wiring.get(index(x, y, z));
-                    if (data != null) b.put("nbt", data.copy());
-                    blocks.add(b);
-                }
-        if (blocks.isEmpty()) return null;
-        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
-        tag.put("size", ints(sx, sy, sz));
-        tag.put("palette", palette);
-        tag.put("blocks", blocks);
-        tag.put("entities", new net.minecraft.nbt.ListTag());
-        return net.minecraft.nbt.NbtUtils.addCurrentDataVersion(tag);
-    }
-
-    private static net.minecraft.nbt.ListTag ints(int... values) {
-        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
-        for (int v : values) list.add(net.minecraft.nbt.IntTag.valueOf(v));
-        return list;
+        return schematic == null ? null : schematic.structure(sx, sy, sz, this::at);
     }
 
     void turn(double dx, double dy) {
@@ -814,12 +763,14 @@ final class ModelView {
     private void makeMovers(Minecraft mc) {
         if (mc.level == null) return;
         try {
-            Movers.Made made = Movers.make(mc, cells, sx, sy, sz);
+            Movers.Made made = Movers.make(mc, cells, sx, sy, sz, schematic);
             world = made.world();
             movers = made.movers();
+            worn = made.worn();
         } catch (RuntimeException | LinkageError e) {
             world = null;
             movers = null;
+            worn = null;
         }
     }
 
@@ -889,10 +840,10 @@ final class ModelView {
 
     /** Kept apart so Create's classes are only touched when it is there. */
     private static final class Movers {
-        record Made(net.minecraft.world.level.BlockAndTintGetter world, BlockEntity[] movers) {
+        record Made(net.minecraft.world.level.BlockAndTintGetter world, BlockEntity[] movers, ModelData[] worn) {
         }
 
-        static Made make(Minecraft mc, BlockState[] cells, int sx, int sy, int sz) {
+        static Made make(Minecraft mc, BlockState[] cells, int sx, int sy, int sz, dev.creategalore.bridge.guideai.ModelSchematic saved) {
             // Not handed to Flywheel: Create's renderers then draw the moving parts themselves, as they do with Flywheel off.
             var world = new com.simibubi.create.foundation.virtualWorld.VirtualRenderWorld(mc.level, 0, sy, net.minecraft.core.Vec3i.ZERO, () -> {
             }) {
@@ -901,7 +852,7 @@ final class ModelView {
                     return false;
                 }
             };
-            BlockEntity[] out = new BlockEntity[cells.length];
+            BlockEntity[] out = new BlockEntity[cells.length], dressed = new BlockEntity[cells.length];
             boolean any = false;
             for (int y = 0; y < sy; y++)
                 for (int z = 0; z < sz; z++)
@@ -920,18 +871,52 @@ final class ModelView {
                         if (s == null || !(s.getBlock() instanceof EntityBlock eb) || s.getRenderShape() != RenderShape.MODEL
                                 && !(s.getRenderShape() == RenderShape.ENTITYBLOCK_ANIMATED && !itemDrawsIt(mc, s)))
                             continue;
+                        net.minecraft.nbt.CompoundTag data = saved == null ? null : saved.data(new BlockPos(x, y, z));
                         try {
                             BlockEntity be = eb.newBlockEntity(new BlockPos(x, y, z), s);
-                            if (be == null || mc.getBlockEntityRenderDispatcher().getRenderer(be) == null) continue;
+                            if (be == null) continue;
+                            boolean drawn = mc.getBlockEntityRenderDispatcher().getRenderer(be) != null;
+                            if (!drawn && data == null) continue;
                             be.setLevel(world);
+                            // With what the schematic sets on it: a Wheel Mount shows its Tire, a copycat the block it wears.
+                            if (data != null) load(be, data, mc);
                             world.setBlockEntity(be);
-                            out[i] = be;
-                            any = true;
+                            if (drawn) {
+                                out[i] = be;
+                                any = true;
+                            }
+                            if (data != null) dressed[i] = be;
                         } catch (RuntimeException | LinkageError e) {
                             // drawn plainly
                         }
                     }
-            return new Made(world, any ? out : null);
+            return new Made(world, any ? out : null, worn(mc, world, dressed));
+        }
+
+        private static void load(BlockEntity be, net.minecraft.nbt.CompoundTag data, Minecraft mc) {
+            try {
+                be.loadWithComponents(data.copy(), mc.level.registryAccess());
+            } catch (RuntimeException | LinkageError e) {
+                // it shows as a new one
+            }
+        }
+
+        /** What each block with saved data hands its model, once all of them stand (a copycat hides the faces its neighbours cover). */
+        private static ModelData[] worn(Minecraft mc, net.minecraft.world.level.BlockAndTintGetter world, BlockEntity[] dressed) {
+            ModelData[] out = null;
+            for (int i = 0; i < dressed.length; i++) {
+                if (dressed[i] == null) continue;
+                try {
+                    ModelData own = dressed[i].getModelData();
+                    if (own == ModelData.EMPTY || own.getProperties().isEmpty()) continue;
+                    BlockState s = dressed[i].getBlockState();
+                    if (out == null) out = new ModelData[dressed.length];
+                    out[i] = mc.getBlockRenderer().getBlockModel(s).getModelData(world, dressed[i].getBlockPos(), s, own);
+                } catch (RuntimeException | LinkageError e) {
+                    // drawn as a new one
+                }
+            }
+            return out;
         }
 
         /** Whether the block's item is drawn by the entity renderer, which then draws the block for the view as well. */
@@ -965,6 +950,10 @@ final class ModelView {
     private void block(Minecraft mc, BlockRenderDispatcher blocks, BlockState state, int x, int y, int z, PoseStack pose,
                        MultiBufferSource buffers, RandomSource random) {
         BakedModel model = blocks.getBlockModel(state);
+        if (worn != null && worn[index(x, y, z)] != null) {
+            wornQuads(mc, model, state, x, y, z, pose, buffers, random);
+            return;
+        }
         ModelData data = dataFor(state);
         if (hasQuads.computeIfAbsent(state, s -> anyQuads(model, s, data))) {
             modelQuads(mc, model, state, x, y, z, pose, buffers, random, data);
@@ -977,6 +966,36 @@ final class ModelView {
             pose.translate(0.5f, 0.5f, 0.5f);
             mc.getItemRenderer().renderStatic(item, ItemDisplayContext.FIXED, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, pose,
                     buffers, null, 0);
+        }
+    }
+
+    /** A block with data of its own (a dressed copycat): the same faces as {@link #modelQuads}, worked out once. */
+    private void wornQuads(Minecraft mc, BakedModel model, BlockState state, int x, int y, int z, PoseStack pose,
+                           MultiBufferSource buffers, RandomSource random) {
+        int i = index(x, y, z);
+        List<Faces> faces = wornFaces.get(i);
+        if (faces == null) {
+            faces = new ArrayList<>();
+            random.setSeed(42);
+            for (RenderType type : model.getRenderTypes(state, random, worn[i])) {
+                List<List<BakedQuad>> sides = new ArrayList<>();
+                for (int side = 0; side <= SIDES.length; side++) {
+                    random.setSeed(42);
+                    sides.add(List.copyOf(model.getQuads(state, side < SIDES.length ? SIDES[side] : null, random, worn[i], type)));
+                }
+                faces.add(new Faces(type, sides));
+            }
+            wornFaces.put(i, faces);
+        }
+        BlockPos at = new BlockPos(x, y, z);
+        for (Faces f : faces) {
+            VertexConsumer out = buffers.getBuffer(RenderTypeHelper.getEntityRenderType(f.type, false));
+            for (int side = 0; side <= SIDES.length; side++) {
+                if (f.sides.get(side).isEmpty()) continue;
+                if (side < SIDES.length && occludes(near(x + SIDES[side].getStepX(), y + SIDES[side].getStepY(), z + SIDES[side].getStepZ(),
+                        groupOf(x, y, z)), state, SIDES[side])) continue;
+                for (BakedQuad quad : f.sides.get(side)) quad(mc, state, quad, world, at, pose, out);
+            }
         }
     }
 
@@ -1005,18 +1024,22 @@ final class ModelView {
     private static void quads(Minecraft mc, BakedModel model, BlockState state, Direction side, RenderType type, RandomSource random,
                               PoseStack pose, VertexConsumer out, ModelData data) {
         random.setSeed(42);
-        for (BakedQuad quad : model.getQuads(state, side, random, data, type)) {
-            int tint = -1;
-            if (quad.isTinted()) {
-                try {
-                    tint = mc.getBlockColors().getColor(state, null, null, quad.getTintIndex());
-                } catch (RuntimeException e) {
-                    tint = -1;
-                }
+        for (BakedQuad quad : model.getQuads(state, side, random, data, type)) quad(mc, state, quad, null, null, pose, out);
+    }
+
+    /** One face, in its colour; {@code world} and {@code at} when the colour depends on the block's own data (what a copycat wears). */
+    private static void quad(Minecraft mc, BlockState state, BakedQuad quad, net.minecraft.world.level.BlockAndTintGetter world, BlockPos at,
+                             PoseStack pose, VertexConsumer out) {
+        int tint = -1;
+        if (quad.isTinted()) {
+            try {
+                tint = mc.getBlockColors().getColor(state, world, at, quad.getTintIndex());
+            } catch (RuntimeException e) {
+                tint = -1;
             }
-            float r = (tint >> 16 & 255) / 255f, gr = (tint >> 8 & 255) / 255f, b = (tint & 255) / 255f;
-            out.putBulkData(pose.last(), quad, r, gr, b, 1f, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         }
+        float r = (tint >> 16 & 255) / 255f, gr = (tint >> 8 & 255) / 255f, b = (tint & 255) / 255f;
+        out.putBulkData(pose.last(), quad, r, gr, b, 1f, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
     }
 
     private static String str(JsonObject o, String key) {

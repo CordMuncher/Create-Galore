@@ -102,7 +102,13 @@ final class MachineCheck {
             rpm = BuildCheck.rpm(blocks, level, assumed, set);
             if (!assumed.isEmpty()) still = "- Nothing turns right now, so speeds are worked out with " + String.join(", ", assumed) + ".\n";
         }
-        BuildCheck.Report r = VehicleCheck.check(blocks, level, rpm, false);
+        Map<BlockPos, net.minecraft.nbt.CompoundTag> data = new LinkedHashMap<>();
+        for (BlockPos p : blocks.keySet()) {
+            var be = level.getBlockEntity(p);
+            if (be != null) data.put(p, be.saveWithoutMetadata(level.registryAccess()));
+        }
+        Map<BlockPos, Float> speeds = rpm;
+        BuildCheck.Report r = BlockData.with(data, () -> VehicleCheck.check(blocks, level, speeds, false));
         if (r == null) return "";
         String text = r.text();
         int nl = text.indexOf('\n');

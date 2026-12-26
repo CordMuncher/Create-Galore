@@ -243,10 +243,10 @@
       {
         "block": "aeronautics:wooden_propeller[facing=south]",
         "x": 14,
-        "y": 11,
+        "y": 10,
         "z": 21,
         "x2": 14,
-        "y2": 11,
+        "y2": 10,
         "z2": 21
       },
       {
@@ -288,10 +288,10 @@
       {
         "block": "create:gearbox[axis=x]",
         "x": 14,
-        "y": 11,
+        "y": 10,
         "z": 20,
         "x2": 14,
-        "y2": 11,
+        "y2": 10,
         "z2": 20
       },
       {
@@ -1107,10 +1107,10 @@
       {
         "block": "simulated:swivel_bearing[facing=down]",
         "x": 14,
-        "y": 12,
+        "y": 11,
         "z": 20,
         "x2": 14,
-        "y2": 12,
+        "y2": 11,
         "z2": 20
       },
       {
@@ -1134,6 +1134,33 @@
       {
         "block": "simulated:white_symmetric_sail[axis=x]",
         "x": 14,
+        "y": 7,
+        "z": 20,
+        "x2": 14,
+        "y2": 7,
+        "z2": 20
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=x]",
+        "x": 14,
+        "y": 7,
+        "z": 21,
+        "x2": 14,
+        "y2": 7,
+        "z2": 21
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=x]",
+        "x": 14,
+        "y": 7,
+        "z": 22,
+        "x2": 14,
+        "y2": 7,
+        "z2": 22
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=x]",
+        "x": 14,
         "y": 8,
         "z": 20,
         "x2": 14,
@@ -1183,33 +1210,6 @@
         "z": 22,
         "x2": 14,
         "y2": 9,
-        "z2": 22
-      },
-      {
-        "block": "simulated:white_symmetric_sail[axis=x]",
-        "x": 14,
-        "y": 10,
-        "z": 20,
-        "x2": 14,
-        "y2": 10,
-        "z2": 20
-      },
-      {
-        "block": "simulated:white_symmetric_sail[axis=x]",
-        "x": 14,
-        "y": 10,
-        "z": 21,
-        "x2": 14,
-        "y2": 10,
-        "z2": 21
-      },
-      {
-        "block": "simulated:white_symmetric_sail[axis=x]",
-        "x": 14,
-        "y": 10,
-        "z": 22,
-        "x2": 14,
-        "y2": 10,
         "z2": 22
       },
       {
@@ -1391,6 +1391,24 @@
         "x2": 16,
         "y2": 15,
         "z2": 22
+      },
+      {
+        "block": "create:shaft[axis=y]",
+        "x": 14,
+        "y": 12,
+        "z": 20,
+        "x2": 14,
+        "y2": 12,
+        "z2": 20
+      },
+      {
+        "block": "create:cogwheel[axis=y]",
+        "x": 13,
+        "y": 11,
+        "z": 20,
+        "x2": 13,
+        "y2": 11,
+        "z2": 20
       }
     ],
     "part_of_vehicle": false,
@@ -1418,7 +1436,7 @@
       {
         "text": "rudder",
         "x": 14,
-        "y": 10,
+        "y": 9,
         "z": 21
       },
       {
@@ -1435,7 +1453,7 @@
       "Steered with one Steering Wheel, which swings the Swivel Bearing",
       "Throttle: an Analog Transmission",
       "Propeller Bearing (28 sails)",
-      "its weight must move about 73 mass x blocks toward the bow (-z)"
+      "its weight must move about 83 mass x blocks toward the bow (-z)"
     ],
     "lacks": [
       "PROBLEM",

@@ -1,5 +1,5 @@
 {
-  "title": "A player's own airship being improved can't be swapped for a laid-out airship unless they asked for a new design",
+  "title": "A player's own airship being improved can't be swapped for a finished design unless they asked for a new design",
   "from": "2026-11-06 page 'can you show an example of the build but better?' (pack 0.6.71): the book copied the player's blimp with from_world, hit PROBLEMs on its second draft, then called build_model airship and showed its own layout as 'your blimp, done properly'",
   "roots": [
     "R4",
@@ -904,7 +904,6 @@
       "for_later": false,
       "moving": [],
       "speeds": [],
-      "airship": [],
       "open_by_request": false,
       "part_of_vehicle": false,
       "new_by_request": false
@@ -928,16 +927,14 @@
       "for_later": false,
       "moving": [],
       "speeds": [],
-      "airship": [
+      "prefabs": [
         {
-          "enclosed": true,
-          "beds": 1,
-          "storage": 2,
-          "speed": 8,
-          "ceiling": 200,
-          "wood": "oak",
-          "colour": "red",
-          "style": "classic"
+          "name": "airship/zeppelin",
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "turn": 0,
+          "paint": ""
         }
       ],
       "open_by_request": false,
@@ -963,16 +960,14 @@
       "for_later": false,
       "moving": [],
       "speeds": [],
-      "airship": [
+      "prefabs": [
         {
-          "enclosed": true,
-          "beds": 1,
-          "storage": 2,
-          "speed": 8,
-          "ceiling": 200,
-          "wood": "oak",
-          "colour": "red",
-          "style": "classic"
+          "name": "airship/zeppelin",
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "turn": 0,
+          "paint": ""
         }
       ],
       "open_by_request": false,
@@ -985,7 +980,7 @@
     "has": [
       "this page is about the player's own build",
       "model 1 is their copy",
-      "Laid out by the server"
+      "Prefab airship/zeppelin"
     ],
     "lacks": []
   }

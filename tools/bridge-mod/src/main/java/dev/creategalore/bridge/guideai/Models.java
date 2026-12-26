@@ -24,17 +24,19 @@ import net.minecraft.world.level.block.state.BlockState;
  * the answer: the model gets pictures of it (Preview) to look at and fix first.
  */
 public final class Models {
-    public static final int MAX_SIZE = 32, MAX_ENTRIES = 256, MAX_LABELS = 12, MAX_PALETTE = 60, MAX_LINKS = 64;
+    public static final int MAX_SIZE = 48, MAX_ENTRIES = 256, MAX_LABELS = 12, MAX_PALETTE = 60, MAX_LINKS = 64;
     private static final int MIN_HOLDINGS = 24;
     static final String[] SHAPES = {"box", "hollow_box", "ellipsoid", "ellipsoid_shell", "streamlined", "streamlined_shell", "repaint"};
 
-    /** A model built for the answer being written, kept so the next version can start from it (from_draft). */
     /**
-     * A model kept for its next version. {@code base} and {@code origin} are set when it changes a build of the player's
-     * (from_world): the copied blocks and world = cell + origin, so every later version stays the player's build.
+     * A model built for the answer being written, kept so the next version can start from it (from_draft). {@code base}
+     * and {@code origin} are set when it changes a build of the player's (from_world): the copied blocks and world = cell +
+     * origin, so every later version stays the player's build. {@code glue} holds the Super Glue boxes a tested design came
+     * with (what the writer adds is worked out anew each time) and {@code loose} the blocks it leaves without glue.
      */
     record Draft(Map<BlockPos, BlockState> cells, int sx, int sy, int sz, JsonArray labels, JsonArray moving, String title,
-                 String caption, JsonArray speeds, boolean open, Map<BlockPos, BlockState> base, BlockPos origin, JsonArray wiring) {
+                 String caption, JsonArray speeds, boolean open, Map<BlockPos, BlockState> base, BlockPos origin, JsonArray wiring,
+                 List<int[]> glue, java.util.Set<BlockPos> loose, long signals) {
     }
 
     private Models() {
@@ -46,6 +48,7 @@ public final class Models {
         JsonObject p = new JsonObject();
         p.add("block", WorldTools.prop("string", "A block state as in commands, such as create:shaft[axis=x], "
                 + "minecraft:oak_stairs[facing=north,half=bottom] or minecraft:stone. Properties left out take the block's default. "
+                + "A copycat's skin goes after it: copycats:copycat_slab as minecraft:stone. "
                 + "minecraft:air clears cells that earlier entries filled."));
         p.add("x", WorldTools.prop("integer", "Cell x, 0 to size_x - 1 (x runs left to right as the player first sees it)."));
         p.add("y", WorldTools.prop("integer", "Cell y, 0 to size_y - 1 (y is up)."));
@@ -128,9 +131,9 @@ public final class Models {
 
         JsonObject props = new JsonObject();
         props.add("title", WorldTools.prop("string", "A few words naming the model, or empty."));
-        props.add("size_x", WorldTools.prop("integer", "Width in blocks, 1 to " + MAX_SIZE + "; 0 to fit from_world or a laid-out vehicle."));
-        props.add("size_y", WorldTools.prop("integer", "Height in blocks, 1 to " + MAX_SIZE + "; 0 to fit, as for size_x."));
-        props.add("size_z", WorldTools.prop("integer", "Depth in blocks, 1 to " + MAX_SIZE + "; 0 to fit, as for size_x."));
+        props.add("size_x", WorldTools.prop("integer", "Width in blocks, 1 to " + MAX_SIZE + "; 0 to fit."));
+        props.add("size_y", WorldTools.prop("integer", "Height in blocks, 1 to " + MAX_SIZE + "; 0 to fit."));
+        props.add("size_z", WorldTools.prop("integer", "Depth in blocks, 1 to " + MAX_SIZE + "; 0 to fit."));
         JsonObject fromWorld = new JsonObject();
         fromWorld.addProperty("type", "array");
         fromWorld.addProperty("description", "Empty, or one box of the player's world to copy into the model before layers "
@@ -145,8 +148,7 @@ public final class Models {
         props.add("from_draft", WorldTools.prop("integer", "0, or the number of a model built earlier for this answer (each "
                 + "result names it) to start from instead of writing it all again: its blocks, labels, moving parts, title and "
                 + "caption come along (labels, moving, title and caption you write replace them), size 0 keeps its size, and "
-                + "move, layers and blocks then write only the changes (a layer's '.' leaves the cell as it was, minecraft:air "
-                + "takes a block out)."));
+                + "move, layers and blocks then write only the changes, as with from_world."));
         JsonObject moves = new JsonObject();
         moves.addProperty("type", "array");
         moves.addProperty("description", "Empty, or boxes of blocks to slide, in order before layers and blocks: everything in "
@@ -163,8 +165,8 @@ public final class Models {
         layers.addProperty("type", "array");
         layers.addProperty("description", "The build drawn slice by slice, bottom (y = 0) first: each layer is a list of "
                 + "rows from the back (z = 0) towards the player, each row a string with one palette character per cell "
-                + "from x = 0 rightwards, '.' or a space for air. Rows and layers left out are air. The best way to write "
-                + "a detailed build; can be empty when blocks says it all.");
+                + "from x = 0 rightwards, '.' or a space for air. Rows and layers left out are air. Best for a detailed "
+                + "build; empty when blocks says it all.");
         layers.add("items", layer);
         props.add("layers", layers);
         JsonObject blocks = new JsonObject();
@@ -219,7 +221,7 @@ public final class Models {
                 + "them set (a sender and its receivers share one). Can be empty.");
         links.add("items", link);
         props.add("links", links);
-        props.add("airship", Airships.definition());
+        props.add("prefabs", Designs.definition());
         props.add("plane", Planes.definition());
         props.add("submarine", Submarines.definition());
         props.add("helicopter", Helicopters.definition());
@@ -236,8 +238,7 @@ public final class Models {
                 + "write only the changes (move slides a part over). The server checks it by the mods' own rules: rotation "
                 + "(faces, cogs, belts, sources, speeds), machine output, sails, posts, moving parts, and a vehicle's lift "
                 + "or buoyancy, trim, speed, turning, ceiling and crew (walking, reach, boarding, warmth). A model with a "
-                + "PROBLEM is refused with what to change. A vehicle's edge and corner steps are filled for you (Super "
-                + "Glue joins only faces); the result says where. Parts that move as Create contraptions go in moving, with the Super Glue the player puts on; "
+                + "PROBLEM is refused with what to change. Parts that move as Create contraptions go in moving, with the Super Glue the player puts on; "
                 + "write pistons retracted, poles behind them. Water and lava: a source is level=0, flowing 1 to 7, "
                 + "falling 8. To change a build of the player's, copy it in with from_world (bounds from trace_build or "
                 + "read_area) and write only what changes; you get the changes back in world coordinates. It returns the "
@@ -247,7 +248,7 @@ public final class Models {
 
     /**
      * Marks, in an answer's briefs, that the page is about a build of the player's (copied with from_world, or a
-     * vehicle of theirs read with trace_build or read_area), so a laid-out airship can't replace it.
+     * vehicle of theirs read with trace_build or read_area), so a finished design can't replace it.
      */
     static final String OWN_BUILD = "player's own build";
 
@@ -291,7 +292,11 @@ public final class Models {
     static Result build(JsonObject input, ServerLevel level, Copier copier, net.minecraft.server.level.ServerPlayer player,
                         List<Draft> drafts, java.util.Set<String> briefs) {
         // The checks name only drive parts this player can make, and read the model's speed controller settings.
-        return Drives.asking(player, Map.of(), () -> buildAs(input, level, copier, player, drafts, briefs));
+        try {
+            return Drives.asking(player, Map.of(), () -> buildAs(input, level, copier, player, drafts, briefs));
+        } finally {
+            Wiring.setCurrent(null);
+        }
     }
 
     private static Result buildAs(JsonObject input, ServerLevel level, Copier copier, net.minecraft.server.level.ServerPlayer player,
@@ -300,44 +305,50 @@ public final class Models {
         int sx = Diagrams.intOr(input, "size_x", 0), sy = Diagrams.intOr(input, "size_y", 0), sz = Diagrams.intOr(input, "size_z", 0);
         Map<BlockPos, BlockState> cells = new HashMap<>();
         boolean open = flag(input, "open_by_request");
-        // An airship the server lays out from the player's wishes: its cells are the model, and what it chose goes first.
+        // Finished designs and parts, put in over what the model starts from; what they are goes first in the result.
         String laidOut = null;
-        JsonArray airship = array(input, "airship");
         JsonArray airshipSpeeds = null, laidWiring = null;
-        if (airship.size() > 1) return Result.problem("Not built: airship takes one airship at most.");
-        if (airship.size() == 1 && airship.get(0).isJsonObject()) {
-            if (!array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0 || !array(input, "move").isEmpty()
-                    || !array(input, "layers").isEmpty() || !array(input, "blocks").isEmpty())
-                return Result.problem("Not built: the server lays out an airship by itself, so leave from_world, from_draft, move, "
-                        + "layers and blocks empty with it; change the result afterwards with from_draft.");
-            // The player's own build is being improved: a laid-out airship would swap it for a design of the book's.
-            if (!flag(input, "new_by_request") && ownBuild(drafts, briefs))
-                return Result.problem("Not built: this page is about the player's own build" + ownDraft(drafts) + ", and airship "
-                        + "would swap it for a new design of yours. Keep improving theirs: start from their copy with from_draft "
-                        + "(or copy it again with from_world) and fix each PROBLEM in its own shape and look, keeping their "
-                        + "envelope, gondola, propellers and drive where they can stay, the way the check says. When a change "
-                        + "breaks their drive, take that change back and make a smaller one. Set new_by_request true only if "
-                        + "the player asked for a new design rather than theirs made better.");
-            List<String> wrong = new ArrayList<>();
-            Airships.Spec spec = Airships.spec(airship.get(0).getAsJsonObject(), wrong);
-            Airships.Layout layout = wrong.isEmpty() ? Airships.design(spec, wrong) : null;
-            if (layout == null) return Result.problem("Not built: " + String.join("; ", wrong) + ".");
-            cells.putAll(layout.cells());
-            sx = layout.sx();
-            sy = layout.sy();
-            sz = layout.sz();
-            laidOut = layout.summary();
-            airshipSpeeds = speedsJson(layout.speeds());
-            laidWiring = layout.wiring();
-            if (!spec.enclosed()) open = true;
+        List<int[]> laidGlue = List.of();
+        JsonArray prefabsIn = array(input, "prefabs");
+        if (prefabsIn.size() > Designs.MAX_PREFABS) return Result.problem("Not built: at most " + Designs.MAX_PREFABS + " prefabs.");
+        List<Designs.Placed> prefabs = new ArrayList<>();
+        int px = 0, py = 0, pz = 0;
+        // The one prefab that isn't a file: a balloon made for what the model holds once everything else is in.
+        JsonObject envelope = null;
+        for (JsonElement e : prefabsIn) {
+            if (!e.isJsonObject()) continue;
+            if (Envelopes.is(e.getAsJsonObject())) {
+                envelope = e.getAsJsonObject();
+                continue;
+            }
+            Designs.Placed p = Designs.place(e.getAsJsonObject(), problems);
+            if (p == null) return Result.problem("Not built: " + String.join("; ", problems) + ".");
+            // The player's own build is being improved: a finished craft would swap it for a design of the book's.
+            if (!p.entry().part() && !flag(input, "new_by_request") && ownBuild(drafts, briefs))
+                return Result.problem("Not built: this page is about the player's own build" + ownDraft(drafts) + ", and "
+                        + p.entry().id() + " would swap it for a design of yours. Keep improving theirs: start from their copy with "
+                        + "from_draft (or copy it again with from_world) and fix each PROBLEM in its own shape and look; parts can go "
+                        + "into it. When a change breaks their drive, take that change back and make a smaller one. Set "
+                        + "new_by_request true only if the player asked for a new design rather than theirs made better.");
+            for (BlockPos c : p.cells().keySet()) {
+                if (c.getX() < 0 || c.getY() < 0 || c.getZ() < 0)
+                    return Result.problem("Not built: prefab " + p.entry().id() + " reaches cell " + c.getX() + "," + c.getY() + ","
+                            + c.getZ() + ", and cells start at 0: put it further in.");
+                px = Math.max(px, c.getX() + 1);
+                py = Math.max(py, c.getY() + 1);
+                pz = Math.max(pz, c.getZ() + 1);
+            }
+            open |= p.entry().flag("open");
+            laidOut = (laidOut == null ? "" : laidOut + "\n") + p.summary();
+            prefabs.add(p);
         }
         // A plane the server lays out the same way.
         JsonArray plane = array(input, "plane");
         if (plane.size() > 1) return Result.problem("Not built: plane takes one plane at most.");
         if (plane.size() == 1 && plane.get(0).isJsonObject()) {
-            if (airship.size() > 0 || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
+            if (!prefabs.isEmpty() || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
                     || !array(input, "move").isEmpty() || !array(input, "layers").isEmpty() || !array(input, "blocks").isEmpty())
-                return Result.problem("Not built: the server lays out a plane by itself, so leave airship, from_world, from_draft, "
+                return Result.problem("Not built: the server lays out a plane by itself, so leave prefabs, from_world, from_draft, "
                         + "move, layers and blocks empty with it; change the result afterwards with from_draft.");
             if (!flag(input, "new_by_request") && ownBuild(drafts, briefs))
                 return Result.problem("Not built: this page is about the player's own build" + ownDraft(drafts) + ", and plane "
@@ -358,15 +369,16 @@ public final class Models {
             laidOut = layout.summary();
             airshipSpeeds = speedsJson(layout.speeds());
             laidWiring = layout.wiring();
+            laidGlue = layout.glue();
             open = true;
         }
         // A submarine the server lays out the same way.
         JsonArray submarine = array(input, "submarine");
         if (submarine.size() > 1) return Result.problem("Not built: submarine takes one submarine at most.");
         if (submarine.size() == 1 && submarine.get(0).isJsonObject()) {
-            if (airship.size() > 0 || plane.size() > 0 || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
+            if (!prefabs.isEmpty() || plane.size() > 0 || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
                     || !array(input, "move").isEmpty() || !array(input, "layers").isEmpty() || !array(input, "blocks").isEmpty())
-                return Result.problem("Not built: the server lays out a submarine by itself, so leave airship, plane, from_world, "
+                return Result.problem("Not built: the server lays out a submarine by itself, so leave prefabs, plane, from_world, "
                         + "from_draft, move, layers and blocks empty with it; change the result afterwards with from_draft.");
             if (!flag(input, "new_by_request") && ownBuild(drafts, briefs))
                 return Result.problem("Not built: this page is about the player's own build" + ownDraft(drafts) + ", and submarine "
@@ -386,14 +398,15 @@ public final class Models {
             laidOut = layout.summary();
             airshipSpeeds = speedsJson(layout.speeds());
             laidWiring = layout.wiring();
+            laidGlue = layout.glue();
         }
         // A helicopter the server lays out the same way.
         JsonArray helicopter = array(input, "helicopter");
         if (helicopter.size() > 1) return Result.problem("Not built: helicopter takes one helicopter at most.");
         if (helicopter.size() == 1 && helicopter.get(0).isJsonObject()) {
-            if (airship.size() > 0 || plane.size() > 0 || submarine.size() > 0 || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
+            if (!prefabs.isEmpty() || plane.size() > 0 || submarine.size() > 0 || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
                     || !array(input, "move").isEmpty() || !array(input, "layers").isEmpty() || !array(input, "blocks").isEmpty())
-                return Result.problem("Not built: the server lays out a helicopter by itself, so leave airship, plane, submarine, from_world, "
+                return Result.problem("Not built: the server lays out a helicopter by itself, so leave prefabs, plane, submarine, from_world, "
                         + "from_draft, move, layers and blocks empty with it; change the result afterwards with from_draft.");
             if (!flag(input, "new_by_request") && ownBuild(drafts, briefs))
                 return Result.problem("Not built: this page is about the player's own build" + ownDraft(drafts) + ", and helicopter "
@@ -414,6 +427,7 @@ public final class Models {
             laidOut = layout.summary();
             airshipSpeeds = speedsJson(layout.speeds());
             laidWiring = layout.wiring();
+            laidGlue = layout.glue();
         }
         // A build copied from the world: its blocks are the starting point, and what changes on them is marked.
         Map<BlockPos, BlockState> base = null;
@@ -462,6 +476,12 @@ public final class Models {
             if (sy == 0) sy = draft0.sy();
             if (sz == 0) sz = draft0.sz();
         }
+        // Size 0 takes in the prefabs, and a size too small for them says which would do.
+        if (Diagrams.intOr(input, "size_x", 0) == 0) sx = Math.max(sx, px);
+        if (Diagrams.intOr(input, "size_y", 0) == 0) sy = Math.max(sy, py);
+        if (Diagrams.intOr(input, "size_z", 0) == 0) sz = Math.max(sz, pz);
+        if (px > sx || py > sy || pz > sz)
+            return Result.problem("Not built: the prefabs need a model of at least " + px + "x" + py + "x" + pz + "; write that size, or 0 to fit.");
         if (sx < 1 || sx > MAX_SIZE || sy < 1 || sy > MAX_SIZE || sz < 1 || sz > MAX_SIZE)
             return Result.problem("Not built: size_x, size_y and size_z must each be 1 to " + MAX_SIZE + ".");
         JsonArray speedsIn = array(input, "speeds");
@@ -471,6 +491,8 @@ public final class Models {
         if (speedsIn.isEmpty() && airshipSpeeds != null) speedsIn = airshipSpeeds;
         // How it is wired up (link frequencies, settings) rides with its blocks too; links written now are where they end up.
         JsonArray wiringIn = draft0 != null && draft0.wiring() != null ? draft0.wiring() : laidWiring != null ? laidWiring : new JsonArray();
+        List<int[]> glueIn = new ArrayList<>(draft0 != null ? draft0.glue() : laidGlue);
+        java.util.Set<BlockPos> looseIn = draft0 != null ? draft0.loose() : glueIn.isEmpty() ? java.util.Set.of() : GlueBoxes.loose(cells, glueIn);
         JsonArray moves = array(input, "move");
         List<BlockPos[]> slid = new ArrayList<>();
         List<String> covered = new ArrayList<>();
@@ -521,27 +543,59 @@ public final class Models {
             n.addProperty("z", at.getZ());
             speedsNow.add(n);
         }
+        for (Designs.Placed p : prefabs) {
+            speedsNow.addAll(speedsJson(p.speeds()));
+            set.putAll(p.speeds());
+        }
         speedsIn = speedsNow;
         Drives.setModel(set);
         Map<BlockPos, JsonObject> wired = new java.util.LinkedHashMap<>();
+        Map<BlockPos, BlockPos> cameFrom = new HashMap<>();
         for (JsonElement e : wiringIn) {
             if (!e.isJsonObject()) continue;
-            BlockPos at = slide(Wiring.at(e.getAsJsonObject()), slid);
-            wired.put(at, Wiring.moved(e.getAsJsonObject(), at));
+            BlockPos was = Wiring.at(e.getAsJsonObject()), at = slide(was, slid), other = cameFrom.get(at);
+            // A block slid onto another took its place, with its own settings.
+            if (other != null && !other.equals(was) && at.equals(was)) continue;
+            JsonObject now = Wiring.moved(e.getAsJsonObject(), at);
+            wired.put(at, was.equals(other) ? Wiring.merged(wired.get(at), now) : now);
+            cameFrom.put(at, was);
         }
+        List<int[]> glue = new ArrayList<>();
+        for (int[] b : glueIn) glue.add(slide(b, slid));
+        Map<BlockPos, BlockState> loose = new HashMap<>();
+        for (BlockPos p : looseIn) {
+            BlockPos at = slide(p, slid);
+            if (cells.containsKey(at)) loose.put(at, cells.get(at));
+        }
+        // Prefabs go in over it, with their settings on signals of this build's own: one swap for all parts, now and in later versions.
+        long signals = draft0 != null ? draft0.signals() : java.util.concurrent.ThreadLocalRandom.current().nextLong();
+        JsonArray brought = new JsonArray();
+        for (Designs.Placed p : prefabs) {
+            p.cells().keySet().forEach(wired::remove);
+            p.cells().keySet().forEach(loose::remove);
+            cells.putAll(p.cells());
+            p.wiring().forEach(brought::add);
+            glue.addAll(p.glue());
+            if (!p.glue().isEmpty()) for (BlockPos at : GlueBoxes.loose(p.cells(), p.glue())) loose.put(at, p.cells().get(at));
+        }
+        for (JsonElement e : Wiring.freshSignals(brought, signals)) wired.put(Wiring.at(e.getAsJsonObject()), e.getAsJsonObject());
+        // Settings saved from a block only fit that block: what stands there before this version's own changes.
+        Map<BlockPos, net.minecraft.world.level.block.Block> settingsOf = new HashMap<>();
+        for (BlockPos p : wired.keySet()) if (cells.containsKey(p)) settingsOf.put(p, cells.get(p).getBlock());
+        Map<BlockPos, BlockState> skins = new HashMap<>();
         JsonArray linksIn = array(input, "links");
         java.util.Set<BlockPos> linkedNow = new java.util.HashSet<>();
         for (int i = 0; i < linksIn.size() && i < MAX_LINKS; i++) {
             if (!linksIn.get(i).isJsonObject()) continue;
             JsonObject l = linksIn.get(i).getAsJsonObject();
             BlockPos at = new BlockPos(Diagrams.intOr(l, "x", 0), Diagrams.intOr(l, "y", 0), Diagrams.intOr(l, "z", 0));
-            wired.put(at, Wiring.link(at, Wiring.id(GuideText.string(l, "first")), Wiring.id(GuideText.string(l, "second"))));
+            wired.merge(at, Wiring.link(at, Wiring.id(GuideText.string(l, "first")), Wiring.id(GuideText.string(l, "second"))), Wiring::merged);
             linkedNow.add(at);
         }
         if (linksIn.size() > MAX_LINKS) problems.add("at most " + MAX_LINKS + " links");
         String coveredNote = covered.isEmpty() ? null : "Note: " + String.join("; ", covered)
                 + ". If that wasn't meant, move those blocks first or take the slide back.";
-        Map<Character, BlockState> keys = new HashMap<>();
+        Map<Character, BlockState> keys = new HashMap<>(), keySkins = new HashMap<>();
         java.util.Set<String> undirected = new java.util.TreeSet<>();
         JsonArray palette = array(input, "palette");
         if (palette.size() > MAX_PALETTE) problems.add("at most " + MAX_PALETTE + " palette entries");
@@ -553,8 +607,11 @@ public final class Models {
                 problems.add("palette entry " + i + ": key must be one character other than '.' and a space");
                 continue;
             }
-            BlockState state = parse(GuideText.string(k, "block"), "palette '" + key + "'", problems, undirected);
-            if (state != null) keys.put(key.charAt(0), state);
+            String[] worn = AS.split(GuideText.string(k, "block").strip(), 2);
+            BlockState state = parse(worn[0], "palette '" + key + "'", problems, undirected);
+            if (state == null) continue;
+            keys.put(key.charAt(0), state);
+            if (worn.length > 1) keySkins.put(key.charAt(0), skin(state, worn[1], "palette '" + key + "'", problems));
         }
         JsonArray layers = array(input, "layers");
         if (layers.size() > sy) problems.add("layers has " + layers.size() + " layers but size_y is " + sy);
@@ -574,6 +631,7 @@ public final class Models {
                         cells.remove(new BlockPos(x, y, z));
                     } else {
                         cells.put(new BlockPos(x, y, z), state);
+                        if (keySkins.get(c) != null) skins.put(new BlockPos(x, y, z), keySkins.get(c));
                     }
                 }
             }
@@ -587,8 +645,10 @@ public final class Models {
             }
             JsonObject b = in.get(i).getAsJsonObject();
             String raw = GuideText.string(b, "block").strip();
-            BlockState state = parse(raw, "entry " + i, problems, undirected);
+            String[] worn = AS.split(raw, 2);
+            BlockState state = parse(worn[0], "entry " + i, problems, undirected);
             if (state == null) continue;
+            BlockState skin = worn.length > 1 ? skin(state, worn[1], "entry " + i, problems) : null;
             int x = Diagrams.intOr(b, "x", -1), y = Diagrams.intOr(b, "y", -1), z = Diagrams.intOr(b, "z", -1);
             int x2 = Diagrams.intOr(b, "x2", x), y2 = Diagrams.intOr(b, "y2", y), z2 = Diagrams.intOr(b, "z2", z);
             if (!inside(x, sx) || !inside(y, sy) || !inside(z, sz) || !inside(x2, sx) || !inside(y2, sy) || !inside(z2, sz)) {
@@ -599,7 +659,54 @@ public final class Models {
             for (BlockPos p : BlockPos.betweenClosed(x, y, z, x2, y2, z2)) {
                 if (!inShape(shape, p, x, y, z, x2, y2, z2) || shape.equals("repaint") && !cells.containsKey(p)) continue;
                 if (state.isAir()) cells.remove(p);
-                else cells.put(p.immutable(), state);
+                else {
+                    cells.put(p.immutable(), state);
+                    if (skin != null) skins.put(p.immutable(), skin);
+                }
+            }
+        }
+        BlockPos shifted = BlockPos.ZERO;
+        if (envelope != null && problems.isEmpty()) {
+            if (level == null) return Result.problem("Not built: an envelope is fitted by the server's own checks, which aren't available here.");
+            Envelopes.Fitted fitted = Envelopes.fit(cells, wired, set, envelope, open, level, problems);
+            if (fitted != null) {
+                shifted = fitted.shift();
+                cells.clear();
+                cells.putAll(fitted.cells());
+                wired.clear();
+                wired.putAll(fitted.wiring());
+                set.clear();
+                set.putAll(fitted.speeds());
+                speedsIn = speedsJson(fitted.speeds());
+                glue.clear();
+                glue.addAll(fitted.glue());
+                loose.clear();
+                settingsOf.clear();
+                for (BlockPos p : wired.keySet()) settingsOf.put(p, cells.get(p).getBlock());
+                Map<BlockPos, BlockState> worn = new HashMap<>();
+                for (Map.Entry<BlockPos, BlockState> e : skins.entrySet()) worn.put(e.getKey().offset(shifted), e.getValue());
+                skins.clear();
+                skins.putAll(worn);
+                if (base != null) {
+                    Map<BlockPos, BlockState> was = new HashMap<>();
+                    for (Map.Entry<BlockPos, BlockState> e : base.entrySet()) was.put(e.getKey().offset(shifted), e.getValue());
+                    base = was;
+                    if (origin != null) origin = origin.subtract(shifted);
+                }
+                java.util.Set<BlockPos> linked = java.util.Set.copyOf(linkedNow);
+                linkedNow.clear();
+                for (BlockPos p : linked) linkedNow.add(p.offset(shifted));
+                sx += shifted.getX();
+                sy += shifted.getY();
+                sz += shifted.getZ();
+                for (BlockPos p : cells.keySet()) {
+                    sx = Math.max(sx, p.getX() + 1);
+                    sy = Math.max(sy, p.getY() + 1);
+                    sz = Math.max(sz, p.getZ() + 1);
+                }
+                if (sx > MAX_SIZE || sy > MAX_SIZE || sz > MAX_SIZE) return Result.problem("Not built: with its envelope this is " + sx + "x" + sy
+                        + "x" + sz + ", and a model is at most " + MAX_SIZE + " each way.");
+                laidOut = (laidOut == null ? "" : laidOut + "\n") + fitted.summary();
             }
         }
         if (cells.isEmpty() && problems.isEmpty()) problems.add("the model has no blocks: fill layers or blocks");
@@ -611,6 +718,10 @@ public final class Models {
             }
         JsonArray labelsIn = array(input, "labels");
         if (labelsIn.isEmpty() && draft0 != null) labelsIn = draft0.labels();
+        if (array(input, "labels").isEmpty() && prefabs.stream().anyMatch(p -> !p.labels().isEmpty())) {
+            labelsIn = labelsIn.deepCopy();
+            for (Designs.Placed p : prefabs) labelsIn.addAll(p.labels());
+        }
         if (labelsIn.size() > MAX_LABELS) problems.add("at most " + MAX_LABELS + " labels");
         JsonArray labels = new JsonArray();
         for (int i = 0; i < Math.min(MAX_LABELS, labelsIn.size()); i++) {
@@ -619,12 +730,10 @@ public final class Models {
             JsonObject l = e.getAsJsonObject();
             String text = GuideText.string(l, "text").strip();
             int x = Diagrams.intOr(l, "x", -1), y = Diagrams.intOr(l, "y", -1), z = Diagrams.intOr(l, "z", -1);
-            if (labelsCarried && !slid.isEmpty()) {
-                BlockPos at = slide(new BlockPos(x, y, z), slid);
-                x = at.getX();
-                y = at.getY();
-                z = at.getZ();
-            }
+            BlockPos at = (labelsCarried ? slide(new BlockPos(x, y, z), slid) : new BlockPos(x, y, z)).offset(shifted);
+            x = at.getX();
+            y = at.getY();
+            z = at.getZ();
             if (text.isEmpty() || text.length() > 40) problems.add("label " + i + ": text must be 1 to 40 characters");
             else if (!inside(x, sx) || !inside(y, sy) || !inside(z, sz)) problems.add("label " + i + " is outside the model");
             else {
@@ -653,24 +762,50 @@ public final class Models {
                 if (!e.getValue().equals(base.get(e.getKey()))) changes.put(e.getKey(), false);
             for (BlockPos p : base.keySet()) if (!cells.containsKey(p)) changes.put(p, true);
         }
-        for (BlockPos p : set.keySet()) {
+        for (BlockPos p : List.copyOf(set.keySet())) {
             BlockState at = cells.get(p);
-            if (at == null || !BuiltInRegistries.BLOCK.getKey(at.getBlock()).toString().equals("create:rotation_speed_controller"))
+            boolean controller = at != null && BuiltInRegistries.BLOCK.getKey(at.getBlock()).toString().equals("create:rotation_speed_controller");
+            // A setting that came along with a draft or prefab goes with its block when that is replaced.
+            if (!controller && (speedsCarried || prefabs.stream().anyMatch(f -> f.speeds().containsKey(p)))) set.remove(p);
+            else if (!controller)
                 return Result.problem("Not built: speeds names cell " + p.getX() + "," + p.getY() + "," + p.getZ()
                         + ", which holds no Rotation Speed Controller.");
         }
         // Links written now must sit on a Redstone Link and name real items; carried ones whose block is gone are dropped.
+        skins.forEach((p, skin) -> wired.merge(p, Wiring.skin(p, skin), Wiring::merged));
         JsonArray wiring = new JsonArray();
         for (Map.Entry<BlockPos, JsonObject> e : wired.entrySet()) {
+            BlockState now = cells.get(e.getKey());
+            if (e.getValue().has("nbt") && (now == null || now.getBlock() != settingsOf.get(e.getKey()))) e.getValue().remove("nbt");
+            if (e.getValue().has("skin") && !dev.creategalore.bridge.CopycatSkins.wears(now)) e.getValue().remove("skin");
             String bad = Wiring.problem(e.getValue(), cells.get(e.getKey()));
             if (bad == null) wiring.add(e.getValue());
             else if (linkedNow.contains(e.getKey())) return Result.problem("Not built: " + bad + ".");
         }
         Wiring.fitTires(wiring, cells);
+        // A speed saved in a design's own data counts like one written in speeds.
+        Map<BlockPos, BlockState> controllers = new HashMap<>();
+        cells.forEach((p, st) -> {
+            if (!set.containsKey(p) && BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString().equals("create:rotation_speed_controller")) controllers.put(p, st);
+        });
+        for (Map.Entry<BlockPos, net.minecraft.nbt.CompoundTag> e : Wiring.dataAt(wiring, controllers).entrySet()) {
+            if (!e.getValue().contains("ScrollValue")) continue;
+            float rpm = e.getValue().getInt("ScrollValue");
+            set.put(e.getKey(), rpm);
+            speedsIn.addAll(speedsJson(Map.of(e.getKey(), rpm)));
+        }
+        Drives.setModel(set);
+        JsonArray wiringAll = wiring.deepCopy();
+        set.forEach((p, rpm) -> wiringAll.add(Wiring.value(p, Math.round(rpm))));
+        Wiring.setCurrent(wiringAll);
+        java.util.Set<BlockPos> looseNow = new java.util.HashSet<>();
+        loose.forEach((p, st) -> {
+            if (cells.containsKey(p) && cells.get(p).getBlock() == st.getBlock()) looseNow.add(p);
+        });
         boolean showsFault = input.has("shows_a_fault") && input.get("shows_a_fault").isJsonPrimitive()
                 && input.get("shows_a_fault").getAsBoolean();
         // A vehicle's corner steps are filled so it glues as one piece; the book is told where, so it builds them in.
-        List<BlockPos> steps = showsFault || base != null ? List.of() : VehicleCheck.closeSteps(cells, sx, sy, sz);
+        List<BlockPos> steps = showsFault || base != null || !glue.isEmpty() ? List.of() : VehicleCheck.closeSteps(cells, sx, sy, sz);
         if (level != null) connect(cells, level);
         // Moving parts first: the blocks that ride on them leave the network they sit against, so the rotation check
         // only looks at the blocks that stay put.
@@ -685,13 +820,18 @@ public final class Models {
             motion.riding().forEach(fixed::remove);
         }
         // One pipeline, three lenses: does it do its job, can a player use it, can this player build it now.
-        BuildCheck.Report works = join(level == null ? null : BuildCheck.check(fixed, level), RigCheck.check(cells));
-        if (level != null) works = join(works, OutputCheck.check(fixed, level));
+        // They read the settings its schematic carries, and the glue a finished design brings.
+        Map<BlockPos, net.minecraft.nbt.CompoundTag> data = Wiring.dataAt(wiringAll, cells);
+        List<net.minecraft.world.level.levelgen.structure.BoundingBox> held = glue.stream().map(b ->
+                new net.minecraft.world.level.levelgen.structure.BoundingBox(b[0], b[1], b[2], b[3], b[4], b[5])).toList();
+        Map<BlockPos, BlockState> still = fixed;
+        boolean outside = open;
+        BuildCheck.Report works = BlockData.with(data, held, () -> machines(still, cells, level));
         net.minecraft.world.item.Item goal = GoalCheck.goal(input);
         if (goal != null && level != null) works = join(works, GoalCheck.check(cells, goal, GuideText.string(input, "goal"), level));
         if (motion != null) works = join(works, motion.report());
-        works = join(works, vehicle(cells, level, flag(input, "part_of_vehicle"), open));
-        BuildCheck.Report usable = PlayerCheck.posts(cells);
+        works = join(works, BlockData.with(data, held, () -> vehicle(cells, level, flag(input, "part_of_vehicle"), outside)));
+        BuildCheck.Report usable = BlockData.with(data, held, () -> PlayerCheck.posts(cells));
         BuildCheck.Report makeable = null;
         boolean forLater = input.has("for_later") && input.get("for_later").isJsonPrimitive() && input.get("for_later").getAsBoolean();
         if (level != null && !forLater) {
@@ -711,7 +851,8 @@ public final class Models {
         // Kept for the next version, refused or not: fixing a fault is a few changes on top of it.
         String saved = "";
         if (drafts != null) {
-            drafts.add(new Draft(new HashMap<>(cells), sx, sy, sz, labels, movingIn, title, caption, speedsIn, open, base, origin, wiring));
+            drafts.add(new Draft(new HashMap<>(cells), sx, sy, sz, labels, movingIn, title, caption, speedsIn, open, base, origin, wiring,
+                    glue, looseNow, signals));
             saved = "\nThis is model " + drafts.size() + ": start its next version with from_draft " + drafts.size()
                     + " and write only what changes.";
         }
@@ -738,16 +879,33 @@ public final class Models {
         compact(cells, sx, sy, sz, model);
         model.add("labels", labels);
         // What the schematic sets on its blocks: link frequencies, settings, and each speed controller's speed.
-        JsonArray wiringOut = wiring.deepCopy();
-        set.forEach((p, rpm) -> wiringOut.add(Wiring.value(p, Math.round(rpm))));
+        JsonArray wiringOut = Wiring.withoutSkins(wiringAll);
         if (!wiringOut.isEmpty()) model.add("wiring", wiringOut);
+        // What each copycat wears, as runs like the blocks: a painted hull has hundreds.
+        Map<BlockPos, BlockState> worn = Wiring.skins(wiringAll);
+        if (!worn.isEmpty()) {
+            JsonObject runs = new JsonObject();
+            compact(worn, sx, sy, sz, runs);
+            model.add("skins", runs);
+        }
+        // A craft's Super Glue: the boxes it came with, and boxes for the rest of it. The player's own build keeps its glue.
+        List<int[]> boxes = glue.isEmpty() && (base != null || !GlueBoxes.assembled(cells)) ? glue : GlueBoxes.complete(cells, glue, looseNow);
+        if (!boxes.isEmpty()) model.add("glue", GlueBoxes.json(boxes));
+        List<BlockPos> touching = new ArrayList<>();
+        if (!boxes.isEmpty()) GlueBoxes.pieces(cells, glue, touching);
         if (motion != null) model.add("moving", motion.moving());
         String report = check == null ? "" : check.text();
         if (coveredNote != null) report = coveredNote + (report.isEmpty() ? "" : "\n" + report);
         if (laidOut != null) report = laidOut + (report.isEmpty() ? "" : "\n" + report);
         if (!steps.isEmpty()) report = (report.isEmpty() ? "" : report + "\n") + stepReport(steps, cells);
-        String wiredNote = Wiring.report(wiring, set, cells);
+        String wiredNote = Wiring.report(wiring, set, cells, boxes.size());
         if (wiredNote != null) report = (report.isEmpty() ? "" : report + "\n") + wiredNote;
+        if (!touching.isEmpty()) {
+            List<String> at = new ArrayList<>();
+            for (BlockPos p : touching) at.add(p.getX() + "," + p.getY() + "," + p.getZ());
+            report += "\nWhat turns on the bearing at " + String.join(" and at ", at) + " also touches the craft beside it, so "
+                    + "only the block on the bearing and its sails are glued to turn. Leave a free cell all round the turning part.";
+        }
         report = (report.isEmpty() ? "" : report + "\n") + tally(cells);
         // A build to copy, not a few machines explaining a point: what it takes of the player's own materials.
         String holdings;
@@ -768,7 +926,7 @@ public final class Models {
             report = (report.isEmpty() ? "" : report + "\n") + changeReport(changes, cells, base, origin, base.size());
         }
         report += saved;
-        byte[] picture = !draft ? null : motion == null ? Preview.render(cells, sx, sy, sz) : Preview.render(cells, sx, sy, sz, motion.moved());
+        byte[] picture = !draft ? null : Preview.render(cells, sx, sy, sz, motion == null ? null : motion.moved(), wiring);
         return new Result(model, null, report, draft, picture);
     }
 
@@ -785,6 +943,19 @@ public final class Models {
             a.add(o);
         }
         return a;
+    }
+
+    /** A glue box goes with the blocks a slide moves when the slid box holds all of it. */
+    private static int[] slide(int[] box, List<BlockPos[]> slid) {
+        BlockPos lo = new BlockPos(box[0], box[1], box[2]), hi = new BlockPos(box[3], box[4], box[5]);
+        for (BlockPos[] s : slid) {
+            List<BlockPos[]> one = List.<BlockPos[]>of(s);
+            int[] over = {s[0].getX(), s[0].getY(), s[0].getZ(), s[1].getX(), s[1].getY(), s[1].getZ()};
+            if (!GlueBoxes.in(over, lo) || !GlueBoxes.in(over, hi)) continue;
+            lo = slide(lo, one);
+            hi = slide(hi, one);
+        }
+        return new int[] {lo.getX(), lo.getY(), lo.getZ(), hi.getX(), hi.getY(), hi.getZ()};
     }
 
     private static BlockPos slide(BlockPos p, List<BlockPos[]> slid) {
@@ -923,6 +1094,17 @@ public final class Models {
      */
     private static boolean flag(JsonObject input, String name) {
         return input.has(name) && input.get(name).isJsonPrimitive() && input.get(name).getAsBoolean();
+    }
+
+    /** Rotation, rigging and what machines hand on: the checks that need only the blocks ({@code fixed} is those that stay put). */
+    private static BuildCheck.Report machines(Map<BlockPos, BlockState> fixed, Map<BlockPos, BlockState> cells, ServerLevel level) {
+        BuildCheck.Report r = join(level == null ? null : BuildCheck.check(fixed, level), RigCheck.check(cells));
+        return level == null ? r : join(r, OutputCheck.check(fixed, level));
+    }
+
+    /** Whether finished blocks do their job and can be used, as {@link #build} checks a model's (for the casebook's schematics). */
+    static BuildCheck.Report works(Map<BlockPos, BlockState> cells, ServerLevel level, boolean open) {
+        return lenses(join(machines(cells, cells, level), vehicle(cells, level, false, open)), PlayerCheck.posts(cells), null);
     }
 
     private static BuildCheck.Report vehicle(Map<BlockPos, BlockState> cells, ServerLevel level, boolean part, boolean open) {
@@ -1066,6 +1248,23 @@ public final class Models {
     static BlockState state(String raw) {
         List<String> none = new ArrayList<>();
         return parse(raw, "", none, new java.util.TreeSet<>());
+    }
+
+    /** Between a copycat block and the block it wears: "copycats:copycat_slab[type=top] as minecraft:red_concrete". */
+    private static final java.util.regex.Pattern AS = java.util.regex.Pattern.compile("\\s+as\\s+");
+
+    /** The block a copycat is to wear, or null with a problem noted. */
+    private static BlockState skin(BlockState copycat, String raw, String where, List<String> problems) {
+        if (!dev.creategalore.bridge.CopycatSkins.wears(copycat)) {
+            problems.add(where + ": only a copycat block can be written \"as\" another block, not "
+                    + BuiltInRegistries.BLOCK.getKey(copycat.getBlock()));
+            return null;
+        }
+        BlockState skin = parse(raw, where, problems, new java.util.TreeSet<>());
+        if (skin == null) return null;
+        if (!skin.isAir() && !dev.creategalore.bridge.CopycatSkins.wears(skin) && skin.getBlock().asItem() != net.minecraft.world.item.Items.AIR) return skin;
+        problems.add(where + ": a copycat can't wear " + raw.strip());
+        return null;
     }
 
     private static BlockState parse(String raw, String where, List<String> problems, java.util.Set<String> undirected) {

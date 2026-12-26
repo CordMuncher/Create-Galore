@@ -40,11 +40,15 @@ One JSON file per case in `cases/`, named `<kind letter><number>-<what>.json`.
 | `from` | Where the failure came from (pack version and PR, or the report). |
 | `roots` | Root causes from the rethink: R1 words never checked, R2 looking is optional, R3 checks hunt faults instead of proving the goal, R4 the player is missing from the checks, R5 the loop runs on reminders, R6 fixes leave no tests. |
 | `open`, `fixed_by` | A known failure and the work that should fix it. |
-| `kind` | `model`, `world`, `tool`, `answer`, `loop` or `question` (see below). |
+| `kind` | `model`, `schematic`, `world`, `tool`, `answer`, `loop` or `question` (see below). |
 | `expect` | `built` (models: built or refused), `has` (text the result must hold) and `lacks` (text it must not hold). Text matching ignores case. |
 
 - **model**: `model` is a build_model input exactly as the book would send it. `inventory` (optional) gives the
   stand-in player items, for the materials tally.
+- **schematic**: `schematic` is the name of a finished build in `schematics/` (without `.nbt`), checked with its block data
+  and glue as if the book had built it. `open_by_request` (default true) says the player wanted an open vehicle. A build
+  that ran in the game must pass: when the check refuses one, the check is wrong.
+  `/fieldguide casebook schematic "<folder or file>" "<out folder>"` runs any schematics and writes each report to a file.
 - **world**: `setup` is a list of commands run from the case's spot high above the world. `~` works, and `{x}`,
   `{y+2}` and so on give absolute coordinates (belts need their controller's). After `ticks` (default 40) the live machine
   check runs on every block in `box` (`[x1,y1,z1,x2,y2,z2]` relative to the spot), or `tool` runs there instead. The

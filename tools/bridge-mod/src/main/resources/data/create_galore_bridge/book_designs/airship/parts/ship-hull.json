@@ -1,0 +1,12 @@
+{
+  "kind": "airship",
+  "title": "Ship hull",
+  "about": "Wooden ship: hold with a ladder, deck, stern cabin, quarterdeck, side sails, Physics Assembler. Heavy (300): two burners and engine-room-4.",
+  "size": "17 wide, 10 high, 25 long",
+  "joins": "helm on the quarterdeck at 8 8 20, engine-room-4 in the hold at 8 2 10.",
+  "colors": {"wood": ["spruce"], "trim": ["dark_oak"]},
+  "open": true,
+  "tested": "flown in game as part of a finished airship",
+  "default": true,
+  "cells": {"helm": "8 8 20", "engine room": "8 2 10"}
+}
