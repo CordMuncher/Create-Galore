@@ -1,0 +1,34 @@
+{
+  "title": "A prefab that doesn't exist is refused with the names of those that do",
+  "from": "2026-12-26 airship workshop: eight airships printed, assembled and flown on a test server replace the laid-out ones, which never left the ground as drawn",
+  "roots": [
+    "R3"
+  ],
+  "kind": "model",
+  "model": {
+    "size_x": 0,
+    "size_y": 0,
+    "size_z": 0,
+    "title": "Dirigible",
+    "prefabs": [
+      {
+        "name": "airship/dirigible",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "turn": 0,
+        "paint": ""
+      }
+    ],
+    "draft": true
+  },
+  "expect": {
+    "built": false,
+    "has": [
+      "there is no prefab 'airship/dirigible'",
+      "airship/zeppelin",
+      "airship/parts/helm"
+    ],
+    "lacks": []
+  }
+}
