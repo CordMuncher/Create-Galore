@@ -38,12 +38,6 @@ ivec2 map_low(ivec3 cam) {
     return (cam.xz >> 4) - air_map_side / 2;
 }
 
-// Which place a slot's heights are of (its number divided by 128, small enough to keep exactly). Never 0: that is what an
-// image holds that nothing was written to yet.
-vec2 place_mark(ivec2 place) {
-    return vec2(((place >> 7) & 1023) + 1);
-}
-
 void store_map(ivec2 slot, vec4 value) {
     imageStore(colorimg13, air_map_at + slot, value);
     // The first row and column again at the end, for reads that blend across the edge.
