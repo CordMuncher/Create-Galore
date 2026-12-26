@@ -568,10 +568,10 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
 #ifdef SUNLIGHT
     float sky_gate = smoothstep(0.05, 0.3, levels.y);
     if (!inside && sky_gate > 0.0) {
-        float reach = shadow_solid(v_scene_pos + vec3(0.0, 0.05, 0.0), 1.0, sun_beyond_map(levels.y))
-                * sky_gate * road_through_clouds(v_scene_pos);
+        float land = shadow_solid(v_scene_pos + vec3(0.0, 0.05, 0.0), 1.0, sun_beyond_map(levels.y));
+        float reach = land * sky_gate * cloud_shadow(v_scene_pos);
         sun_glint = side ? sun_seen(reflect(-to_eye, n), spread) * fresnel * reach * g_light_dir.w
-                         : water_road(waves, to_eye, footprint, water_local(v_scene_pos), reach) * (1.0 - white);
+                         : water_road(waves, to_eye, sky_gate * road_reach(v_scene_pos, land)) * (1.0 - white);
         crests = water_crest_glow(surface, to_eye, g_light_color.rgb * reach);
     }
 #endif

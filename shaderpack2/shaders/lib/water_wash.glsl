@@ -32,16 +32,17 @@ void jet_on_water(vec3 q, vec3 way, float radius, float speed, float hit, float 
     float x = far / wide;
     float flow = speed * radius / wide * into * 2.0 * x / (1.0 + x * x) * edge;
     vec2 dir = from_spot.xz / max(far, 1e-3);
-    // The rings: a step apart near the spot, wider further out, never quite round.
+    // The rings: a step apart, never quite round, strong here and torn off there, as the air comes down in puffs.
     vec2 local = from_spot.xz;
-    float bent = far + 0.9 * textureLod(cg_cloud_noise, vec3(local * 0.045, frameTimeCounter * 150.0 / 3600.0).xzy, 0.0).a;
+    vec4 puffs = textureLod(cg_cloud_noise, vec3(local * 0.045, frameTimeCounter * 150.0 / 3600.0).xzy, 0.0);
+    float bent = far + 2.0 * puffs.a;
     float spacing = 0.8 + 0.1 * wide;
     float ring = TAU * (bent / spacing - frameTimeCounter * 2.5);
     float blown = smoothstep(0.5, 9.0, flow);
-    w.slope += dir * cos(ring) * 0.26 * blown * edge;
+    w.slope += dir * cos(ring) * 0.3 * blown * edge * smoothstep(0.25, 0.7, puffs.r);
     w.press = max(w.press, blown);
     float torn = textureLod(cg_cloud_noise, vec3(local * 0.09, frameTimeCounter * 900.0 / 3600.0).xzy, 0.0).a;
-    w.spray = max(w.spray, smoothstep(9.0, 22.0, flow) * smoothstep(2.6, 1.1, x) * smoothstep(0.35, 0.7, torn + 0.1 * sin(ring)));
+    w.spray = max(w.spray, smoothstep(8.0, 18.0, flow) * smoothstep(2.6, 1.1, x) * smoothstep(0.35, 0.7, torn + 0.1 * sin(ring)));
 }
 
 WaterWash wash_on_water(vec3 scene_pos) {
