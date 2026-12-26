@@ -58,7 +58,7 @@ void shadow_texel(ivec2 cell) {
             float up = (float(q * looks + i) + 0.5) * dy;
             nearest = min(nearest, cloud_distance_like(rel + shift * up, bottom + up, map, true));
         }
-        through[q] = 1.0 - (1.0 - mix(0.1, 0.01, map.deck)) * smoothstep(26.0, -24.0, nearest);
+        through[q] = 1.0 - (1.0 - mix(0.1, 0.01, map.deck)) * (1.0 - smoothstep(-24.0, 26.0, nearest));
     }
 #endif
     imageStore(cg_sky_img, cloud_shadow_slot(cell), through);
