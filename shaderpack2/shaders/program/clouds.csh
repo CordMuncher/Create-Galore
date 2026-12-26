@@ -103,8 +103,12 @@ vec3 light_at(Look k, float t, float d, CloudMap map, vec2 far) {
             + cloud_worn(rel + l.xz * 9.0, y + l.y * 9.0, z + l.y * 9.0, max(t * k.pixel * 2.0, 3.0), quiet);
     float d2 = cloud_distance(rel + l.xz * 26.0, y + l.y * 26.0, map);
     float tau = cloud_extinction * (cloud_thick(d1) * 18.0 + clamp(-d2 / 12.0, 0.0, 1.0) * 24.0 + far.x);
-    float facing = smoothstep(-0.2, 1.0, (d1 - d) / 9.0);
-    vec3 c = k.sun * cloud_key(tau, k.cos_theta) * mix(0.5, 1.08, facing) + k.shade * mix(0.62, 1.18, far.y)
+    // Shade is never one flat tone: it goes a little lighter and darker, as if laid on with a broad brush.
+    float brushed = 1.0 + 0.75 * (g_cloud_soft - 0.5);
+    // Seen from above, a closed sheet has valleys: they lie in the shade of what stands round them.
+    float crest = mix(1.0, smoothstep(-55.0, 25.0, z - map.tall) * 0.7 + 0.35, map.deck);
+    float facing = smoothstep(-0.2, 0.95, 0.55 * (d1 - d) / 9.0 + 0.45 * (d2 - d) / 26.0);
+    vec3 c = k.sun * cloud_key(tau, k.cos_theta) * mix(0.5, 1.08, facing) * crest + k.shade * (mix(0.62, 1.18, far.y) * brushed)
             + k.below * (1.0 - 0.75 * map.deck) * exp(-max(z, 0.0) * 0.02);
     if (map.deck > 0.0) {
         // Under a closed sky: what hangs low is dark, the hollows between are lighter, and where the sheet is thin the
@@ -194,7 +198,14 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
             if (!inside) {
                 t_was = t;
                 d_was = d;
-                t += max(d * (d > 12.0 ? 1.0 : 0.7), max(2.5, 1.5 * cover));
+                // The stored clouds know nothing of a closed sheet that starts further on.
+                if (d > 60.0 && (cloud_sheet_at(rel + dir.xz * d) || cloud_sheet_at(rel + dir.xz * 0.5 * d))) {
+                    d = 60.0;
+                }
+                // Where a sheet thins out it can be nearer than it looks.
+                float sure = map.deck > 0.0 && map.deck < 1.0 ? 0.6 : d > 12.0 ? 1.0 : 0.7;
+                // A look that skims along a cloud for long lengthens its stride, so it gets to its end.
+                t += max(d * sure, max(2.5, 0.006 * t)) * (1.0 + 0.04 * float(max(i - 20, 0)));
                 continue;
             }
             // Out the far side: up to where the surface was crossed.

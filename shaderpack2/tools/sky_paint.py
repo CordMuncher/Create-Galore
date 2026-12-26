@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """The sky's paint box: what colour the sky, the clouds' sunlight and the clouds' shade are at each hour, written down as
 they should look on the finished screen (sRGB, as in ART.md), and turned into the light the shaders have to put out so
-that the tone curve and the grade (lib/post.glsl) bring it there. Writes shaders/lib/sky_paint.glsl. Run it again after
-a change to the colours here or to lib/post.glsl's curve or grade.
+that the exposure, the tone curve and the grade (lib/post.glsl) bring it there. Writes shaders/lib/sky_paint.glsl. Run
+it again after a change to the colours here or to lib/post.glsl's exposure (read from there), curve or grade (copied
+below: finished).
 
     python3 shaderpack2/tools/sky_paint.py     # needs numpy, a second"""
 
+import re
 from pathlib import Path
 
 import numpy as np
 
-OUT = Path(__file__).resolve().parent.parent / "shaders" / "lib" / "sky_paint.glsl"
+SHADERS = Path(__file__).resolve().parent.parent / "shaders"
+OUT = SHADERS / "lib" / "sky_paint.glsl"
 
 # How high the sun is (degrees) at each hour, highest first.
 HOURS = [("noon", 50.0), ("afternoon", 28.0), ("gold", 13.0), ("sunset", 0.0), ("dusk", -5.0), ("blue hour", -9.5),
@@ -58,6 +61,10 @@ M2 = np.array([[0.2104542553, 0.7936177850, -0.0040720468], [1.9779984951, -2.42
                [0.0259040371, 0.7827717662, -0.8086757660]])
 
 
+EXPOSURE = float(re.search(r"const float base_exposure = ([0-9.]+);",
+                           (SHADERS / "lib" / "post.glsl").read_text()).group(1))
+
+
 def tone_channel(x):
     m, l, c = 0.20, 0.32, 1.22
     l0 = (1.0 - m) * l
@@ -71,8 +78,8 @@ def tone_channel(x):
 
 
 def finished(x):
-    """lib/post.glsl's tone_curve and grade."""
-    x = np.maximum(x, 0.0)
+    """lib/post.glsl's exposure, tone_curve and grade."""
+    x = np.maximum(x, 0.0) * EXPOSURE
     x = x * 0.94 + 0.06 * (x @ LUMA)
     y = tone_channel(x)
     l = x @ LUMA
@@ -84,11 +91,11 @@ def finished(x):
     chroma = np.hypot(lab[1], lab[2])
     hue = np.arctan2(lab[2], lab[1])
     green = np.exp(-((hue - 2.35) / 0.42) ** 2) * smoothstep(0.02, 0.07, chroma)
-    hue += green * (0.13 + (-0.17 - 0.13) * smoothstep(0.3, 0.78, L))
-    chroma *= 1.0 - 0.05 * green
+    hue += green * (0.1 + (-0.24 - 0.1) * smoothstep(0.3, 0.78, L))
     chroma *= 0.86 + (1.2 - 0.86) * smoothstep(0.12, 0.45, L) * (1.0 - smoothstep(0.75, 0.98, L))
-    if chroma > 0.16:
-        chroma = 0.16 + (chroma - 0.16) / (1.0 + (chroma - 0.16) * 4.0)
+    knee = 0.16 + (0.115 - 0.16) * green
+    if chroma > knee:
+        chroma = knee + (chroma - knee) / (1.0 + (chroma - knee) * (4.0 + 14.0 * green))
     ab = chroma * np.array([np.cos(hue), np.sin(hue)])
     ab += np.array([0.002, -0.014]) * (1.0 - smoothstep(0.05, 0.42, L)) * smoothstep(0.0, 0.08, L)
     ab += np.array([0.002, 0.012]) * smoothstep(0.72, 0.97, L)

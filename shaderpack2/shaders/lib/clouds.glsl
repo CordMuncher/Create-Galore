@@ -37,6 +37,7 @@
 #include "/lib/sky.glsl"
 #include "/lib/wind.glsl"
 #include "/lib/weather.glsl"
+#include "/lib/cloud_lane.glsl"
 
 uniform sampler3D cg_cloud_field;   // see tools/cloud_field.py
 uniform sampler2D cg_cloud_streaks; // see tools/cloud_streaks.py
@@ -53,6 +54,8 @@ const float cloud_field_span = 4096.0;            // blocks before they repeat (
 const vec2 cloud_field_rows = vec2(320.0, 8.0);   // how tall it is, and how much of that is under the base
 const float cloud_field_low = 40.0;               // the bytes: how far inside a cloud they reach,
 const float cloud_field_range = 128.0;            // and over how many blocks in all
+const float cloud_field_bend = 76.0;              // from here on a step of the bytes counts for
+const float cloud_field_steep = 16.0;             // this many times as much
 const float cloud_grow = 48.0;                    // blocks a cloud swells from first to last in the order
 
 const float cloud_extinction = 0.17; // per block in a cloud's heart
@@ -75,6 +78,7 @@ void cloud_begin() {
     g_cloud_anchor = vec2(cameraPositionInt.xz & 8191) + cameraPositionFract.xz - cloud_drift();
     float f = float(cloud_ticks() % 192000) / 192000.0;
     g_cloud_churn = vec3(0.0, -128.0 * f, 128.0 * f);
+    g_lane = texelFetch(cg_sky_tex, lane_state, 0).z;
 }
 
 struct CloudMap {
@@ -164,6 +168,12 @@ CloudMap cloud_map(vec2 rel) {
     return m;
 }
 
+// Whether there is any of a closed sheet over a place.
+bool cloud_sheet_at(vec2 rel) {
+    ivec2 at = ivec2(floor((rel - cloud_map_point(ivec2(0))) / cloud_map_cell + 0.5));
+    return texelFetch(cg_sky_tex, cloud_map_origin + clamp(at, ivec2(0), ivec2(cloud_map_size.y - 1)), 0).a > 0.0;
+}
+
 // How far (blocks) a closed sky's underside hangs below its base: long rolls lying across the wind, with rounded pouches
 // on them. From where the noise sits (cloud_distance's at).
 float cloud_rolls(vec2 at) {
@@ -180,7 +190,8 @@ float cloud_distance(vec2 rel, float y, CloudMap map) {
     float up = z / map.size;
     float row = clamp(up, 4.0 - cloud_field_rows.y, cloud_field_rows.x - cloud_field_rows.y - 4.0);
     vec3 q = vec3(at.x / cloud_field_span, (row + cloud_field_rows.y) / cloud_field_rows.x, at.y / cloud_field_span);
-    float d = textureLod(cg_cloud_field, q, 0.0).r * cloud_field_range - cloud_field_low - map.level * cloud_grow;
+    float d = textureLod(cg_cloud_field, q, 0.0).r * cloud_field_range - cloud_field_low;
+    d += max(d - cloud_field_bend, 0.0) * (cloud_field_steep - 1.0) - map.level * cloud_grow;
     d = (d + abs(up - row)) * min(map.size, 1.0);
     // The flat base, a little higher and lower from spot to spot.
     float under = 20.0 - z;
@@ -196,16 +207,27 @@ float cloud_distance(vec2 rel, float y, CloudMap map) {
         float low = -z;
         float sheet = max(top - 60.0, low - 26.0) + gone;
         if (sheet < d + 16.0) {
-            if (top > low) {
-                // The top: broad swells with heads on them.
+            sheet = -1e3;
+            if (z > 0.25 * map.tall - 16.0) {
+                // The top: broad swells with heads on them, their valleys not so deep that the sheet tears.
                 vec4 n = textureLod(cg_cloud_noise, vec3(at.x / 2048.0, 0.13, at.y / 2048.0), 0.0);
-                sheet = (top - (n.a - 0.5) * 80.0 - (n.g - 0.45) * 75.0 - (n.b - 0.45) * 30.0) * 0.7 + gone;
-            } else {
-                sheet = (low - cloud_rolls(at)) * 0.7 + gone;
+                float heads = (n.a - 0.5) * 80.0 + (n.g - 0.45) * 75.0 + (n.b - 0.45) * 30.0;
+                sheet = top - max(heads, -0.5 * map.tall);
             }
+            if (z < 0.5 * map.tall + 32.0) {
+                sheet = max(sheet, low - cloud_rolls(at));
+            }
+            sheet = sheet * 0.7 + gone;
             // The heaps grow out of it.
             float f = clamp(0.5 + 0.5 * (d - sheet) / 16.0, 0.0, 1.0);
             d = mix(d, sheet, f) - 16.0 * f * (1.0 - f);
+        }
+    }
+    if (g_lane > 0.5) {
+        float lane = lane_inside(rel, y - cloud_layer());
+        if (lane > d - 12.0) {
+            float f = clamp(0.5 + 0.5 * (lane - d) / 12.0, 0.0, 1.0);
+            d = mix(d, lane, f) + 12.0 * f * (1.0 - f);
         }
     }
     return d;
@@ -219,14 +241,18 @@ float cloud_body(vec2 rel, float y, CloudMap map) {
     return cloud_thick(cloud_distance(rel, y, map));
 }
 
+float g_cloud_soft; // the broad part of the noise at the last place cloud_worn looked (0.5 where it didn't look)
+
 // How far the small bubbles move the surface in at a point (blocks; less than 0: out).
 float cloud_worn(vec2 rel, float y, float z, float blur, float far) {
     float show = (1.0 - smoothstep(12.0, 40.0, blur)) * far;
+    g_cloud_soft = 0.5;
     if (show <= 0.0) {
         return 0.0;
     }
     vec3 q = vec3(rel.x + g_cloud_anchor.x, y, rel.y + g_cloud_anchor.y) + g_cloud_churn;
     vec4 n = textureLod(cg_cloud_noise, q / 256.0, 0.0);
+    g_cloud_soft = mix(0.5, n.a, show);
     float heads = 0.55 - (0.6 * n.g + 0.4 * n.b);
     float upper = smoothstep(2.0, 26.0, z);
     float worn = cloud_bumps * 2.0 * mix(0.3 * (n.a - 0.5), heads, upper);

@@ -128,7 +128,7 @@ vec3 star_field(vec3 local, float count, vec2 kelvin, float twinkle, float limit
     float sigma = 0.75 * pixel_angle();
     // The peak scaled with the pixel's size, so a star sends the same light whatever the resolution.
     const float reference = 0.0011; // a pixel's angle at 1080 lines and 70 degrees
-    return star_color(k) * (2.4 * min(flux, 4.0) * sqr(reference / sigma * 0.6)) * exp(-0.5 * s * s / (sigma * sigma));
+    return star_color(k) * (4.0 * min(flux, 3.0) * sqr(reference / sigma * 0.6)) * exp(-0.5 * s * s / (sigma * sigma));
 }
 
 #if !defined NO_SKY_LIGHT
@@ -439,8 +439,8 @@ vec3 milky_way(vec3 local) {
     float clouds = fbm(local * 6.0, 4);
     float lanes = smoothstep(0.35, 0.65, fbm(local * 11.0 + 3.0, 3));
     float heart = exp(-sqr(dot(local, normalize(vec3(0.9, -0.35, 0.2))) - 1.0) * 4.0);
-    vec3 color = mix(vec3(0.6, 0.78, 1.2), vec3(1.05, 0.86, 0.95), heart);
-    return color * band * clouds * clouds * mix(1.0, 0.15, lanes * band) * 0.16;
+    vec3 color = mix(vec3(0.5, 0.74, 1.3), vec3(0.95, 0.82, 1.1), heart);
+    return color * band * clouds * clouds * mix(1.0, 0.15, lanes * band) * 0.24;
 }
 
 // The whole sky in a direction (without the clouds). Under the horizon (past the edge of the land that is drawn, or
