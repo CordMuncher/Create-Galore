@@ -32,10 +32,10 @@ void lava_crust(vec3 scene_pos, float seconds, inout vec3 albedo, inout float gl
     float drift = seconds / 3600.0 * 1024.0;
     float wide = crust_noise((at + vec2(drift, 0.0)) / 32.0, 32, 11u);
     float fine = crust_noise((at + vec2(0.0, drift)) / 8.0, 128, 12u);
-    float seam = 1.0 - abs(1.3 * wide + 0.7 * fine - 1.0) * 2.0;
-    float heat = mix(0.3, 1.0, smoothstep(0.35, 0.95, seam)) * mix(0.75, 1.1, fine);
-    albedo = mix(albedo, mix(vec3(0.62, 0.17, 0.05), vec3(1.0, 0.62, 0.22), smoothstep(0.25, 1.0, heat)), share);
-    glow *= mix(1.0, 0.45 + 0.6 * heat, share);
+    float seam = smoothstep(0.62, 0.97, 1.0 - 1.6 * abs(1.2 * wide + 0.8 * fine - 1.0));
+    float heat = mix(0.12 + 0.3 * fine, 1.0, seam);
+    albedo = mix(albedo, mix(vec3(0.5, 0.11, 0.03), vec3(1.0, 0.66, 0.24), heat), share);
+    glow *= mix(1.0, 0.4 + 0.7 * heat, share);
 }
 
 #endif
