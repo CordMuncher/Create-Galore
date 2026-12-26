@@ -1,0 +1,150 @@
+{
+ "title": "A small cart on Wheel Mounts carries its Tires, suspension, parked lever, painted copycats and one glue box in its schematic",
+ "from": "2026-12-26 Book workshops: printed craft came out unglued, with bare copycats, flat suspension and levers at full",
+ "roots": [
+  "R3"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Mini",
+  "size_x": 7,
+  "size_y": 5,
+  "size_z": 9,
+  "shows_a_fault": true,
+  "blocks": [
+   {
+    "block": "minecraft:oak_planks",
+    "x": 2,
+    "y": 1,
+    "z": 0,
+    "x2": 4,
+    "y2": 1,
+    "z2": 8,
+    "shape": "box"
+   },
+   {
+    "block": "offroad:wheel_mount[facing=west]",
+    "x": 1,
+    "y": 1,
+    "z": 1,
+    "x2": 1,
+    "y2": 1,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "offroad:wheel_mount[facing=east]",
+    "x": 5,
+    "y": 1,
+    "z": 1,
+    "x2": 5,
+    "y2": 1,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "offroad:wheel_mount[facing=west]",
+    "x": 1,
+    "y": 1,
+    "z": 7,
+    "x2": 1,
+    "y2": 1,
+    "z2": 7,
+    "shape": "box"
+   },
+   {
+    "block": "offroad:wheel_mount[facing=east]",
+    "x": 5,
+    "y": 1,
+    "z": 7,
+    "x2": 5,
+    "y2": 1,
+    "z2": 7,
+    "shape": "box"
+   },
+   {
+    "block": "simulated:physics_assembler",
+    "x": 3,
+    "y": 2,
+    "z": 4,
+    "x2": 3,
+    "y2": 2,
+    "z2": 4,
+    "shape": "box"
+   },
+   {
+    "block": "simulated:throttle_lever[face=floor,facing=north,inverted=true]",
+    "x": 3,
+    "y": 2,
+    "z": 2,
+    "x2": 3,
+    "y2": 2,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "create:redstone_link[facing=up]",
+    "x": 2,
+    "y": 2,
+    "z": 6,
+    "x2": 2,
+    "y2": 2,
+    "z2": 6,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_slab[axis=y,type=double] as minecraft:red_concrete",
+    "x": 2,
+    "y": 3,
+    "z": 3,
+    "x2": 4,
+    "y2": 3,
+    "z2": 5,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_block as minecraft:gold_block",
+    "x": 2,
+    "y": 2,
+    "z": 3,
+    "x2": 2,
+    "y2": 2,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:copycat_panel[facing=up] as minecraft:blue_wool",
+    "x": 4,
+    "y": 2,
+    "z": 3,
+    "x2": 4,
+    "y2": 2,
+    "z2": 3,
+    "shape": "box"
+   }
+  ],
+  "links": [
+   {
+    "x": 2,
+    "y": 2,
+    "z": 6,
+    "first": "apple",
+    "second": "bread"
+   }
+  ]
+ },
+ "expect": {
+  "built": true,
+  "has": [
+   "4 Wheel Mount suspensions",
+   "4 Tires in Wheel Mounts",
+   "the saved settings of 1 block",
+   "the block each of 11 copycats wears",
+   "the schematic carries 1 glue box"
+  ],
+  "lacks": [
+   "isn't a block",
+   "can't wear"
+  ]
+ }
+}

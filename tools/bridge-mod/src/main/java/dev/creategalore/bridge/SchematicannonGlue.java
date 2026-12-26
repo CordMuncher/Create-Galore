@@ -244,6 +244,47 @@ public final class SchematicannonGlue {
         return !wanted.isAir() && wanted.getBlock() != Blocks.STRUCTURE_VOID && wanted.getBlock() == here.getBlock();
     }
 
+    /**
+     * Whether the schematic brings the glue of a whole build: its own boxes hold most of its blocks. Such a craft is glued
+     * piece by piece on purpose (a rotor or rudder must not stick to its hull), so pre-glue leaves it alone.
+     */
+    public static boolean ownGlue(SchematicLevel schematic) {
+        List<AABB> boxes = new ArrayList<>();
+        for (net.minecraft.world.entity.Entity e : schematic.getEntityList()) if (e instanceof SuperGlueEntity) boxes.add(e.getBoundingBox());
+        if (boxes.isEmpty()) return false;
+        int blocks = 0, held = 0;
+        for (BlockPos p : schematic.getAllPositions()) {
+            if (schematic.getBlockState(p.offset(schematic.anchor)).isAir()) continue;
+            blocks++;
+            Vec3 local = Vec3.atCenterOf(p), world = Vec3.atCenterOf(p.offset(schematic.anchor));
+            if (boxes.stream().anyMatch(b -> b.contains(local) || b.contains(world))) held++;
+        }
+        return held * 2 > blocks;
+    }
+
+    /** A structure file's entry for a Super Glue box over these cells (x1, y1, z1, x2, y2, z2, both corners in it). */
+    public static CompoundTag entity(int[] b) {
+        double x = (b[0] + b[3] + 1) / 2.0, y = b[1], z = (b[2] + b[5] + 1) / 2.0;
+        CompoundTag nbt = new CompoundTag();
+        nbt.putString("id", "create:super_glue");
+        nbt.put("Pos", doubles(x, y, z));
+        nbt.put("From", doubles(b[0] - x, 0, b[2] - z));
+        nbt.put("To", doubles(b[3] + 1 - x, b[4] + 1 - y, b[5] + 1 - z));
+        CompoundTag e = new CompoundTag();
+        e.put("pos", doubles(x, y, z));
+        ListTag at = new ListTag();
+        for (int v : new int[] {(int) Math.floor(x), b[1], (int) Math.floor(z)}) at.add(net.minecraft.nbt.IntTag.valueOf(v));
+        e.put("blockPos", at);
+        e.put("nbt", nbt);
+        return e;
+    }
+
+    private static ListTag doubles(double... values) {
+        ListTag list = new ListTag();
+        for (double v : values) list.add(net.minecraft.nbt.DoubleTag.valueOf(v));
+        return list;
+    }
+
     private static double volume(AABB box) {
         return box.getXsize() * box.getYsize() * box.getZsize();
     }

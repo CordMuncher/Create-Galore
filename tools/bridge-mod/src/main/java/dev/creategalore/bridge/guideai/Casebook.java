@@ -257,6 +257,9 @@ final class Casebook {
                     PlacedBlocks placed = GuideAi.placed();
                     Models.Copier copier = placed == null ? null : (a, b, max) -> Builds.copy(p, placed, GuideAi.view(p.getUUID()), a, b, max);
                     Models.Result r = Models.build(input, server.overworld(), copier, p, s.drafts, s.plain ? null : s.briefs);
+                    // The schematic a player would save, to print on the test server.
+                    net.minecraft.nbt.CompoundTag schematic = r.model() == null ? null : ModelSchematic.of(r.model());
+                    if (schematic != null) net.minecraft.nbt.NbtIo.writeCompressed(schematic, Path.of(out + ".nbt"));
                     if (r.problem() != null) result = r.problem();
                     else if (r.draft()) {
                         picture = r.picture();
@@ -267,6 +270,23 @@ final class Casebook {
                         s.drawings.add("model");
                         result = "Built as diagram " + s.drawings.size() + "." + (r.check().isEmpty() ? "" : "\n" + r.check());
                     }
+                }
+                // A saved schematic as this answer's next draft, as a tested design comes in: {file, key, glue: false to drop its own}.
+                case "load_schematic" -> {
+                    net.minecraft.nbt.CompoundTag file = net.minecraft.nbt.NbtIo.readCompressed(Path.of(GuideText.string(input, "file")),
+                            net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+                    Airships.Layout l = ModelSchematic.layout(file, "");
+                    List<int[]> glue = input.has("glue") && !input.get("glue").getAsBoolean() ? List.of() : l.glue();
+                    // "only": [x, y, z] keeps just the boxes joined to that cell, as a part brings them.
+                    if (input.has("only")) {
+                        JsonArray o = input.getAsJsonArray("only");
+                        glue = GlueBoxes.joined(l.cells(), l.glue(), new BlockPos(o.get(0).getAsInt(), o.get(1).getAsInt(), o.get(2).getAsInt()));
+                    }
+                    JsonArray speeds = new JsonArray();
+                    s.drafts.add(new Models.Draft(l.cells(), l.sx(), l.sy(), l.sz(), new JsonArray(), new JsonArray(), "Loaded", "", speeds, true, null,
+                            null, Wiring.freshSignals(l.wiring(), Diagrams.intOr(input, "key", 1)), glue,
+                            glue.isEmpty() || input.has("only") ? java.util.Set.of() : GlueBoxes.loose(l.cells(), glue)));
+                    result = "Loaded as model " + s.drafts.size();
                 }
                 case "design_guide" -> result = DesignBriefs.guide(GuideText.string(input, "kind"), s.plain ? new java.util.HashSet<>() : s.briefs);
                 case "draw_diagram" -> {
