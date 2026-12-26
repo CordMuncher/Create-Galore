@@ -22,6 +22,7 @@ import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
@@ -35,6 +36,8 @@ public final class AirWashSources {
     private static final double AIR_REACH = 110.0, BODY_REACH = 28.0;
     /** A craft slower than this (blocks a second) hardly stirs the air. */
     private static final double CRAFT_SPEED = 2.0;
+    /** How far over a screw's blades the water's surface may be for it to show (blocks). */
+    private static final double SCREW_DEPTH = 2.5;
     /** How long a machine that says nothing more still counts (nanoseconds). */
     private static final long SILENT = 300_000_000L;
     /** How often it is looked up what a jet hits (nanoseconds). */
@@ -63,6 +66,15 @@ public final class AirWashSources {
      */
     public static void blows(Object key, Level in, BlockPos block, double wayX, double wayY, double wayZ, double offset,
             double radius, double speed, double farthest) {
+        double length = Math.sqrt(wayX * wayX + wayY * wayY + wayZ * wayZ);
+        double along = length > 1.0e-4 ? offset / length : 0.0;
+        blows(key, in, block, block.getX() + 0.5 + wayX * along, block.getY() + 0.5 + wayY * along,
+                block.getZ() + 0.5 + wayZ * along, wayX, wayY, wayZ, radius, speed, farthest);
+    }
+
+    /** The same for one whose jet starts at a place of its own (in the block's level). */
+    public static void blows(Object key, Level in, BlockPos block, double x, double y, double z, double wayX, double wayY,
+            double wayZ, double radius, double speed, double farthest) {
         if (!AirWash.wanted() || !(in instanceof ClientLevel level) || level != net.minecraft.client.Minecraft.getInstance().level) {
             return;
         }
@@ -83,9 +95,9 @@ public final class AirWashSources {
         s.wayX = wayX / length;
         s.wayY = wayY / length;
         s.wayZ = wayZ / length;
-        s.x = block.getX() + 0.5 + s.wayX * offset;
-        s.y = block.getY() + 0.5 + s.wayY * offset;
-        s.z = block.getZ() + 0.5 + s.wayZ * offset;
+        s.x = x;
+        s.y = y;
+        s.z = z;
         s.radius = radius;
         s.speed = speed;
         s.farthest = farthest;
@@ -95,7 +107,8 @@ public final class AirWashSources {
     /** How far a jet carries: until it is down to a slow breeze, but no further than looks right. */
     private static double jetReach(double radius, double speed, double farthest) {
         double slows = (speed / 1.5 - 1.0) * radius / 0.2;
-        return Math.max(Math.min(Math.min(slows, 6.0 + 7.0 * radius), Math.min(farthest, 48.0)), 1.0);
+        double carries = 6.0 + 7.0 * radius + 0.35 * Math.max(speed - 25.0, 0.0); // a narrow, hard one (a rocket's) far
+        return Math.max(Math.min(Math.min(slows, carries), Math.min(farthest, 48.0)), 1.0);
     }
 
     /** How far from its hull a craft stirs the air (blocks): further for a big one and a fast one. */
@@ -170,15 +183,27 @@ public final class AirWashSources {
                 if (across > AIR_REACH) {
                     continue;
                 }
+                // Under water it is a screw, which stirs the water above it. One that comes out of the water or goes in goes
+                // out as the one and comes in as the other.
+                pos.set(at.x, at.y + (s.wet ? -0.3 : 0.3), at.z);
+                boolean wet = !level.getFluidState(pos).isEmpty();
+                if (wet != s.wet) {
+                    if (s.slot >= 0) {
+                        continue;
+                    }
+                    s.wet = wet;
+                }
+                if (wet) {
+                    if (depth(level) < s.radius + SCREW_DEPTH) {
+                        consider(s, across / Math.sqrt(s.radius), bestAir);
+                    }
+                    continue;
+                }
                 double reach = jetReach(s.radius, s.speed, s.farthest);
                 double endX = at.x + way.x * reach, endY = at.y + way.y * reach, endZ = at.z + way.z * reach;
                 if (at.y - 2.0 * s.radius > ground(level, at.x, at.z) + 1.0
                         && endY - 1.9 * (s.radius + 0.2 * reach) > ground(level, endX, endZ) + 1.0) {
                     continue;
-                }
-                pos.set(at.x, at.y, at.z);
-                if (!level.getFluidState(pos).isEmpty()) {
-                    continue; // a screw under water
                 }
                 consider(s, across / Math.sqrt(s.radius), bestAir);
             }
@@ -245,6 +270,21 @@ public final class AirWashSources {
         }
     }
 
+    /** How deep under the water's surface {@link #at} is (10 at most). */
+    private static double depth(ClientLevel level) {
+        int y = Mth.floor(at.y);
+        for (int up = 0; up < 10; up++) {
+            FluidState fluid = level.getFluidState(pos.set(at.x, y + up, at.z));
+            if (fluid.isEmpty()) {
+                return y + up - at.y;
+            }
+            if (level.getFluidState(pos.set(at.x, y + up + 1, at.z)).isEmpty()) {
+                return y + up + fluid.getOwnHeight() - at.y;
+            }
+        }
+        return 10.0;
+    }
+
     /** The height of the ground (or the water, or a treetop) at a place. */
     private static double ground(ClientLevel level, double x, double z) {
         return level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(x), Mth.floor(z));
@@ -309,10 +349,22 @@ public final class AirWashSources {
         double reach = v[AirWashSource.REACH] = jetReach(radius, speed, s.farthest);
         if (s.hitLooked == 0L || now - s.hitLooked >= HIT_EVERY) {
             s.hitLooked = now;
-            lookAhead(level, s, reach);
+            if (s.wet) {
+                s.hit = reach;
+                s.ground = depth(level);
+            } else {
+                lookAhead(level, s, reach);
+            }
         }
         double hit = v[AirWashSource.HIT] = Mth.lerp(slow, was[AirWashSource.HIT], s.hit);
         v[AirWashSource.GROUND] = Mth.lerp(slow, was[AirWashSource.GROUND], s.ground);
+        if (s.wet) {
+            // How far astern its stream has run: with the water it drives, and by the screw going on without it.
+            double left = (was[0] - v[0]) * way.x + (was[1] - v[1]) * way.y + (was[2] - v[2]) * way.z;
+            double ran = s.fresh || Math.abs(left) > 20.0 ? 0.0 : was[AirWashSource.PHASE] + 0.35 * Math.min(speed, 12.0) * dt + left;
+            v[AirWashSource.PHASE] = ran - 8.0 * Math.floor(ran / 8.0);
+            return;
+        }
         // How far the rings over the ground have run: a third as fast as the air there, over a ring's width.
         double wide = radius + 0.2 * hit;
         double run = Mth.clamp(0.35 * speed * radius / wide, 2.5, 9.0) / (1.6 * wide + 2.0);
