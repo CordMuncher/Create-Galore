@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    { "id": "create_connected:linked_throttle_lever", "required": false },
+    { "id": "create_connected:linked_analog_lever", "required": false },
+    { "id": "simulated:throttle_lever", "required": false }
+  ]
+}

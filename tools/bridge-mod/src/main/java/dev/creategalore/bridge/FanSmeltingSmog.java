@@ -100,7 +100,8 @@ public final class FanSmeltingSmog {
         seen.add(start.asLong());
         queue.enqueue(start.asLong());
         BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
-        while (!queue.isEmpty() && placed < units && seen.size() <= SPILL_REACH) {
+        // Only the free cells count: the walls of a narrow flue are looked at too, and must not use the reach up.
+        for (int cells = 0; !queue.isEmpty() && placed < units && cells <= SPILL_REACH; cells++) {
             BlockPos cell = BlockPos.of(queue.dequeueLong());
             placed += pollutant.pump(level, cell, units - placed);
             for (Direction dir : Direction.values()) {
