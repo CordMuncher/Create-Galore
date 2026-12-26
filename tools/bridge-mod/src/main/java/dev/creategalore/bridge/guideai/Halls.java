@@ -811,6 +811,7 @@ final class Halls {
             }
             if (wheels > 0) s.append(" It all runs off ").append(wheels == 1 ? "a Water Wheel" : wheels + " Water Wheels")
                     .append(" behind it, geared up from 8 to 32 RPM.");
+            if (wheels > 0 || cells.containsValue(ENGINE)) s.append(" Fill the stores once it all turns.");
             if (!pour.isEmpty()) s.append(" The player pours by hand, since a Schematicannon prints no fluids: ").append(String.join(", ", pour))
                     .append(" (inside a tunnel by taking out one block over it, then putting it back).");
             notes.forEach(n -> s.append(' ').append(n));
