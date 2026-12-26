@@ -187,6 +187,8 @@ void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n
         vec2 aside = vec2(dot(look, place.along), dot(look, place.down)) / down * 4.0;
         vec3 inside = texture_beside(gtexture, place, aside, 1.5) * vec3(0.62, 0.78, 0.94);
         albedo = mix(albedo, inside, 0.45 - 0.25 * stands);
+    } else if (block == BLOCK_SNOW) {
+        albedo *= 0.88; // so the sun on it has somewhere to go, and its sparkle shows
     } else if (block == BLOCK_SAND) {
         albedo *= vec3(1.0, 0.98, 0.93); // the sun's warmth in it
     }
@@ -203,7 +205,7 @@ void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n
     if (wet > 0.0) {
         float pool = 0.0;
         if (face.y > 0.9 && kind.pools > 0.0 && cg_object_motion[3][3] == 0.0) {
-            vec2 world = vec2(cameraPositionInt.xz) + (cameraPositionFract.xz + v_scene_pos.xz);
+            vec2 world = vec2(cameraPositionInt.xz & 0xffff) + (cameraPositionFract.xz + v_scene_pos.xz);
             pool = puddle_at(world, wet, clamp(v_ao, 0.0, 1.0), -stands, kind.pools);
         }
         // Soaked, it is darker and deeper in colour, as the water in it swallows light.
@@ -211,6 +213,7 @@ void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n
         albedo = pow(albedo, vec3(1.0 + 0.45 * soaked)) * (1.0 - 0.12 * soaked) * (1.0 - 0.45 * pool);
         // A film of water over it, smooth where it stands.
         float film = wet * step(1e-3, kind.gloss - 0.05) * mix(0.5, 1.0, face.y * 0.5 + 0.5);
+        film *= block == BLOCK_TURF ? 0.65 : 1.0; // blades break it up: wet grass is no grey sheet
         smoothness = max(smoothness, mix(smoothness, 0.62 + 0.12 * stands, film));
         smoothness = mix(smoothness, 0.95, pool);
         metal *= 1.0 - pool;
@@ -227,6 +230,11 @@ void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n
     } else
 #endif
     n = texture_relief(gtexture, place, face, relief, distance_away);
+    if ((block == BLOCK_SNOW || block == BLOCK_SAND) && face.y > 0.9) {
+        vec2 world = vec2(cameraPositionInt.xz & 0xffff) + (cameraPositionFract.xz + v_scene_pos.xz);
+        vec2 slope = 0.22 * (1.0 - smoothstep(40.0, 110.0, distance_away)) * soft_ground_slope(world);
+        n = normalize(n - vec3(slope.x, 0.0, slope.y));
+    }
     smoothness = clamp(smoothness, 0.0, 0.97);
 }
 #endif
