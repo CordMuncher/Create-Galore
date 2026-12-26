@@ -51,6 +51,7 @@ Surface read_surface(ivec2 texel) {
     s.smoothness = m.x;
     s.metal = m.y;
     s.subsurface = m.z;
+    s.drawing = drawing_ratio(m.w);
     return s;
 }
 

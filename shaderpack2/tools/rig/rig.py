@@ -68,7 +68,7 @@ def scenes(out_dir, names):
         if names and name not in names:
             continue
         t = time.time()
-        orders = ['hud off', 'cmd gamemode spectator'] + ['cmd ' + c for c in s.get('cmds', [])]
+        orders = ['hud off', 'cmd gamemode spectator', 'cmd season set mid_summer'] + ['cmd ' + c for c in s.get('cmds', [])]
         if 'time' in s:
             orders.append('cmd time set %d' % s['time'])
         if 'fov' in s:

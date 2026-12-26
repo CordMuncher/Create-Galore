@@ -12,3 +12,6 @@ a picture can be taken again. `build.py` built these into it:
 
 The land's own: a hill village at 440 to 490, 95, 320 to 390, a wood at 200 to 400, 100, 60 to 230, a river east of it, open
 sea west of x 200, a stony meadow east of the village. The viewpoints are in `../scenes.json`.
+
+The scenes `nether`, `nether_fortress` and `end` need those two dimensions in the world: `add_dims.py SAVE/level.dat` puts
+them in (with the game closed). The first visit makes the land there, which takes a minute or two.

@@ -8,6 +8,7 @@
 #include "/lib/settings.glsl"
 #include "/lib/motion.glsl"
 #include "/lib/buffers.glsl"
+#include "/lib/foliage.glsl"
 
 uniform float far; // the render distance in blocks
 
@@ -71,14 +72,16 @@ void main() {
     w.seen = 0.0;
     w.rough = 0.0;
     w.swell = vec2(0.0);
+    w.crest = 0.0;
     bool level = abs(face.y) > 0.5;
-    float white = 0.0; // the caps of the waves that break
+    float footprint = 0.0;
+    vec3 road = vec3(0.0); // the sun's or the moon's light on the waves
+    vec2 white = vec2(0.0); // the caps of the waves that break (foam_cover)
     if (level) {
-        float footprint;
         float caps;
         w = water_waves_seen(v_scene_pos, to_eye, smoothstep(0.5, 0.95, v_light.y), 1.0,
                              g_water.x * smoothstep(0.8, 0.9, v_light.y), footprint, caps);
-        white = inside ? 0.0 : foam_white(water_local(v_scene_pos), caps, footprint);
+        white = inside ? vec2(0.0) : foam_cover(water_local(v_scene_pos), caps, footprint);
     }
     WaterSurface surface = water_finish(w, level ? face : vec3(0.0, 1.0, 0.0), to_eye, inside);
     if (!level) {
@@ -88,7 +91,7 @@ void main() {
     }
     vec3 n = surface.n;
     float cos_v = surface.cos_v;
-    float fresnel = surface.fresnel * (1.0 - white); // foam is no mirror
+    float fresnel = surface.fresnel * (1.0 - white.x); // foam is no mirror
     vec3 light_here = forward_light(vec3(0.0, 1.0, 0.0), v_scene_pos, v_light, 1.0, 0.0);
     vec3 r = reflect(-to_eye, n);
     vec3 crests = vec3(0.0);
@@ -99,9 +102,9 @@ void main() {
     float open_sky = smoothstep(0.1, 0.5, v_light.y);
     vec3 reflected = inside ? light_here * 0.05
                             : mix(light_here * 0.05, reflect_sky(r, v_scene_pos, surface.soft), open_sky);
-    if (!inside && g_light_dir.w > 0.5) {
-        float reach = smoothstep(0.05, 0.3, v_light.y) * cloud_shadow(v_scene_pos);
-        reflected += sun_seen(r, surface.spread) * reach;
+    if (!inside) {
+        float reach = smoothstep(0.05, 0.3, v_light.y) * road_through_clouds(v_scene_pos);
+        road = level ? water_road(w, to_eye, footprint, water_local(v_scene_pos), reach) * (1.0 - white.x) : vec3(0.0);
         crests = water_crest_glow(surface, to_eye, g_light_color.rgb * reach);
     }
 #else
@@ -126,19 +129,22 @@ void main() {
     float lit = smoothstep(0.02, 0.4, luminance(light_here));
     float depth = inside ? 0.0 : max(thickness, mix(2.0, 1.0, lit));
     vec3 through;
-    vec3 glow = water_body(light_here, extinction, depth, cos_v, through) + crests;
-    water_foam(white, light_here, glow, through);
+    vec3 glow = water_body(surface, light_here, extinction, depth, through) + crests;
+    water_foam(white, surface.form, light_here, glow, through);
 #ifdef DH_WATER_SEES_UNDER
     // Tinted by the water between, as the near water's floor is (not greyed by a single blend).
     vec3 under_light = textureLod(colortex5, gl_FragCoord.xy / window_size(), 0.0).rgb;
-    out_color = vec4((under_light * through + glow) * (1.0 - fresnel) + reflected * fresnel, 1.0);
+    out_color = vec4((under_light * through + glow) * (1.0 - fresnel) + reflected * fresnel + road, 1.0);
 #else
     float kept = dot(through, vec3(0.3, 0.4, 0.3));
-    out_color = vec4(glow * (1.0 - fresnel) + reflected * fresnel, 1.0 - kept * (1.0 - fresnel));
+    out_color = vec4(glow * (1.0 - fresnel) + reflected * fresnel + road, 1.0 - kept * (1.0 - fresnel));
 #endif
 }
 
 #else
+
+#include "/lib/far_lights.glsl"
+#include "/lib/globals.glsl"
 
 /* RENDERTARGETS: 1,2,3,4 */
 layout(location = 0) out vec4 out_albedo;
@@ -159,17 +165,38 @@ void main() {
     // Lava and lit blocks glow; its beacon beams too.
     float glow = v_material == DH_BLOCK_ILLUMINATED ? 1.0 : v_material == DH_BLOCK_LAVA ? 0.8 : 0.0;
     vec2 light = v_light;
+    vec3 color = v_color.rgb;
+#ifdef PROGRAM_DH_TERRAIN
+    // The meadows' and woods' patches of colour go on where Minecraft's own chunks end (program/gbuffers.vsh).
+    if (v_material == DH_BLOCK_GRASS && v_normal.y > 0.5) {
+        color *= meadow_family(gust_place(v_scene_pos));
+    } else if (v_material == DH_BLOCK_LEAVES) {
+        color *= leaf_family(gust_place(v_scene_pos));
+    }
+    // The lights of home (lib/far_lights.glsl): its lamps shine by how bright they are (it calls every block that gives
+    // any light a lamp), in a warmer version of their colour, and lamplit walls show windows.
+    if (v_material == DH_BLOCK_ILLUMINATED) {
+        glow = smoothstep(0.55, 0.9, light.x);
+        color = mix(color, linear_to_srgb(light_color_from_texture(srgb_to_linear(color)) * vec3(1.0, 0.72, 0.42)), glow);
+    } else if (v_material == DH_BLOCK_WOOD || v_material == DH_BLOCK_METAL) {
+        float window = far_windows(v_scene_pos, normalize(v_normal), light.x, light.y) * g_night;
+        color = mix(color, vec3(1.0, 0.76, 0.45), window);
+        glow = 0.42 * window;
+    } else {
+        light.x *= 0.8; // lamplight on far rock and earth stays a hint: what should shine out of the dark is a home
+    }
+#endif
 #ifdef PROGRAM_DH_GENERIC
     // Its clouds come in Minecraft's cloud colour with no light of their own: white under the open sky.
     if (v_material == DH_BLOCK_UNKNOWN) {
         light = vec2(0.0, 1.0);
     }
 #endif
-    out_albedo = vec4(v_color.rgb, float(MAT_LOD) / 255.0);
+    out_albedo = vec4(color, float(MAT_LOD) / 255.0);
     vec2 e = encode_normal(v_normal);
     out_normal = vec4(e, e);
     out_light = vec4(light, 1.0, glow);
-    out_material = vec4(v_material == DH_BLOCK_WATER ? 0.9 : 0.1, 0.0, 0.0, 1.0);
+    out_material = vec4(v_material == DH_BLOCK_WATER ? 0.9 : 0.1, 0.0, 0.0, drawing_code(1.0));
 }
 
 #endif

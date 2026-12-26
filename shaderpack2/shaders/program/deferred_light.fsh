@@ -8,16 +8,19 @@
 #include "/lib/gbuffer_read.glsl"
 #include "/lib/foliage.glsl"
 #include "/lib/lighting.glsl"
+#include "/lib/surface_light.glsl"
 #include "/lib/voxel_sample.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/sky.glsl"
 #include "/lib/trace.glsl"
 #include "/lib/hand_light.glsl"
-#if DEBUG_VIEW == 12
-#include "/lib/lights.glsl"
-#endif
+#include "/lib/far_lights.glsl"
+#include "/lib/shore.glsl"
 
 uniform sampler2D colortex0; // light added before this pass (see gbuffers.fsh, LIT_GLOW)
+#ifdef SURFACE_REFLECTIONS
+uniform sampler2D colortex10; // what shiny surfaces mirror (program/surface_reflect.csh)
+#endif
 #ifdef CAUSTICS
 uniform sampler2D colortex9; // the waves' focus under water, a look per 2 x 2 pixels (program/caustics.csh)
 #endif
@@ -172,14 +175,6 @@ void main() {
         out_color = vec4(0.0); out_scene = out_color;
         return;
     }
-#if DEBUG_VIEW == 13
-    // The frame's light, at half its value, in four bands from the top: the sun's (or moon's), the sky's on a
-    // surface facing up, facing the horizon and facing down.
-    int band = clamp(int(4.0 - 4.0 * gl_FragCoord.y / render_size().y), 0, 3);
-    vec4 frame_light = band == 0 ? g_light_color : band == 1 ? g_sky_up : band == 2 ? g_sky_side : g_sky_down;
-    out_color = vec4(frame_light.rgb * 0.5, 1.0); out_scene = out_color;
-    return;
-#endif
     float depth = texelFetch(depthtex0, texel, 0).r;
     vec3 view;
     bool lod = false;
@@ -211,7 +206,7 @@ void main() {
 #if DEBUG_VIEW == 0
     if (s.material == MAT_HAND && !lod) {
         // What you hold: soft light from all round, nothing cast on it (lib/hand_light.glsl).
-        vec3 lit = burning(s.albedo * (1.0 - 0.7 * s.metal), s.emission)
+        vec3 lit = burning(s.albedo * (1.0 - 0.25 * s.metal), s.emission)
                 * hand_light(s.normal, vec2(s.block, s.sky), s.emission);
         out_color = vec4(lit + texelFetch(colortex0, texel, 0).rgb, 1.0);
         out_scene = out_color;
@@ -223,6 +218,11 @@ void main() {
     vec3 n = s.normal;
     vec3 p = vox_pos(scene);
     vec3 in_front = p + s.face * 0.5;
+#if defined SUNLIGHT
+    if (s.material == MAT_BLOCK && !lod && s.sky > 0.3) {
+        shore_wet(scene, s.face, s.albedo, s.smoothness); // the line the waves leave on the sand (lib/shore.glsl)
+    }
+#endif
     float fade = lod ? 0.0 : box_fade(in_front);
 
     // Block light: the traced light of this pixel, or of its block (not read where the pixel's own replaces it).
@@ -248,6 +248,7 @@ void main() {
     vec3 vanilla_block = vanilla_block_light(s.block);
     LightParts parts;
     parts.block = mix(vanilla_block, block * 4.0, fade * confidence);
+    parts.block *= lit_room(length(scene), vec2(s.block, s.sky), g_night);
     if (s.emission > 0.0) {
         parts.block = max(parts.block, vanilla_block); // a lamp is never darker than Minecraft says on its own face
     }
@@ -280,12 +281,13 @@ void main() {
 #ifdef GI
     // Bounce light, never below two thirds of the open sky's, so shade stays a place you can see into (a mob's never
     // below all of it: it isn't in the voxel copy, so the nook it stands in shouldn't turn it into a silhouette).
-    float gi_floor = s.material == MAT_ENTITY ? 1.0 : 0.66;
+    // Indoors the floor sinks: there the window is the light, and the corners have what the floor and walls send them.
+    float gi_floor = s.material == MAT_ENTITY ? 1.0 : 0.66 * mix(0.3, 1.0, smoothstep(0.55, 0.9, sky_level));
     parts.sky = mix(open_sky, max(gi.rgb * GI_STRENGTH, gi_floor * open_sky), fade * gi.a);
 #else
     parts.sky = open_sky;
 #endif
-    parts.minimum = minimum_light(s.sky);
+    parts.minimum = minimum_light(s.sky, length(scene));
 
     // The sun (or the moon).
     bool thin = s.material == MAT_PLANT || s.material == MAT_LEAVES;
@@ -294,7 +296,10 @@ void main() {
 #if defined SUNLIGHT || defined WORLD_END
     float facing = sun_facing(n, l);
     if (thin) {
-        facing = mix(facing, 1.0, 0.45);
+        // Its normal is its mass's (a crown, a meadow: program/gbuffers.vsh), which the light wraps round softly.
+        facing = mix(facing, 1.0, 0.15);
+    } else if (s.material == MAT_SNOW) {
+        facing = mix(facing, sqrt(facing), 0.5); // light goes round in snow: its hollows stay bright
     } else if (s.material == MAT_ENTITY) {
         facing = 0.25 + 0.75 * max(dot(n, l), 0.0); // mobs: the light wraps further, so they never turn flat black
     }
@@ -333,32 +338,48 @@ void main() {
     parts.sun = sun;
 
     // Shade: the corners' shading and the face's turn, inside the mix. The screen's ambient occlusion darkens the
-    // whole lit colour afterwards (not mobs, which it would outline).
+    // whole lit colour afterwards (not mobs, which it would outline, and not plants: it draws a line round every leaf that
+    // sticks out, and how deep in its crown a leaf sits is known already, program/gbuffers.fsh).
     float ao = mix(1.0, s.ao, AO_STRENGTH);
     float screen_ao = 1.0;
-    if (s.material != MAT_ENTITY && !lod) {
+    if (s.material != MAT_ENTITY && !thin && !lod) {
         screen_ao = mix(1.0, ssao(view, mat3(gbufferModelView) * s.face, texel), AO_STRENGTH);
     }
     parts.shade = ao * side_shade(n);
     parts.glow = s.emission * 4.0;
 
-    vec3 diffuse_color = burning(s.albedo * (1.0 - 0.7 * s.metal), s.emission);
+    vec3 light = mix_light(parts);
+    // Detail lives in the light (ART.md, rule 4): where only the sky and the bounce light reach, a texture's light and
+    // dark come closer together, so the shade reads as broad quiet masses and the sunlit side as the drawn one.
+    float soft_light = luminance(parts.sky) * pow(parts.shade, 2.2) + 0.004;
+    float quiet = soft_light / (luminance(light) + 0.004);
+    vec3 paint = s.albedo * pow(s.drawing, -0.35 * clamp(quiet, 0.0, 1.0));
+    vec3 diffuse_color = burning(paint * paint_share(s), s.emission);
     vec3 color = lit_color(parts, diffuse_color);
 #if defined SUNLIGHT
     if (thin) {
-        color += g_light_color.rgb * shadow_edge(sun_reach) * leaf_glow(s.albedo, v, l) * mix(1.0, ao, 0.5);
+        color += g_light_color.rgb * shadow_edge(sun_reach) * leaf_glow(s.albedo, v, l) * s.subsurface;
     }
 #endif
 
-    // Highlights: every nearby light's, and the sun's. Their strength follows how smooth the surface is: rough blocks
-    // (sand, dirt, stone, everything not marked polished or metal) keep only a faint sheen, so a lamp's reflection
-    // doesn't slide over them as you move; polished blocks, metal and machines keep theirs.
+    // Highlights: every nearby light's, and the sun's; and what the surface mirrors. Their strength follows how smooth it
+    // is: rough blocks (sand, dirt, stone) keep only a faint sheen, so a lamp's reflection doesn't slide over them as
+    // you move; polished blocks, metal and wet ground keep theirs, metal in its own colour.
     vec3 tint = mix(vec3(1.0), s.albedo, s.metal);
     float sheen = s.smoothness * mix(0.15, 1.0, smoothstep(0.15, 0.4, s.smoothness));
-    color += highlight * tint * sheen;
+    vec3 lamps_shine = highlight * tint * sheen * (1.0 + 5.0 * s.metal);
+    color += lamps_shine / (1.0 + 0.3 * max3(lamps_shine));
 #if defined SUNLIGHT || defined WORLD_END
     if (!lod && max3(sun_reach) > 0.0 && s.smoothness > 0.2) {
-        color += g_light_color.rgb * sun_reach * tint * ggx_specular(n, v, l, s.smoothness, mix(0.04, 0.6, s.metal));
+        color += g_light_color.rgb * sun_reach * tint * highlight_of(s, v, l);
+    }
+    if (s.material == MAT_SNOW && max3(sun_reach) > 0.0) {
+        color += g_light_color.rgb * sun_reach * snow_sparkle(scene, s.face, v, l);
+    }
+#endif
+#ifdef SURFACE_REFLECTIONS
+    if (!lod) {
+        color += texelFetch(colortex10, texel, 0).rgb * mix(1.0, ao, 0.5);
     }
 #endif
     color *= screen_ao;
@@ -380,33 +401,8 @@ void main() {
     Hit h = trace_ray(vox_pos(vec3(0.0)), -v, 128.0, 128);
     color = h.hit ? vox_color(h.block).rgb * (0.55 + 0.45 * abs(dot(h.normal, vec3(0.3, 0.9, 0.5)))) : vec3(0.0, 0.0, 0.2);
 #elif DEBUG_VIEW == 8
-    color = vec3(float(sdf_at(ivec3(floor(in_front)), 0)) / 16.0);
-#elif DEBUG_VIEW == 9
     color = vec3(ao * screen_ao);
-#elif DEBUG_VIEW == 10
-    // The surface's own block in the voxel copy: red stops light (yellow a part block, orange leaves), green
-    // see-through, blue a light; dim where the Bridge hasn't read the block yet.
-    uint word = vox_word(ivec3(floor(p - s.face * 0.02)));
-    color = vec3(float((word & VOX_SOLID) != 0u), float((word & VOX_SEE) != 0u), float((word & VOX_LIGHT) != 0u));
-    color.g += (word & VOX_PART) != 0u ? 0.8 : (word & VOX_LEAVES) != 0u ? 0.4 : 0.0;
-    color *= (word & VOX_KNOWN) != 0u ? 1.0 : 0.3;
-#elif DEBUG_VIEW == 11
-    color = vox_color(ivec3(floor(p - s.face * 0.02))).rgb;
-#elif DEBUG_VIEW == 12
-    // The light list of the block tile in front of the surface: red its length (16 = full), green how many of its
-    // first eight lights are still there (8 = full), blue the per-block table's confidence.
-    ivec3 tile;
-    color = vec3(0.0, 0.0, per_block.a);
-    if (block_tile_of(in_front, tile)) {
-        uint base = block_tile_index(tile);
-        uint count = min(data_load(base), tile_list_max);
-        float valid = 0.0;
-        for (uint i = 0u; i < min(count, 8u); i++) {
-            valid += light_from_key(data_load(base + 1u + i)).valid ? 1.0 : 0.0;
-        }
-        color.rg = vec2(float(count) / 16.0, valid / 8.0);
-    }
-#elif DEBUG_VIEW == 14
+#elif DEBUG_VIEW == 9
     {
         // In strips from the left: the lit picture (a fifth), then the block light used, the per-block table, the
         // traced per-pixel light (blue where there is none), the bounce light, and flags (red: traced light there;
@@ -432,23 +428,6 @@ void main() {
 #endif
             color = vec3(valid * 0.5, start_inside(dp) ? 1.0 : 0.0, float(vox_level(dp) + 1));
         }
-    }
-#elif DEBUG_VIEW == 16
-    {
-        // The far sun shadows (lib/far_shadow.glsl): red where the Bridge has no height for the ground here, else the
-        // ground's height in green bands (a band every 16 blocks); blue how much light gets past the far ground
-        // (bright: all), dimmed by how much the shadow map's own cells say.
-        vec3 wp = scene + cameraPosition;
-        ivec2 cell = ivec2(floor(wp.xz / far_cell));
-        ivec2 slot = cell & (far_size - 1);
-        int i = slot.y * far_size + slot.x;
-        uint w = texelFetch(cg_palette_tex, ivec2(i & 4095, 816 + (i >> 12)), 0).r;
-        uint place = uint((cell.x >> 9) & 15) | (uint((cell.y >> 9) & 15) << 4u);
-        bool known = (w & 0x80000000u) != 0u && ((w >> 16u) & 255u) == place;
-        float h = float(w & 0xffffu) - 4096.0;
-        vec2 far = far_sun(scene);
-        color = known ? vec3(0.0, 0.3 + 0.7 * fract(h / 16.0), far.x) : vec3(1.0, 0.0, far.x);
-        color *= 0.5 + 0.5 * far.y;
     }
 #endif
     color += texelFetch(colortex0, texel, 0).rgb;

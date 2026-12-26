@@ -6,6 +6,9 @@
 // taken away. Results in cg_plh_img: the diffuse light (a 1 where there is one), the highlights, and each pixel's
 // facing and depth, one above the other, each in two halves that take turns (this frame's and last frame's).
 //
+// Where no lamp reaches (most of the land by day), a group of pixels first finds that none of the samples it could take
+// holds any light, and leaves it at that.
+//
 // OWN DENOISER (temporal and spatial): comes off when Ray Reconstruction denoises the lamp light instead (see the
 // README's "Own denoisers and Ray Reconstruction").
 
@@ -31,6 +34,10 @@ ivec2 geometry_rows() {
 }
 
 const int scale = PIXEL_LIGHT_SCALE;
+const float spread_most = 3.3; // the furthest a sample is taken from, in samples (see the Gaussian below)
+
+shared uint s_samples; // some of the samples in reach of this group hold a surface
+shared uint s_lit;     // and some hold light
 
 float linear_depth(ivec2 texel, float depth) {
     return -pixel_to_view(texel, depth).z;
@@ -38,6 +45,32 @@ float linear_depth(ivec2 texel, float depth) {
 
 void main() {
     ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 low_size = ivec2(ceil(render_size() / float(scale)));
+
+    // A look at every sample this group's pixels could take, shared out over the threads.
+    if (gl_LocalInvocationIndex == 0u) {
+        s_samples = 0u;
+        s_lit = 0u;
+    }
+    barrier();
+    ivec2 low = ivec2(floor(vec2(gl_WorkGroupID.xy * 16u) / float(scale) - spread_most));
+    ivec2 high = ivec2(ceil(vec2(gl_WorkGroupID.xy * 16u + 16u) / float(scale) + spread_most));
+    int across = high.x - low.x + 1;
+    int looks = across * (high.y - low.y + 1);
+    for (int i = int(gl_LocalInvocationIndex); i < looks; i += 256) {
+        ivec2 q = low + ivec2(i % across, i / across);
+        if (all(greaterThanEqual(q, ivec2(0))) && all(lessThan(q, low_size))) {
+            vec4 held = imageLoad(cg_pl_img, q);
+            if (held.a > 0.5) {
+                atomicOr(s_samples, 1u);
+                if (max3(held.rgb) > 0.0) {
+                    atomicOr(s_lit, 1u);
+                }
+            }
+        }
+    }
+    barrier();
+
     if (outside_render_area(vec2(texel) + 0.5)) {
         return;
     }
@@ -53,6 +86,13 @@ void main() {
     vec3 normal = decode_normal(texelFetch(colortex2, texel, 0).zw);
     float z = linear_depth(texel, depth);
 
+    if (s_lit == 0u) {
+        imageStore(cg_plh_img, now, vec4(0.0, 0.0, 0.0, s_samples != 0u ? 1.0 : 0.0));
+        imageStore(cg_plh_img, now + spec_rows(), vec4(0.0));
+        imageStore(cg_plh_img, now + geometry_rows(), vec4(encode_normal(normal), z, 1.0));
+        return;
+    }
+
     // New samples around this pixel.
     vec2 centre = (vec2(texel) + 0.5) / float(scale);
     vec3 sum = vec3(0.0);
@@ -62,7 +102,6 @@ void main() {
     vec3 hi = vec3(-1e9);
     vec3 spec_lo = vec3(1e9);
     vec3 spec_hi = vec3(-1e9);
-    ivec2 low_size = ivec2(ceil(render_size() / float(scale)));
     for (int i = 0; i < 8; i++) {
         // Gaussian spread around the pixel (Box-Muller), new each frame.
         vec3 u = hash33(uvec3(uvec2(texel), uint(frameCounter) * 8u + uint(i)));
@@ -78,24 +117,22 @@ void main() {
         }
         int turn = int(sample_light.a - 0.5);
         ivec2 at = q * scale + ivec2(turn % scale, turn / scale);
-        float sample_depth = texelFetch(depthtex0, at, 0).r;
+        vec4 sample_spec = imageLoad(cg_pl_img, q + ivec2(imageSize(cg_pl_img).x / 2, 0));
         vec3 sample_normal = decode_normal(texelFetch(colortex2, at, 0).zw);
-        float sz = linear_depth(at, sample_depth);
         float d_px = length(vec2(at - texel));
         float w = exp(-d_px * d_px / (2.0 * sqr(1.2 * float(scale))))
                 * pow(max(dot(normal, sample_normal), 0.0), 16.0)
-                * exp(-abs(sz - z) / (0.03 * z + 0.05));
+                * exp(-abs(sample_spec.a - z) / (0.03 * z + 0.05));
         if (w < 1e-3) {
             continue;
         }
-        vec3 sample_spec = imageLoad(cg_pl_img, q + ivec2(imageSize(cg_pl_img).x / 2, 0)).rgb;
         sum += sample_light.rgb * w;
-        spec_sum += sample_spec * w;
+        spec_sum += sample_spec.rgb * w;
         weight += w;
         lo = min(lo, sample_light.rgb);
         hi = max(hi, sample_light.rgb);
-        spec_lo = min(spec_lo, sample_spec);
-        spec_hi = max(spec_hi, sample_spec);
+        spec_lo = min(spec_lo, sample_spec.rgb);
+        spec_hi = max(spec_hi, sample_spec.rgb);
     }
 
     // Last frame's, where this surface was.

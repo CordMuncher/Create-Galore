@@ -1,5 +1,6 @@
 // Empties the light hash at the start of each frame, before program/world.csh fills it again (see lib/voxel.glsl).
-// And notes when the voxel box moves, for the distance field (program/sdf.csh), which only works out what changed.
+// And notes when the voxel box moves, for the distance field (program/sdf.csh), and when the time of day jumps (a night
+// slept through), for the bounce light (program/gi.csh): both only work out what changed.
 
 #include "/lib/settings.glsl"
 #include "/lib/voxel.glsl"
@@ -8,6 +9,7 @@ layout(local_size_x = 256) in;
 const ivec3 workGroups = ivec3(1536, 1, 1); // the six words in use of each of the 65536 slots
 
 uniform int frameCounter;
+uniform int worldTime;
 
 void main() {
     uint i = gl_GlobalInvocationID.x;
@@ -27,5 +29,10 @@ void main() {
         if (before != had || frameCounter <= 1) {
             data_store(data_box_jumped_frame, uint(frameCounter));
         }
+        int jump = abs(worldTime - int(data_load(data_time_last)));
+        if (min(jump, 24000 - jump) > 200) { // ten seconds of the day at once
+            data_store(data_time_jumped_frame, uint(frameCounter));
+        }
+        data_store(data_time_last, uint(worldTime));
     }
 }

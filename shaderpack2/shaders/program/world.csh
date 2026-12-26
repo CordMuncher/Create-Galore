@@ -23,6 +23,7 @@
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
 const ivec3 workGroups = ivec3(VOX_GROUPS_X, VOX_GROUPS_Y, VOX_GROUPS_X);
+const int look_frames = 128;
 
 uniform float frameTimeCounter;
 uniform int frameCounter;
@@ -31,6 +32,7 @@ layout(r32ui) uniform uimage3D cg_vox_img; // read too: what changed since last 
 
 shared uint s_live;
 shared uint s_changed;
+shared uint s_look;
 shared uint s_see;
 shared uint s_holes;
 shared uint s_count;
@@ -119,6 +121,15 @@ bool add_light(ivec3 world, uint entry, int kind, float level, out uint key) {
     return (was >> 16u) == 0u;
 }
 
+// What the block's word was last frame, when it can't have changed: the same block with the same sky light, and no light
+// (those go into the light hash every frame). Most of the box, most of the time. Now and then every tile looks again
+// (s_look), for what a word depends on besides its block: the tables of block shapes and holes, which can arrive late.
+bool same_as_before(uint was, uint grid, ivec3 cell) {
+    uint kept = VOX_ENTRY | (15u << VOX_SKY_SHIFT) | VOX_KNOWN;
+    uint now = (grid & 0xffffu) | (((grid >> 16u) & 15u) << VOX_SKY_SHIFT) | VOX_KNOWN;
+    return s_look == 0u && (was & kept) == now && (was & VOX_LIGHT) == 0u && vox_was_in_box(cell, 0);
+}
+
 uint classify(ivec3 world, uint grid) {
     uint entry = grid & 0xffffu;
     uint sky = (grid >> 16u) & 15u;
@@ -154,7 +165,7 @@ uint classify(ivec3 world, uint grid) {
     if (fluid) {
         word |= (p0 & PAL_WATER) != 0u ? VOX_WATER : 0u; // a waterlogged slab or fence: its shape still counts
     }
-    if ((p0 & PAL_HAS_SHAPE) == 0u || id == BLOCK_PLANT || walk_through || flat_layer(entry)) {
+    if ((p0 & PAL_HAS_SHAPE) == 0u || is_plant(id) || walk_through || flat_layer(entry)) {
         return word;
     }
     bool clear = (p0 & PAL_MOSTLY_CLEAR) != 0u;
@@ -178,25 +189,28 @@ void main() {
     ivec3 tile = ivec3(gl_WorkGroupID);
     ivec3 cell = vox_box_lo() + tile * 8 + ivec3(gl_LocalInvocationID);
     uint index = gl_LocalInvocationIndex;
+    ivec3 world_low = cameraPositionInt + vox_box_lo() + tile * 8;
     if (index == 0u) {
         s_live = grid_live() ? 1u : 0u;
         s_holes = s_live != 0u && holes_live() ? 1u : 0u;
         s_count = 0u;
         s_changed = 0u;
         s_see = 0u;
+        int offset = int(pcg3d(uvec3((world_low >> 3) + 1024)).x & 1023u);
+        s_look = (frameCounter + offset) % look_frames == 0 || frameCounter < look_frames ? 1u : 0u;
     }
     barrier();
 
     ivec3 world = cameraPositionInt + cell;
+    ivec3 slot = vox_slot(cell, 0);
     uint grid = s_live != 0u ? grid_word(world) : 0u;
-    uint word = grid != 0u ? classify(world, grid) : 0u;
+    uint was = imageLoad(cg_vox_img, slot).r;
+    uint word = grid == 0u ? 0u : same_as_before(was, grid, cell) ? was : classify(world, grid);
     if ((word & (VOX_SEE | VOX_WATER)) != 0u) {
         atomicOr(s_see, 1u);
     }
-    ivec3 slot = vox_slot(cell, 0);
     // What changed since last frame, but for the sky light (no use to the block light): a block placed, broken or
     // turned, or the slot taken by a block the box has just reached.
-    uint was = imageLoad(cg_vox_img, slot).r;
     if (((was ^ word) & ~(15u << VOX_SKY_SHIFT)) != 0u) {
         atomicOr(s_changed, 1u);
     }

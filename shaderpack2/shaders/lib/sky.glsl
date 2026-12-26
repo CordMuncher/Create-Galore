@@ -22,7 +22,10 @@
 // --- Shared ----------------------------------------------------------------------------------------------------------
 
 uniform int moonPhase; // 0 full .. 4 new .. 7
+#if !defined RAIN_STRENGTH
+#define RAIN_STRENGTH
 uniform float rainStrength; // 0 dry .. 1 raining (Minecraft eases it in and out)
+#endif
 
 // A colour's distance from grey scaled by a power of it (under 1 pulls it towards grey), keeping its brightness.
 vec3 push_from_grey(vec3 c, float by) {
@@ -253,6 +256,8 @@ float cloud_shadow(vec3 scene_pos) {
         float b = k == 0 ? t.y : k == 1 ? t.z : k == 2 ? t.w : 1.0;
         through = mix(a, b, w);
     }
+    // A cloud before the moon dims it by half at most: the night is drawn by the moon, whatever the sky.
+    through = mix(mix(0.5, 1.0, through), through, g_light_dir.w);
     return mix(1.0, through, fade);
 #endif
 #endif
