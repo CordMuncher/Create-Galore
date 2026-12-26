@@ -298,12 +298,16 @@ final class DesignBriefs {
             change, not the answer: move the cabin, raise the tail, open the top, stretch the bed. A model of another length \
             takes its axles from the drive-axle, steer-axle and axle-rear parts, with a cockpit part; long-nose-cab wants \
             two driven rear axles behind it.
-            What drives it: push = 1.75 x RPM x driven wheels. Drag = 1.5 x suspension x wheels + 0.09 x weight + 0.2 for \
-            each wool or envelope block. Top speed is push / drag in blocks a second. Push / weight of 2.7 or more climbs \
-            hills; under 2.2 it stalls on one. A driven Wheel Mount takes 16 stress units per RPM, so each driven wheel \
-            needs a Stirling Engine of its own, on its own Solid Burner: two for a car, four over 160 weight. Set the \
-            engines to 128 RPM, or 192 for a light car (up to 100 weight) meant to be fast. Suspension 5 in every mount: at \
-            0 the body lies on the ground, and 10 costs two fifths of the speed.
+            What drives it: push = 1.75 x RPM x driven wheels. Drag = 1.5 x suspension x wheels + 0.09 x weight + 0.2 \
+            for each wool or envelope block. Top speed is push / drag in blocks a second. Push / weight of 2.7 or more \
+            climbs hills; under 2.2 it stalls on one. A driven Wheel Mount takes 16 stress units per RPM, so each \
+            driven wheel needs a Stirling Engine of its own, on its own Solid Burner: two for a car, four over 160 \
+            weight. Write its speed with it: createpropulsion:stirling_engine[facing=east]{DualRowValue:2} is 128 RPM, \
+            3 is 192 for a light car (up to 100 weight) meant to be fast, a minus turns it the other way, and left out \
+            it runs at 256. Suspension 5 in every mount: at 0 the body lies on the ground, and 10 costs two fifths of \
+            the speed. A mount you write gets 5 and a standard Tire by itself; for a large one, or on a car of the \
+            player's set otherwise, write \
+            offroad:wheel_mount[facing=west]{ScrollValue:5,CurrentStack:{id:"offroad:large_tire"}}.
             Weight: a dressed Copycat Block, Slab or Board weighs next to nothing whatever it wears, a layer 0.125 for each \
             of its thicknesses, other copycat shapes 0.5, wood 0.5, stone, metal and concrete 1. So the frame at axle height \
             is real planks and the body above is painted copycats ("copycats:copycat_block as minecraft:red_concrete"): \

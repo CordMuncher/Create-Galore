@@ -284,7 +284,23 @@ public final class Wiring {
         if (before == null) return now;
         JsonObject o = before.deepCopy();
         now.entrySet().forEach(e -> o.add(e.getKey(), e.getValue()));
+        // Saved settings are many in one: those now leaves out stay.
+        CompoundTag was = before.has("nbt") ? nbtTag(before) : null, sets = now.has("nbt") ? nbtTag(now) : null;
+        if (was != null && sets != null) {
+            sets.getAllKeys().forEach(k -> was.put(k, sets.get(k)));
+            o.addProperty("nbt", was.toString());
+        }
         return o;
+    }
+
+    /** {@code before} with a block's data written anew: it wins over what the entry was given earlier. */
+    static JsonObject rewritten(JsonObject before, JsonObject now) {
+        CompoundTag sets = now.has("nbt") ? nbtTag(now) : null;
+        if (before == null || sets == null) return merged(before, now);
+        JsonObject o = before.deepCopy();
+        if (sets.contains("ScrollValue")) o.remove("value");
+        if (sets.contains("CurrentStack")) o.remove("tire");
+        return merged(o, now);
     }
 
     private static CompoundTag flightTag(JsonObject o) {
