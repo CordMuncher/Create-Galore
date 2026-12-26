@@ -34,8 +34,12 @@ IRIS = """#define MC_VERSION 12101
 #define MC_HAND_DEPTH 0.125
 #define IS_IRIS
 #define DH_BLOCK_UNKNOWN 0
+#define DH_BLOCK_WOOD 3
+#define DH_BLOCK_METAL 4
+#define DH_BLOCK_LEAVES 1
 #define DH_BLOCK_LAVA 6
 #define DH_BLOCK_WATER 12
+#define DH_BLOCK_GRASS 13
 #define DH_BLOCK_ILLUMINATED 15
 """
 CLRWL_DEFS = "#define CLRWL_OLD_LIGHTING\n"
@@ -65,12 +69,12 @@ VARIANTS = [
     ("nopixel", [], [flip("PIXEL_LIGHT", False)]),
     ("nogi-nossao", [], [flip("GI", False), flip("SSAO", False)]),
     ("nohand-nospec", [], [flip("HAND_LIGHT", False), flip("LIGHT_SPECULAR", False)]),
-    ("box0-scale1", [], [value("VOXEL_BOX", 1, 0), value("PIXEL_LIGHT_SCALE", 3, 1)]),
-    ("box2-scale6", ["DISTANT_HORIZONS"], [value("VOXEL_BOX", 1, 2), value("PIXEL_LIGHT_SCALE", 3, 6)]),
+    ("box0-scale4", [], [value("VOXEL_BOX", 1, 0), value("PIXEL_LIGHT_SCALE", 3, 4)]),
+    ("dh-scale2", ["DISTANT_HORIZONS"], [value("PIXEL_LIGHT_SCALE", 3, 2)]),
     ("noall", [], [flip("PIXEL_LIGHT", False), flip("GI", False), flip("SSAO", False), flip("HAND_LIGHT", False)]),
     ("noclouds", [], [flip("REAL_CLOUDS", False)]),
     ("noweather", [], [flip("MOD_WEATHER", False)]),
-] + [(f"debug-{n}", [], [value("DEBUG_VIEW", 0, n)]) for n in range(1, 15)]
+] + [(f"debug-{n}", [], [value("DEBUG_VIEW", 0, n)]) for n in range(1, 11)]
 
 
 def expand(path, edits):

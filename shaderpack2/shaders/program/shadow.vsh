@@ -7,8 +7,18 @@
 
 uniform mat4 shadowModelViewInverse;
 
-#ifdef PROGRAM_SHADOW_TERRAIN
-in vec4 mc_Entity; // the block's number in block.properties
+#if defined PROGRAM_SHADOW_TERRAIN
+in vec4 mc_Entity;   // the block's number in block.properties
+in vec4 at_midBlock; // xyz towards the block's middle (in 1/64 blocks)
+#if !defined PROGRAM_SHADOW_WATER
+#define PLANTS_SWAY
+#include "/lib/plants.glsl"
+uniform mat4 shadowModelView;
+
+// How far off plants' shadows still sway (blocks): past that the map's texels are as wide as the sway, and a shadow
+// would hop from one to the next instead of moving.
+const float shadow_sway_reach = 44.0;
+#endif
 #endif
 
 out vec2 vs_uv;
@@ -19,6 +29,21 @@ flat out int vs_block;
 void main() {
     vec4 view = gl_ModelViewMatrix * gl_Vertex;
     vs_scene = (shadowModelViewInverse * view).xyz;
+#if defined PLANTS_SWAY
+    // The plant's shadow sways with the plant (lib/plants.glsl).
+    int number = int(mc_Entity.x + 0.5);
+    if (plant_moves(number)) {
+        vec3 to_middle = at_midBlock.xyz / 64.0;
+        // A ship's blocks don't stand on the world's grid.
+        vec3 off_grid = abs(fract(vs_scene + to_middle + cameraPositionFract) - 0.5);
+        vec3 foot = plant_foot(number, vs_scene, to_middle);
+        vec3 moved = plant_offset(number, vs_scene, to_middle, mat3(shadowModelViewInverse) * (gl_NormalMatrix * gl_Normal),
+                                  clamp(gl_MultiTexCoord1.y / 240.0, 0.0, 1.0), max3(off_grid) > 0.004,
+                                  shadow_sway_reach, frameTimeCounter, wash_at(foot), crowd_at(foot));
+        vs_scene += moved;
+        view.xyz += mat3(shadowModelView) * moved;
+    }
+#endif
     vec4 clip = gl_ProjectionMatrix * view;
     clip.xyz = shadow_warp_clip(clip.xyz);
     gl_Position = clip;

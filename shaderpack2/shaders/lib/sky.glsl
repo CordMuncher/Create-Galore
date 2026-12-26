@@ -1,9 +1,9 @@
-// The sky as the camera sees it, in our look: brighter colours than the air alone gives, the way the look we follow
-// paints the world. The light the sky gives surfaces is set apart from this (program/frame.csh).
-// - The Overworld: the air's light from the sky view table (see atmosphere.glsl), pushed away from grey (a deep blue
-//   by day, burning orange round the sun as it sets and pink on the far side, a deep blue night), the sun's disc and
-//   its glow, the moon's disc with its phase and its glow, the stars in their colours and the Milky Way. All of it
-//   turns with the sky. The clouds go over it (lib/clouds.glsl).
+// The sky as the camera sees it. The light the sky gives surfaces is set apart from this: that comes from the air's own
+// tables (sky_air, program/frame.csh).
+// - The Overworld: painted hour by hour, not worked out from the air (tools/sky_paint.py has the colours: a deep blue
+//   noon paling to the horizon, a long gold, dusk in bands of gold, rose, lilac and blue, a blue hour, a night that is
+//   blue and never black), then the sun's disc and its glow, the moon's disc with its phase and its glow, the stars in
+//   their colours and the Milky Way. All of it turns with the sky. The clouds go over it (lib/clouds.glsl).
 // - The End: a violet sky brighter towards the horizon, a nebula of slow drifting purple and green clouds, coloured
 //   stars that twinkle, and the End's sun, pink-white, where its light comes from.
 // - The Nether has no sky: the fog's colour (program/fog.fsh).
@@ -128,7 +128,7 @@ vec3 star_field(vec3 local, float count, vec2 kelvin, float twinkle, float limit
     float sigma = 0.75 * pixel_angle();
     // The peak scaled with the pixel's size, so a star sends the same light whatever the resolution.
     const float reference = 0.0011; // a pixel's angle at 1080 lines and 70 degrees
-    return star_color(k) * (1.25 * min(flux, 4.0) * sqr(reference / sigma * 0.6)) * exp(-0.5 * s * s / (sigma * sigma));
+    return star_color(k) * (4.0 * min(flux, 3.0) * sqr(reference / sigma * 0.6)) * exp(-0.5 * s * s / (sigma * sigma));
 }
 
 #if !defined NO_SKY_LIGHT
@@ -171,9 +171,9 @@ float cloud_layer() {
 
 // The slab every cloud sits in: from the lowest base anywhere to the top of the tallest cumulus.
 float cloud_bottom() {
-    return cloud_layer() - 15.0;
+    return cloud_layer() - 32.0;
 }
-const float cloud_depth = 190.0;
+const float cloud_depth = 342.0;
 
 // The clouds' shadows on the land: a map 4096 blocks across (16 blocks a texel, on a grid fixed to the world), each
 // texel the line towards the sun (or the moon) up from a point on the layer's floor (cloud_bottom()), and in its four
@@ -256,15 +256,13 @@ float cloud_shadow(vec3 scene_pos) {
         float b = k == 0 ? t.y : k == 1 ? t.z : k == 2 ? t.w : 1.0;
         through = mix(a, b, w);
     }
+    // A cloud before the moon dims it by half at most: the night is drawn by the moon, whatever the sky.
+    through = mix(mix(0.5, 1.0, through), through, g_light_dir.w);
     return mix(1.0, through, fade);
 #endif
 #endif
     return 1.0;
 }
-
-// The night sky as you see it is darker than the light it gives: the look we follow keeps it a deep blue overhead so
-// the stars and the Milky Way show, while surfaces keep the moonlit sky's light (program/frame.csh).
-const float night_sky_seen = 0.3;
 
 // The night's own light with the sun well down, whatever the moon does: the stars' and the air's faint glow, a deep
 // blue, a little brighter towards the horizon (and dimmer towards a new moon, like the moonlight). It is over half of
@@ -276,25 +274,29 @@ vec3 night_air(vec3 dir) {
     return vec3(0.008, 0.013, 0.025) * (0.7 + 0.5 * low) * night * NIGHT_BRIGHTNESS * (0.35 + 0.65 * g_moon_dir.w);
 }
 
-// The air's own light from a direction: the sun's sky, and the night's (the moon's sky and the night's own glow)
-// times moon_share.
-vec3 sky_air_lit(vec3 dir, float moon_share) {
+// The light the air gives from a direction (for the light on surfaces): the sun's sky, and the night's (the moon's sky
+// and the night's own glow).
+vec3 sky_air(vec3 dir) {
     vec2 uv_sun = skyview_uv(dir, g_sun_dir.xyz);
     vec2 uv_moon = skyview_uv(dir, g_moon_dir.xyz);
     ivec2 both = skyview_size * ivec2(1, 2);
     vec3 sun_sky = texture(cg_sky_tex, sky_atlas_uv(vec2(uv_sun.x, uv_sun.y * 0.5), both, skyview_origin)).rgb;
     vec3 moon_sky = texture(cg_sky_tex, sky_atlas_uv(vec2(uv_moon.x, uv_moon.y * 0.5 + 0.5), both, skyview_origin)).rgb;
-    return sun_sky * sun_illuminance + (moon_sky * moon_illuminance() * 0.6 + night_air(dir)) * moon_share;
+    return sun_sky * sun_illuminance + moon_sky * moon_illuminance() * 0.6 + night_air(dir);
 }
 
-// The light the air gives from a direction (for the light on surfaces).
-vec3 sky_air(vec3 dir) {
-    return sky_air_lit(dir, 1.0);
+// The sky as you see it, from its own table (program/sky.csh paints it once a frame from the colours of
+// tools/sky_paint.py): round from the sun's side to the far one, and up as the square root of the height, so the
+// bands low over the horizon have the most rows.
+vec2 paint_uv(vec3 dir) {
+    vec2 a = normalize(dir.xz + vec2(1e-6, 0.0));
+    vec2 b = normalize(g_sun_dir.xz + vec2(1e-6, 0.0));
+    vec2 uv = vec2(acos(clamp(dot(a, b), -1.0, 1.0)) / PI, sqrt(asin(clamp(dir.y, 0.0, 1.0)) / (0.5 * PI)));
+    return (uv * vec2(paint_size - 1) + 0.5) / vec2(paint_size);
 }
 
-// The air's light from a direction as you see it.
 vec3 sky_air_seen(vec3 dir) {
-    return sky_air_lit(dir, night_sky_seen);
+    return textureLod(cg_sky_tex, sky_atlas_uv(paint_uv(dir), paint_size, paint_origin), 0.0).rgb;
 }
 
 // A frame that turns with the sky, for the stars: the sun's direction, the axis it turns around, and the third.
@@ -311,35 +313,13 @@ float twilight() {
     return 1.0 - smoothstep(0.0, 0.25, abs(g_sun_dir.w + 0.02));
 }
 
-// The air's light in our look: pushed away from grey, most at dusk and dawn; by day deeper overhead and paler towards
-// the horizon, where you look through the most air, but a pale blue there, never white (the air alone is ten times
-// brighter at the horizon than overhead, which the fixed exposure would burn out: its brightest parts are held back,
-// the more the brighter, and the low sky keeps its blue); round the setting sun it burns orange, on the far side a
-// pink band sits over the horizon (the sky's evening belt), and at night it stays a deep blue.
+// The painted sky (sky_air_seen) in today's weather. Rain closes it into an even grey, a little cool: the light the
+// overcast gives the land, a little brighter overhead than low down (as under any closed deck). Under a dry closed sky
+// of the mod's weather (g_water.z, lib/weather.glsl) it goes a third of the way there: what shows of the sky from under a
+// deck is its far end, and the haze under it.
 vec3 sky_look(vec3 c, vec3 dir) {
-    float dusk = twilight();
-    float day = smoothstep(-0.05, 0.1, g_sun_dir.w) * (1.0 - dusk);
-    c = push_from_grey(c, mix(mix(1.25, 1.15, day), 1.55, dusk));
-    float up = clamp(dir.y, 0.0, 1.0);
-    float horizon = 1.0 - smoothstep(0.0, 0.35, up);
-    c *= mix(1.0, 1.0 / (1.0 + luminance(c) / 1.2), day);
-    c = mix(c, luminance(c) * vec3(0.72, 1.0, 1.38), 0.5 * horizon * day);
-    c *= 1.0 - day * 0.15 * smoothstep(0.3, 1.0, up);
-    vec2 flat_dir = normalize(dir.xz + vec2(1e-5, 0.0));
-    vec2 flat_sun = normalize(g_sun_dir.xz + vec2(1e-5, 0.0));
-    float toward_sun = dot(flat_dir, flat_sun) * 0.5 + 0.5; // 1 under the sun, 0 away
-    float low = 1.0 - smoothstep(0.0, 0.45, max(dir.y, 0.0));
-    vec3 glow = mix(vec3(1.0), vec3(1.45, 0.95, 0.7), sqr(toward_sun) * low * dusk);
-    float belt = smoothstep(0.02, 0.1, dir.y) * (1.0 - smoothstep(0.12, 0.35, dir.y)) * sqr(1.0 - toward_sun);
-    glow = mix(glow, vec3(1.3, 0.95, 1.15), belt * dusk);
-    c *= glow;
-    // Rain: the sky closes into an even grey, a little cool: the light the overcast gives the land, a little
-    // brighter overhead than low down (as under any closed deck), not the clear air's bright horizon. Under a dry
-    // closed sky of the mod's weather (g_water.z, lib/weather.glsl) it goes most of the way there: what shows of
-    // the sky from under a deck is its far end, and the haze under it.
-    vec3 overcast = g_sky_up.rgb * (0.85 + 0.45 * up);
-    c = mix(c, overcast, max(rainStrength, 0.6 * g_water.z));
-    return c;
+    float close = max(rainStrength, 0.35 * g_water.z);
+    return close > 0.0 ? mix(c, g_sky_up.rgb * (0.85 + 0.45 * clamp(dir.y, 0.0, 1.0)), close) : c;
 }
 
 // The sun's disc, its edge a little darker (limb darkening), and the glow round it. spread (radians): how far a
@@ -461,8 +441,8 @@ vec3 milky_way(vec3 local) {
     float clouds = fbm(local * 6.0, 4);
     float lanes = smoothstep(0.35, 0.65, fbm(local * 11.0 + 3.0, 3));
     float heart = exp(-sqr(dot(local, normalize(vec3(0.9, -0.35, 0.2))) - 1.0) * 4.0);
-    vec3 color = mix(vec3(0.75, 0.85, 1.1), vec3(1.15, 0.95, 0.75), heart);
-    return color * band * clouds * clouds * mix(1.0, 0.2, lanes * band) * 0.045;
+    vec3 color = mix(vec3(0.5, 0.74, 1.3), vec3(0.95, 0.82, 1.1), heart);
+    return color * band * clouds * clouds * mix(1.0, 0.15, lanes * band) * 0.24;
 }
 
 // The whole sky in a direction (without the clouds). Under the horizon (past the edge of the land that is drawn, or
@@ -478,7 +458,7 @@ vec3 sky(vec3 dir, bool with_sun) {
         vec3 local = transpose(celestial_frame()) * dir;
         // The brightest come out first as the sky darkens; a bright moon high up hides the faintest.
         float moon_up = g_moon_dir.w * smoothstep(-0.05, 0.25, g_moon_dir.y);
-        float limit = -1.5 + 10.0 * night - 1.2 * moon_up;
+        float limit = -1.5 + 10.0 * night - 0.7 * moon_up;
         vec3 night_sky = star_field(local, 18000.0, vec2(3500.0, 11000.0), 0.0, limit)
                 + milky_way(local) * NIGHT_BRIGHTNESS * (1.0 - 0.5 * moon_up);
         c += night_sky * night * through * smoothstep(-0.02, 0.0, dir.y) * (1.0 - rainStrength);

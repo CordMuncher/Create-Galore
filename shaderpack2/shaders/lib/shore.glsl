@@ -17,7 +17,7 @@
 #include "/lib/data.glsl"
 #include "/lib/wind.glsl"
 
-const uint data_shore_base = 2146u * 4096u;
+const uint data_shore_base = 3682u * 4096u;
 const int shore_cells = 128;      // columns each way (they wrap round the world, like the block copy's)
 const float shore_reach = 5.0;    // how far out a shore is felt (blocks)
 const float shore_fade_from = 40.0; // blocks from the camera: past this it fades, gone at the window's edge

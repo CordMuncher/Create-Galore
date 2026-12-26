@@ -10,6 +10,8 @@
 #include "/lib/motion.glsl"
 #include "/lib/buffers.glsl"
 #include "/lib/blocks.glsl"
+#include "/lib/far_lights.glsl"
+#include "/lib/lava_crust.glsl"
 
 uniform sampler2D gtexture;
 uniform vec4 entityColor; // the hurt and creeper flash: rgb its colour, a how much of it
@@ -26,6 +28,9 @@ in vec2 v_light;
 in float v_ao;
 flat in int v_block;
 flat in float v_emission;
+#if defined PROGRAM_TERRAIN
+in vec4 v_plant; // plants and leaves: the way they are lit from, and how deep in the plant this is (see gbuffers.vsh)
+#endif
 
 #ifdef COLORWHEEL
 vec2 g_clrwl_light = vec2(0.0); // Flywheel's block and sky light at this fragment, 0..1
@@ -95,6 +100,18 @@ layout(location = 2) out vec4 out_light;
 layout(location = 3) out vec4 out_material;
 layout(location = 4) out vec4 out_motion;
 
+// Blocks and machines: their relief, gloss and wetness come off their textures.
+#if defined PROGRAM_TERRAIN || defined COLORWHEEL
+#define TEXTURE_SURFACE
+#include "/lib/globals.glsl"
+#include "/lib/surface.glsl"
+#if defined PROGRAM_TERRAIN && defined WET_GROUND
+#define RAIN_ON_GROUND
+#include "/lib/waves.glsl"
+uniform mat4 cg_object_motion; // set while Sable draws a ship (see gbuffers.vsh)
+#endif
+#endif
+
 #if defined PROGRAM_BLOCK
 uniform int blockEntityId; // block.properties' number of the block entity being drawn
 
@@ -127,6 +144,87 @@ vec4 end_portal_look(vec3 dir, vec3 n) {
 }
 #endif
 
+#if defined TEXTURE_SURFACE
+// A block's surface out of its texture (lib/surface.glsl). color: the texel as drawn (sRGB, tinted); face: the way the
+// face looks. Changes albedo and n and gives the rest.
+void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n, out float smoothness, out float metal,
+                          out float drawing) {
+#if defined COLORWHEEL
+    int block = v_block > 0 && v_block < BLOCK_LIGHT ? v_block : BLOCK_MACHINE;
+#else
+    int block = v_block;
+#endif
+    SurfaceKind kind = surface_kind(block);
+    float distance_away = length(v_scene_pos);
+    TexturePlace place = texture_place(gtexture, v_uv, v_scene_pos);
+
+    // The texel against its texture: lighter or darker than the average by how much.
+    vec3 average = texture_average(gtexture, place);
+    vec3 texel = texture(gtexture, v_uv, cg_mip_bias).rgb;
+    float stands = 0.0; // -1 deep .. 1 proud
+    drawing = 1.0;
+    if (average.r >= 0.0) {
+        float light = texel_light(texel);
+        float usual = texel_light(average);
+        stands = clamp((light - usual) / (usual + 0.12) * 2.0, -1.0, 1.0);
+        // Further off the drawing quietens towards the broad colour of the whole texture.
+        float calm = 0.6 * smoothstep(14.0, 70.0, distance_away);
+        vec3 tint = color / max(texel, vec3(1.0 / 255.0));
+        albedo = mix(albedo, clamp(average * tint, 0.0, 1.0), calm);
+        drawing = luminance(srgb_to_linear(mix(texel, average, calm))) / max(luminance(srgb_to_linear(average)), 1e-3);
+    }
+
+    if (block == BLOCK_ICE) {
+        // Depth: a second look at the same drawing, a quarter of a block down in the ice, softer, darker and bluer.
+        vec3 look = v_scene_pos / max(distance_away, 1e-3);
+        float down = max(-dot(look, face), 0.15);
+        vec2 aside = vec2(dot(look, place.along), dot(look, place.down)) / down * 4.0;
+        vec3 inside = texture_beside(gtexture, place, aside, 1.5) * vec3(0.62, 0.78, 0.94);
+        albedo = mix(albedo, inside, 0.45 - 0.25 * stands);
+    } else if (block == BLOCK_SAND) {
+        albedo *= vec3(1.0, 0.98, 0.93); // the sun's warmth in it
+    }
+
+    metal = kind.metal >= 0.0 ? kind.metal : metal_of_color(texel);
+    smoothness = kind.gloss + kind.worn * stands;
+    if (kind.metal < 0.0) {
+        smoothness = mix(smoothness, 0.58 + 0.18 * stands, metal);
+    }
+    float relief = kind.relief;
+
+#if defined RAIN_ON_GROUND
+    float wet = g_water.w * rain_reach(v_light.y, face);
+    if (wet > 0.0) {
+        float pool = 0.0;
+        if (face.y > 0.9 && kind.pools > 0.0 && cg_object_motion[3][3] == 0.0) {
+            vec2 world = vec2(cameraPositionInt.xz) + (cameraPositionFract.xz + v_scene_pos.xz);
+            pool = puddle_at(world, wet, clamp(v_ao, 0.0, 1.0), -stands, kind.pools);
+        }
+        // Soaked, it is darker and deeper in colour, as the water in it swallows light.
+        float soaked = wet * kind.soaks;
+        albedo = pow(albedo, vec3(1.0 + 0.45 * soaked)) * (1.0 - 0.12 * soaked) * (1.0 - 0.45 * pool);
+        // A film of water over it, smooth where it stands.
+        float film = wet * step(1e-3, kind.gloss - 0.05) * mix(0.5, 1.0, face.y * 0.5 + 0.5);
+        smoothness = max(smoothness, mix(smoothness, 0.62 + 0.12 * stands, film));
+        smoothness = mix(smoothness, 0.95, pool);
+        metal *= 1.0 - pool;
+        relief *= 1.0 - pool;
+        n = texture_relief(gtexture, place, face, relief, distance_away);
+#ifdef RAIN_RINGS
+        if (pool > 0.0 && g_water.x > 0.0) {
+            float rough = 0.0;
+            vec2 ring = rain_rings(water_local(v_scene_pos), g_water.x * (1.0 - smoothstep(10.0, 28.0, distance_away)),
+                                   place.wide / 16.0, rough);
+            n = normalize(n - 0.6 * pool * vec3(ring.x, 0.0, ring.y));
+        }
+#endif
+    } else
+#endif
+    n = texture_relief(gtexture, place, face, relief, distance_away);
+    smoothness = clamp(smoothness, 0.0, 0.97);
+}
+#endif
+
 void main() {
     if (outside_render_area(gl_FragCoord.xy)) {
         discard;
@@ -147,23 +245,19 @@ void main() {
     float metal = 0.0;
     float subsurface = 0.0;
 #if defined PROGRAM_TERRAIN
-    if (v_block == BLOCK_PLANT) {
-        material = MAT_PLANT;
-        subsurface = 0.6;
-    } else if (v_block == BLOCK_LEAVES) {
-        material = MAT_LEAVES;
-        subsurface = 0.5;
-    } else if (v_block == BLOCK_METAL) {
-        smoothness = 0.55;
-        metal = 1.0;
-    } else if (v_block == BLOCK_POLISHED) {
-        smoothness = 0.45;
+    bool plant = is_plant(v_block);
+    bool leaves = v_block == BLOCK_LEAVES;
+    if (plant || leaves) {
+        // subsurface: how much of the sun behind it comes through (none at a grass's root or deep in a crown).
+        material = leaves ? MAT_LEAVES : MAT_PLANT;
+        subsurface = sqr(1.0 - clamp(v_plant.w, 0.0, 1.0));
+    } else if (v_block == BLOCK_SNOW) {
+        material = MAT_SNOW;
     }
 #elif defined HAND
     material = MAT_HAND;
 #elif defined COLORWHEEL
     material = MAT_MACHINE;
-    smoothness = 0.25;
 #elif defined ENTITY_FORMAT
     material = MAT_ENTITY;
 #endif
@@ -173,13 +267,38 @@ void main() {
         n = -n;
     }
     vec3 albedo = color.rgb;
+    vec3 lit_from = n;
+    float shade = clamp(v_ao, 0.0, 1.0);
+#if defined PROGRAM_TERRAIN
+    if (plant || leaves) {
+        // Lit as the mass it is part of, and its texture quietens down towards its middle colour in the plant's own
+        // shade and far off, where a crown is a shape and not a heap of twigs.
+        lit_from = normalize(v_plant.xyz);
+        float deep = clamp(v_plant.w, 0.0, 1.0);
+        float away = smoothstep(16.0, 96.0, length(v_scene_pos));
+        if (leaves) {
+            vec3 middle = textureLod(gtexture, v_uv, 4.0).rgb * v_color.rgb;
+            albedo = mix(albedo, middle, 0.25 + 0.35 * deep + 0.3 * away);
+            shade *= mix(1.0, 0.55, deep);
+        } else {
+            deep *= deep;
+            shade *= mix(1.0, 0.6, deep);
+        }
+        // What light gets in there came through or off other leaves and out of the sky: cooler, never just darker.
+        albedo *= mix(vec3(1.0), vec3(0.72, 0.9, 1.0), deep);
+    }
+#endif
     float glow = glow_of(srgb_to_linear(albedo), v_block, v_emission);
 #if defined PROGRAM_TERRAIN
+    far_lamp_look(v_block, length(v_scene_pos), albedo, glow);
     if (v_block == BLOCK_LIGHT + KIND_LAVA) {
         // Lava keeps its deep orange; its brightest flecks burn towards yellow-white, and all of it glows a little more.
         float heat = smoothstep(0.3, 0.75, luminance(srgb_to_linear(albedo)));
         albedo = mix(albedo, vec3(1.0, 0.9, 0.6), 0.7 * heat);
         glow = min(glow * 1.3 + 0.1, 1.0);
+        if (n.y > 0.5) {
+            lava_crust(v_scene_pos, frameTimeCounter, albedo, glow);
+        }
     }
 #endif
 #if defined PROGRAM_BLOCK
@@ -190,11 +309,19 @@ void main() {
     }
 #endif
 
+    vec3 face = n;
+    float drawing = 1.0;
+#if defined TEXTURE_SURFACE
+    if (material != MAT_PLANT && material != MAT_LEAVES && glow <= 0.0) {
+        read_texture_surface(color.rgb, face, albedo, n, smoothness, metal, drawing);
+        lit_from = n;
+    }
+#endif
+
     out_albedo = vec4(albedo, float(material) / 255.0);
-    vec2 e = encode_normal(n);
-    out_normal = vec4(e, e);
-    out_light = vec4(light_levels(), clamp(v_ao, 0.0, 1.0), glow);
-    out_material = vec4(smoothness, metal, subsurface, 1.0);
+    out_normal = vec4(encode_normal(lit_from), encode_normal(face));
+    out_light = vec4(light_levels(), shade, glow);
+    out_material = vec4(smoothness, metal, subsurface, drawing_code(drawing));
     out_motion = motion_out();
 }
 
@@ -261,6 +388,7 @@ uniform sampler2D colortex5;
 #endif
 #include "/lib/sky_mirror.glsl"
 #include "/lib/water_shade.glsl"
+#include "/lib/lamp_air.glsl"
 #if defined PROGRAM_WATER
 #include "/lib/trace.glsl"
 #include "/lib/shore.glsl"
@@ -436,6 +564,11 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
     }
 #endif
 
+    // The lamps' paths on it (lib/lamp_air.glsl).
+    if (!inside && !side) {
+        sun_glint += lamp_paths(v_scene_pos, to_eye, n, spread * spread * 0.25, fresnel);
+    }
+
     // What lies under it, and how much water is between.
     vec3 here = (gbufferModelView * vec4(v_scene_pos, 1.0)).xyz;
     vec2 at = gl_FragCoord.xy;
@@ -476,7 +609,7 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
     vec3 glow = water_body(surface, light_here, extinction, depth, through) + crests;
     water_foam(cover, surface.form, light_here, glow, through);
 
-#if DEBUG_VIEW == 15
+#if DEBUG_VIEW == 10
     // The water's own: red your feet are in water, green eighths of the seconds since you last went in or out (to
     // 8), blue how much room the swell has here.
     float since = frameTimeCounter - g_splash.w;
@@ -553,6 +686,20 @@ void main() {
     light = g_light_color.rgb * 0.35 + g_sky_up.rgb * 1.2;
 #endif
     out_color = vec4(albedo * light * color.a, color.a);
+#if defined PROGRAM_WATER && defined SURFACE_REFLECTIONS
+    // Stained glass and ice mirror the sky, the more the flatter you look along them (what stands round them they
+    // don't: that would take a trace for each pane).
+    vec3 to_eye = normalize(-v_scene_pos);
+    vec3 pane = dot(n, to_eye) < 0.0 ? -n : n;
+    float mirrors = fresnel_dielectric(max(dot(pane, to_eye), 0.0), 1.5);
+    vec3 r = reflect(-to_eye, pane);
+    float open = vanilla_sky_share(light_levels().y) * smoothstep(-0.1, 0.15, r.y);
+    vec3 seen = light * 0.15;
+    if (open > 0.0) {
+        seen = mix(seen, reflect_sky(r, v_scene_pos, 0.05), open);
+    }
+    out_color = vec4(mix(out_color.rgb, seen, mirrors), mix(color.a, 1.0, mirrors));
+#endif
     out_motion = motion_out();
 }
 

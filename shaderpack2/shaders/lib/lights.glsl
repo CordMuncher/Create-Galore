@@ -28,6 +28,13 @@ const uint own_list_stride = own_list_max + 1u;
 const uint record_max = 64u;
 const uint record_stride = 3u * record_max + 1u;
 
+// What a block's cell sees of its tile's records, worked out with them (program/voxel_light.csh) so that the light per
+// pixel needn't trace what is the same for the whole cell: two words with a bit for each light that some point in the
+// cell may see, then two with a bit for each that every point in it sees whole (nothing at all in between).
+uint sight_index(ivec3 slot) {
+    return data_sight_base + 4u * uint(slot.x + VOX_X * (slot.y + VOX_Y * slot.z));
+}
+
 // A tile (counted from the box's corner) as its slot's number.
 uint tile_slot_index(ivec3 tile) {
     ivec3 slot = imod3((vox_box_world_lo(cameraPositionInt) >> 3) + tile, vox_tiles);
@@ -65,6 +72,11 @@ uint sdf_done_stamp_index(ivec3 tile) {
     return data_sdf_stamps_base + data_stamps_tiles + tile_slot_index(tile);
 }
 
+// Which frame a tile's bounce light last took its turn, and how many busy turns it had left then (program/gi.csh).
+uint gi_turn_index(ivec3 tile) {
+    return data_gi_turns_base + tile_slot_index(tile);
+}
+
 bool tile_in_box(ivec3 tile) {
     return all(greaterThanEqual(tile, ivec3(0))) && all(lessThan(tile, vox_tiles));
 }
@@ -83,6 +95,21 @@ float group_brightness(uint group) {
 
 float group_reach(uint group) {
     return sqrt(sqrt(float(group)));
+}
+
+// Lights that burn: their light breathes.
+bool burns(int kind) {
+    return kind <= 1 && kind >= 0 || kind == 2 || kind == 3 || (kind >= KIND_FIRE && kind <= 22) || kind == KIND_LAVA;
+}
+
+// A fire's breath: a slow swell and fall of its light (about one in fifteen either way, over two to five seconds), each
+// fire in its own time, so a room by firelight is alive and never flickers. seconds: the pack's clock, which starts
+// over each hour (both waves fit into it a whole number of times).
+float fire_breath(uint key, float seconds) {
+    vec3 h = hash33(uvec3(key, 11u, 29u));
+    float a = TAU * (seconds * floor(700.0 + 260.0 * h.x) / 3600.0 + h.y);
+    float b = TAU * (seconds * floor(1500.0 + 500.0 * h.z) / 3600.0 + h.x);
+    return 1.0 + 0.045 * sin(a) + 0.025 * sin(b);
 }
 
 // The light whose key this is, as this frame's program/world.csh found it; valid false when it is gone. Its place is in
@@ -118,7 +145,7 @@ Light light_from_key(uint key) {
 
 // A light as a record: its key; its place (32nds from the corner of its key's block, 6 bits each: a lava patch's
 // light can sit in the next block), the size of its soft shadows' cone (in 1/510 blocks, 8 bits) and its level
-// (5 bits); its colour at full strength (10, 10 and 9 bits) and its group less one (3 bits).
+// (5 bits), and whether it burns (1 bit); its colour at full strength (10, 10 and 9 bits) and its group less one (3 bits).
 void store_record(uint at, uint key, Light l, float radius) {
     vec3 home = vec3(light_key_block(key) - cameraPositionInt);
     uvec3 local = uvec3(clamp((l.pos - home) * 32.0, 0.0, 63.0) + 0.5);
@@ -128,7 +155,8 @@ void store_record(uint at, uint key, Light l, float radius) {
     vec3 c = clamp(l.color / max(light_brightness(l.level) * group_brightness(group), 1e-6), 0.0, 1.0);
     uvec3 q = uvec3(c * vec3(1023.0, 1023.0, 511.0) + 0.5);
     data_store(at, key);
-    data_store(at + 1u, local.x | (local.y << 6u) | (local.z << 12u) | (r << 18u) | (level << 26u));
+    data_store(at + 1u, local.x | (local.y << 6u) | (local.z << 12u) | (r << 18u) | (level << 26u)
+            | (burns(l.kind) ? 0x80000000u : 0u));
     data_store(at + 2u, q.r | (q.g << 10u) | (q.b << 20u) | ((group - 1u) << 29u));
 }
 
@@ -144,7 +172,7 @@ Light load_record(uint at, out float radius) {
     l.color = vec3(float(q & 1023u) / 1023.0, float((q >> 10u) & 1023u) / 1023.0, float((q >> 20u) & 511u) / 511.0)
             * light_brightness(l.level) * group_brightness(l.group);
     l.reach = light_reach(l.level) * group_reach(l.group);
-    l.kind = -1;
+    l.kind = (bits & 0x80000000u) != 0u ? 0 : -1; // only whether it burns is kept
     l.valid = l.level > 0.0;
     radius = float((bits >> 18u) & 255u) / 510.0;
     return l;
