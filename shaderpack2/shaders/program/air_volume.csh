@@ -90,9 +90,9 @@ Mist mist_at(vec2 xz, float hour, float span) {
     // valley and over water, few on a plain. Too far off to tell them apart they even out.
     float valley = smoothstep(4.0, 30.0, ground.y);
     float water = clamp(ground.z - 1.0, 0.0, 1.0);
-    float cover = 0.39 + 0.37 * max(valley, 0.8 * water);
+    float cover = 0.41 + 0.41 * max(valley, 0.8 * water);
     float n = mix(wide.a, fine.a, 0.3) + cover - 0.5;
-    float bank = mix(smoothstep(0.42, 0.66, n), cover, smoothstep(40.0, 110.0, span));
+    float bank = mix(smoothstep(0.42, 0.64, n), cover, smoothstep(40.0, 110.0, span));
     float deep = 8.0 + 0.4 * min(ground.y, 40.0);
     Mist m;
     m.top = ground.x + deep * (1.6 * bank - 0.6);

@@ -147,6 +147,7 @@ void main() {
 #else
 
 #include "/lib/far_lights.glsl"
+#include "/lib/far_slope.glsl"
 #include "/lib/globals.glsl"
 
 /* RENDERTARGETS: 1,2,3,4 */
@@ -198,6 +199,12 @@ void main() {
     out_albedo = vec4(color, float(MAT_LOD) / 255.0);
     vec2 e = encode_normal(v_normal);
     out_normal = vec4(e, e);
+#ifdef PROGRAM_DH_TERRAIN
+    // Hillsides as slopes, not as stairs (lib/far_slope.glsl).
+    if (v_material != DH_BLOCK_LEAVES && v_material != DH_BLOCK_WOOD && v_material != DH_BLOCK_METAL && glow <= 0.0) {
+        out_normal.xy = encode_normal(far_slope(v_scene_pos, normalize(v_normal)));
+    }
+#endif
     out_light = vec4(light, 1.0, glow);
     out_material = vec4(v_material == DH_BLOCK_WATER ? 0.9 : 0.1, 0.0, 0.0, drawing_code(1.0));
 }

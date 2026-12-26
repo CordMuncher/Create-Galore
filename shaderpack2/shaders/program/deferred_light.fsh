@@ -15,6 +15,7 @@
 #include "/lib/trace.glsl"
 #include "/lib/hand_light.glsl"
 #include "/lib/far_lights.glsl"
+#include "/lib/far_slope.glsl"
 #include "/lib/shore.glsl"
 
 uniform sampler2D colortex0; // light added before this pass (see gbuffers.fsh, LIT_GLOW)
@@ -216,6 +217,11 @@ void main() {
     vec3 scene = view_to_scene_pos(view);
     vec3 v = normalize(-scene);
     vec3 n = s.normal;
+#if defined SUNLIGHT
+    if (!lod && (s.material == MAT_BLOCK || s.material == MAT_SNOW)) {
+        n = far_slope(scene, n);
+    }
+#endif
     vec3 p = vox_pos(scene);
     vec3 in_front = p + s.face * 0.5;
 #if defined SUNLIGHT
