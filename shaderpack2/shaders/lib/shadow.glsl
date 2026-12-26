@@ -200,6 +200,9 @@ float shadow_solid(vec3 scene_pos, float radius, float beyond) {
         return beyond * far.x;
     }
     float edge_fade = shadow_edge_fade(c.w);
+    if (edge_fade >= 1.0) {
+        return beyond * far.x;
+    }
     float texel = 1.0 / float(shadowMapResolution);
     float r = radius * texel * mix(1.0, 2.0, c.w);
     float bias = texel * 0.5 * shadow_depth_scale;
