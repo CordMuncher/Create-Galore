@@ -64,7 +64,7 @@ float snow_sparkle(vec3 scene, vec3 face, vec3 v, vec3 l) {
     }
     vec3 texel = floor((scene - face * 0.01 + cameraPositionFract) * 16.0);
     vec3 chance = hash33(uvec3(ivec3(texel) + (cameraPositionInt & 0xffff) * 16));
-    vec3 flake = normalize(face + (chance * 2.0 - 1.0) * 0.6);
+    vec3 flake = normalize(face + (chance * 2.0 - 1.0) * 0.8);
     return near * 5.0 * chance.x * smoothstep(0.9965, 0.9985, dot(flake, normalize(v + l)));
 }
 

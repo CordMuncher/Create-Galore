@@ -25,12 +25,21 @@ float water_dusk() {
 #endif
 }
 
-// How much of the sun or the moon the clouds let through to the water at a point (scene space) for its road. A light on
-// the horizon is behind some cloud from nearly everywhere, and still you see it and its road from the shore: then the
-// clouds hold back only a part.
-float road_through_clouds(vec3 scene_pos) {
+// Whether the light that lays its road on the water is still the sun: until its disc has sunk into the sea, a little after
+// the shadows have turned over to the moon.
+bool road_by_sun() {
+    return g_sun_dir.y > -0.05;
+}
+
+// How much of that light gets to a point of the water (scene space). shadow: what the land lets through of the light that
+// casts the shadows. A light on the horizon is behind some cloud from nearly everywhere, and still you see it and its
+// road from the shore: then the clouds hold back only a part.
+float road_reach(vec3 scene_pos, float shadow) {
 #if defined SUNLIGHT
-    return mix(cloud_shadow(scene_pos), 1.0, 0.6 * water_dusk());
+    if (road_by_sun() && g_light_dir.w < 0.5) {
+        return 1.0; // the shadows are the moon's already
+    }
+    return shadow * mix(cloud_shadow(scene_pos), 1.0, 0.75 * water_dusk());
 #else
     return 1.0;
 #endif
@@ -61,10 +70,14 @@ Waves water_waves_seen(vec3 scene_pos, vec3 to_eye, float open, float swell, flo
     footprint = length(scene_pos) * pixel_angle() * pow(max(grazing, 0.01), -0.8);
     float strength = WATER_WAVES * mix(0.3, 1.0, open) * water_chop(scene_pos);
     vec2 local = water_local(scene_pos);
+    // Close by the water is clear and calm, and you look into it: its small even waves are all it needs. The strong
+    // shapes (sharp crests, relief, light and dark in the water itself) come in where you no longer see the bed and it
+    // would otherwise be one flat colour out to the horizon.
+    float shape = smoothstep(18.0, 64.0, length(scene_pos));
     // The surface is drawn flat, but the long waves have height: a look at a crest meets it sooner than the flat
     // water, one into a trough later, so the near sides of the waves show wide and their backs narrow or not at all.
     // Followed in two steps (steep enough looks only; far off no pixel could tell).
-    float relief = (1.0 - smoothstep(80.0, 260.0, length(scene_pos))) * smoothstep(0.03, 0.12, grazing);
+    float relief = shape * (1.0 - smoothstep(80.0, 260.0, length(scene_pos))) * smoothstep(0.03, 0.12, grazing);
     if (relief > 0.0 && swell > 0.1 && to_eye.y > 0.0) {
         vec2 lean = to_eye.xz / max(grazing, 0.12) * relief;
         vec2 flat_spot = local;
@@ -74,9 +87,10 @@ Waves water_waves_seen(vec3 scene_pos, vec3 to_eye, float open, float swell, flo
     }
     // Close by, every stretch keeps its ripples; the gusts' calm patches show from a way off.
     float gust = water_gust(scene_pos, footprint);
-    gust = mix(max(gust, 0.9), gust, smoothstep(16.0, 96.0, length(scene_pos)));
-    Waves w = water_waves(local, strength, swell, rain, footprint, mix(1.0, gust, open), wave_bands_all);
-    caps = wave_caps(w.swell, strength, swell, footprint, local);
+    gust = mix(clamp(gust, 0.8, 1.05), gust, smoothstep(16.0, 96.0, length(scene_pos)));
+    Waves w = water_waves(local, strength, swell, rain, footprint, mix(1.0, gust, open), 0.45 * shape, wave_bands_all);
+    w.shape = shape;
+    caps = wave_caps(w.swell, strength * gust, swell, footprint, local);
     float flatter = mix(0.5, 1.0, smoothstep(0.0, 0.25, grazing));
     w.slope *= flatter;
     w.rough += w.seen * (1.0 - flatter * flatter);
@@ -90,9 +104,9 @@ WaterSurface water_finish(Waves w, vec3 face, vec3 to_eye, bool inside) {
     vec2 towards = normalize(to_eye.xz + vec2(1e-5, 0.0));
     s.facing = max(dot(w.slope, towards), 0.0) + 0.5 * sqrt(w.rough);
     if (face.y > 0.0 && !inside) {
-        // At dusk and dawn the unseen waves tilt it only part of the way, so the sea mirrors the low sky, where the
-        // evening's gold and rose are, and not the blue over them.
-        w.slope += facing_tilt(w.rough, to_eye) * (1.0 - 0.7 * water_dusk());
+        // The unseen waves tilt it only part of the way, so the sea takes the low sky's pale tone at a low angle, and at
+        // dusk and dawn the evening's gold and rose, not the deep blue over them.
+        w.slope += facing_tilt(w.rough, to_eye) * mix(0.65, 0.3, water_dusk());
     }
     vec3 wave = wave_normal(w);
     s.n = face.y > 0.0 ? wave : -wave;
@@ -100,8 +114,8 @@ WaterSurface water_finish(Waves w, vec3 face, vec3 to_eye, bool inside) {
     // bluer; and the side of a wave towards the sun takes more of it in than the one away from it. Without this the
     // body of the sea is one flat colour however rough it is.
     float lit_side = -dot(w.slope, g_light_dir.xz) / max(g_light_dir.y, 0.3);
-    float up = clamp(3.0 * w.crest + 0.8 * lit_side, -0.7, 1.0);
-    s.form = 0.92 * exp2(up * vec3(0.85, 0.9, 0.7));
+    float up = clamp(2.4 * w.crest + 0.7 * lit_side, -0.7, 0.9) * w.shape;
+    s.form = exp2(up * vec3(0.85, 0.9, 0.7));
     // A wave's far side is hidden behind its crest: no normal turns away from the look.
     float turned = dot(s.n, to_eye);
     if (turned < 0.02) {
@@ -143,9 +157,6 @@ vec3 water_body(WaterSurface s, vec3 light_here, vec3 extinction, float depth, o
     return light_here * s.form * hour * water_view_glow * (1.0 - exp(-along * depth)) / along;
 }
 
-#ifndef SUN_ROAD
-#define SUN_ROAD 1
-#endif
 // The road of light the sun or the moon lays on the water, out to the horizon under it. w: the waves there
 // (water_waves_seen, before water_finish); reach: how much of its light gets there.
 //
@@ -153,10 +164,9 @@ vec3 water_body(WaterSurface s, vec3 light_here, vec3 extinction, float depth, o
 // slope is from that one, against how much the waves finer than a pixel spread it: near you the waves are drawn and the
 // road breaks up into strokes, each the lit face of a wave; further off fewer of them are, and the strokes run together
 // into a band. No point of light is ever smaller than the waves the picture can hold, so nothing in it sparkles.
-vec3 water_road(Waves w, vec3 to_eye, float footprint, vec2 local, float reach) {
+vec3 water_road(Waves w, vec3 to_eye, float reach) {
 #if defined SUNLIGHT
-    // The sun until its disc has sunk into the sea, then the moon.
-    bool by_sun = g_sun_dir.y > -0.05;
+    bool by_sun = road_by_sun();
     vec3 l = by_sun ? g_sun_dir.xyz : g_moon_dir.xyz;
     float up = by_sun ? smoothstep(-0.05, -0.02, l.y) : smoothstep(0.05, 0.12, l.y);
     // A light right on the horizon would draw a road no wider than itself: it keeps the width it has a hand higher.
@@ -168,54 +178,44 @@ vec3 water_road(Waves w, vec3 to_eye, float footprint, vec2 local, float reach) 
     // Broader across than a mirror would have it, as a painter lays it.
     vec2 ahead = normalize(l.xz + vec2(1e-5, 0.0));
     vec2 across = vec2(-ahead.y, ahead.x);
-    need -= across * dot(need, across) * 0.4;
+    need -= across * dot(need, across) * 0.55;
     if (dot(need, need) > 0.5) {
         return vec3(0.0);
     }
     float all = w.rough + w.seen + 0.002;         // all the waves, drawn or not
-    float fine = w.rough + 0.15 * w.seen + 0.002; // round a drawn wave's own slope
+    float high = smoothstep(0.25, 0.6, l.y);
+    float fine = w.rough + mix(0.15, 0.4, high) * w.seen + 0.002; // round a drawn wave's own slope
     vec2 off = need - w.slope;
     float drawn = w.seen / (w.seen + w.rough + 1e-4);
     float band = exp(-dot(need, need) / all);
-#if SUN_ROAD == 0
-    // The road as a whole: a soft band.
-    float light = 0.6 * band;
-    float core = light;
-#elif SUN_ROAD == 1
     // Under a low sun a stroke has an edge, as a brush leaves it, and lies in the faint light of the band; a high sun
     // only leaves a soft gleam on the waves' faces (white scraps on a blue sea read as torn paper, not as light).
-    drawn *= 1.0 - smoothstep(0.25, 0.6, l.y);
+    drawn *= 1.0 - high;
     float face = exp(-dot(off, off) / fine);
     float stroke = mix(0.6 * face, smoothstep(0.25, 0.6, face), drawn);
     // (Off the road a facet now and then is steep enough to flash. On its own it is a scrap of white: left out.)
     stroke *= smoothstep(0.02, 0.3, band);
-    float light = stroke + 0.12 * band;
-    float core = stroke;
-#else
-    // Glitter: points of light on facets too small to draw, each lit for a moment.
-    float size = exp2(floor(log2(max(footprint, 0.01) * 1.5)));
-    ivec2 at = ivec2(floor(local / size));
-    vec3 pick = hash33(uvec3(uvec2(at + 65536), uint(frameTimeCounter * 3.0)));
-    vec2 facet = w.slope + sqrt(fine) * 1.2 * (pick.xy + pick.yz - 1.0);
-    float light = smoothstep(0.4, 0.9, exp(-dot(need - facet, need - facet) / 0.004));
-    float core = light;
-#endif
+    // (And close by, the gleam of a high sun would only veil the bed.)
+    stroke *= 1.0 - high * (1.0 - w.shape);
+    float light = stroke + 0.24 * band * (1.0 - high);
     // Water sends back little of a high sun and nearly all of a low one.
-    float strength = 1.0 - exp(-10.0 * fresnel_dielectric(max(dot(normalize(h), to_eye), 0.0), water_ior));
+    float strength = 1.0 - exp(-mix(10.0, 1.5, high) * fresnel_dielectric(max(dot(normalize(h), to_eye), 0.0), water_ior));
     vec3 color;
     if (by_sun) {
-        // The sun's own colour through the air, without its glare: gold, then red as it sets, the heart of a stroke
-        // paler gold.
+        // The sun's own colour through the air, without its glare: gold, then a copper red as it sets, the heart of a
+        // stroke paler gold.
         vec3 through = air_transmittance(camera_radius(cameraPosition.y), max(l.y, 0.0));
         vec3 heart = mix(vec3(1.0, 0.58, 0.24), vec3(1.0, 0.86, 0.66), smoothstep(-0.02, 0.12, l.y));
         through /= max(max3(through), 1e-3);
+        through = mix(through, vec3(1.0, 0.6, 0.3), 0.55 * (1.0 - smoothstep(0.0, 0.1, l.y)));
         // (High up it is white: a dim yellow on blue water would be mud.)
         through = mix(through, vec3(1.0, 0.97, 0.92), smoothstep(0.1, 0.45, l.y));
-        color = 2.4 * mix(through, heart, 0.4 * core);
+        color = 2.4 * mix(through, heart, 0.4 * stroke);
     } else {
-        color = 0.32 * vec3(0.72, 0.86, 1.0) * (0.35 + 0.65 * g_moon_dir.w) * NIGHT_BRIGHTNESS;
+        color = 0.4 * vec3(0.72, 0.86, 1.0) * (0.35 + 0.65 * g_moon_dir.w) * NIGHT_BRIGHTNESS;
     }
-    return color * light * strength * up * reach * (1.0 - rainStrength);
+    // (Where a cloud or the land takes half of it, a dim road would only be a grey veil: it goes sooner.)
+    return color * light * strength * up * reach * reach * (1.0 - rainStrength);
 #else
     return vec3(0.0);
 #endif

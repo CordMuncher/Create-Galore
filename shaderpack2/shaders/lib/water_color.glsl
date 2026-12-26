@@ -19,19 +19,25 @@ const vec3 water_scatter = vec3(0.0002, 0.0004, 0.00093);
 // Light scattered more than once comes back too: the scattered light's share of the water's own glow.
 const float water_scatter_boost = 3.0;
 const vec3 water_extinction = water_absorption + water_scatter;
-// Seen from inside: a little clearer and bluer (you can see further while you swim), and more scattered light, so
-// the water round you glows (program/fog.fsh).
-const vec3 water_absorption_inside = vec3(0.20, 0.08, 0.04);
+// Seen from inside: a little clearer (you can see further while you swim), and more scattered light, so the water
+// round you glows (program/fog.fsh).
+const vec3 water_absorption_inside = vec3(0.20, 0.065, 0.05);
 const float water_scatter_inside = 0.03;
 const vec3 water_extinction_inside = water_absorption_inside + water_scatter_inside;
+// How much darker the water gets per block down (more than it really does: it is what tells up from down in it).
+const vec3 water_darker_down = vec3(0.11, 0.05, 0.036);
 
 // The water around you along a look d blocks long (program/fog.fsh, and what the surface mirrors from under it in
-// program/water_reflect.csh): what is behind dims and turns blue-green, and the water's own light comes in. lit:
-// the light in the water about you.
-vec3 water_inside(vec3 color, float d, vec3 lit) {
-    vec3 through = exp(-water_extinction_inside * d);
-    vec3 scattered = lit * water_scatter_inside / water_extinction_inside * (1.0 - through) * vec3(0.55, 0.9, 1.0);
-    return color * through + scattered;
+// program/water_reflect.csh): what is behind dims and turns blue-green, and the water's own light comes in, more of it
+// where the look goes up to the bright surface, less where it goes down into the deep. dir: the look; lit: the light in
+// the water about you.
+vec3 water_inside(vec3 color, vec3 dir, float d, vec3 lit) {
+    // The sky's blue through water is a blue-green: neither the light nor what stands in it is a pure blue.
+    color.g = max(color.g, mix(color.g, color.b, 0.35));
+    lit = mix(lit, vec3(luminance(lit)), 0.5) * vec3(0.5, 0.96, 1.08);
+    vec3 fades = max(water_extinction_inside - water_darker_down * dir.y, 0.02);
+    vec3 scattered = lit * water_scatter_inside / fades * (1.0 - exp(-fades * d));
+    return color * exp(-water_extinction_inside * d) + scattered;
 }
 
 // The plain ocean's water colour (Minecraft's 0x3F76E4), linear.
@@ -52,7 +58,7 @@ vec3 water_absorption_for(vec3 biome_srgb) {
 // back towards you (little, and blue-green). Only the surfaces' look at what lies under them takes it (the water
 // passes); the light going down (shadow.glsl, the lighting pass) and the water round you when you swim don't.
 const vec3 water_murk = vec3(0.15, 0.14, 0.12);
-const vec3 water_murk_glow = vec3(0.01, 0.035, 0.07);
+const vec3 water_murk_glow = vec3(0.012, 0.031, 0.043);
 
 // What a look through the surface loses per block (water_absorption_for, the scattering and the murk), and what it
 // scatters back towards you per block (the water's own glow), for the biome's water colour.

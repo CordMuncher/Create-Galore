@@ -16,7 +16,7 @@
 #include "/lib/forward.glsl"
 #include "/lib/sky_mirror.glsl"
 
-// The light on the face a ray hit, lit as lib/lighting.glsl mixes it; albedo is its colour there (linear).
+// What leaves the face a ray hit, lit as lib/lighting.glsl mixes it; albedo is its colour there (linear).
 vec3 reflect_hit_light(Hit h, vec3 albedo, float glow) {
     vec3 n = h.normal;
     vec3 scene = h.pos - cameraPositionFract;
@@ -55,7 +55,7 @@ vec3 reflect_hit_light(Hit h, vec3 albedo, float glow) {
     }
 #endif
     parts.sun = sun;
-    return mix_light(parts);
+    return lit_color(parts, albedo);
 }
 
 // What a ray that hit a block sees there: its texture, lit. footprint: how wide the spot is that one pixel's look
@@ -76,7 +76,7 @@ vec3 reflect_hit_color(Hit h, float footprint) {
         float top = max(max3(albedo), 1e-4);
         albedo = mix(albedo, pow(albedo / top, vec3(1.6)) * top, smoothstep(0.0, 0.5, glow));
     }
-    return albedo * reflect_hit_light(h, albedo, glow);
+    return reflect_hit_light(h, albedo, glow);
 }
 
 // What a reflected ray from start (scene space) going along r sees: the first block in the copy, or the sky. spread:

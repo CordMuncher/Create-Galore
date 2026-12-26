@@ -280,7 +280,7 @@ public final class AirWash {
                 if (fast < 0.05) {
                     return;
                 }
-                double band = 2.5 + 0.5 * Math.min(v[AirWashSource.HALF_WIDTH], 4.0);
+                double band = AirWashSources.craftBand(v[AirWashSource.HALF_LENGTH], v[AirWashSource.HALF_WIDTH], fast);
                 double trail = Math.min(0.8 * fast, 20.0);
                 double length = v[AirWashSource.HALF_LENGTH], width = v[AirWashSource.HALF_WIDTH];
                 double hx = v[AirWashSource.WAY_X] * length, hz = v[AirWashSource.WAY_Z] * length;
@@ -291,7 +291,7 @@ public final class AirWash {
                 capsule(x + hx * stern, z + hz * stern, x + hx * stern + tx, z + hz * stern + tz, width + band, bit, bx, bz);
                 capsule(x - hx * stern, z - hz * stern, x - hx * stern + tx, z - hz * stern + tz, width + band, bit, bx, bz);
             }
-            default -> capsule(x, z, x, z, v[AirWashSource.RADIUS] + 0.9, bit, bx, bz);
+            default -> capsule(x, z, x, z, v[AirWashSource.RADIUS] + 1.2, bit, bx, bz);
         }
     }
 

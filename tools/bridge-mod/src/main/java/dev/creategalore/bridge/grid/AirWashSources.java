@@ -35,8 +35,6 @@ public final class AirWashSources {
     private static final double AIR_REACH = 110.0, BODY_REACH = 28.0;
     /** A craft slower than this (blocks a second) hardly stirs the air. */
     private static final double CRAFT_SPEED = 2.0;
-    /** How far over the ground a jet or a craft may be for its air to matter to what grows there. */
-    private static final double CRAFT_ABOVE = 5.0;
     /** How long a machine that says nothing more still counts (nanoseconds). */
     private static final long SILENT = 300_000_000L;
     /** How often it is looked up what a jet hits (nanoseconds). */
@@ -100,6 +98,11 @@ public final class AirWashSources {
         return Math.max(Math.min(Math.min(slows, 6.0 + 7.0 * radius), Math.min(farthest, 48.0)), 1.0);
     }
 
+    /** How far from its hull a craft stirs the air (blocks): further for a big one and a fast one. */
+    static double craftBand(double halfLength, double halfWidth, double fast) {
+        return 3.0 + 0.5 * Math.min(Math.min(halfLength, halfWidth), 8.0) + 0.08 * Math.min(fast, 30.0);
+    }
+
     /** 20 times a second: which things count, and a place for each that comes in. */
     static void look(ClientLevel level, Vec3 camera, long now, AirWashSource[] slots) {
         java.util.Arrays.fill(bestAir, null);
@@ -116,14 +119,17 @@ public final class AirWashSources {
             double x = (box.minX() + box.maxX()) * 0.5, z = (box.minZ() + box.maxZ()) * 0.5;
             double across = Math.hypot(Mth.clamp(camera.x, box.minX(), box.maxX()) - camera.x,
                     Mth.clamp(camera.z, box.minZ(), box.maxZ()) - camera.z);
-            double vx = (ship.logicalPose().position().x() - ship.lastPose().position().x()) * 20.0;
-            double vz = (ship.logicalPose().position().z() - ship.lastPose().position().z()) * 20.0;
-            if (across > AIR_REACH || Math.hypot(vx, vz) < CRAFT_SPEED || box.minY() > ground(level, x, z) + CRAFT_ABOVE) {
+            if (across > AIR_REACH) {
                 continue;
             }
             AirWashSource s = source(ship, AirWash.CRAFT);
             s.ship = ship;
             s.seen = now;
+            double fast = speed(s, ship.logicalPose().position().x(), ship.logicalPose().position().z(), now);
+            if (fast < CRAFT_SPEED || box.minY() > ground(level, x, z) + 1.0
+                    + craftBand((box.maxX() - box.minX()) * 0.5, (box.maxZ() - box.minZ()) * 0.5, fast)) {
+                continue; // too slow or too high
+            }
             consider(s, across, bestAir);
         }
 
@@ -134,14 +140,14 @@ public final class AirWashSources {
                 continue;
             }
             if (e instanceof AbstractContraptionEntity train) {
-                double speed = Math.hypot(e.getX() - e.xo, e.getZ() - e.zo) * 20.0;
-                if (speed < CRAFT_SPEED || speed > 100.0 || train.getContraption() == null
-                        || train.getContraption().bounds == null || e.getVehicle() != null) {
+                if (train.getContraption() == null || train.getContraption().bounds == null || e.getVehicle() != null) {
                     continue;
                 }
                 AirWashSource s = source(e, AirWash.CRAFT);
                 s.seen = now;
-                consider(s, across, bestAir);
+                if (speed(s, e.getX(), e.getZ(), now) >= CRAFT_SPEED) {
+                    consider(s, across, bestAir);
+                }
             } else if (across < BODY_REACH && Math.abs(e.getY() - camera.y) < BODY_REACH
                     && (e instanceof LivingEntity && !(e instanceof ArmorStand) || e instanceof Boat || e instanceof AbstractMinecart)
                     && e.getBbWidth() >= 0.4F && !e.isSpectator() && e.getVehicle() == null && !e.isUnderWater()) {
@@ -180,6 +186,21 @@ public final class AirWashSources {
 
         settle(bestAir, slots, 0);
         settle(bestBodies, slots, AirWash.AIR);
+    }
+
+    /** How fast a craft goes over the ground (blocks a second), from where it was at the looks before, evened out. */
+    private static double speed(AirWashSource s, double x, double z, long now) {
+        double dt = (now - s.looked) * 1.0e-9;
+        if (s.looked == 0L || dt > 5.0) {
+            s.fast = 0.0;
+        } else {
+            double fast = Math.hypot(x - s.lookX, z - s.lookZ) / dt;
+            s.fast += ((fast > 100.0 ? 0.0 : fast) - s.fast) * (1.0 - Math.exp(-dt / 0.3));
+        }
+        s.lookX = x;
+        s.lookZ = z;
+        s.looked = now;
+        return s.fast;
     }
 
     private static AirWashSource source(Object key, int kind) {
@@ -252,9 +273,9 @@ public final class AirWashSources {
             case AirWash.JET -> jet(level, s, v, was, partial, dt, now, quick, slow);
             case AirWash.CRAFT -> {
                 if (s.key instanceof ClientSubLevel ship) {
-                    craft(ship, v, was, partial, dt, quick);
+                    craft(ship, v, was, partial, dt, slow);
                 } else {
-                    train((AbstractContraptionEntity) s.key, v, was, partial, dt, quick);
+                    train((AbstractContraptionEntity) s.key, v, was, partial, dt, slow);
                 }
             }
             default -> body((Entity) s.key, v, was, partial, dt, quick);
@@ -376,7 +397,7 @@ public final class AirWashSources {
         return limit;
     }
 
-    private static void craft(ClientSubLevel ship, double[] v, double[] was, float partial, double dt, double quick) {
+    private static void craft(ClientSubLevel ship, double[] v, double[] was, float partial, double dt, double soft) {
         BoundingBox3ic plot = ship.isRemoved() ? null : ship.getPlot().getBoundingBox();
         if (plot == null) {
             double strength = v[AirWashSource.STRENGTH];
@@ -395,10 +416,10 @@ public final class AirWashSources {
         v[AirWashSource.HALF_LENGTH] = (plot.maxX() + 1 - plot.minX()) * 0.5;
         v[AirWashSource.HALF_WIDTH] = (plot.maxZ() + 1 - plot.minZ()) * 0.5;
         v[AirWashSource.HALF_HEIGHT] = (plot.maxY() + 1 - plot.minY()) * 0.5;
-        moves(v, was, at.x, at.y, at.z, dt, quick);
+        moves(v, was, at.x, at.y, at.z, dt, soft);
     }
 
-    private static void train(AbstractContraptionEntity e, double[] v, double[] was, float partial, double dt, double quick) {
+    private static void train(AbstractContraptionEntity e, double[] v, double[] was, float partial, double dt, double soft) {
         AABB box = e.getContraption() == null ? null : e.getContraption().bounds;
         double strength = v[AirWashSource.STRENGTH];
         if (box == null || e.isRemoved()) {
@@ -408,7 +429,7 @@ public final class AirWashSources {
         }
         // It goes along its longer side.
         double x = Mth.lerp(partial, e.xo, e.getX()), y = Mth.lerp(partial, e.yo, e.getY()), z = Mth.lerp(partial, e.zo, e.getZ());
-        moves(v, was, x, y + (box.minY + box.maxY) * 0.5, z, dt, quick);
+        moves(v, was, x, y + (box.minY + box.maxY) * 0.5, z, dt, soft);
         double fast = Math.hypot(v[AirWashSource.MOVES_X], v[AirWashSource.MOVES_Z]);
         boolean turned = fast > 0.5;
         v[AirWashSource.WAY_X] = turned ? v[AirWashSource.MOVES_X] / fast : was[AirWashSource.WAY_X];
@@ -425,7 +446,7 @@ public final class AirWashSources {
     }
 
     /** Puts a thing at a place, with its speed from where it was last frame, smoothed a little. */
-    private static void moves(double[] v, double[] was, double x, double y, double z, double dt, double quick) {
+    private static void moves(double[] v, double[] was, double x, double y, double z, double dt, double soft) {
         double vx = was[AirWashSource.MOVES_X], vz = was[AirWashSource.MOVES_Z];
         boolean first = was[0] == 0.0 && was[1] == 0.0 && was[2] == 0.0;
         if (dt > 1.0e-5 && !first) {
@@ -433,8 +454,8 @@ public final class AirWashSources {
             if (toX * toX + toZ * toZ > 100.0 * 100.0) {
                 toX = toZ = 0.0; // a teleport, not a dash
             }
-            vx += (toX - vx) * quick;
-            vz += (toZ - vz) * quick;
+            vx += (toX - vx) * soft;
+            vz += (toZ - vz) * soft;
         }
         v[0] = x;
         v[1] = y;

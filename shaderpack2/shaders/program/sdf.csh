@@ -33,7 +33,7 @@ shared int s_done_ago;
 
 const uint far_away = 255u;
 const uint part_bit = 1u << 16u;
-const int sweep_frames = 64; // every tile works again after one to two times this long, whatever its stamps say
+const int sweep_frames = 256; // every tile works again after one to two times this long, whatever its stamps say
 
 uint pack2(uint full, uint any) {
     return full | (any << 8u);

@@ -9,7 +9,9 @@
 // - Mist: a layer over the land's low ground with a top you can look down on, from late at night until the sun has
 //   burned it off, thin in the evening, and after rain. Cream where the sun gets in, lilac-blue where it doesn't.
 // - Gold: what floats in the air on a dry evening or morning, near you, seen only where the low sun shines through it.
-// - Dust under roofs and deep under leaves: nothing until the sun shines through it, at any hour.
+// - Beams: dust and pollen shine where the light is broken, a lit piece of air with shade round it: under leaves, past
+//   an eave, through a window. In the open there is nothing to see them against, so there is none, and at noon outdoors
+//   hardly any.
 // - Rain: silver veils that drift by, some thicker than others.
 // - Smog (the Create: Smog mod's, when the Bridge says how much): a brown haze under the clouds.
 
@@ -32,12 +34,13 @@ uniform sampler2D colortex13; // the ground map (program/air_ground.csh)
 uniform float wetness; // rain, slow to come and slower to go (Iris)
 uniform float cg_smog; // how thick the Create: Smog mod's smog is round you, 0..1 (the Create Galore Bridge; 0 without it)
 
-const float MIST_VALLEY = 0.03; // per block, a valley's mist at its thickest
-const float MIST_SHEET = 0.03;  // and the thin sheet's over open ground
+const float MIST_BANK = 0.05;   // per block, deep in a bank of mist
+const float MIST_WISP = 0.025;  // and in a wisp over open ground
 const float GOLD = 0.0022;      // what floats in the evening air
-const float DUST = 0.012;       // and under a roof
+const float BEAM = 0.01;        // what a beam shines on outdoors
+const float BEAM_INDOORS = 0.04; // and in a room
 const float RAIN_VEIL = 0.004;  // the veils of rain, on top of the haze it brings
-const float SMOG = 0.03;
+const float SMOG = 0.022;
 
 // --- Where and when mist lies ----------------------------------------------------------------------------------------
 
@@ -77,22 +80,25 @@ Mist mist_at(vec2 xz, float hour, float span) {
     vec4 ground = textureLod(colortex13, (vec2(air_map_at) + slot) / vec2(air_sum_size), 0.0);
     float edge = 1.0 - smoothstep(48.0, 60.0, max(abs(at.x), abs(at.y)));
     ground = mix(vec4(63.0, 0.0, 0.0, 63.0), ground, edge * step(0.99, ground.z));
-    // Uneven: swells some 200 blocks wide in how high it stands, patches of 60 in how thick it lies. Where a stretch is
-    // too long to see them they even out.
+    // Mist lies in banks, lens-shaped and with a top and an edge you can see: where the noise is high the mist stands well
+    // over the low ground, where it is low its top dips under it and the land is clear. More of them the deeper the
+    // valley and over water, few on a plain. Too far off to tell them apart they even out.
     vec2 world = vec2(cameraPositionInt.xz & 8191) + cameraPositionFract.xz + xz;
     vec4 wide = textureLod(cg_cloud_noise, vec3(world / 1024.0 - mist_drift(1024.0), 0.21).xzy, 0.0);
     vec4 fine = textureLod(cg_cloud_noise, vec3(world / 256.0 - mist_drift(256.0), 0.63).xzy, 0.0);
-    float swell = (wide.a - 0.5) * 2.0 * (1.0 - smoothstep(60.0, 160.0, span));
-    float patches = mix(0.5, smoothstep(0.35, 0.65, fine.a), 1.0 - smoothstep(16.0, 48.0, span));
-    // A valley fills up; flat land and the sea only have the sheet.
-    float valley = smoothstep(3.0, 24.0, ground.y);
-    float deep = 5.0 + 0.45 * min(ground.y, 40.0);
+    float valley = smoothstep(4.0, 30.0, ground.y);
+    float water = 1.0 - smoothstep(63.0, 66.0, ground.w);
+    float cover = 0.4 + 0.4 * max(valley, 0.8 * water);
+    float n = mix(wide.a, fine.a, 0.3) + cover - 0.5;
+    float bank = mix(smoothstep(0.42, 0.62, n), cover, smoothstep(40.0, 110.0, span));
+    float deep = 8.0 + 0.4 * min(ground.y, 40.0);
     Mist m;
-    m.top = ground.x + deep * (1.0 + 0.5 * swell);
-    m.soft = 1.0 + 0.16 * deep;
-    m.density = MIST_VALLEY * hour * valley * (0.75 + 0.5 * patches);
-    m.sheet = ground.w + 2.0 + 2.0 * patches;
-    m.sheet_density = MIST_SHEET * hour * patches;
+    m.top = ground.x + deep * (1.6 * bank - 0.6);
+    m.soft = 0.7 + 0.07 * deep;
+    m.density = MIST_BANK * hour * bank;
+    float wisp = smoothstep(0.5, 0.7, fine.a) * (1.0 - smoothstep(16.0, 48.0, span));
+    m.sheet = ground.w + 1.0 + 2.5 * wisp;
+    m.sheet_density = MIST_WISP * hour * wisp;
     return m;
 }
 
@@ -139,20 +145,33 @@ void main() {
     vec3 behind = normalize(vec3(dir.x, max(dir.y, 0.0) + 0.05, dir.z));
     vec3 dry_color = sky_look(sky_air_seen(behind), behind);
     float dry_sun = mix(0.35, 0.8, sqr(0.5 + 0.5 * cos_light)) * mix(1.0, 0.25, rainStrength); // the sunlight's part of it
-    vec3 gold_light = g_light_color.rgb * (0.03 + 0.07 * forward(cos_light, 0.65));
+    // The air is painted with three colours: a low sun's light is gold towards the sun and a plain cream away from it, and
+    // where only the sky gets in it is a clear blue. Taken as they are, a dawn's red sun and violet sky would mix to pink.
+    const vec3 gold_tone = vec3(1.28, 0.98, 0.52);
+    const vec3 cream_tone = vec3(1.04, 1.0, 0.88);
+    const vec3 blue_tone = vec3(0.74, 1.02, 1.5);
+    vec3 sun_tone = luminance(g_light_color.rgb) * mix(cream_tone, gold_tone, smoothstep(0.0, 0.95, cos_light));
+    sun_tone = mix(g_light_color.rgb, sun_tone, 0.9 * low_sun);
+    vec3 gold_light = sun_tone * (0.03 + 0.07 * forward(cos_light, 0.65));
     float gold = GOLD * low_sun * (1.0 - rainStrength) * (1.0 - g_water.z);
     vec3 mist_sky = 0.5 * g_sky_up.rgb + 0.25 * g_sky_side.rgb;
-    vec3 mist_sun = g_light_color.rgb * (0.16 + 0.1 * forward(cos_light, 0.55));
+    mist_sky = mix(mist_sky, luminance(mist_sky) * blue_tone, 0.75);
+    vec3 mist_sun = sun_tone * (0.16 + 0.1 * forward(cos_light, 0.55));
     float hour = mist_hour();
-    float dry_density = haze_thickness() * (1.0 + 0.6 * low_sun);
-    vec3 rain_light = luminance(g_sky_up.rgb) * vec3(1.35, 1.45, 1.6) * (0.75 + 0.5 * smoothstep(-0.1, 0.4, dir.y));
-    vec3 smog_light = (g_sky_up.rgb + 0.35 * g_light_color.rgb) * vec3(0.42, 0.34, 0.25);
+    bool looks_low = hour > 0.0 || gold > 0.0; // whether anything needs the land's low ground: most of the day nothing does
+    float dry_density = haze_thickness();
+    vec3 beam_light = sun_tone * (0.09 + 0.09 * forward(cos_light, 0.55));
+    float beam_hour = mix(0.25, 1.0, g_light_dir.w * (1.0 - smoothstep(0.3, 0.75, g_light_dir.y))) * (1.0 - 0.7 * rainStrength);
+    const vec3 silver = vec3(0.9, 1.0, 1.16);
+    vec3 rain_light = luminance(g_sky_up.rgb) * silver * (0.85 + 0.45 * smoothstep(-0.1, 0.4, dir.y));
+    dry_color = mix(dry_color, luminance(dry_color) * silver, 0.75 * rainStrength);
+    vec3 smog_light = luminance(g_sky_up.rgb + 0.3 * g_light_color.rgb) * vec3(0.34, 0.27, 0.15); // soot takes most of it
 
     vec3 added = vec3(0.0);
     float clear = 1.0;       // what gets through the mist
     vec3 dry_clear = vec3(1.0); // and through the dry air
-    vec3 sky_added = vec3(0.0);
-    float shade = 0.0;       // how much of the dry air's light is missing, for the sky
+    vec3 plain = vec3(0.0);  // the dry air's light alone, sunlit all the way: what the sky's own colour holds of it
+    vec3 sky_less = vec3(0.0); // the gold the sky goes without
 
     float t0 = 0.0;
     for (int i = 0; i < air_stretches; i++) {
@@ -167,11 +186,14 @@ void main() {
         float outside = smoothstep(0.6, 1.0, light.a);
 
         // The dry air.
-        vec3 dry = (haze_run(t1) - haze_run(t0)) * dry_density * haze_share(y0, y1) * open * haze_gives;
+        vec3 dry = (haze_run(dir, t1) - haze_run(dir, t0)) * dry_density * haze_share(y0, y1) * open * haze_gives;
         vec3 dry_light = dry_color * (1.0 - dry_sun + dry_sun * light.rgb);
 
         // The mist.
-        Mist m = mist_at(p.xz, hour, span);
+        Mist m = Mist(0.0, 1.0, 0.0, 0.0, 0.0);
+        if (looks_low) {
+            m = mist_at(p.xz, hour, span);
+        }
         float wide = look_wide * t * 0.4;
         m.soft = sqrt(m.soft * m.soft + wide * wide);
         float sheet_soft = sqrt(1.4 + wide * wide);
@@ -190,20 +212,28 @@ void main() {
         // What only shows with the sun in it.
         float floating = gold * outside * smoothstep(4.0, 48.0, t) * (1.0 - smoothstep(100.0, 240.0, t))
                 * (1.0 - smoothstep(30.0, 90.0, 0.5 * (y0 + y1) - m.sheet));
-        float dust = DUST * (1.0 - smoothstep(0.7, 0.97, light.a)) * (1.0 - smoothstep(32.0, 64.0, t));
+        // A beam is light with shade round it: this place against the 16 blocks about it.
+        float beam = 0.0;
+        if (t < 128.0 && max3(light.rgb) > 0.0) {
+            float covered = 1.0 - smoothstep(0.5, 0.9, light.a);
+            float broken = smoothstep(0.1, 0.8, 1.0 - luminance(air_light(p, 8.0).rgb));
+            beam = mix(BEAM * broken * beam_hour, BEAM_INDOORS, covered) * (1.0 - smoothstep(32.0, 128.0, t));
+        }
 
         float all = mist + rain + smog;
         float all_part = 1.0 - exp(-all * span);
         vec3 all_light = (mist_light * mist + rain_light * rain + smog_light * smog) / max(all, 1e-6);
         vec3 dry_part = 1.0 - exp(-dry);
-        vec3 seen = all_light * all_part + (gold_light * floating + mist_sun * dust) * light.rgb * span;
-        added += dry_clear * clear * (seen + dry_light * dry_part);
-        sky_added += dry_clear * clear * seen;
-        shade += dry_clear.g * dry_part.g * dry_sun * (1.0 - luminance(light.rgb));
+        vec3 seen = all_light * all_part;
+        vec3 lit = (gold_light * floating + beam_light * beam) * light.rgb * span;
+        added += dry_clear * clear * (seen + lit + dry_light * dry_part);
+        plain += dry_clear * dry_color * dry_part;
+        // The sky has a glow of its own round a low sun: half the gold is enough there.
+        sky_less += dry_clear * clear * 0.5 * lit;
         clear *= 1.0 - all_part;
         dry_clear *= 1.0 - dry_part;
         imageStore(colorimg13, air_sum_tile(i) + look, vec4(added, clear));
         t0 = t1;
     }
-    imageStore(colorimg13, air_sum_tile(air_stretches) + look, vec4(sky_added, clear * (1.0 - clamp(shade, 0.0, 0.9))));
+    imageStore(colorimg13, air_sum_tile(air_stretches) + look, vec4(added - sky_less - clear * plain, clear));
 }
