@@ -37,19 +37,17 @@ void shadow_texel(ivec2 cell) {
     vec2 rel = cloud_shadow_middle(cell);
     const int looks = 4;
     const float dy = cloud_depth / 4.0 / float(looks);
-    float step_len = dy * length(vec3(shift, 1.0));
     CloudMap map = cloud_map(rel + shift * (0.3 * cloud_depth));
-    vec4 tau = vec4(0.0); // each quarter's own
-    for (int q = 0; q < 4; q++) {
-        float sum = 0.0;
-        for (int i = 0; i < looks; i++) {
+    // How near the line comes to a cloud, or how deep it goes in, is how dark it is: an edge as soft as a broad brush's,
+    // some 50 blocks wide, that nothing on the land gives away as a map of texels.
+    float nearest = 1e6;
+    for (int q = 3; q >= 0; q--) {
+        for (int i = looks - 1; i >= 0; i--) {
             float up = (float(q * looks + i) + 0.5) * dy;
-            sum += clamp(-cloud_distance_like(rel + shift * up, bottom + up, map, true) / 20.0, 0.0, 1.0);
+            nearest = min(nearest, cloud_distance_like(rel + shift * up, bottom + up, map, true));
         }
-        tau[q] = sum * 0.1 * step_len;
+        through[q] = 1.0 - (1.0 - mix(0.1, 0.01, map.deck)) * smoothstep(26.0, -24.0, nearest);
     }
-    vec4 above = vec4(tau.x + tau.y + tau.z + tau.w, tau.y + tau.z + tau.w, tau.z + tau.w, tau.w);
-    through = max(exp(-above), vec4(mix(0.05, 0.01, map.deck)));
 #endif
     imageStore(cg_sky_img, cloud_shadow_slot(cell), through);
 }
