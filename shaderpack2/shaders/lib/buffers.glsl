@@ -14,6 +14,8 @@
 // colortex9  the light shafts under water (program/water_shafts.csh, written as colorimg9): at half the render size,
 //            last frame's and this frame's taking turns in the top right and bottom left quarters
 // colortex10 what shiny surfaces mirror (program/surface_reflect.csh, written as colorimg10), ready to add on
+// colortex12 how much sunlight gets to each place in the air, and colortex13 the air summed up along each look (both
+//            and their formats in lib/air.glsl)
 /*
 const int colortex0Format = RGBA16F;
 const int colortex1Format = RGBA8;
