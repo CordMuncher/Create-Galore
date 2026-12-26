@@ -133,6 +133,68 @@ float fall_foam(vec2 local, Shore s) {
     return max(pool, 0.45 * ring * ring * smoothstep(5.0, 1.5, d)) * s.share;
 }
 
+// Falling water, for the upright faces of water (falls, the steps of a stream): how much of it is white (x) and how full
+// of air it is (y), as lib/foam.glsl's foam_cover gives it for a level one, and how thick the strand there is (z, about
+// 1: for its light). It leaves the edge above as clear glass, tears into strands as it speeds up, each drawn out longer
+// the faster it falls, and is white where it lands. face: the water's face; footprint: how wide a pixel is there.
+vec3 fall_cover(vec3 scene_pos, vec3 face, float footprint) {
+    vec3 p = scene_pos + cameraPositionFract - face * 0.05;
+    ivec3 cell = ivec3(floor(p));
+    float y = float(cameraPositionInt.y) + p.y;
+    // Where it starts and where it lands, from the shore map's columns behind and before the face; without them, as if
+    // it had come down some way.
+    float drop = 3.0;
+    float foot = 6.0;
+    if (length(scene_pos) < shore_fade_to) {
+        ivec2 column = cameraPositionInt.xz + cell.xz;
+        uint own = data_load(shore_word_index(column));
+        if ((own & 511u) != shore_none && (own & 512u) != 0u && (own >> 24u) == shore_tag(column)) {
+            drop = max(float(int(own & 511u) - 64) + 0.9 - y, 0.0);
+        }
+        column += ivec2(round(face.xz * 0.9));
+        uint next = data_load(shore_word_index(column));
+        if ((next & 511u) != shore_none && (next >> 24u) == shore_tag(column)) {
+            float over = y - (float(int(next & 511u) - 64) + 0.9);
+            foot = over > -0.5 ? over : foot;
+        }
+    }
+    // Water that left the edge t seconds ago is this far down: so the pattern is laid out over the time it has been
+    // falling, not over the height, and stretches by itself.
+    float falling = frameTimeCounter - sqrt((drop + 0.12) / 5.0);
+    float across = dot(p.xz + vec2(cameraPositionInt.xz & 1023), vec2(abs(face.z), abs(face.x))) + 0.37 * (face.x + 2.0 * face.z);
+    vec4 wide = textureLod(cg_cloud_noise, vec3(across * 0.28, 0.17, falling * 0.35), 0.0);
+    float strand = wide.a;
+    float fine = 1.0 - smoothstep(0.08, 0.3, footprint);
+    if (fine > 0.0) {
+        strand = mix(strand, 0.45 * strand + 0.55 * textureLod(cg_cloud_noise, vec3(across * 0.9 + 0.3 * wide.r, 0.63, falling * 0.65), 0.0).g, fine);
+    }
+    float hole = clamp((strand - 0.5) * 2.4 + 0.5, 0.0, 1.0);
+    float amount = mix(0.12, 0.72, smoothstep(0.1, 5.0, drop));
+    amount = max(amount, 0.95 * smoothstep(1.6, 0.0, foot) * smoothstep(0.3, 1.5, drop));
+    float white = smoothstep(hole * 0.75, hole * 0.75 + 0.5, amount);
+    return vec3(white * mix(0.75, 0.95, amount), smoothstep(0.0, 0.6, amount), 1.25 - 0.5 * hole);
+}
+
+// Water that runs downhill (a stream's tilted surface): its ripples are drawn out along the way it runs and run with it.
+// Returns the slope they add; foam: how much of it is white. downhill: the surface's own tilt (its normal's x and z).
+vec2 stream_ripples(vec2 local, vec2 downhill, float footprint, out float foam) {
+    float steep = length(downhill);
+    foam = 0.0;
+    if (steep < 0.03) {
+        return vec2(0.0);
+    }
+    vec2 way = downhill / steep;
+    vec2 side = vec2(-way.y, way.x);
+    vec2 q = vec2(dot(local, way), dot(local, side));
+    float fine = 1.0 - smoothstep(0.1, 0.4, footprint);
+    vec4 a = textureLod(cg_cloud_noise, vec3(q.x * 0.22 - frameTimeCounter * 0.4, 0.41, q.y * 0.7), 0.0);
+    vec4 b = textureLod(cg_cloud_noise, vec3(q.x * 0.5 - frameTimeCounter * 0.65, 0.87, q.y * 1.3 + 0.2 * a.r), 0.0);
+    float fast = smoothstep(0.03, 0.5, steep);
+    foam = mix(0.1, 0.75, fast) * smoothstep(0.5, 0.75, 0.5 * a.a + 0.5 * b.a + 0.1 * fast);
+    vec2 n = 0.6 * (a.rg - 0.5) + 0.6 * (b.rg - 0.5);
+    return (way * n.x + side * n.y * 1.6) * 0.5 * fine;
+}
+
 // The wet line: the land beside the water is dark and shiny as high as the last waves reached, with the sheet's own
 // foam where its edge is now. For the lit land, before its light: position scene space, face its own face.
 void shore_wet(vec3 scene_pos, vec3 face, inout vec3 albedo, inout float smoothness) {
