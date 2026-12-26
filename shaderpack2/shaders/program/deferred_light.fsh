@@ -277,7 +277,10 @@ void main() {
         sky_level = min(sky_level + water_above / 15.0, 1.0);
         gi.rgb *= through_above;
     }
-    vec3 open_sky = sky_light_on(n) * vanilla_sky_share(sky_level) * through_above;
+    // (Leaves and grass are thin: whichever way one faces, about half of what lights it is the sky's light through it.)
+    bool thin = s.material == MAT_PLANT || s.material == MAT_LEAVES;
+    vec3 sky_here = thin ? mix(sky_light_on(n), g_sky_side.rgb, 0.5) : sky_light_on(n);
+    vec3 open_sky = sky_here * vanilla_sky_share(sky_level) * through_above;
 #ifdef GI
     // Bounce light, never below two thirds of the open sky's, so shade stays a place you can see into (a mob's never
     // below all of it: it isn't in the voxel copy, so the nook it stands in shouldn't turn it into a silhouette).
@@ -301,7 +304,6 @@ void main() {
     parts.minimum = minimum_light(s.sky, length(scene));
 
     // The sun (or the moon).
-    bool thin = s.material == MAT_PLANT || s.material == MAT_LEAVES;
     vec3 sun = vec3(0.0);
     vec3 sun_reach = vec3(0.0);
 #if defined SUNLIGHT || defined WORLD_END
