@@ -43,8 +43,8 @@ const vec3 sun_low = vec3(11.0, 4.5, 1.8);
 // The night on the land (ART.md, the eighth rule): the full moon draws it in cool blue, about one and a half times as
 // bright as what the night sky fills its shadows with, so roofs, paths and tree tops stand out and the shade under them
 // stays a place you can see into. A lamp's pool is some five to ten times as bright as either.
-const vec3 moon_light = vec3(0.125, 0.19, 0.33);
-const vec3 night_fill = vec3(0.036, 0.066, 0.155);
+const vec3 moon_light = vec3(0.115, 0.185, 0.36);
+const vec3 night_fill = vec3(0.050, 0.100, 0.265);
 const float sky_high = 3.1;
 const float sky_low = 6.0;
 const float sky_night = 1.8;
@@ -101,12 +101,12 @@ void main() {
     g_light_dir = vec4(0.0, 1.0, 0.0, 0.0);
     g_light_color = vec4(0.0);
     // The light in the Nether's air, on every surface the bounce light finds open (see lib/lighting.glsl): from above
-    // and the sides a dim smoky light in its biome's hue, halfway to grey (so a teal valley's light still shows brown
-    // soul sand); from below embers, the lava sea's glow, twice as bright. So floors lie in smoke, and ceilings, ledges
-    // and the undersides of things have a lit edge.
+    // and the sides the light in the smoke, ash with a cool cast and half of its biome's hue (so a teal valley's still
+    // shows brown soul sand), the shade the embers stand out from; from below the embers, the lava sea's glow. So
+    // floors lie in ash, and ceilings, ledges and the undersides of things have a lit edge.
     vec3 hue = mix(vec3(luminance(haze)), haze, 0.5) / max(luminance(haze), 1e-4);
-    vec3 smoke = hue * 0.085 * NIGHT_BRIGHTNESS;
-    vec3 embers = mix(hue, vec3(2.6, 0.85, 0.2), 0.65) * 0.17 * NIGHT_BRIGHTNESS;
+    vec3 smoke = mix(hue, vec3(0.95, 0.94, 1.3), 0.45) * 0.17 * NIGHT_BRIGHTNESS;
+    vec3 embers = mix(hue, vec3(2.6, 0.85, 0.2), 0.65) * 0.24 * NIGHT_BRIGHTNESS;
     g_sky_up = vec4(smoke, 0.0);
     g_sky_side = vec4(mix(smoke, embers, 0.3), 0.0);
     g_sky_down = vec4(embers, 0.0);
@@ -186,10 +186,11 @@ void main() {
     // and holds till dawn, wherever the moon stands.
     float night = 1.0 - smoothstep(-0.2, -0.02, sun.y);
     vec3 night_sky = night_fill * moon_share * night;
+    float greyed = mix(0.7, 0.25, night) * grey; // a closed sky by night is still blue
     vec3 up_lit = push_from_grey(up, saturation) * sky_tint + night_sky;
-    up_lit = mix(up_lit, luminance(up_lit) * overcast, 0.7 * grey) * mix(1.0, 0.5, rain);
+    up_lit = mix(up_lit, luminance(up_lit) * overcast, greyed) * mix(1.0, 0.5, rain);
     vec3 side_lit = push_from_grey(side_sky / 64.0, saturation) * sky_tint + 0.6 * night_sky;
-    side_lit = mix(side_lit, luminance(side_lit) * overcast, 0.7 * grey) * mix(1.0, 0.5, rain);
+    side_lit = mix(side_lit, luminance(side_lit) * overcast, greyed) * mix(1.0, 0.5, rain);
 
     // The ground under the horizon: lit by the sun and the sky, a dull grey-green.
     vec3 ground = vec3(0.12, 0.13, 0.10) * (up_lit + g_light_color.rgb * max(light.y, 0.0));

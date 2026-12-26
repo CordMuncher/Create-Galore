@@ -179,10 +179,10 @@ void main() {
             uint b = uint(findLSB(may[w]));
             may[w] &= may[w] - 1u;
             clear = ((data_load(sights + 2u + w) >> b) & 1u) != 0u;
-            uint at = records + 1u + 3u * (w * 32u + b);
-            l = load_record(at, radius);
+            uint record = records + 1u + 3u * (w * 32u + b);
+            l = load_record(record, radius);
             if (burns(l.kind)) {
-                l.color *= fire_breath(data_load(at), frameTimeCounter);
+                l.color *= fire_breath(data_load(record), frameTimeCounter);
             }
             let_go = light_let_go * max3(diffuse) + day_let_go;
         }

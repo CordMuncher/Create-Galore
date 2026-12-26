@@ -125,7 +125,8 @@ void main() {
     if (me < halo_lamps) {
         vec3 light = s_light[me] * float(s_seen[me]) / 4000.0;
         bool live = max3(s_light[me]) > 0.0; // (one that can't be seen keeps its place in the list)
-        imageStore(cg_globals_img, ivec2(GLOBALS_FRAME + 2 * me, 0), vec4(s_pos[me] - cameraPositionFract, live ? 1.0 : 0.0));
+        vec3 to = s_pos[me] - cameraPositionFract;
+        imageStore(cg_globals_img, ivec2(GLOBALS_FRAME + 2 * me, 0), vec4(to, live ? halo_core(length(to)) : 0.0));
         imageStore(cg_globals_img, ivec2(GLOBALS_FRAME + 2 * me + 1, 0), vec4(light, 0.0));
     }
 }

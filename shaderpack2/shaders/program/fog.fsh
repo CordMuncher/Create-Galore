@@ -161,7 +161,7 @@ void main() {
         float open = float(eyeBrightnessSmooth.y) / 240.0;
         halos *= mix(1.0, 0.12, open * (1.0 - g_night)) * (1.0 + rainStrength);
 #endif
-        color += halos * (isEyeInWater == 1 ? vec3(0.12, 0.25, 0.3) : vec3(0.3));
+        color += halos * (isEyeInWater == 1 ? vec3(0.09, 0.2, 0.24) : vec3(0.24));
     }
 
     out_color = vec4(color, 1.0);

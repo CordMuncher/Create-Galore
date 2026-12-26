@@ -38,9 +38,18 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   can't show on a pixel is skipped there.
 - **Bounce light.** Sunlight, skylight and block light bounce off the blocks around you and take on their colour
   (far off, every other frame).
-- **Light that mixes like display colours**: the sun, the sky and the lamps add up the way the look we follow does,
-  so sunlit and shaded parts, and a lamp's pool and the dark around it, stand well apart. Warm sun and blue shade,
-  golden afternoons and evenings, nights lit faintly and only a little blue; rain takes the sun away and greys the sky.
+- **Lamps make pools**: nearly even light for the few blocks round a lamp, then a soft step down, so the light has an
+  edge you can stand outside of. Pale round the flame, deeper in colour towards the rim, gold on grass (a lamp's colour
+  takes over most of a green's there instead of turning it olive). What a lamp lights sends its colour on: a lantern-lit
+  red carpet warms the beams over it. Where daylight falls a lamp counts for less, so a room with a window is lit by
+  the window. Fires, torches and lanterns breathe: a few hundredths brighter and dimmer over seconds, never a flicker.
+- **Nights are blue and readable**: the moon draws the land, the night sky fills its shadows, and both show a surface
+  more by its lightness than by its colour, as eyes see by moonlight, while a lamp beside it still shows the colours.
+  A cloud before the moon takes half its light at most.
+- **The lights of home**: a lamp too far off to fill a pixel is drawn a pixel and a half wide, all in its flame's
+  colour, so it neither flickers nor goes out; a lamplit room seen from afar at night shines brighter through its
+  windows; Distant Horizons' wooden and metal walls with lamplight on them get their windows drawn in (it keeps
+  neither windows nor rooms), and its lamps shine by how bright they are.
 - **Ambient occlusion** on screen for nooks and corners, from nearby walls only, over everything but mobs and the hand.
 - **Hot texels glow**: a torch's flame, not its stick; lava, glowstone and froglights all over.
 - **Lava lights its surroundings** wide and soft, one light for each 2 x 2 patch of it that shows, from the hot air
@@ -185,7 +194,9 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   - Distant Horizons' water uses the same waves, colour, floor and sky with clouds, so a sea looks the same across
     the edge of the loaded chunks, and takes over from Minecraft's pixel by pixel over the last 16 blocks before it
     (both judge a pixel by the same spot on the water, so none is left out by both).
-- **Light in the air**: a coloured haze around lamps (strongest at night, underground and in the Nether), haze far
+- **Light in the air**: a soft halo in the air round each of the sixteen lamps that count most from where you stand
+  (night, indoors, underground, more in rain; option Light Fog), worked out exactly for each look, so it has no grain
+  and stands as still as the lamp; the same lamps' paths of light on water; haze far
   off (as thick as the air along the look, so from high up the land below is hazed no more than it should be), water
   and lava around you.
 - **Bloom**, with a bloom fog that softens far lights at dusk and night, in rain and underground; big bright patches
@@ -193,12 +204,15 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
 - **A fixed exposure**: day, night and caves look as dark as they are; the tone curve eases highlights to white and
   deepens the mid-tones a little.
 - **Create's machines and contraptions** (Colorwheel) and **Distant Horizons** are lit like the rest of the world.
-- **The Nether**: its light and its haze take its biome's colour, the haze as thick as the biome's fog says (basalt
-  deltas' ash and the soul sand valley's the thickest, the warped forest the clearest), thicker under the ceiling
-  and lit orange from below where you look out over the lava sea.
-- **The End**: a violet sky with a slow drifting nebula of purple and pink clouds with green wisps, stars that
-  twinkle, and a small pink-white sun whose pink-lavender light casts the islands' shadows; the shade is violet,
-  and a violet haze lies low round the islands.
+- **The Nether**: embers and smoke in three planes. Near by its things keep their own colours, lit dimly from above in
+  its biome's hue and twice as strongly from below by the embers' glow, so ledges and ceilings have a lit edge; the
+  middle distance sinks into dark smoke, as thick as the biome's fog says (basalt deltas' ash and the soul sand
+  valley's the thickest, the warped forest the clearest) and thicker under the ceiling; behind it the far air glows,
+  orange over the lava sea, and what stands in between is a dark shape before it.
+- **The End**: pale lilac light on dark violet. A violet sky with a slow drifting nebula of purple and pink clouds with
+  green wisps, stars that twinkle, and a small pink-white sun whose light draws the islands' tops and casts their
+  shadows; dark violet air between, and a pale lilac mist low round the islands and far out, before which the far
+  islands stand as shapes.
 - **Highlights** from every nearby lamp on polished blocks, metal and machines; rough blocks keep a faint sheen.
 - **DLSS and FSR** get the surface behind particles, so slow smoke doesn't turn into a shifted window onto the scene.
 - **The bad frame mark**: every pass that hands the frame on replaces an infinite or invalid value with nothing (one
@@ -285,8 +299,9 @@ instructions), without a card.
   written by `programs.py`.
 - `shaders/lib/` holds what the programs share.
 - The passes, in order: the air's tables (`setup`, `begin`), the frame's light (`begin2`), the voxel copy from the
-  Bridge's block grid (`begin3`), the wakes (`begin4`), the far sun shadows (`begin5`), the trees' crowns (`begin6`); the sun's shadow map
-  (`shadow_*`); the distance field, the light per block and the
+  Bridge's block grid (`begin3`), the wakes (`begin4`), the far sun shadows (`begin5`), the trees' crowns (`begin6`),
+  the shore (`begin7`); the sun's shadow map (`shadow_*`); the distance field, the light per block (and beside it the
+  lamps with a halo, `shadowcomp2_a`) and the
   bounce light (`shadowcomp1` to `3`); the world into the G-buffer; the light per pixel and its filter (`deferred`,
   `deferred1`); the caustics (`deferred2`); the clouds (`deferred3`, the Overworld only); the lighting (`deferred4`); water, glass and particles lit as they are drawn; the water's
   reflection and the sun's shafts in it (`composite_a`, `composite_b`); the light in the air (`composite1`); the DLSS
