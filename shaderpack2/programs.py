@@ -73,11 +73,11 @@ add("deferred3", {"csh": "clouds.csh"}, sky_only=True)
 add("deferred4_a", {"csh": "surface_reflect.csh"})
 add("deferred4", {"vsh": FULLSCREEN, "fsh": "deferred_light.fsh"})
 
-# The air (lib/air.glsl): where mist can lie and how much sun gets to each place in it (the Overworld's only), then the
-# sum along each look.
+# The Overworld's air (lib/air.glsl): where mist can lie, how much sun gets to each place in it, then the sum along each
+# look.
 add("deferred5", {"csh": "air_ground.csh"}, sky_only=True)
 add("deferred6", {"csh": "air_light.csh"}, sky_only=True)
-add("deferred7", {"csh": "air_volume.csh"})
+add("deferred7", {"csh": "air_volume.csh"}, sky_only=True)
 
 # The water's reflection and shafts (a pass of their own, so the cost meter shows them apart), the air, the DLSS
 # point, the bloom, the final pass.

@@ -8,11 +8,15 @@
 #include "/lib/settings.glsl"
 #include "/lib/gbuffer_read.glsl"
 #include "/lib/globals.glsl"
+#include "/lib/voxel_sample.glsl"
+#include "/lib/lighting.glsl"
 #include "/lib/water.glsl"
 #include "/lib/sky.glsl"
 #include "/lib/haze.glsl"
+#if defined SUNLIGHT
 #define AIR_SUM_READ
 #include "/lib/air.glsl"
+#endif
 #include "/lib/lamp_air.glsl"
 #include "/lib/realm_air.glsl"
 
@@ -83,7 +87,6 @@ void main() {
     float dist = sky_pixel ? 1e4 : length(scene);
     vec3 dir = normalize(scene);
     float solid = sky_pixel ? 0.0 : 1.0;
-    vec2 uv = (vec2(texel) + 0.5 - vec2(cg_dlss_jitter_x, cg_dlss_jitter_y)) / render_size();
     if (depth < 1.0 && texelFetch(depthtex1, texel, 0).r >= 1.0) {
         // Minecraft's clouds, or glass or a particle with only the sky behind it: no haze, like the sky. Water is
         // hazed by its own distance whatever lies under it (a floor only Distant Horizons has, or none), as Distant
@@ -125,8 +128,9 @@ void main() {
         }
     }
 #endif
-    // The air (lib/air.glsl): its distance, beams and mist, and the lamps' light in it.
+    // The air (lib/air.glsl).
     if (isEyeInWater == 0) {
+        vec2 uv = (vec2(texel) + 0.5 - vec2(cg_dlss_jitter_x, cg_dlss_jitter_y)) / render_size();
         if (solid > 0.0) {
             vec4 air = air_seen(uv, dist);
             color = color * haze_through(dir, dist) * air.a + air.rgb;

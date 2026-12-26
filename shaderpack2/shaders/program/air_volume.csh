@@ -12,77 +12,22 @@
 // - Dust under roofs and deep under leaves: nothing until the sun shines through it, at any hour.
 // - Rain: silver veils that drift by, some thicker than others.
 // - Smog (the Create: Smog mod's, when the Bridge says how much): a brown haze under the clouds.
-// - Lamps: the light in the air round them (program/voxel_light.csh), soft and only near them. The Nether and the End have
-//   only this; their own haze is in program/fog.fsh.
 
 #include "/lib/settings.glsl"
 #include "/lib/common.glsl"
 #include "/lib/view.glsl"
 #include "/lib/frame.glsl"
 #include "/lib/globals.glsl"
-#include "/lib/voxel_sample.glsl"
-#if defined SUNLIGHT
 #include "/lib/sky.glsl"
 #include "/lib/wind.glsl"
 #include "/lib/haze.glsl"
 #define AIR_LIGHT_READ
-#endif
 #include "/lib/air.glsl"
 
 layout(local_size_x = 8, local_size_y = 8) in;
 const ivec3 workGroups = ivec3(24, 14, 1);
 
 layout(rgba16f) writeonly uniform image2D colorimg13;
-uniform ivec2 eyeBrightnessSmooth;
-uniform int isEyeInWater;
-
-// The light of lamps in the air at a point (scene space): the per-block light, which in the open takes light from every
-// side and so is the light in the air itself. Strong light counts for far more than weak, so it gathers round the lamps;
-// it starts a few steps from your eyes (your own torch doesn't fog your view) and is gone before the voxel box ends.
-vec3 lamps_in_air(vec3 scene_pos, float t) {
-    vec3 p = vox_pos(scene_pos);
-    vec3 r = abs(p - vox_box_middle()) / vec3(vox_half);
-    float there = (1.0 - smoothstep(0.6, 0.95, max(r.x, r.z))) * (1.0 - smoothstep(0.5, 0.9, r.y)) * smoothstep(2.0, 14.0, t);
-    if (there <= 0.0) {
-        return vec3(0.0);
-    }
-    vec4 light = sample_block_table(cg_blk_tex, p);
-    vec3 c = light.rgb * light.a;
-    float top = max3(c);
-    return top > 0.0 ? c * top * there : vec3(0.0);
-}
-
-// How strong it shows: faint by day out in the open, full at night, under a roof and underground.
-float lamps_strength() {
-#if defined SUNLIGHT
-    float open = float(eyeBrightnessSmooth.y) / 240.0;
-    return LIGHT_FOG * mix(1.0, 0.15, open * smoothstep(-0.05, 0.15, g_sun_dir.w));
-#elif defined WORLD_NETHER
-    return LIGHT_FOG * 2.0;
-#else
-    return LIGHT_FOG;
-#endif
-}
-const float LAMP_GLOW = 0.05; // per block of air, against the light on a surface there
-
-// The lamps' light alone, along one look: the Nether's and the End's air, and water anywhere.
-void only_lamps(ivec2 look, vec3 dir) {
-    float lamps = LAMP_GLOW * lamps_strength();
-    vec3 added = vec3(0.0);
-    float t0 = 0.0;
-    for (int i = 0; i < air_stretches; i++) {
-        float t1 = air_start(float(i + 1));
-        float t = 0.5 * (t0 + t1);
-        if (t < float(vox_half.x)) {
-            added += lamps_in_air(dir * t, t) * lamps * (t1 - t0);
-        }
-        imageStore(colorimg13, air_sum_tile(i) + look, vec4(added, 1.0));
-        t0 = t1;
-    }
-    imageStore(colorimg13, air_sum_tile(air_stretches) + look, vec4(added, 1.0));
-}
-
-#if defined SUNLIGHT
 uniform sampler2D colortex13; // the ground map (program/air_ground.csh)
 uniform float wetness; // rain, slow to come and slower to go (Iris)
 uniform float cg_smog; // how thick the Create: Smog mod's smog is round you, 0..1 (the Create Galore Bridge; 0 without it)
@@ -178,8 +123,6 @@ float forward(float cos_theta, float g) {
     return (1.0 - g * g) / (d * sqrt(d));
 }
 
-#endif
-
 void main() {
     ivec2 look = ivec2(gl_GlobalInvocationID.xy);
     if (any(greaterThanEqual(look, air_looks))) {
@@ -188,13 +131,6 @@ void main() {
     vec2 ndc = (vec2(look) + 0.5) / vec2(air_looks) * 2.0 - 1.0;
     vec4 v = gbufferProjectionInverse * vec4(ndc, 1.0, 1.0);
     vec3 dir = normalize(mat3(gbufferModelViewInverse) * (v.xyz / v.w));
-#if !defined SUNLIGHT
-    only_lamps(look, dir);
-#else
-    if (isEyeInWater != 0) {
-        only_lamps(look, dir);
-        return;
-    }
     float look_wide = 2.0 / (gbufferProjection[1][1] * float(air_looks.y)); // the angle between two looks
 
     // What the whole look shares.
@@ -212,7 +148,6 @@ void main() {
     vec3 rain_light = luminance(g_sky_up.rgb) * vec3(1.35, 1.45, 1.6) * (0.75 + 0.5 * smoothstep(-0.1, 0.4, dir.y));
     vec3 smog_light = (g_sky_up.rgb + 0.35 * g_light_color.rgb) * vec3(0.42, 0.34, 0.25);
 
-    float lamps = LAMP_GLOW * lamps_strength();
     vec3 added = vec3(0.0);
     float clear = 1.0;       // what gets through the mist
     vec3 dry_clear = vec3(1.0); // and through the dry air
@@ -262,9 +197,6 @@ void main() {
         vec3 all_light = (mist_light * mist + rain_light * rain + smog_light * smog) / max(all, 1e-6);
         vec3 dry_part = 1.0 - exp(-dry);
         vec3 seen = all_light * all_part + (gold_light * floating + mist_sun * dust) * light.rgb * span;
-        if (t < float(vox_half.x)) {
-            seen += lamps_in_air(p, t) * lamps * span;
-        }
         added += dry_clear * clear * (seen + dry_light * dry_part);
         sky_added += dry_clear * clear * seen;
         shade += dry_clear.g * dry_part.g * dry_sun * (1.0 - luminance(light.rgb));
@@ -274,5 +206,4 @@ void main() {
         t0 = t1;
     }
     imageStore(colorimg13, air_sum_tile(air_stretches) + look, vec4(sky_added, clear * (1.0 - clamp(shade, 0.0, 0.9))));
-#endif
 }
