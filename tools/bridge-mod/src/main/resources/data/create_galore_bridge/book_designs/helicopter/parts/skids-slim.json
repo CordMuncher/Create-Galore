@@ -1,8 +1,8 @@
 {
   "kind": "helicopter",
   "title": "Skids slim",
-  "about": "Landing skids for a three-wide body",
-  "joins": "Under body-slim with cockpit-tandem",
+  "about": "Landing skids for a three-wide body.",
+  "joins": "Under body-slim with cockpit-tandem.",
   "origin": [
     3,
     1,

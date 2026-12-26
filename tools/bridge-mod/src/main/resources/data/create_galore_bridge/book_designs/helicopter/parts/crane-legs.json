@@ -1,8 +1,8 @@
 {
   "kind": "helicopter",
   "title": "Crane legs",
-  "about": "Tall legs with skids, 4 blocks of room under the beam",
-  "joins": "Hang from spine",
+  "about": "Tall legs with skids, 4 blocks of room under the beam.",
+  "joins": "Hang from spine.",
   "origin": [
     3,
     1,

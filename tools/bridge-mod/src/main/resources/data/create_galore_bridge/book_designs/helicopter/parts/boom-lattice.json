@@ -1,8 +1,8 @@
 {
   "kind": "helicopter",
   "title": "Boom lattice",
-  "about": "Open lattice tail boom with the shaft on top",
-  "joins": "As boom-round",
+  "about": "Open lattice tail boom with the shaft on top.",
+  "joins": "As boom-round.",
   "origin": [
     0,
     -3,

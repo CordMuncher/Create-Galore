@@ -1,8 +1,8 @@
 {
   "kind": "helicopter",
   "title": "Spine",
-  "about": "A bare beam that carries the engine deck and the boom",
-  "joins": "Takes cockpit-bubble (at z - 1), crane-legs and cargo-pod",
+  "about": "A bare beam that carries the engine deck and the boom.",
+  "joins": "Takes cockpit-bubble (at z - 1), crane-legs and cargo-pod.",
   "origin": [
     2,
     -3,

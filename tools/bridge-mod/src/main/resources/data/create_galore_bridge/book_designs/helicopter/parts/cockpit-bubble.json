@@ -1,8 +1,8 @@
 {
   "kind": "helicopter",
   "title": "Cockpit bubble",
-  "about": "Glass bubble with a door each side, four seats, stick, height lever, Physics Assembler and a back wall",
-  "joins": "Stands under the front of cabin-section, spine or your own roof at y 3; put it 1 further forward (z - 1) with spine",
+  "about": "Glass bubble with a door each side, four seats, stick, height lever, Physics Assembler and a back wall.",
+  "joins": "Stands under the front of cabin-section, spine or your own roof at y 3; put it 1 further forward (z - 1) with spine.",
   "origin": [
     2,
     0,

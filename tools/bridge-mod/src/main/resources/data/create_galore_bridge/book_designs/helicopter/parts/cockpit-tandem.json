@@ -1,8 +1,8 @@
 {
   "kind": "helicopter",
   "title": "Cockpit tandem",
-  "about": "Two crew in line, 3 wide, pilot behind and a block higher, own doors, stick, height lever and Physics Assembler",
-  "joins": "Goes ahead of body-slim",
+  "about": "Two crew in line, 3 wide, pilot behind and a block higher, own doors, stick, height lever and Physics Assembler.",
+  "joins": "Goes ahead of body-slim.",
   "origin": [
     2,
     1,

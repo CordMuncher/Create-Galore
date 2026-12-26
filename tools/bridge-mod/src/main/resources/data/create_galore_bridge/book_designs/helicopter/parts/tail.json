@@ -1,8 +1,8 @@
 {
   "kind": "helicopter",
   "title": "Tail",
-  "about": "Swept fin, tail plane and two tail rotors that turn it: the stick stops one",
-  "joins": "At the end of a boom, its shaft in line with the boom's",
+  "about": "Swept fin, tail plane and two tail rotors that turn it: the stick stops one.",
+  "joins": "At the end of a boom, its shaft in line with the boom's.",
   "origin": [
     4,
     -3,

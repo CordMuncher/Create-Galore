@@ -1,8 +1,8 @@
 {
   "kind": "helicopter",
   "title": "Cabin section",
-  "about": "A stretch of cabin 5 wide with a room 3 wide and 2 high, a double door each side and a window",
-  "joins": "Runs from z -1 to 2 and repeats along z: put more at z - 4 and z + 1 for a long cabin. The engine deck stands on its roof",
+  "about": "A stretch of cabin 5 wide with a room 3 wide and 2 high, a double door each side and a window.",
+  "joins": "Runs from z -1 to 2 and repeats along z: put more at z - 4 and z + 1 for a long cabin. The engine deck stands on its roof.",
   "origin": [
     2,
     0,

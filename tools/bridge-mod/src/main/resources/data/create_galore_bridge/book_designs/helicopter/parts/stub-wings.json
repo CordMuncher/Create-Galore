@@ -1,8 +1,8 @@
 {
   "kind": "helicopter",
   "title": "Stub wings",
-  "about": "Stub wings with pods and launch rails, decoration only",
-  "joins": "At the sides of body-slim",
+  "about": "Stub wings with pods and launch rails, decoration only.",
+  "joins": "At the sides of body-slim.",
   "origin": [
     6,
     0,

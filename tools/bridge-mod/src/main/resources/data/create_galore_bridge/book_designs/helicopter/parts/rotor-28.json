@@ -1,8 +1,8 @@
 {
   "kind": "helicopter",
   "title": "Rotor 28",
-  "about": "Main rotor: four slim blades of 28 sails, 15 across",
-  "joins": "On engine-deck's mast. Carried a weight of 230, not 282. Keep its disc at y 8 clear",
+  "about": "Main rotor: four slim blades of 28 sails, 15 across.",
+  "joins": "On engine-deck's mast. Carried a weight of 230, not 282. Keep its disc at y 8 clear.",
   "origin": [
     7,
     -7,

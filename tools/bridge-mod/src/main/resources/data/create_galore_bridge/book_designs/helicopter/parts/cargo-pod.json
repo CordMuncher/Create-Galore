@@ -1,8 +1,8 @@
 {
   "kind": "helicopter",
   "title": "Cargo pod",
-  "about": "Cargo box on four girders, fixed on",
-  "joins": "Between crane-legs, under spine",
+  "about": "Cargo box on four girders, fixed on.",
+  "joins": "Between crane-legs, under spine.",
   "origin": [
     1,
     0,

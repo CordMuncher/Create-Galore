@@ -1,8 +1,8 @@
 {
   "kind": "helicopter",
   "title": "Cowl",
-  "about": "Rounded engine cover with intakes and a hatch over the Gyroscope",
-  "joins": "Over engine-deck, open round the head. Leave it off for bare machinery",
+  "about": "Rounded engine cover with intakes and a hatch over the Gyroscope.",
+  "joins": "Over engine-deck, open round the head. Leave it off for bare machinery.",
   "origin": [
     3,
     -3,

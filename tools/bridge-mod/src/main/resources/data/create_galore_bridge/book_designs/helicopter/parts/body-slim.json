@@ -1,8 +1,8 @@
 {
   "kind": "helicopter",
   "title": "Body slim",
-  "about": "Three-wide body under the engine deck, no room inside",
-  "joins": "Takes cockpit-tandem in front and stub-wings at its sides",
+  "about": "Three-wide body under the engine deck, no room inside.",
+  "joins": "Takes cockpit-tandem in front and stub-wings at its sides.",
   "origin": [
     2,
     0,

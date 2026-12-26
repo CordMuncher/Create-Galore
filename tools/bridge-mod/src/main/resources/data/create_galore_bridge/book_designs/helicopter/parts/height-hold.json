@@ -1,8 +1,8 @@
 {
   "kind": "helicopter",
   "title": "Height hold",
-  "about": "Holds the height the lever asks for: an Altitude Sensor and a comparator, wireless both ways",
-  "joins": "On the roof just ahead of the mast. Needs engine-deck and a cockpit",
+  "about": "Holds the height the lever asks for: an Altitude Sensor and a comparator, wireless both ways.",
+  "joins": "On the roof just ahead of the mast. Needs engine-deck and a cockpit.",
   "origin": [
     1,
     -3,
