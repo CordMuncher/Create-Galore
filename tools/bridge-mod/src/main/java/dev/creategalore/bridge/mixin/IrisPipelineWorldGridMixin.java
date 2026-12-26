@@ -1,5 +1,6 @@
 package dev.creategalore.bridge.mixin;
 
+import dev.creategalore.bridge.grid.AirWash;
 import dev.creategalore.bridge.grid.FarHeights;
 import dev.creategalore.bridge.grid.WeatherMap;
 import dev.creategalore.bridge.grid.WorldGrid;
@@ -15,8 +16,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The block grid, the far heights and the weather map: filled into the pack's images at the start of each frame,
- * before its first pass (see {@link WorldGrid}, {@link FarHeights}, {@link WeatherMap}).
+ * The block grid, the far heights, the weather map and what pushes the air: filled into the pack's images at the start
+ * of each frame, before its first pass (see {@link WorldGrid}, {@link FarHeights}, {@link WeatherMap}, {@link AirWash}).
  */
 @Pseudo
 @Mixin(targets = "net.irisshaders.iris.pipeline.IrisRenderingPipeline", remap = false)
@@ -28,6 +29,7 @@ public abstract class IrisPipelineWorldGridMixin {
         WorldGrid.beginFrame(this, this::create_galore_bridge$gridImage);
         FarHeights.beginFrame(this, this::create_galore_bridge$gridImage);
         WeatherMap.beginFrame(this, this::create_galore_bridge$gridImage);
+        AirWash.beginFrame(this, this::create_galore_bridge$gridImage);
     }
 
     @Unique
