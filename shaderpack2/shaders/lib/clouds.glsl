@@ -30,7 +30,7 @@
 //   daylight cycle stopped they stop too), at about CLOUD_SPEED blocks a second, the wind's direction wandering over
 //   days; the small bubbles slowly turn over and rise as they go.
 // - Reach: 6000 blocks, thinning out past 4200.
-// They are drawn for every render pixel, every frame, each from scratch (cg_cloud_img): their light (rgb,
+// They are drawn at the render size, every frame from scratch (cg_cloud_img): their light (rgb,
 // premultiplied) and what still gets through (a), and over that how far away most of the cloud is, for DLSS and for
 // what stands between. Their shadows on the land are a map in the sky's tables (cloud_shadow in lib/sky.glsl), and what
 // water mirrors of them another (the sky mirror, lib/sky_mirror.glsl).
@@ -62,10 +62,13 @@ const float cloud_field_bend = 76.0;              // from here on a step of the 
 const float cloud_field_steep = 16.0;             // this many times as much
 const float cloud_grow = 48.0;                    // blocks a cloud swells from first to last in the order
 
-const float cloud_extinction = 0.26; // per block in a cloud's heart
-const float cloud_edge = 3.0;        // blocks from a cloud's surface to where it is that thick
-const float cloud_bumps = 10.0;      // how far the small bubbles move the surface, at most
-const float cloud_fine = 2.6;        // and the finest ones, near by
+const float cloud_foot = 26.0;       // under this height a cloud goes straight down to its flat base
+const float cloud_extinction = 0.55; // per block in a cloud's heart: firm, not a mist
+const float cloud_edge = 1.6;        // blocks from a cloud's surface to where it is that thick
+const float cloud_dim = 0.26;        // per block, for the light on its way in
+const float cloud_bumps = 10.0;      // how far the small heaps on the big ones move the surface, at most
+const float cloud_heaps = 4.0;       // the smaller ones on those, near by
+const float cloud_fine = 2.0;        // and the finest, nearer still
 
 // Where the noise and the stored clouds sit for a place (blocks from the camera, x and z): positions are taken within
 // 8192 blocks (everything repeats evenly into it), so they stay exact far from the world's origin, less how far the
@@ -193,7 +196,7 @@ float cloud_rolls(vec2 at) {
 float cloud_distance_like(vec2 rel, float y, CloudMap map, bool roughly) {
     vec2 at = rel + g_cloud_anchor;
     float z = y - map.base;
-    float up = z / map.size;
+    float up = max(z / map.size, cloud_foot);
     float row = clamp(up, 4.0 - cloud_field_rows.y, cloud_field_rows.x - cloud_field_rows.y - 4.0);
     vec3 q = vec3(at.x / cloud_field_span, (row + cloud_field_rows.y) / cloud_field_rows.x, at.y / cloud_field_span);
     float d = textureLod(cg_cloud_field, q, 0.0).r * cloud_field_range - cloud_field_low;
@@ -250,11 +253,13 @@ float cloud_thick(float d) {
 }
 
 float g_cloud_soft; // the broad part of the noise at the last place cloud_worn looked (0.5 where it didn't look)
+float g_cloud_crease; // and whether it is a crease between two heaps (1) or the crown of one (-1)
 
 // How far the small bubbles move the surface in at a point (blocks; less than 0: out).
 float cloud_worn(vec2 rel, float y, float z, float blur, float far) {
     float show = (1.0 - smoothstep(12.0, 40.0, blur)) * far;
     g_cloud_soft = 0.5;
+    g_cloud_crease = 0.0;
     if (show <= 0.0) {
         return 0.0;
     }
@@ -264,11 +269,25 @@ float cloud_worn(vec2 rel, float y, float z, float blur, float far) {
     float heads = 0.55 - (0.6 * n.g + 0.4 * n.b);
     float upper = smoothstep(2.0, 26.0, z);
     float worn = cloud_bumps * 2.0 * mix(0.3 * (n.a - 0.5), heads, upper);
-    float near = 1.0 - smoothstep(2.0, 7.0, blur);
+    float crease = 1.2 * heads;
+    float near = 1.0 - smoothstep(2.5, 10.0, blur);
     if (near > 0.0) {
-        vec4 f = textureLod(cg_cloud_noise, (q + (n.rgb - 0.5) * 14.0) / 32.0, 0.0);
-        worn += cloud_fine * 2.0 * (0.5 - (f.g * 0.6 + f.b * 0.4)) * near * mix(0.4, 1.0, upper);
+        // Turned a little against the big ones, and pushed about by them, so no two heaps carry the same.
+        vec3 w = q + (n.rgb - 0.5) * 10.0;
+        vec4 h = textureLod(cg_cloud_noise, vec3(0.8 * w.x + 0.6 * w.z, w.y, 0.8 * w.z - 0.6 * w.x) / 102.4, 0.0);
+        float small = 0.5 - (0.65 * h.g + 0.35 * h.b);
+        near *= mix(0.25, 1.0, upper);
+        worn += cloud_heaps * 2.0 * small * near;
+        crease += 1.3 * small * near;
+        float close = 1.0 - smoothstep(0.8, 4.0, blur);
+        if (close > 0.0) {
+            vec4 f = textureLod(cg_cloud_noise, (w + (h.rgb - 0.5) * 6.0) / 32.0, 0.0);
+            float fine = 0.5 - (f.g * 0.6 + f.b * 0.4);
+            worn += cloud_fine * 2.0 * fine * close * near;
+            crease += 0.7 * fine * close * near;
+        }
     }
+    g_cloud_crease = clamp(1.6 * crease, -1.0, 1.0) * show;
     return worn * show;
 }
 
@@ -281,8 +300,8 @@ float cloud_phase(float cos_theta, float g) {
 // How much of the sun's (or the moon's) light a point in a cloud sends on towards the eye, with tau of cloud between
 // the point and the light.
 vec3 cloud_key(float tau, float cos_theta) {
-    float ahead = mix(cloud_phase(cos_theta, -0.2), cloud_phase(cos_theta, 0.65), 0.5);
-    float wide = mix(cloud_phase(cos_theta, -0.1), cloud_phase(cos_theta, 0.32), 0.5);
+    float ahead = mix(cloud_phase(cos_theta, -0.05), cloud_phase(cos_theta, 0.65), 0.5);
+    float wide = mix(1.0, cloud_phase(cos_theta, 0.32), 0.5);
     return vec3(1.0, 0.97, 0.92) * 0.62 * exp(-tau) * ahead
             + vec3(1.0, 0.86, 0.74) * 0.34 * exp(-tau * 0.36) * wide
             + vec3(0.95, 0.84, 0.92) * 0.13 * exp(-tau * 0.1);

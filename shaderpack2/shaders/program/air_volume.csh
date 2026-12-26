@@ -40,7 +40,7 @@ const float GOLD = 0.0022;      // what floats in the evening air
 const float BEAM = 0.01;        // what a beam shines on outdoors
 const float BEAM_INDOORS = 0.04; // and in a room
 const float RAIN_VEIL = 0.004;  // the veils of rain, on top of the haze it brings
-const float SMOG = 0.03;
+const float SMOG = 0.022;
 
 // --- Where and when mist lies ----------------------------------------------------------------------------------------
 
@@ -158,13 +158,14 @@ void main() {
     mist_sky = mix(mist_sky, luminance(mist_sky) * blue_tone, 0.75);
     vec3 mist_sun = sun_tone * (0.16 + 0.1 * forward(cos_light, 0.55));
     float hour = mist_hour();
+    bool looks_low = hour > 0.0 || gold > 0.0; // whether anything needs the land's low ground: most of the day nothing does
     float dry_density = haze_thickness();
     vec3 beam_light = sun_tone * (0.09 + 0.09 * forward(cos_light, 0.55));
     float beam_hour = mix(0.25, 1.0, g_light_dir.w * (1.0 - smoothstep(0.3, 0.75, g_light_dir.y))) * (1.0 - 0.7 * rainStrength);
     const vec3 silver = vec3(0.9, 1.0, 1.16);
     vec3 rain_light = luminance(g_sky_up.rgb) * silver * (0.85 + 0.45 * smoothstep(-0.1, 0.4, dir.y));
     dry_color = mix(dry_color, luminance(dry_color) * silver, 0.75 * rainStrength);
-    vec3 smog_light = (g_sky_up.rgb + 0.35 * g_light_color.rgb) * vec3(0.42, 0.34, 0.25);
+    vec3 smog_light = luminance(g_sky_up.rgb + 0.3 * g_light_color.rgb) * vec3(0.34, 0.27, 0.15); // soot takes most of it
 
     vec3 added = vec3(0.0);
     float clear = 1.0;       // what gets through the mist
@@ -189,7 +190,10 @@ void main() {
         vec3 dry_light = dry_color * (1.0 - dry_sun + dry_sun * light.rgb);
 
         // The mist.
-        Mist m = mist_at(p.xz, hour, span);
+        Mist m = Mist(0.0, 1.0, 0.0, 0.0, 0.0);
+        if (looks_low) {
+            m = mist_at(p.xz, hour, span);
+        }
         float wide = look_wide * t * 0.4;
         m.soft = sqrt(m.soft * m.soft + wide * wide);
         float sheet_soft = sqrt(1.4 + wide * wide);
@@ -210,7 +214,7 @@ void main() {
                 * (1.0 - smoothstep(30.0, 90.0, 0.5 * (y0 + y1) - m.sheet));
         // A beam is light with shade round it: this place against the 16 blocks about it.
         float beam = 0.0;
-        if (t < 128.0) {
+        if (t < 128.0 && max3(light.rgb) > 0.0) {
             float covered = 1.0 - smoothstep(0.5, 0.9, light.a);
             float broken = smoothstep(0.1, 0.8, 1.0 - luminance(air_light(p, 8.0).rgb));
             beam = mix(BEAM * broken * beam_hour, BEAM_INDOORS, covered) * (1.0 - smoothstep(32.0, 128.0, t));
