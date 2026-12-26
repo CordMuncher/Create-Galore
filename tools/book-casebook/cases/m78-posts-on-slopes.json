@@ -1,0 +1,15 @@
+{
+  "title": "Wing struts of Copycat Fence standing on Copycat Slopes hang half a block in the air, and the check says so",
+  "from": "The Opus 5.6 design workshops (2026-12-26), a plane mixed from parts",
+  "roots": [
+    "R3"
+  ],
+  "kind": "schematic",
+  "schematic": "posts-on-slopes",
+  "expect": {
+    "built": false,
+    "has": [
+      "posts that don't meet what holds them"
+    ]
+  }
+}

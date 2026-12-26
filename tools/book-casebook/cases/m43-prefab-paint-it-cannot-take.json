@@ -1,0 +1,34 @@
+{
+  "title": "A paint a design can't take is refused with the ones it can",
+  "from": "2026-12-26 airship workshop: eight airships printed, assembled and flown on a test server replace the laid-out ones, which never left the ground as drawn",
+  "roots": [
+    "R3"
+  ],
+  "kind": "model",
+  "model": {
+    "size_x": 0,
+    "size_y": 0,
+    "size_z": 0,
+    "title": "Zeppelin",
+    "prefabs": [
+      {
+        "name": "zeppelin",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "turn": 0,
+        "paint": "sleek"
+      }
+    ],
+    "draft": true
+  },
+  "expect": {
+    "built": false,
+    "has": [
+      "has no version 'sleek'",
+      "versions cherry, copper, forest, midnight, ruby, sunset",
+      "body (white)"
+    ],
+    "lacks": []
+  }
+}

@@ -31,8 +31,10 @@ final class Integrity {
     private static final double TRIM = 0.15;
     /** Sub-pixels per block edge for the see-through test. */
     private static final int RES = 4;
-    /** A see-through hole at least this big (blocks²) is a fault: about a pane's worth, not a crack between slabs. */
-    private static final double HOLE = 0.5;
+    /** A see-through hole at least this big (blocks²) is a fault: most of a block, not a crack between slabs or beside a cog. */
+    private static final double HOLE = 0.75;
+    /** A hole counts when this share of its rim stands in one wall; otherwise it is air between parts, or an open bay. */
+    private static final double WALLED = 0.95;
 
     private Integrity() {
     }
@@ -84,10 +86,20 @@ final class Integrity {
                             && blocks.get(q).getBlock() instanceof com.simibubi.create.content.kinetics.base.IRotate;
                     // A burner sits under the balloon's open bottom by design: its flame fills the gap up to the envelope.
                     boolean flame = d.getAxis() == Direction.Axis.Y && (burner(blocks.get(d == Direction.UP ? p : q)));
-                    if (!kinetic && !flame && !joined(shapes.get(p), shapes.get(q), d)) continue;
+                    // What stands on a bearing's face turns on it: the bearing's own top reaches up to it.
+                    boolean turned = bearing(blocks.get(p), d) || bearing(blocks.get(q), d.getOpposite());
+                    if (!kinetic && !flame && !turned && !joined(shapes.get(p), shapes.get(q), d) && !near(p, shapes.get(p), q, shapes.get(q))) continue;
                     left.remove(q);
                     part.add(q);
                     todo.add(q);
+                }
+                // Blocks that step up or in meet along an edge: a ring of envelope inside the next, a slope over a sill.
+                for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) {
+                    if (q.distManhattan(p) != 2 || !left.contains(q) || !near(p, shapes.get(p), q, shapes.get(q))) continue;
+                    BlockPos at = q.immutable();
+                    left.remove(at);
+                    part.add(at);
+                    todo.add(at);
                 }
                 // A large cogwheel meshes with small ones a step off its axis diagonally; their teeth meet.
                 if (!(blocks.get(p).getBlock() instanceof com.simibubi.create.content.kinetics.simpleRelays.ICogWheel)) continue;
@@ -154,6 +166,38 @@ final class Integrity {
             }
         }
         return false;
+    }
+
+    /** How near two parts pass for meeting: the crack over a Wheel Mount's top. */
+    private static final double CRACK = 0.15;
+    /** How far a thin rod may hang off what it runs along (a skid's shaft slung under the belly): half its own cell. */
+    private static final double SLUNG = 0.4;
+
+    /**
+     * Whether two blocks a step or a diagonal step apart meet to the eye, though not face to face: along an edge at least a
+     * quarter block long, over a crack no one sees, or as a rod slung along the other.
+     */
+    private static boolean near(BlockPos p, List<AABB> a, BlockPos q, List<AABB> b) {
+        double reach = rod(a) || rod(b) ? SLUNG : CRACK;
+        for (AABB x : a)
+            for (AABB y : b) {
+                AABB u = x.move(p), v = y.move(q);
+                double most = 0, gap = 0;
+                for (Direction.Axis ax : Direction.Axis.values()) {
+                    double shared = Math.min(u.max(ax), v.max(ax)) - Math.max(u.min(ax), v.min(ax));
+                    gap = Math.max(gap, -shared);
+                    most = Math.max(most, shared);
+                }
+                if (gap <= reach && most >= 0.249) return true;
+            }
+        return false;
+    }
+
+    /** Whether {@code s} is a bearing whose turning face points toward {@code d}. */
+    private static boolean bearing(BlockState s, Direction d) {
+        return BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().endsWith("bearing")
+                && s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING)
+                && s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING) == d;
     }
 
     /** Area two boxes share across a face normal to ax. */
@@ -230,7 +274,7 @@ final class Integrity {
             }
             if (lo < 1e-4 && hi > 1 - 1e-4) spans++;
         }
-        return vol < 0.25 && spans <= 1;
+        return vol <= 0.25 && spans <= 1;
     }
 
     private static boolean hull(BlockState s) {
@@ -295,6 +339,7 @@ final class Integrity {
                 flood(fill, seen, q, hole);
                 double area = hole.size() / (double) (RES * RES);
                 if (area < HOLE) continue;
+                if (inWall(hole, hull, ax, u, v, u0, v0) < WALLED) continue;
                 double mu = 0, mv = 0;
                 for (int[] c : hole) {
                     mu += c[0];
@@ -312,6 +357,31 @@ final class Integrity {
                         : "front or back", area, u == Direction.Axis.Z ? "z" : "x", Math.floor(mu), Math.floor(mv)));
             }
         return found;
+    }
+
+    /**
+     * How much of the hole's rim lies in one upright layer across the view, 0 to 1: a hole in a wall has its whole rim in
+     * the wall; sky between parts that stand at different depths (a gondola and the masts it hangs on, a wheel leg and a
+     * ladder) has it here and there.
+     */
+    private static double inWall(List<int[]> hole, Map<BlockPos, List<AABB>> hull, Direction.Axis ax, Direction.Axis u, Direction.Axis v,
+            int u0, int v0) {
+        Map<Long, Integer> cells = new HashMap<>();
+        for (int[] c : hole) cells.merge(BlockPos.asLong(c[0] / RES - 1 + u0, c[1] / RES - 1 + v0, 0), 1, Integer::sum);
+        Set<Long> rim = new HashSet<>();
+        for (long c : cells.keySet())
+            for (Direction d : new Direction[] {Direction.EAST, Direction.WEST, Direction.UP, Direction.DOWN}) {
+                long n = BlockPos.asLong(BlockPos.getX(c) + d.getStepX(), BlockPos.getY(c) + d.getStepY(), 0);
+                if (!cells.containsKey(n)) rim.add(n);
+            }
+        Map<Integer, Set<Long>> layers = new HashMap<>();
+        for (BlockPos p : hull.keySet()) {
+            long at = BlockPos.asLong(coord(p, u), coord(p, v), 0);
+            if (rim.contains(at)) layers.computeIfAbsent(coord(p, ax), k -> new HashSet<>()).add(at);
+        }
+        int most = 0;
+        for (Set<Long> l : layers.values()) most = Math.max(most, l.size());
+        return rim.isEmpty() ? 1 : most / (double) rim.size();
     }
 
     private static void flood(boolean[][] fill, boolean[][] seen, ArrayDeque<int[]> todo, List<int[]> into) {

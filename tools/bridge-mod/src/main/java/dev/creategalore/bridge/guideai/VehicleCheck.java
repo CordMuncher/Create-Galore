@@ -118,7 +118,7 @@ final class VehicleCheck {
         boolean props = blocks.values().stream().anyMatch(s -> isPropeller(id(s)) || isThruster(id(s)) || isSmartThruster(id(s)) || liftScalar(s) > 0);
         if (!sub && !water && !air && !land && !props) return null;
         // A plane on wheel mounts is an aircraft that rolls: judged in the air, with its wheels in its ground run.
-        boolean winged = blocks.values().stream().anyMatch(s -> isPropeller(id(s)) || isSmartThruster(id(s)))
+        boolean winged = blocks.values().stream().anyMatch(s -> isPropeller(id(s)) || isThruster(id(s)) || isSmartThruster(id(s)))
                 && blocks.values().stream().filter(s -> liftScalar(s) > 0).count() >= 8;
 
         List<Part> parts = new ArrayList<>();
@@ -160,12 +160,15 @@ final class VehicleCheck {
         pieces(blocks, model, faults, notes);
         // Aircraft must look built: no part hanging loose with a gap round it, no sky showing through the hull.
         if (air || (props && !water && !sub)) Integrity.check(blocks, getter, model, faults, notes);
-        if (model) ballast(blocks, getter, faults);
+        // Low weight under the deck keeps a long truck on its wheels; a ship or an aircraft balances by its shape.
+        if (model && !(land && !winged && !air && !water && !sub)) ballast(blocks, getter, faults);
         boatEngines(blocks, getter, faults);
         controls(blocks, getter, faults);
-        PlayerCheck.vehicle(blocks, body.ceiling, air || land || (props && !water && !sub), open, land && winged && !air && !water && !sub,
+        PlayerCheck.vehicle(blocks, body.ceiling, air || land || (props && !water && !sub), open, !air && !water && !sub,
                 faults, notes);
-        boolean redstone = blocks.values().stream().anyMatch(s -> s.isSignalSource() || id(s).contains("throttle_lever"));
+        // Redstone Links carry a console's keys (a Control Stand's, a Lectern Controller's) to what they stand beside.
+        boolean redstone = blocks.values().stream().anyMatch(s -> s.isSignalSource() || id(s).contains("throttle_lever")
+                || id(s).equals("create:redstone_link"));
         if (redstone) {
             boolean wire = blocks.values().stream().anyMatch(s -> s.is(net.minecraft.world.level.block.Blocks.REDSTONE_WIRE)
                     || s.is(net.minecraft.world.level.block.Blocks.REPEATER) || id(s).contains("redstone_link"));
@@ -215,8 +218,12 @@ final class VehicleCheck {
                 for (int dx = -1; dx <= 1; dx++)
                     for (int dy = -1; dy <= 1; dy++)
                         for (int dz = -1; dz <= 1; dz++) {
-                            if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 1) continue;
                             BlockPos q = p.offset(dx, dy, dz);
+                            // The Physics Assembler also takes along what touches only by an edge or a corner when one Super
+                            // Glue box holds both, or by an edge when both are envelope, which sticks to itself: balloons of rings,
+                            // each one in from the last, were printed, assembled and flew.
+                            if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 1 && !(left.contains(q) && (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) == 2 && blocks.get(p).is(ENVELOPE) && blocks.get(q).is(ENVELOPE)
+                                    || BlockData.glue().stream().anyMatch(g -> g.isInside(p) && g.isInside(q))))) continue;
                             if (left.remove(q)) {
                                 piece.add(q);
                                 todo.add(q);
@@ -239,6 +246,9 @@ final class VehicleCheck {
         if (model) faults.add(text);
         else notes.add(text.replace("it is in", "the marked build is in"));
     }
+
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> ENVELOPE = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.BLOCK, net.minecraft.resources.ResourceLocation.parse("aeronautics:envelope"));
 
     /** The horizontal axis most of its propellers, thrusters and Boat Engines push along; null when none push sideways. */
     private static Direction.Axis driveAxis(List<Part> parts) {
@@ -278,7 +288,9 @@ final class VehicleCheck {
                 if (isPropeller(id) && at.containsKey(q)) {
                     need += propellerStress(b, at.get(q), rpm);
                     props.add(xyz(q));
-                } else {
+                } else if (!id.equals("simulated:swivel_bearing")) {
+                    // A Swivel Bearing draws on its rim's line, not on the shaft through it (measured: a skiff's two engines
+                    // turned a fan that takes all 4096 of theirs through one).
                     need += com.simibubi.create.api.stress.BlockStressValues.getImpact(s.getBlock()) * r;
                 }
                 double cap = com.simibubi.create.api.stress.BlockStressValues.getCapacity(s.getBlock());
@@ -784,6 +796,11 @@ final class VehicleCheck {
             q = rudderQ;
             how = "its rudder";
         }
+        double blades = bladeTorque(b, Math.max(top, 1));
+        if (blades > q) {
+            q = blades;
+            how = "its rudder, which the Steering Wheel swings on its Swivel Bearing";
+        }
         double diff = differential(b, t.list);
         if (diff > q) {
             q = diff;
@@ -1055,6 +1072,12 @@ final class VehicleCheck {
         double rq = rudderTorque(b, rpm, Math.max(v, 1), faults), dq = differential(b, t.list);
         double q = Math.max(rq, dq);
         String how = q == 0 ? null : rq >= dq ? "its rudder" : "running its propellers unevenly";
+        // A wheel that swings a rudder steers with it, however hard one side's propellers could turn the ship.
+        double blades = bladeTorque(b, Math.max(v, 1));
+        if (blades > 0 && (blades > q || !sideControls(b))) {
+            q = blades;
+            how = "its rudder, which the Steering Wheel swings on its Swivel Bearing";
+        }
         for (Thrust th : t.list) {
             if (!th.what.equals("Boat Engine")) continue;
             double eq = 0.45 * v * b.m * (Math.abs(b.along(th.at.getX() + 0.5, th.at.getZ() + 0.5)) + 0.4);
@@ -1583,6 +1606,42 @@ final class VehicleCheck {
         return Math.min(best, 80 * b.m);
     }
 
+    /**
+     * A ship's rudder: High Seas Rudder blocks glued to the face of an upright Swivel Bearing, which the Steering Wheel
+     * swings through a row of cogwheels. The water pushes the turned blade sideways with the square of the speed.
+     */
+    private static double bladeTorque(Body b, double v) {
+        double best = 0;
+        for (Part p : b.parts) {
+            Direction f = p.id.equals("simulated:swivel_bearing") ? facing(p.state) : null;
+            if (f == null || f.getAxis() != Direction.Axis.Y || !blade(b, p.pos.relative(f))) continue;
+            double lock = lock(b, p.pos);
+            Set<BlockPos> cells = new HashSet<>(List.of(p.pos.relative(f)));
+            ArrayDeque<BlockPos> todo = new ArrayDeque<>(cells);
+            while (!todo.isEmpty()) {
+                BlockPos q = todo.poll();
+                for (Direction d : Direction.values()) if (blade(b, q.relative(d)) && cells.add(q.relative(d))) todo.add(q.relative(d));
+            }
+            double along = 0;
+            for (BlockPos q : cells) along += Math.abs(b.along(q.getX() + 0.5, q.getZ() + 0.5)) / cells.size();
+            // Past a point a faster hull resists the turn as much as the blade gains, and blades behind blades add less.
+            double u = Math.min(v, 8), wash = b.count("create_submarine:submarine_propeller") > 0 ? WASH : 1;
+            best = Math.max(best, BLADE * wash * Math.sqrt(cells.size()) * u * u * Math.sin(lock) * along);
+        }
+        return best;
+    }
+
+    private static boolean blade(Body b, BlockPos q) {
+        BlockState s = b.blocks.get(q);
+        return s != null && id(s).equals("create_high_seas:rudder");
+    }
+
+    /**
+     * Side push of a High Seas Rudder per (block/s)^2, and how much more it gives in a screw's wash. Fitted to four ships
+     * timed turning on a test server (5 to 14°/s; this comes within half of each).
+     */
+    private static final double BLADE = 10, WASH = 2.2;
+
     /** Whether a Steering Wheel sits straight above pos, joined by an unbroken column of turning blocks. */
     private static boolean wheelAbove(Body b, BlockPos pos) {
         for (BlockPos p = pos.above(); p.getY() <= b.maxY; p = p.above()) {
@@ -1679,14 +1738,16 @@ final class VehicleCheck {
             if (t.dir == Direction.UP || t.reversible && t.dir == Direction.DOWN) up += t.force;
             else if (t.dir == Direction.DOWN && !t.reversible && t.airflow < Double.MAX_VALUE) up -= t.force;
         }
-        List<Thrust> side = all.stream().filter(t -> t.dir.getAxis().isHorizontal()).toList();
+        List<Thrust> side = new ArrayList<>(all.stream().filter(t -> t.dir.getAxis().isHorizontal()).toList());
+        List<Thrust> heads = heads(b, all);
+        side.addAll(heads);
 
         double p0 = pressure(TAKEOFF_Y);
         // Top speed first, since wings lift in proportion to it. Propellers lose push as the ship nears their airflow
         // speed; thrusters don't.
         Wings wings = wings(b);
         double drag = DAMP * b.m + ENVELOPE_DRAG * p0 * airtight + 0.55 * lev;
-        Direction best = null;
+        Direction best = null, look = looks(b);
         double v = 0;
         for (Direction d : Direction.Plane.HORIZONTAL) {
             double props = 0, propsOverAir = 0, thrusters = 0;
@@ -1700,8 +1761,10 @@ final class VehicleCheck {
                 } else thrusters += t.force;
             }
             double u = terminal(props + thrusters, drag + wings.drag(d.getAxis(), p0), 16.5 * lev, propsOverAir);
-            // Reversible propellers push as hard either way; it flies the way they face, not tail first.
-            if (u > v + 1e-9 || best != null && u > v - 1e-9 && facingPush(side, d) > facingPush(side, best)) {
+            // Reversible propellers push as hard either way; it flies the way its pilot looks, or without a Control Stand
+            // the way they face, not tail first (a pusher's propeller faces aft and still drives it ahead).
+            if (u > v + 1e-9 || best != null && u > v - 1e-9 && (look != null && look.getAxis() == d.getAxis() ? d == look
+                    : facingPush(side, d) > facingPush(side, best))) {
                 v = u;
                 best = d;
             }
@@ -1735,6 +1798,15 @@ final class VehicleCheck {
         double wingLift = wings.up * p0 * v;
         double other = 16.5 * filled * pressure(TAKEOFF_Y + balloonY) + levLift + up * p0;
         double lift0 = other + Math.max(0, wingLift);
+        // A plane with an elevator carries its last bit of weight with its nose held a little up. One the server lays out
+        // itself is held to more: level wings carry it.
+        if (!SEARCH.get() && lift0 < G * b.m && wings.up > 0 && best != null && !elevator(surfaces(b, wings, best)).isEmpty()
+                && other + pitched(wings, CRUISE_UP) * p0 * v >= G * b.m) {
+            wingLift = G * b.m - other;
+            lift0 = G * b.m;
+            notes.add("near its top speed its wings carry it only with the nose held a few degrees up on the stick, so it has "
+                    + "little to spare: a deeper wing or more thrust gives it a margin");
+        }
         out.append(String.format(Locale.ROOT, "- Lift at y %d: %.0f against a weight of %.0f (", (int) TAKEOFF_Y, lift0, G * b.m));
         List<String> src = new ArrayList<>();
         if (filled > 0) src.add(String.format(Locale.ROOT, "%d balloon%s, %.0f m3 filled", balloons.size(), balloons.size() == 1 ? "" : "s", filled));
@@ -1778,7 +1850,8 @@ final class VehicleCheck {
                     + "the ground and hits hills; it needs more balloon for its weight", ceiling));
         } else if (filled == 0 && wingLift > 0 && lev == 0) {
             // Wings and upward thrust both weaken as the air thins; the speed holds (the drag thins too).
-            double need = G * b.m / ((wings.up * v + up) * pressure(63));
+            double need = G * b.m / (((best != null && !elevator(surfaces(b, wings, best)).isEmpty() ? pitched(wings, CRUISE_UP)
+                    : wings.up) * v + up) * pressure(63));
             double ceiling = Math.min(280, 63 - Math.log(need) / 0.004);
             b.ceiling = ceiling;
             FIGURES.get().put("ceiling", ceiling);
@@ -1933,7 +2006,7 @@ final class VehicleCheck {
         if (stress > 0) notes.add(String.format(Locale.ROOT, "its propellers draw about %.0f stress units at these speeds; the "
                 + "engines turning them must supply that (a Portable Engine gives 2048, a Stirling Engine 4096)", stress));
         double liftAbove = hang(b, balloons, centres, all, out, faults, notes);
-        if (liftAbove > 0.25 && wings.count == 0 && best != null && v > 0.5) cruisePitch(b, side, best, v, p0, liftAbove, faults, notes);
+        if (liftAbove > 0.25 && wings.count == 0 && best != null && v > 0.5 && heads.isEmpty()) cruisePitch(b, side, best, v, p0, liftAbove, faults, notes);
         // Pitch: a thrust line far above or below the centre of mass noses it up or down.
         double pitch = 0;
         for (Thrust t : side) pitch = Math.max(pitch, Math.abs(t.at.getY() + 0.5 - b.cy));
@@ -2040,6 +2113,8 @@ final class VehicleCheck {
                     + "it faces");
         } else if (other < weight && v > 0) {
             double takeoff = (weight - other) / (w.up * p0);
+            if (takeoff > v && best != null && !elevator(surfaces(b, w, best)).isEmpty())
+                takeoff = (weight - other) / (pitched(w, CRUISE_UP) * p0);
             if (takeoff <= v) {
                 FIGURES.get().put("takeoff", takeoff);
                 out.append(String.format(Locale.ROOT, "- Its wings carry it from about %.1f blocks/s (take-off speed at y %d), so "
@@ -2224,6 +2299,39 @@ final class VehicleCheck {
      * weight at 19.6 and 20; one held level never left the ground at all at 23.8.
      */
     private static final double ROTATE = 1.1;
+    /** How far a pilot raises the nose on the main wheels to lift off, radians, if the tail clears the ground. */
+    private static final double NOSE_UP = Math.toRadians(10);
+    /** The most a plane leans its nose up in level flight to carry its weight, radians, held with the stick. */
+    private static final double CRUISE_UP = Math.toRadians(2.5);
+
+    /**
+     * How long full throttle takes to become full push, seconds: the lever, the controller and the propeller come up one
+     * after the other. Measured: seven planes ran 12 to 76 blocks where full push from the first moment gives a third.
+     */
+    private static final double SPIN_UP = 2.5;
+
+    /** The speed its wheels top out at with the wings carrying none of its weight. */
+    private static double groundTop(Body b, List<double[]> push, double drag, int wheels, double setting) {
+        double t0 = 0, t1 = drag + wheels * WHEEL_ROLL * Math.min(b.m, setting);
+        for (double[] k : push) {
+            t0 += k[0];
+            if (k[1] < Double.MAX_VALUE) t1 += k[0] / k[1];
+        }
+        return t0 / t1;
+    }
+
+    /** How far its nose can lift, turning on its hindmost wheels, before something behind them touches the ground, radians. */
+    private static double clearance(Body b, List<Part> mounts, Direction best) {
+        double axle = Double.MAX_VALUE, lean = Math.PI / 2;
+        for (Part p : mounts) axle = Math.min(axle, forward(b, best, p.cx(), p.cz()));
+        double ground = mounts.stream().mapToInt(p -> p.pos.getY()).min().orElse(0) - WHEEL_FOOT;
+        for (Part p : b.parts) {
+            double back = axle - forward(b, best, p.cx(), p.cz()) + 0.5;
+            if (p.mass > 0 && back > 1) lean = Math.min(lean, Math.atan2(p.pos.getY() - ground, back));
+        }
+        return Math.max(0, lean);
+    }
+
     /** The height a plane's field is judged at. */
     private static final double GROUND_Y = 70;
 
@@ -2274,6 +2382,27 @@ final class VehicleCheck {
             if (Drives.canMake(new Drives.Part("offroad:wheel_mount", "landing gear"))) faults.add(why);
             else notes.add(why.replace("Give it", "Once the player can make them, give it") + "; until then tell the player the Grindstones only stand in for wheels");
         }
+        // A tail-dragger: wheels ahead of the middle and the tail resting on the ground, its nose raised a little.
+        double nose = 0;
+        if (fore0 > 0 && !mounts.isEmpty()) {
+            Part tail = null;
+            double lean = Math.toRadians(TAIL_LEAN);
+            double axle = fore0 + 0.5, ground = mounts.stream().mapToInt(p -> p.pos.getY()).min().orElse(0) - WHEEL_FOOT;
+            for (Part p : b.parts) {
+                double back = axle - forward(b, best, p.cx(), p.cz()) + 0.5;
+                if (p.mass <= 0 || back < axle + 1 || Math.atan2(p.pos.getY() - ground, back) >= lean) continue;
+                lean = Math.atan2(p.pos.getY() - ground, back);
+                tail = p;
+            }
+            if (tail != null) {
+                feet = new ArrayList<>(feet);
+                feet.add(tail);
+                fore0 = forward(b, best, tail.cx(), tail.cz());
+                nose = Math.min(NOSE_UP, lean);
+                out.append(String.format(Locale.ROOT, "- Parked it rests on its wheels and its tail (at %s), nose about %.0f° up, "
+                        + "so its wings meet the air from below and lift it early.\n", xyz(tail.pos), Math.toDegrees(lean)));
+            }
+        }
         if (fore0 > 0 || fore1 < 0) {
             faults.add(String.format(Locale.ROOT, "it can't stand on the ground: everything it rests on (%s) is %s its centre of "
                     + "mass, so it tips onto its %s; put landing gear both ahead of and behind the centre of mass (a nose wheel "
@@ -2296,11 +2425,18 @@ final class VehicleCheck {
             faults.add(String.format(Locale.ROOT, "each Wheel Mount carries about %.0f mass, more than its suspension holds at %.0f "
                     + "(about %.0f): it bottoms out; add a mount or set them higher (each step up adds drag)", b.m / wheels, setting,
                     23.6 * Math.min(b.m, setting)));
-        double[] run = takeoffRun(b, w, push, p0, other, drag, wheels, mu, setting);
+        double[] run = takeoffRun(b, w, push, p0, other, drag, wheels, mu, setting, nose);
+        // A plane that sits level and doesn't come up by itself: the pilot pulls the nose up as it rolls.
+        double top = wheels > 0 ? groundTop(b, push, drag, wheels, setting) : Double.MAX_VALUE;
+        if (nose == 0 && wheels > 0 && (run[2] > 0 || takeoff > LIFTOFF_SHARE * top) && !elevator(surfaces(b, w, best)).isEmpty()) {
+            nose = Math.min(NOSE_UP, clearance(b, mounts, best));
+            run = takeoffRun(b, w, push, p0, other, drag, wheels, mu, setting, nose);
+        }
+        if (nose > 0 && run[2] == 0) takeoff = run[3];
         double x = run[0], t = run[1];
         if (run[2] > 0) {
             double tops = run[3];
-            double[] low = wheels > 0 && setting > WHEEL_LOWEST ? takeoffRun(b, w, push, p0, other, drag, wheels, mu, WHEEL_LOWEST) : null;
+            double[] low = wheels > 0 && setting > WHEEL_LOWEST ? takeoffRun(b, w, push, p0, other, drag, wheels, mu, WHEEL_LOWEST, nose) : null;
             faults.add(String.format(Locale.ROOT, "it never gets off the ground: on its %s it %s, short of the %.1f blocks/s its "
                     + "wings need, because what it stands on drags too hard. %s", gear, tops < 0.1 ? "doesn't move at all"
                     : String.format(Locale.ROOT, "tops out at %.1f blocks/s", tops), takeoff, wheels == 0
@@ -2315,12 +2451,6 @@ final class VehicleCheck {
         // said lifts off at 14.5 blocks/s in 43 blocks had wheels topping out about 15.4; it crept up to 16 and needed 80
         // blocks. So lift-off has to come well short of the wheels' top speed for the run to be what it says.
         if (wheels > 0) {
-            double t0 = 0, t1 = drag + wheels * WHEEL_ROLL * Math.min(b.m, setting);
-            for (double[] k : push) {
-                t0 += k[0];
-                if (k[1] < Double.MAX_VALUE) t1 += k[0] / k[1];
-            }
-            double top = t0 / t1;
             FIGURES.get().put("groundTop", top);
             if (takeoff > LIFTOFF_SHARE * top)
                 faults.add(String.format(Locale.ROOT, "it barely gets off the ground: its wheels top out at about %.1f blocks/s and "
@@ -2328,7 +2458,7 @@ final class VehicleCheck {
                         + "(a deeper chord) or more thrust gives it a clear margin", top, takeoff));
         }
         if (told) {
-            double[] dflt = takeoffRun(b, w, push, p0, other, drag, wheels, mu, WHEEL_SUSPENSION);
+            double[] dflt = takeoffRun(b, w, push, p0, other, drag, wheels, mu, WHEEL_SUSPENSION, nose);
             notes.add(dflt[2] > 0 ? "it only gets off the ground with " + TIRE_SETTING + ": at the default 10 it never reaches flying speed; "
                     + "tell the player" : String.format(Locale.ROOT, "its runs assume %s (at the default 10 the take-off run is about %.0f "
                     + "blocks); tell the player", TIRE_SETTING, dflt[0]));
@@ -2370,7 +2500,9 @@ final class VehicleCheck {
      * How far below its block a Wheel Mount with a Tire stands on the ground, at suspension 5 with the plane's weight on
      * it. Measured on the book's plane: the mains' blocks stood 0.79 to 0.81 above the runway, the lighter nose 0.95.
      */
-    private static final double WHEEL_FOOT = 0.8;
+    static final double WHEEL_FOOT = 0.8;
+    /** The most a tail-dragger leans back on its tail and still stands, sees and rolls, degrees. */
+    private static final double TAIL_LEAN = 25;
     /** The least gap between a propeller's swept disc and the ground it stands on, blocks. */
     private static final double PROP_CLEAR = 0.5;
 
@@ -2422,30 +2554,45 @@ final class VehicleCheck {
         }
     }
 
-    /** {x, t, stuck 1/0, top speed}: the take-off run from standing with wheel mounts at {@code setting}. */
+    /**
+     * The lift of its flat wings per block/s and pressure with its nose {@code nose} radians up: their own lift, and the
+     * air meeting them from below, which their parallel drag pushes straight up.
+     */
+    private static double pitched(Wings w, double nose) {
+        return w.up * Math.cos(nose) + w.parallel[Direction.Axis.Y.ordinal()] * Math.sin(nose);
+    }
+
+    /**
+     * {x, t, stuck 1/0, top speed}: the take-off run from standing with wheel mounts at {@code setting} and its nose
+     * {@code nose} radians up (a tail-dragger's lean, or raised with the stick), which tips its propellers' push up too.
+     */
     private static double[] takeoffRun(Body b, Wings w, List<double[]> push, double p0, double other, double drag, int wheels,
-            double mu, double setting) {
-        double weight = G * b.m, u = 0, x = 0, t = 0, dt = 0.025;
+            double mu, double setting, double nose) {
+        double weight = G * b.m, u = 0, x = 0, t = 0, dt = 0.025, sin = Math.sin(nose);
         while (true) {
-            double lift = other + w.up * p0 * u / ROTATE;
-            if (lift >= weight) return new double[] {x, t, 0, u};
-            double load = weight - lift, thrust = 0;
+            double thrust = 0, wing = pitched(w, nose) * p0 * u / ROTATE;
             for (double[] k : push) thrust += k[1] < Double.MAX_VALUE ? k[0] * Math.max(0, 1 - u / k[1]) : k[0];
+            thrust *= Math.min(1, t / SPIN_UP);
+            double lift = other + wing + thrust * sin;
+            if (lift >= weight) return new double[] {x, t, 0, u};
+            double load = weight - lift;
+            thrust -= wing * sin;
             double roll = wheels > 0 ? wheels * WHEEL_ROLL * Math.min(b.m, setting) * u : mu * load;
-            if (u < 1e-6 && wheels == 0 && thrust <= roll) return new double[] {x, t, 1, u};
+            if (u < 1e-6 && wheels == 0 && thrust <= roll && t >= SPIN_UP) return new double[] {x, t, 1, u};
             double a = (thrust - drag * u - roll) / b.m;
             u = Math.max(0, u + a * dt);
             x += u * dt;
             t += dt;
-            if (t > 60 || a < 1e-4 && t > 2) return new double[] {x, t, 1, u};
+            if (t > 60 || a < 1e-4 && t > SPIN_UP) return new double[] {x, t, 1, u};
         }
     }
 
     /**
-     * The wheel mounts' suspension setting (their average), read from the world's block entities, or NaN for a model,
-     * whose mounts have none until the player places and sets them.
+     * The wheel mounts' suspension setting (their average), from the design's block data or the world's block entities, or
+     * NaN when neither says.
      */
     static double suspension(Body b, List<Part> mounts) {
+        if (BlockData.known()) return mounts.stream().mapToInt(p -> BlockData.at(p.pos).getInt("ScrollValue")).average().orElse(Double.NaN);
         if (!(b.level instanceof net.minecraft.world.level.Level lvl)) return Double.NaN;
         double sum = 0;
         int n = 0;
@@ -2592,6 +2739,23 @@ final class VehicleCheck {
                 + "push brought level with the centre of mass"));
     }
 
+    /** How far a hand-flown plane may rock nose up and down with the stick left alone (measured: one worked out at 11 held level). */
+    private static final double HANDS_SWING = 15;
+
+    /**
+     * Whether the stick easily holds a plane that turns over by itself: at full power and at the power that holds its
+     * height, within a few degrees and with half its travel to spare. Measured: a twin worked out to nose up and over with
+     * the stick left alone held level all through its flight.
+     */
+    private static boolean easy(Body b, Wings w, List<Thrust> side, Direction best, double v, double shift, Set<Part> elevator,
+            double[] full, Flight cruise) {
+        // A plane the server lays out itself gets to pick its wing and tail, so it has to fly by itself.
+        if (SEARCH.get()) return false;
+        double[] low = cruise == null ? full : hold(b, w, side, best, v * cruise.power(), shift, elevator, cruise.power());
+        for (double[] h : new double[][] {full, low}) if (h[0] != 0 || h[1] > 5 || h[2] > 0.5) return false;
+        return true;
+    }
+
     /** How a pilot-flown plane flies: what it does (text) and what is wrong with it (null if nothing). */
     private record Flown(String text, String problem) {}
 
@@ -2611,7 +2775,7 @@ final class VehicleCheck {
                 cruise = c;
             } else lo = mid;
         }
-        double[] hold = hold(b, w, side, best, v, shift, elevator);
+        double[] hold = hold(b, w, side, best, v, shift, elevator, 1);
         StringBuilder text = new StringBuilder();
         if (cruise != null && !cruise.flipped()) text.append(cruise.describe(String.format(Locale.ROOT, "hands off with %.0f%% of its "
                 + "thrust (where it holds its height)", cruise.power() * 100)));
@@ -2619,17 +2783,19 @@ final class VehicleCheck {
                 + "lift more the faster it goes, so it noses %s and turns over within %.0f s: after take-off the pilot eases the "
                 + "throttle back toward %.0f%% or holds the nose with the stick.\n", full.noseUp() ? "up" : "down",
                 Math.max(1, full.flipTime()), cruise == null ? 100 : cruise.power() * 100) : full.describe("at full power, hands off"));
+        if (cruise == null || cruise.flipped()) text.append("- With the stick left alone it noses over by itself, so the pilot keeps a "
+                + "hand on it the whole flight (or adds a Gyroscope).\n");
         if (hold[0] == 0) text.append(String.format(Locale.ROOT, "- At full power the stick holds it level with about %.0f%% of its "
                 + "travel %s%s.\n", hold[2] * 100, hold[3] >= 0 ? "back" : "forward", hold[4] <= -1 ? String.format(Locale.ROOT,
                 ", sinking %.1f blocks/s", -hold[4]) : ""));
         String problem = null;
         if (hold[0] == 0 && hold[4] <= -1) problem = String.format(Locale.ROOT, "it can't hold its height: even at full power, held "
                 + "level, it sinks %.1f blocks/s", -hold[4]);
-        else if (cruise == null || cruise.flipped()) problem = String.format(Locale.ROOT, "it isn't balanced in flight: even hands off "
+        else if ((cruise == null || cruise.flipped()) && !easy(b, w, side, best, v, shift, elevator, hold, cruise)) problem = String.format(Locale.ROOT, "it isn't balanced in flight: even hands off "
                 + "at the power that just holds its height it noses %s and turns over", cruise != null && !cruise.noseUp() ? "down" : "up");
-        else if (cruise.swing() > 10) problem = cruise.problem(String.format(Locale.ROOT, "hands off with the %.0f%% of its thrust "
+        else if (cruise != null && !cruise.flipped() && cruise.swing() > (SEARCH.get() ? 10 : HANDS_SWING)) problem = cruise.problem(String.format(Locale.ROOT, "hands off with the %.0f%% of its thrust "
                 + "that holds its height", cruise.power() * 100));
-        else if (Math.abs(cruise.trim()) > 12) problem = cruise.problem(String.format(Locale.ROOT, "hands off with the %.0f%% of "
+        else if (cruise != null && !cruise.flipped() && Math.abs(cruise.trim()) > 12) problem = cruise.problem(String.format(Locale.ROOT, "hands off with the %.0f%% of "
                 + "its thrust that holds its height", cruise.power() * 100));
         else if (hold[0] != 0 || hold[1] > 10 || hold[2] > HOLD_STICK) problem = String.format(Locale.ROOT, "its elevator can't hold "
                 + "it at full power: %s", hold[0] != 0 ? "even with the stick held against it, it turns over" : hold[1] > 10
@@ -2640,19 +2806,20 @@ final class VehicleCheck {
     }
 
     /**
-     * A pilot holding it level at full power from level flight at top speed, with the stick as a pilot works it (firm
+     * A pilot holding it level at {@code power} from level flight at {@code v}, with the stick as a pilot works it (firm
      * toward level, eased by how fast the nose already moves, and held further while it stays off): {flipped 1/0, worst
      * degrees off level after the first 5 s, mean stick as a share of full, mean stick sign (+ back), blocks/s climbed
      * over the last 5 s}.
      */
-    private static double[] hold(Body b, Wings w, List<Thrust> side, Direction best, double v, double shift, Set<Part> elevator) {
+    private static double[] hold(Body b, Wings w, List<Thrust> side, Direction best, double v, double shift, Set<Part> elevator,
+            double power) {
         Sim s = new Sim(b, w, side, best, v, shift, 0, elevator);
         double held = 0, worst = 0, stick = 0, sum = 0, y15 = s.y;
         int n = 0;
         for (int i = 1; i <= 20 / Sim.DT; i++) {
             held = Math.max(-SURFACE_LOCK, Math.min(SURFACE_LOCK, held - 1.0 * s.th * Sim.DT));
             double elev = Math.max(-SURFACE_LOCK, Math.min(SURFACE_LOCK, -2.0 * s.th - 0.8 * s.om + held));
-            s.step(elev, 1);
+            s.step(elev, power);
             double deg = Math.toDegrees(s.th);
             if (Math.abs(deg) > 60) return new double[] {1, Math.abs(deg), 1, Math.signum(elev), 0};
             if (i == Math.round(15 / Sim.DT)) y15 = s.y;
@@ -2702,6 +2869,12 @@ final class VehicleCheck {
                     + "takes about %.0f s, goes over the top at about %.0f blocks/s and the whole manoeuvre drops about %.0f blocks, "
                     + "so start it at least %.0f blocks above the ground.\n", loop.time(), loop.slowest(), Math.max(0, loop.drop()),
                     Math.max(0, loop.drop()) + 20));
+            return;
+        }
+        if (b.parts.stream().filter(p -> p.id.endsWith("_seat")).count() >= CARRIER_SEATS) {
+            // Measured: the twin with six seats held level and banked well, and crashed when made to loop.
+            notes.add("it is a carrier, not a stunt plane: its elevator can't bring it round a loop, so tell the player to fly it "
+                    + "level and in banked turns only");
             return;
         }
         String why = loop.slowest() <= LOOP_SLOWEST ? String.format(Locale.ROOT, "pulled from level flight at full power it runs "
@@ -2810,7 +2983,7 @@ final class VehicleCheck {
                 if (wing == null) continue;
                 Direction normal = wing.push.getOpposite();
                 double nf = normal == best ? 1 : normal == best.getOpposite() ? -1 : 0, nu = normal.getStepY();
-                lifts.add(new double[] {pa[i] - ca, ph[i] - ch, nf, nu, wing.lift, wing.par, wing.free, flaps.contains(b.parts.get(i)) ? 1 : 0});
+                lifts.add(new double[] {pa[i] - ca, ph[i] - ch, nf, nu, wing.lift, wing.par, wing.free, flaps.contains(b.parts.get(i)) ? pa[i] > ca ? -1 : 1 : 0});
             }
             for (Thrust t : side) { // fore, up, force, airflow
                 double a = forward(b, best, t.at.getX() + 0.5, t.at.getZ() + 0.5) - ca, h = t.at.getY() + 0.5 - b.cy - ch;
@@ -2841,11 +3014,12 @@ final class VehicleCheck {
         void step(double elev, double power) {
             double cos = Math.cos(th), sin = Math.sin(th), fx = -DAMP * m * vx, fy = -G * m - DAMP * m * vy, tq = -DAMP * inertia * om;
             double ce = Math.cos(elev), se = Math.sin(elev);
+            // A canard's flaps, ahead of the centre of mass, tip the other way for the same pull.
             for (double[] k : lifts) {
                 double rx = k[0] * cos - k[1] * sin, ry = k[0] * sin + k[1] * cos;
                 double px = vx - om * ry, py = vy + om * rx;
                 // A flap tipped about the line across the plane: trailing edge up turns an upward normal forward.
-                double nf = k[7] > 0 ? k[2] * ce + k[3] * se : k[2], nu = k[7] > 0 ? -k[2] * se + k[3] * ce : k[3];
+                double nf = k[7] != 0 ? k[2] * ce + k[3] * se * k[7] : k[2], nu = k[7] != 0 ? -k[2] * se * k[7] + k[3] * ce : k[3];
                 double nx = nf * cos - nu * sin, ny = nf * sin + nu * cos;
                 double pr = pressure(y + ry), nv = nx * px + ny * py, par = nv * k[5] * pr;
                 double lx = px - nx * par * DT, ly = py - ny * par * DT, lift = Math.hypot(lx, ly) * k[4] * pr;
@@ -2916,19 +3090,21 @@ final class VehicleCheck {
             if (s.vy > 0 && Math.abs(s.th - 0.1) < 0.05) break;
         }
         boolean over = round && slowest > LOOP_SLOWEST;
-        return new Loop(over && t <= LOOP_TIME, over, entry, slowest == Double.MAX_VALUE ? 0 : slowest, y0 - minY, t);
+        return new Loop(over && (t <= LOOP_BRISK || t <= LOOP_TIME && slowest >= LOOP_CARRY), over, entry, slowest == Double.MAX_VALUE ? 0 : slowest, y0 - minY, t);
     }
 
+    /** Seats from which a plane is a carrier, which needn't loop. */
+    private static final int CARRIER_SEATS = 4;
     /** Below this forward speed through the top of a loop it hangs on its propeller and falls back (measured: 3.6 went round). */
     private static final double LOOP_SLOWEST = 3;
     /**
      * The longest a loop from level flight may take, seconds. Measured in a test world, full power, stick held fully back:
-     * a biplane this check had round in 6 s looped just as worked out (over the top at 9 blocks/s); one it had crawling
-     * round in 11 s, and the same plane from a 40° dive in 9 s, stood on its tail at 73 to 77°, slowed to 8 blocks/s,
-     * rolled off and fell out sideways each time. Slow and nose high, the air turns a plane more weakly than the
-     * working-out allows, so only a loop that keeps the nose coming round briskly counts.
+     * nine planes this check has round in 8 to 10 s, over the top at 10 to 25 blocks/s, looped in 8 to 13 s on every try;
+     * a biplane it had crawling round in 11 s, and the same plane from a 40° dive, stood on its tail at 73 to 77°, slowed
+     * to 8 blocks/s, rolled off and fell out sideways each time. So a loop longer than the brisk ones counts only with some
+     * speed left over the top.
      */
-    private static final double LOOP_TIME = 8;
+    private static final double LOOP_TIME = 10.5, LOOP_BRISK = 8.5, LOOP_CARRY = 9.5;
 
     /** Offset from the centre of mass in a horizontal direction. */
     private static double forward(Body b, Direction d, double x, double z) {
@@ -2984,8 +3160,23 @@ final class VehicleCheck {
                 Math.abs(gap), gap > 0 ? "below" : "above", dy - b.minY, gap > 0 ? "top" : "bottom", gap > 0 ? "bottom" : "top",
                 gap > 0 ? "or hang the gondola lower under the envelope" : "or hang the gondola closer under the envelope, or "
                         + "make the envelope a row taller with the shaft where it was");
-        if (Math.abs(pitch) >= 10) faults.add(text);
+        if (Math.abs(pitch) >= (round(b) ? 15 : 10)) faults.add(text);
         else notes.add(text);
+    }
+
+    /** Whether its envelope is a round balloon's: no longer than it is tall. */
+    private static boolean round(Body b) {
+        int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y0 = x0, y1 = x1, z0 = x0, z1 = x1;
+        for (Part p : b.parts) {
+            if (!airtight(p.state)) continue;
+            x0 = Math.min(x0, p.pos.getX());
+            x1 = Math.max(x1, p.pos.getX());
+            y0 = Math.min(y0, p.pos.getY());
+            y1 = Math.max(y1, p.pos.getY());
+            z0 = Math.min(z0, p.pos.getZ());
+            z1 = Math.max(z1, p.pos.getZ());
+        }
+        return y1 >= y0 && Math.max(x1 - x0, z1 - z0) <= y1 - y0;
     }
 
     /** Hangs it under its lift; returns how far the lift centres above the centre of mass (NaN when nothing lifts it). */
@@ -3174,6 +3365,11 @@ final class VehicleCheck {
         double u = AIRSHIP_GOOD, want = drag * u;
         int wooden = (int) Math.ceil(want / (256 * p0 * (1 - u / 25.6)));
         int bearings = (int) Math.ceil(want / (1200 * p0 * (1 - u / 23.1)));
+        if (round(b)) {
+            notes.add(String.format(Locale.ROOT, "it is a round balloon, made for looking around: %.1f blocks/s at full throttle, so "
+                    + "tell the player it drifts more than it travels, and that a long pointed envelope is what makes an airship fast", v));
+            return;
+        }
         StringBuilder text = new StringBuilder(String.format(Locale.ROOT, "at %.1f blocks/s it is too slow to travel on (an "
                 + "airship wants about %.0f): at %.0f blocks/s its drag would be about %.0f, so it needs that much push at that speed, "
                 + "and a propeller pushes less the nearer the ship gets to its airflow. Spin "
@@ -3534,10 +3730,10 @@ final class VehicleCheck {
         return left && right;
     }
 
-    /** The parts of its driven elevator (surfaces aft of the centre of mass that aren't ailerons). */
+    /** The parts of its driven elevator: surfaces that aren't ailerons, well aft of the centre of mass or, on a canard, ahead of it. */
     private static Set<Part> elevator(List<Surface> surfaces) {
         Set<Part> out = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        for (Surface s : surfaces) if (!s.aileron() && s.driven() && s.fore() < -2) out.addAll(s.cells());
+        for (Surface s : surfaces) if (!s.aileron() && s.driven() && Math.abs(s.fore()) > 2) out.addAll(s.cells());
         return out;
     }
 
@@ -3560,6 +3756,74 @@ final class VehicleCheck {
         return Math.toDegrees(torque / damp);
     }
 
+    /**
+     * How far the pilot can swing the Swivel Bearing at {@code bearing} either way, radians: what a Steering Wheel joined to
+     * its rim is limited to (its panel's setting where that is known), or 45° for a wheel, servo or Tilt Adapter without one;
+     * 0 when nothing at the helm turns its rim.
+     */
+    private static double lock(Body b, BlockPos bearing) {
+        double most = 0;
+        for (BlockPos q : b.level == null ? b.blocks.keySet() : BuildCheck.swinging(b.blocks, b.level, bearing)) {
+            String id = id(b.blocks.get(q));
+            double angle = 0;
+            if (id.equals("simulated:steering_wheel")) {
+                int limit = BlockData.at(q).getInt("ScrollValue");
+                angle = limit > 0 ? Math.toRadians(limit) : SWIVEL_LOCK;
+            } else if (id.equals("aeroworks:mechanical_servo") || id.equals("aeroworks:stepper_servo")
+                    || id.equals("createpropulsion:tilt_adapter")) angle = SWIVEL_LOCK;
+            // Gearing on the way makes the bearing swing less or more than what turns it.
+            if (angle > 0 && b.level != null) angle *= BuildCheck.gearing(b.blocks, b.level, q, bearing);
+            most = Math.max(most, Math.min(SWIVEL_LOCK, angle));
+        }
+        return most;
+    }
+
+    /** How far off its own axis a Gyroscopic Propeller Bearing still keeps its push straight up, radians. */
+    private static final double GYRO_HOLD = Math.toRadians(12);
+    /** What a tilted rotor really drives a craft at, as a share of what its lean alone would (five flown: 17.8 to 19.1 blocks/s). */
+    private static final double HEAD_SHARE = 0.8;
+
+    /**
+     * Rotors on a tilting head: an upward propeller on a Swivel Bearing lying on its side, which a control at the helm
+     * leans forward or back, so a share of the lift pushes the craft along. While the craft holds its height that share is
+     * its weight x tan(lean).
+     */
+    private static List<Thrust> heads(Body b, List<Thrust> all) {
+        List<Thrust> out = new ArrayList<>();
+        for (Part p : b.parts) {
+            Direction f = p.id.equals("simulated:swivel_bearing") ? facing(p.state) : null;
+            if (f == null || !f.getAxis().isHorizontal()) continue;
+            Thrust rotor = null;
+            for (Thrust t : all) if (t.dir == Direction.UP && t.at.distManhattan(p.pos.relative(f)) <= 4 && (rotor == null || t.force > rotor.force)) rotor = t;
+            if (rotor == null) continue;
+            double lean = lock(b, p.pos) - (rotor.what.startsWith("Gyroscopic") ? GYRO_HOLD : 0);
+            if (lean <= 0) continue;
+            Direction ahead = f.getClockWise();
+            Direction look = looks(b);
+            if (look == ahead.getOpposite()) ahead = look;
+            out.add(new Thrust(rotor.at, ahead, HEAD_SHARE * Math.min(G * b.m, rotor.force * pressure(TAKEOFF_Y)) * Math.tan(lean),
+                    Double.MAX_VALUE, HEAD, true));
+        }
+        return out;
+    }
+
+    private static final String HEAD = "tilting rotor head";
+
+    /** The way the pilot looks, from what they stand or sit at; null when nothing says. */
+    private static Direction looks(Body b) {
+        for (Part p : b.parts) {
+            Direction f = facing(p.state);
+            if (f == null || !f.getAxis().isHorizontal()) continue;
+            if (p.id.startsWith("aeroworks:") && p.id.endsWith("control_stand")) return f;
+            // A lectern faces its reader.
+            if (p.id.equals("create:lectern_controller")) return f.getOpposite();
+        }
+        return null;
+    }
+
+    /** What a swung propeller turns the ship with, as a share of its sideways push. */
+    private static final double SWUNG = 0.73;
+
     /** How far a Steering Wheel is taken to swing a swivelled part, either way: past this a propeller mostly pushes sideways. */
     private static final double SWIVEL_LOCK = Math.toRadians(45);
 
@@ -3571,14 +3835,15 @@ final class VehicleCheck {
      */
     private static Swivel swivel(Body b, List<Thrust> all, double v, double p0) {
         Swivel best = null;
-        boolean wheel = b.count("simulated:steering_wheel") > 0 || b.count("aeroworks:mechanical_servo") > 0
-                || b.count("aeroworks:stepper_servo") > 0;
         for (Part p : b.parts) {
             if (!p.id.equals("simulated:swivel_bearing")) continue;
             Direction f = facing(p.state);
             if (f == null || f.getAxis() != Direction.Axis.Y) continue;
             BlockPos face = p.pos.relative(f);
             if (!b.blocks.containsKey(face)) continue;
+            double lock = lock(b, p.pos);
+            boolean wheel = lock > 0;
+            if (!wheel) lock = SWIVEL_LOCK;
             Set<BlockPos> part = new HashSet<>(List.of(face));
             ArrayDeque<BlockPos> todo = new ArrayDeque<>(part);
             while (!todo.isEmpty()) {
@@ -3595,9 +3860,11 @@ final class VehicleCheck {
             double torque = 0;
             String what = null;
             for (Thrust t : all) {
-                // A Propeller Bearing's fan is a contraption of its own; riding a swivel is untried, so it isn't counted.
-                if (!part.contains(t.at) || !t.dir.getAxis().isHorizontal() || t.what.startsWith("Propeller Bearing")) continue;
-                double tq = (t.airflow < Double.MAX_VALUE ? t.force * p0 : t.force) * Math.sin(SWIVEL_LOCK) * arm;
+                // A Propeller Bearing's fan rides a swivel too: eight airships steer with their main fan that way.
+                if (!part.contains(t.at) || !t.dir.getAxis().isHorizontal()) continue;
+                // At speed a propeller pushes only with the air it still outruns. Fitted to eight airships timed at full wheel.
+                double tq = (t.airflow < Double.MAX_VALUE ? t.force * p0 * Math.max(0.2, 1 - v / t.airflow) * SWUNG : t.force)
+                        * Math.sin(lock) * arm;
                 if (tq > torque) {
                     torque = tq;
                     what = t.what;
@@ -3605,14 +3872,14 @@ final class VehicleCheck {
             }
             // A fin: Symmetric Sail drag 1.75 x pressure x the speed across it, whose sideways share peaks at 45 degrees.
             long fins = part.stream().filter(q -> id(b.blocks.get(q)).endsWith("_symmetric_sail")).count();
-            double fin = 1.75 * p0 * v * fins * Math.sin(SWIVEL_LOCK) * Math.cos(SWIVEL_LOCK) * arm;
-            if (fin > torque) {
+            double fin = 1.75 * p0 * v * fins * Math.sin(lock) * Math.cos(lock) * arm;
+            if (fin > torque && what == null) {
                 torque = fin;
                 what = fins + "-sail fin";
             }
             if (what == null) continue;
             String how = "swinging its " + what + " on the Swivel Bearing at " + xyz(p.pos)
-                    + (wheel ? " with the Steering Wheel (at 45°)" : "");
+                    + (wheel ? String.format(Locale.ROOT, " with the Steering Wheel (at %.0f°)", Math.toDegrees(lock)) : "");
             if (!wheel) torque = 0;
             if (best == null || torque > best.torque()) best = new Swivel(torque, how, p.pos, wheel);
         }
@@ -3629,6 +3896,11 @@ final class VehicleCheck {
         if (swivel != null) {
             if (swivel.wheel()) out.append("- Steered with one Steering Wheel, which swings the Swivel Bearing at ").append(xyz(swivel.bearing()))
                     .append(" (its own small glue box must hold the part it swings).\n");
+            return;
+        }
+        if (consoles(b) == 0 && b.count("create:lectern_controller") > 0 && b.count("create:redstone_link") > 0) {
+            out.append("- Steered with the keys of its Lectern Controller: its Left and Right go out on two Redstone Link frequencies, "
+                    + "each to the link that lets the propeller on one side turn.\n");
             return;
         }
         if (consoles(b) > 0) {
@@ -3687,6 +3959,11 @@ final class VehicleCheck {
      */
     private static void throttle(Body b, List<Thrust> side, List<String> faults, List<String> notes, StringBuilder out) {
         if (side.isEmpty() || b.level == null) return;
+        // A tilting rotor head is worked by its stick, and a helicopter's tail rotors by its turn keys.
+        if (side.stream().anyMatch(t -> t.what.equals(HEAD))) {
+            out.append("- Forward and back: the stick leans the rotor head, and the craft moves the way it leans; let go and it slows to a hover.\n");
+            return;
+        }
         List<String> free = new ArrayList<>();
         int props = 0, throttled = 0, thrusters = 0, graded = 0;
         for (Thrust t : side) {
@@ -4014,7 +4291,8 @@ final class VehicleCheck {
         List<Part> mounts = b.parts.stream().filter(p -> p.id.equals("offroad:wheel_mount")).toList();
         int n = mounts.size();
         double setting = suspension(b, mounts);
-        double k = Math.min(b.m, Double.isNaN(setting) ? WHEEL_SUSPENSION : setting), perWheel = b.m / n;
+        // A design's mounts are printed at 5 unless it says otherwise.
+        double k = Math.min(b.m, Double.isNaN(setting) ? WHEEL_LOWEST : setting), perWheel = b.m / n;
         double drive = 0;
         int driven = 0;
         for (Part p : mounts) {
@@ -4034,7 +4312,9 @@ final class VehicleCheck {
             faults.add("no wheel mount is turned: drive at least two with a shaft from an engine on board");
             return;
         }
-        double v = drive / (n * 1.5 * k + DAMP * b.m);
+        // Matches 24 cars and trucks driven on a test server to 0.1: wool and envelope drag like a balloon's skin.
+        double v = drive / (n * WHEEL_ROLL * k + DAMP * b.m + 0.2 * b.parts.stream().filter(p -> airtight(p.state)).count());
+        FIGURES.get().put("top", v);
         out.append(String.format(Locale.ROOT, "- Top speed on flat ground about %.1f blocks/s.\n", v));
         judgeSpeed(v, CAR_BAD, CAR_SLOW, "vehicle", faults, notes);
         notes.add("it steers by redstone into a mount's sides (up to 30°), so one axle needs a steering control; tyres go in the mounts");
@@ -4098,14 +4378,23 @@ final class VehicleCheck {
                         + "propeller at the stern, or a propeller on each side with a comparator at each side of the wheel (its back "
                         + "against the wheel, pointing away) slowing that side's line through an Analog Transmission, or cutting it "
                         + "through a Clutch; rudders work only in water";
-                case "submarine" -> "Add a Winds & Weather Rudder at the stern, or propellers on both sides";
-                default -> "Steer with the Boat Engine's tiller, a Winds & Weather Rudder at the stern, or propellers on both sides";
+                case "submarine" -> "Put propellers on both sides and slow one side at a time from the Steering Wheel, or glue High "
+                        + "Seas Rudder blocks under a Swivel Bearing at the stern, its cog joined to the Steering Wheel's by a row of cogwheels";
+                default -> "Steer with the Boat Engine's tiller, High Seas Rudder blocks glued under a Swivel Bearing at the stern (its "
+                        + "cog joined to the Steering Wheel's by a row of cogwheels), or propellers on both sides";
             });
             return;
         }
         double deg = Math.toDegrees(torque / damping);
         FIGURES.get().put("turn", deg);
         out.append(String.format(Locale.ROOT, "- Turns at about %.0f°/s at speed, by %s.\n", deg, how));
+        // Today's laid-out airships turn like this (measured: about 1°/s); said plainly until their fan rides the swivel.
+        if (deg < TURN_BAD && how.contains("Wooden Propeller on the Swivel Bearing")) {
+            notes.add(String.format(Locale.ROOT, "it turns very slowly (%.1f°/s: a full circle takes about %.0f minutes), because its "
+                    + "small Wooden Propeller can't push much at speed: tell the player so. An airship that carries its main fan on "
+                    + "the Swivel Bearing, swung 4 to 8° by the Steering Wheel, turns about 10°/s", deg, Math.max(1, 6 / deg)));
+            return;
+        }
         if (deg < TURN_BAD) faults.add(String.format(Locale.ROOT, "it barely turns (%.1f°/s): a full circle takes %.0f s; it "
                 + "needs a stronger turning force farther from its centre", deg, 360 / deg));
         else if (deg < TURN_SLOW) notes.add(String.format(Locale.ROOT, "it turns slowly (%.0f°/s)", deg));

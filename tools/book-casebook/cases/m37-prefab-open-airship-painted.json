@@ -1,0 +1,39 @@
+{
+  "title": "A finished open airship comes in whole, painted, with its settings, and passes the check",
+  "from": "2026-12-26 airship workshop: eight airships printed, assembled and flown on a test server replace the laid-out ones, which never left the ground as drawn",
+  "roots": [
+    "R3"
+  ],
+  "kind": "model",
+  "model": {
+    "size_x": 0,
+    "size_y": 0,
+    "size_z": 0,
+    "title": "Sky ferry",
+    "prefabs": [
+      {
+        "name": "airship/ferry",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "turn": 0,
+        "paint": "red"
+      }
+    ],
+    "draft": true
+  },
+  "expect": {
+    "built": true,
+    "has": [
+      "Prefab airship/ferry (Sky ferry)",
+      "no person has flown it yet",
+      "Free floor to furnish",
+      "Right-click the Physics Assembler",
+      "Super Glue: the schematic carries",
+      "Nothing here stops it working"
+    ],
+    "lacks": [
+      "PROBLEM"
+    ]
+  }
+}
