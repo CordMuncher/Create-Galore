@@ -181,7 +181,7 @@ void paint(ivec2 texel, vec3 sun) {
     float cos_sun = cos(elevation) * cos(around) * sqrt(max(1.0 - sun.y * sun.y, 0.0)) + sin(elevation) * sun.y;
     float angle = acos(clamp(cos_sun, -1.0, 1.0));
     vec3 lit = mix(paint_lit[hour], paint_lit[next], f);
-    c += lit * (0.30 * exp(-angle / 0.16) + 0.16 * exp(-angle / 0.5)) * smoothstep(-0.2, -0.02, sun.y);
+    c += lit * (0.22 * exp(-angle / 0.16) + 0.09 * exp(-angle / 0.5)) * smoothstep(-0.2, -0.02, sun.y);
     imageStore(cg_sky_img, paint_origin + texel, vec4(c * scale, 1.0));
 }
 
@@ -196,7 +196,7 @@ void main() {
 #if defined SUNLIGHT
         cloud_begin();
         CloudMap m = cloud_weather(cloud_map_point(ivec2(at.x & 127, at.y)));
-        imageStore(cg_sky_img, cloud_map_origin + at, at.x < 128 ? vec4(m.level, m.size, m.base, m.deck) : vec4(m.tall, m.shade, 0.0, 0.0));
+        imageStore(cg_sky_img, cloud_map_origin + at, at.x < 128 ? vec4(m.level, m.size, m.base, m.deck) : vec4(m.tall, m.shade, m.rift, 0.0));
 #endif
         return;
     }

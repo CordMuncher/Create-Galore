@@ -23,21 +23,23 @@ def main():
     rng = np.random.default_rng(SEED)
     sheet = np.zeros((N, N))
     families = []
-    while len(families) < 7:
+    while len(families) < 6:
         p = rng.uniform(0, N, 2)
-        if all(np.hypot(*((p - q + N / 2) % N - N / 2)) > 300 for q in families):
+        if all(np.hypot(*((p - q + N / 2) % N - N / 2)) > 330 for q in families):
             families.append(p)
     for family in families:
-        turn = rng.normal(0.0, 0.22)  # each family its own way, a little
+        turn = rng.normal(0.0, 0.18)  # each family its own way, a little, and one bend for all of it
+        family_bend = rng.normal(0.0, 0.45)
+        family_hook = rng.uniform(0.4, 1.0) * rng.choice([-1.0, 1.0])
         for _ in range(rng.integers(2, 5)):
-            start = family + rng.normal(0.0, 1.0, 2) * (90.0, 60.0)
-            length = rng.uniform(150.0, 380.0)
-            width = rng.uniform(9.0, 30.0)
-            bend = rng.normal(0.0, 0.5)
+            start = family + rng.normal(0.0, 1.0, 2) * (110.0, 70.0)
+            length = rng.uniform(220.0, 460.0)
+            width = rng.uniform(22.0, 52.0)
+            bend = family_bend + rng.normal(0.0, 0.1)
             wave = rng.uniform(0.0, 6.28)
-            hook = rng.uniform(0.5, 1.5) * rng.choice([-1.0, 1.0])
+            hook = family_hook * rng.uniform(0.7, 1.3)
             strength = rng.uniform(0.45, 1.0)
-            for _ in range(int(width * 3.2)):
+            for _ in range(int(width * 2.6)):
                 off = rng.normal(0.0, 0.5) * width
                 late = rng.uniform(0.0, 0.35) + 0.25 * abs(off) / width
                 reach = rng.uniform(0.45, 0.95)
@@ -45,7 +47,7 @@ def main():
                 s = np.arange(0.0, 1.45, 0.8 / length)  # along the stroke
                 on = np.clip((s - late) / 0.12, 0, 1) * np.clip((late + reach - s) / (0.8 * reach), 0, 1) ** 1.6
                 # The way the brush goes: a slow bend, and a hook where it was set down.
-                way = turn + bend * (s - 0.3) + 0.12 * np.sin(5.0 * s + wave) + hook * np.exp(-s / 0.09)
+                way = turn + bend * (s - 0.3) + 0.12 * np.sin(5.0 * s + wave) + hook * np.exp(-s / 0.16)
                 step = 0.8
                 x = start[0] + np.cumsum(np.cos(way)) * step - np.sin(way) * off * (0.55 + 0.9 * s)
                 y = start[1] + np.cumsum(np.sin(way)) * step + np.cos(way) * off * (0.55 + 0.9 * s)
@@ -62,8 +64,8 @@ def main():
     def blur(sigma):
         return np.maximum(np.fft.irfft2(f * np.exp(-2.0 * (np.pi * sigma) ** 2 * k), s=(N, N)), 0.0)
 
-    ink = 0.75 * blur(0.9) + 0.6 * blur(7.0)
-    ink = 1.0 - np.exp(-ink * 0.75)
+    ink = 0.45 * blur(1.6) + 0.75 * blur(9.0)
+    ink = 1.0 - np.exp(-ink * 0.8)
     data = np.round(np.clip(ink, 0.0, 1.0) * 255.0).astype(np.uint8)
     OUT.write_bytes(data.tobytes())
     print("wrote %s (%d bytes), %.0f%% of the sheet painted" % (OUT, data.nbytes, 100.0 * np.mean(ink > 0.08)))

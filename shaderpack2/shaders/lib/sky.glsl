@@ -125,7 +125,7 @@ vec3 star_field(vec3 local, float count, vec2 kelvin, float twinkle, float limit
     float sigma = 0.75 * pixel_angle();
     // The peak scaled with the pixel's size, so a star sends the same light whatever the resolution.
     const float reference = 0.0011; // a pixel's angle at 1080 lines and 70 degrees
-    return star_color(k) * (1.25 * min(flux, 4.0) * sqr(reference / sigma * 0.6)) * exp(-0.5 * s * s / (sigma * sigma));
+    return star_color(k) * (2.4 * min(flux, 4.0) * sqr(reference / sigma * 0.6)) * exp(-0.5 * s * s / (sigma * sigma));
 }
 
 #if !defined NO_SKY_LIGHT
@@ -168,9 +168,9 @@ float cloud_layer() {
 
 // The slab every cloud sits in: from the lowest base anywhere to the top of the tallest cumulus.
 float cloud_bottom() {
-    return cloud_layer() - 15.0;
+    return cloud_layer() - 32.0;
 }
-const float cloud_depth = 325.0;
+const float cloud_depth = 342.0;
 
 // The clouds' shadows on the land: a map 4096 blocks across (16 blocks a texel, on a grid fixed to the world), each
 // texel the line towards the sun (or the moon) up from a point on the layer's floor (cloud_bottom()), and in its four
@@ -436,8 +436,8 @@ vec3 milky_way(vec3 local) {
     float clouds = fbm(local * 6.0, 4);
     float lanes = smoothstep(0.35, 0.65, fbm(local * 11.0 + 3.0, 3));
     float heart = exp(-sqr(dot(local, normalize(vec3(0.9, -0.35, 0.2))) - 1.0) * 4.0);
-    vec3 color = mix(vec3(0.75, 0.85, 1.1), vec3(1.15, 0.95, 0.75), heart);
-    return color * band * clouds * clouds * mix(1.0, 0.2, lanes * band) * 0.045;
+    vec3 color = mix(vec3(0.6, 0.78, 1.2), vec3(1.05, 0.86, 0.95), heart);
+    return color * band * clouds * clouds * mix(1.0, 0.15, lanes * band) * 0.16;
 }
 
 // The whole sky in a direction (without the clouds). Under the horizon (past the edge of the land that is drawn, or
@@ -453,7 +453,7 @@ vec3 sky(vec3 dir, bool with_sun) {
         vec3 local = transpose(celestial_frame()) * dir;
         // The brightest come out first as the sky darkens; a bright moon high up hides the faintest.
         float moon_up = g_moon_dir.w * smoothstep(-0.05, 0.25, g_moon_dir.y);
-        float limit = -1.5 + 10.0 * night - 1.2 * moon_up;
+        float limit = -1.5 + 10.0 * night - 0.7 * moon_up;
         vec3 night_sky = star_field(local, 18000.0, vec2(3500.0, 11000.0), 0.0, limit)
                 + milky_way(local) * NIGHT_BRIGHTNESS * (1.0 - 0.5 * moon_up);
         c += night_sky * night * through * smoothstep(-0.02, 0.0, dir.y) * (1.0 - rainStrength);

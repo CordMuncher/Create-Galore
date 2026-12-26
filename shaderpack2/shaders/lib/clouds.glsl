@@ -57,7 +57,7 @@ const float cloud_grow = 48.0;                    // blocks a cloud swells from 
 
 const float cloud_extinction = 0.17; // per block in a cloud's heart
 const float cloud_edge = 5.0;        // blocks from a cloud's surface to where it is that thick
-const float cloud_bumps = 7.0;       // how far the small bubbles move the surface, at most
+const float cloud_bumps = 10.0;      // how far the small bubbles move the surface, at most
 const float cloud_fine = 1.5;        // and the finest ones, near by
 
 // Where the noise and the stored clouds sit for a place (blocks from the camera, x and z): positions are taken within
@@ -84,6 +84,7 @@ struct CloudMap {
     float deck;  // how far the sky between them is filled in by a closed sheet (0..1)
     float tall;  // how deep that sheet is (blocks)
     float shade; // how far into one of the mod's storms this is (0..1): its cloud is darker towards its base
+    float rift;  // how thin the sheet is here (0..1): the day comes through it
 };
 
 // The weather at a place (blocks from the camera, x and z).
@@ -118,10 +119,12 @@ CloudMap cloud_weather(vec2 rel) {
     float base = 16.0 * (mid.r - 0.5) + mix(-4.0, 4.0, grown);
     m.base = cloud_layer() + mix(clamp(base, -8.0, 10.0), -8.0, max(rainStrength, 0.7 * closed));
     m.tall = mix(26.0, 60.0 + 80.0 * deep, closed);
-    m.level = mix(m.level, 1.0, rainStrength);
+    m.level = mix(m.level + 0.5 * storm, 1.0, rainStrength);
     m.deck = mix(m.deck, 1.0, rainStrength);
     m.tall = mix(max(m.tall, 110.0 * storm), 70.0, rainStrength);
     m.shade = storm;
+    vec4 thin = textureLod(cg_cloud_noise, vec3((at.x + 300.0) / 2048.0, 0.21 + turn, (at.y - 2.0 * at.x) / 2048.0), 0.0);
+    m.rift = smoothstep(0.5, 0.75, thin.a * 0.7 + mid.a * 0.3);
     return m;
 }
 
@@ -151,12 +154,22 @@ CloudMap cloud_map(vec2 rel) {
     m.deck = a.w;
     m.tall = 26.0;
     m.shade = 0.0;
+    m.rift = 0.0;
     if (m.deck > 0.0) {
         vec4 b = textureLod(cg_sky_tex, (at + vec2(side, 0.0)) / vec2(sky_atlas_size), 0.0);
         m.tall = b.x;
         m.shade = b.y;
+        m.rift = b.z;
     }
     return m;
+}
+
+// How far (blocks) a closed sky's underside hangs below its base: long rolls lying across the wind, with rounded pouches
+// on them. From where the noise sits (cloud_distance's at).
+float cloud_rolls(vec2 at) {
+    vec2 w = vec2(at.x - 2.0 * at.y, 2.0 * at.x + at.y) / 8192.0;
+    vec4 n = textureLod(cg_cloud_noise, vec3(w.x * 6.0, 0.83, w.y * 2.0), 0.0);
+    return (n.a - 0.5) * 48.0 + (n.g - 0.45) * 14.0;
 }
 
 // How far (blocks) a point (rel: from the camera, x and z; y its height in the world) is from the clouds' surface as
@@ -169,20 +182,6 @@ float cloud_distance(vec2 rel, float y, CloudMap map) {
     vec3 q = vec3(at.x / cloud_field_span, (row + cloud_field_rows.y) / cloud_field_rows.x, at.y / cloud_field_span);
     float d = textureLod(cg_cloud_field, q, 0.0).r * cloud_field_range - cloud_field_low - map.level * cloud_grow;
     d = (d + abs(up - row)) * min(map.size, 1.0);
-    if (map.deck > 0.0) {
-        float half_deep = 0.5 * map.tall;
-        float gone = (1.0 - map.deck) * 80.0;
-        float sheet = abs(z - half_deep) - 43.0 - half_deep * 1.3 + gone;
-        if (sheet < d) {
-            vec4 n = textureLod(cg_cloud_noise, vec3(at.x / 1024.0, 0.13, at.y / 1024.0), 0.0);
-            float swell = n.a - 0.5;
-            float heads = (n.g - 0.45) * 44.0 + (n.b - 0.45) * 22.0;
-            float over = z - half_deep - 26.0 * swell;
-            sheet = abs(over) - half_deep * (1.0 + 0.6 * swell) - heads * (over > 0.0 ? 1.0 : 0.3)
-                    * smoothstep(0.0, 12.0, abs(over)) + gone;
-            d = min(d, sheet);
-        }
-    }
     // The flat base, a little higher and lower from spot to spot.
     float under = 20.0 - z;
     if (under > d - 14.0) {
@@ -190,6 +189,24 @@ float cloud_distance(vec2 rel, float y, CloudMap map) {
         // Rounded where it meets the sides.
         float f = clamp(0.5 + 0.5 * (under - d) / 14.0, 0.0, 1.0);
         d = mix(d, under, f) + 14.0 * f * (1.0 - f);
+    }
+    if (map.deck > 0.0) {
+        float gone = (1.0 - map.deck) * 80.0;
+        float top = z - map.tall;
+        float low = -z;
+        float sheet = max(top - 60.0, low - 26.0) + gone;
+        if (sheet < d + 16.0) {
+            if (top > low) {
+                // The top: broad swells with heads on them.
+                vec4 n = textureLod(cg_cloud_noise, vec3(at.x / 2048.0, 0.13, at.y / 2048.0), 0.0);
+                sheet = (top - (n.a - 0.5) * 80.0 - (n.g - 0.45) * 75.0 - (n.b - 0.45) * 30.0) * 0.7 + gone;
+            } else {
+                sheet = (low - cloud_rolls(at)) * 0.7 + gone;
+            }
+            // The heaps grow out of it.
+            float f = clamp(0.5 + 0.5 * (d - sheet) / 16.0, 0.0, 1.0);
+            d = mix(d, sheet, f) - 16.0 * f * (1.0 - f);
+        }
     }
     return d;
 }
@@ -209,7 +226,7 @@ float cloud_worn(vec2 rel, float y, float z, float blur, float far) {
         return 0.0;
     }
     vec3 q = vec3(rel.x + g_cloud_anchor.x, y, rel.y + g_cloud_anchor.y) + g_cloud_churn;
-    vec4 n = textureLod(cg_cloud_noise, q / 128.0, 0.0);
+    vec4 n = textureLod(cg_cloud_noise, q / 256.0, 0.0);
     float heads = 0.55 - (0.6 * n.g + 0.4 * n.b);
     float upper = smoothstep(2.0, 26.0, z);
     float worn = cloud_bumps * 2.0 * mix(0.3 * (n.a - 0.5), heads, upper);
