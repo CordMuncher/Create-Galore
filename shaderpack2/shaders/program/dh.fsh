@@ -97,7 +97,7 @@ void main() {
     float gate = forward_sky_gate(v_light.y);
     float clouds = cloud_shadow(v_scene_pos);
     vec3 light_here = forward_light(vec3(0.0, 1.0, 0.0), v_scene_pos, v_light, 1.0, vec3(gate * clouds));
-    vec3 r = reflect(-to_eye, n);
+    vec3 r = water_look(to_eye, n);
     vec3 crests = vec3(0.0);
 #if defined SUNLIGHT
     r.y = inside ? -abs(r.y) : abs(r.y);
