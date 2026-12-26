@@ -57,7 +57,7 @@ const vec3 shade_warmth = vec3(1.03, 1.0, 1.05);
 
 // Dusk and dawn: how much of the painted sky's own light (tools/sky_paint.py) lands on the ground under it.
 const float dusk_share = 1.5;       // with the sun still up,
-const float dusk_share_after = 2.8; // and once it has set and that glow is all there is, as an eye gets used to it
+const float dusk_share_after = 3.6; // and once it has set and that glow is all there is, as an eye gets used to it
 
 shared vec3 s_up[64];
 shared vec3 s_side[64];
@@ -201,7 +201,7 @@ void main() {
     // While the sun is near the horizon the sky is painted far brighter than the air alone would be, and the land under
     // it has to glow with it: at least a share of that sky's light, rose from the west and violet from overhead.
     float dusk = (1.0 - smoothstep(0.08, 0.3, sun.y)) * smoothstep(-0.42, -0.12, sun.y) * (1.0 - 0.7 * grey)
-            * mix(dusk_share_after, dusk_share, smoothstep(-0.06, 0.06, sun.y));
+            * mix(dusk_share_after, dusk_share, smoothstep(-0.12, 0.06, sun.y));
     if (dusk > 0.0) {
         vec3 low = vec3(0.0);
         vec3 mid = vec3(0.0);

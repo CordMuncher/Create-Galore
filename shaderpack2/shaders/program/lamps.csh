@@ -35,9 +35,10 @@ shared uint s_seen[halo_lamps];
 const ivec3 span = ivec3(17, 13, 17);
 
 // A lamp's halo runs out towards the edge of the block copy, past which nothing is known of it but its pixels (they glow
-// in the bloom, program/bloom.csh).
+// in the bloom, program/bloom.csh). Counted from the camera, not from the copy's middle: the copy moves on by eight
+// blocks at a time, and the halos far off would jump with it. (Eight blocks inside its edge is always in it.)
 float halo_fade(vec3 p) {
-    return 1.0 - smoothstep(0.72, 0.94, max3(abs(p - vox_box_middle()) / vec3(vox_half)));
+    return 1.0 - smoothstep(0.65, 1.0, max3(abs(p - cameraPositionFract) / vec3(vox_half - 8)));
 }
 
 // How bright a lamp looks from here (lava has its own glow, in the bloom).
