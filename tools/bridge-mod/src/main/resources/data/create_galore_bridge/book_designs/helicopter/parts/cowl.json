@@ -1,14 +1,14 @@
 {
   "kind": "helicopter",
   "title": "Cowl",
-  "about": "Rounded engine cover with intakes and a hatch over the Gyroscope.",
+  "about": "Rounded engine cover with intakes, engine hatches on both sides and a hatch over the Gyroscope.",
   "joins": "Over engine-deck, open round the head. Leave it off for bare machinery.",
   "origin": [
     3,
     -3,
     4
   ],
-  "size": "7 x 4 x 12, weight 30",
+  "size": "7 x 4 x 12, weight 28",
   "colors": {
     "main": [
       "railways:white_flat_riveted_locometal",
