@@ -1,0 +1,306 @@
+{
+ "title": "A car of the book's own on the rolling chassis: chassis, arches, doors, nose and tail plus a painted body, no PROBLEM",
+ "from": "2026-12-26 land vehicle workshop (pack 0.6.95): every truck the book drew had no suspension or too little engine, and none could be made from tested parts",
+ "roots": [
+  "R3",
+  "R4"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Red two-seater",
+  "size_x": 7,
+  "size_y": 5,
+  "size_z": 17,
+  "from_world": [],
+  "from_draft": 0,
+  "move": [],
+  "palette": [],
+  "layers": [],
+  "blocks": [
+   {
+    "block": "copycats:copycat_block as minecraft:red_concrete",
+    "x": 0,
+    "y": 1,
+    "z": 9,
+    "x2": 0,
+    "y2": 1,
+    "z2": 11,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:black_concrete",
+    "x": 0,
+    "y": 0,
+    "z": 9,
+    "x2": 0,
+    "y2": 0,
+    "z2": 11,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_layer[facing=up,layers=2] as minecraft:red_concrete",
+    "x": 0,
+    "y": 2,
+    "z": 0,
+    "x2": 0,
+    "y2": 2,
+    "z2": 4,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_layer[facing=up,layers=2] as minecraft:red_concrete",
+    "x": 0,
+    "y": 2,
+    "z": 10,
+    "x2": 0,
+    "y2": 2,
+    "z2": 15,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_block as minecraft:red_concrete",
+    "x": 6,
+    "y": 1,
+    "z": 9,
+    "x2": 6,
+    "y2": 1,
+    "z2": 11,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:black_concrete",
+    "x": 6,
+    "y": 0,
+    "z": 9,
+    "x2": 6,
+    "y2": 0,
+    "z2": 11,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_layer[facing=up,layers=2] as minecraft:red_concrete",
+    "x": 6,
+    "y": 2,
+    "z": 0,
+    "x2": 6,
+    "y2": 2,
+    "z2": 4,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_layer[facing=up,layers=2] as minecraft:red_concrete",
+    "x": 6,
+    "y": 2,
+    "z": 10,
+    "x2": 6,
+    "y2": 2,
+    "z2": 15,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_block as minecraft:red_concrete",
+    "x": 1,
+    "y": 1,
+    "z": 5,
+    "x2": 5,
+    "y2": 1,
+    "z2": 5,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:gray_stained_glass",
+    "x": 2,
+    "y": 2,
+    "z": 5,
+    "x2": 4,
+    "y2": 2,
+    "z2": 5,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_block as minecraft:red_concrete",
+    "x": 1,
+    "y": 2,
+    "z": 5,
+    "x2": 1,
+    "y2": 2,
+    "z2": 5,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:gray_stained_glass",
+    "x": 1,
+    "y": 2,
+    "z": 6,
+    "x2": 1,
+    "y2": 2,
+    "z2": 8,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_slope[facing=north,half=bottom] as minecraft:red_concrete",
+    "x": 1,
+    "y": 2,
+    "z": 9,
+    "x2": 1,
+    "y2": 2,
+    "z2": 9,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_block as minecraft:red_concrete",
+    "x": 5,
+    "y": 2,
+    "z": 5,
+    "x2": 5,
+    "y2": 2,
+    "z2": 5,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:gray_stained_glass",
+    "x": 5,
+    "y": 2,
+    "z": 6,
+    "x2": 5,
+    "y2": 2,
+    "z2": 8,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_slope[facing=north,half=bottom] as minecraft:red_concrete",
+    "x": 5,
+    "y": 2,
+    "z": 9,
+    "x2": 5,
+    "y2": 2,
+    "z2": 9,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_layer[facing=up,layers=4] as minecraft:white_concrete",
+    "x": 1,
+    "y": 3,
+    "z": 5,
+    "x2": 5,
+    "y2": 3,
+    "z2": 8,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_slope[facing=north,half=bottom] as minecraft:gray_stained_glass",
+    "x": 2,
+    "y": 2,
+    "z": 9,
+    "x2": 4,
+    "y2": 2,
+    "z2": 9,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:black_concrete",
+    "x": 1,
+    "y": 1,
+    "z": 9,
+    "x2": 5,
+    "y2": 1,
+    "z2": 9,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_block as minecraft:red_concrete",
+    "x": 1,
+    "y": 1,
+    "z": 10,
+    "x2": 5,
+    "y2": 1,
+    "z2": 10,
+    "shape": "box"
+   },
+   {
+    "block": "copycats:copycat_layer[facing=up,layers=1] as minecraft:red_concrete",
+    "x": 1,
+    "y": 2,
+    "z": 10,
+    "x2": 5,
+    "y2": 2,
+    "z2": 15,
+    "shape": "box"
+   }
+  ],
+  "labels": [],
+  "caption": "",
+  "draft": false,
+  "goal": "",
+  "shows_a_fault": false,
+  "for_later": false,
+  "speeds": [],
+  "airship": [],
+  "plane": [],
+  "open_by_request": false,
+  "new_by_request": true,
+  "part_of_vehicle": false,
+  "submarine": [],
+  "helicopter": [],
+  "prefabs": [
+   {
+    "name": "land/parts/rolling-chassis",
+    "x": 1,
+    "y": 0,
+    "z": 0,
+    "turn": 0,
+    "paint": "main=red"
+   },
+   {
+    "name": "land/parts/wheel-arch",
+    "x": 0,
+    "y": 0,
+    "z": 1,
+    "turn": 0,
+    "paint": "main=red"
+   },
+   {
+    "name": "land/parts/wheel-arch",
+    "x": 0,
+    "y": 0,
+    "z": 12,
+    "turn": 0,
+    "paint": "main=red"
+   },
+   {
+    "name": "land/parts/door-and-ladder",
+    "x": 0,
+    "y": 0,
+    "z": 6,
+    "turn": 0,
+    "paint": "main=red"
+   },
+   {
+    "name": "land/parts/tail-kit",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "turn": 0,
+    "paint": "main=red"
+   },
+   {
+    "name": "land/parts/nose-kit",
+    "x": 0,
+    "y": 0,
+    "z": 15,
+    "turn": 0,
+    "paint": "main=red"
+   }
+  ]
+ },
+ "expect": {
+  "built": true,
+  "has": [
+   "Rolling chassis",
+   "4 Wheel Mount suspensions"
+  ],
+  "lacks": [
+   "PROBLEM"
+  ]
+ }
+}
