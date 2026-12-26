@@ -62,9 +62,11 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   stand in at sunset. The map's last quarter fades into them (and into what Minecraft's sky light says), so its edge
   never shows as a line. The heights come from Distant Horizons through the Bridge 1.175.0 (pack 0.6.65) or later,
   which reads only what changed; without them the map fades into the sky light alone.
-- **The sky**: a physically based atmosphere, pushed to the look we follow: a deep blue overhead by day paling to a
-  light blue horizon that never burns out to white, an orange glow round the setting sun and a pink belt across from
-  it, a deep blue night that is no darker at dusk and dawn (when the moon is still low) than at midnight. Under the
+- **The sky**: painted hour by hour. Seven hours of the day (noon, afternoon, gold, sunset, dusk, the blue hour,
+  night) each have the sky's colours from the horizon up, on the sun's side and across from it, written down as they
+  should look on the finished screen (`tools/sky_paint.py`, which works out the light that gets them there): a deep
+  blue noon, a long gold, dusk in bands of gold, rose, lilac and blue, a blue hour, a night that is blue and never
+  black. The light the sky gives the land still comes from a physically based atmosphere. Under the
   horizon, past the edge of the land that is drawn, the sky goes on in the horizon's own colour, so no dark band shows
   there. Stars by the thousand in their own colours, steady (no twinkle) and at least a pixel and a half wide so the
   upscaler keeps them: the brightest come out first at dusk, and a bright moon hides the faint ones and the Milky Way,
@@ -76,12 +78,14 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   drawn yet. The far haze takes the sky's colour. Sunlight on the land turns warmer at
   dawn and dusk. Rain closes the sky into an even grey, a little brighter overhead than low down, thickens the far
   haze, and hides the sun, the moon and the stars.
-- **Clouds**: heaped white cumulus drawn as real volumes, their flat bases gathering round Y 230 (option Cloud
-  Height), always above the pollution's smog, so they never hide what goes on below them. A slow weather map says
-  where the sky is clear blue, scattered, broken or nearly closed, and how high the clouds there grow: small flat
-  fair-weather ones, cumulus, or big towers where the cover is thick; as the cover rises the clouds swell and new
-  ones grow from small puffs between them, and a sky that closes fills in with a grey sheet. Rain closes it into one
-  deck. **With the Winds & Weather mod the
+- **Clouds**: tall heaps of cumulus drawn as real volumes, their flat bases gathering round Y 230 (option Cloud
+  Height), always above the pollution's smog, so they never hide what goes on below them: cream heads, soft
+  lilac-blue undersides, a shining edge towards the sun, and few enough of them to have shapes you remember. A slow
+  weather map says where the sky is clear blue, scattered, broken or nearly closed, and how high the clouds there
+  grow; as the cover rises the clouds swell and new ones grow from small puffs between them, and a sky that closes
+  fills in with a sheet: long rolls from below, dark where they hang low, with the day coming through where it is
+  thin, and from above a sea of heads and valleys with the tallest heaps standing out of it. Rain closes the whole
+  sky. **With the Winds & Weather mod the
   weather is the mod's** (option Follow Winds & Weather, on by default; the Bridge 1.194.0, pack 0.6.89, or later).
   (The Bridge 1.207.0 or later also holds the clouds' shapes steady in an old world, where the mod's own weather map
   drifts faster the longer the world has been played, until every cloud changes shape several times a second.)
@@ -98,24 +102,22 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   to no sun through and the cloud bases get little light back from the ground; rain is the game's own, as before,
   and still closes the whole sky. Without the mod, with an older Bridge or with the option off, the weather is the
   pack's own slow map. The clouds
-  are modelled, not grown out of noise: a few hundred of them, each a cluster of turrets heaped up from round bubbles
-  that carry smaller bubbles, built once and stored as how far every point of a sky 4096 blocks across is from the
-  nearest cloud (`tools/cloud_field.py`). So they have the shapes real cumulus have, and a look through the sky crosses
-  clear air in long strides, lands on a cloud's surface exactly, and finds the same cloud there in every frame. The
-  finest bubbles, and the frayed undersides, are added while drawing. A cloud thickens inwards from its surface (soft
-  edges, a solid heart). Far above, thin curling streaks (cirrus) in places. Lit by the sun through the cloud between, the light scattered again
-  and again inside: a top in the sun is white, its shaded side and the folds between its billows grey, the base of a
-  thick cloud dark, a thin edge towards the sun silver, and the sun burns through thin cloud. The sky lights them
-  from above and the ground from below; gold and pink at dusk and dawn, moonlit at night; they fade into the sky's
-  colour far off and reach 5000 blocks. Seen from above, they stay in front of the land's haze, the water and glass.
-  Inside a cloud each pixel's look goes in short steps that lengthen with depth and distance, from a start that moves
-  a little each frame; detail too fine to show at a distance gives way to its average, so nothing far off flickers. The
-  game's clock moves them (they don't jump, they are where they were when you reload, and with the daylight cycle
+  are modelled, not grown out of noise: about ninety of them, each a tower of bubbles with lower shoulders, that carry
+  smaller bubbles, built once and stored as how far every point of a sky 4096 blocks across is from the nearest cloud
+  (`tools/cloud_field.py`). So a look through the sky crosses clear air in long strides, lands on a cloud's surface
+  exactly, and finds the same cloud there in every frame. The bubbles of a few blocks are added while drawing, and only
+  near by. What colour a cloud has in the sun and in the shade is the hour's (`tools/sky_paint.py` again), its shape
+  says which of the two shows: cream where the sun strikes it, warmer where it turns away, lilac deep inside, lighter
+  where it is open to the sky. They fade into the sky's colour far off and reach 6000 blocks. Seen from above, they
+  stay in front of the land's haze, the water and glass. Far above them a few long brush strokes of high cloud
+  (`tools/cloud_streaks.py`). **Fly through a cloud and you leave a lane in it**: it opens 20 blocks round you, so a
+  crew can see their own deck, and closes behind you over most of a minute; standing still it closes round you too.
+  Only your own way opens one (the Bridge doesn't list what flies). The
+  game's clock moves the clouds (they don't jump, they are where they were when you reload, and with the daylight cycle
   stopped they stop too) at about a block a second (option Cloud Speed), the wind's direction wandering over days.
-  Every pixel is worked out every frame at half the render size each way and smoothed over a few frames, never a
-  fraction of the pixels per frame (which makes clouds crawl in motion); where last frame's can't be kept (a cloud's
-  edge on the move, the sky a turn just brought in) the looks round the pixel stand in for it, so no pattern shows
-  while you turn; DLSS gets their own motion. Their shadows cross the land and the sea (option Cloud Shadows) and
+  Every pixel is worked out every frame from scratch, at the full render size, with no noise in it and nothing kept
+  from the frame before, so nothing crawls, trails or has to settle; DLSS gets their own motion. Option Cloud Quality
+  says how finely a look steps through them. Their shadows cross the land and the sea (option Cloud Shadows) and
   hold still while you climb or drop. Option Realistic Clouds off gives Minecraft's clouds, lit orange and pink at
   dusk and dawn.
 - **One wind** (`lib/gust.glsl`) moves everything out of doors: gusts come over the land as long bent fronts some 75
@@ -245,8 +247,8 @@ off:
   each frame (RR doesn't take one pixel in a square at a time).
 - `program/gi.csh`: the bounce light, gathered per block over frames. A light store in the world rather than a
   filter on the screen, so it can likely stay.
-- `program/clouds.csh`: the clouds, kept over frames to smooth away where each look into them starts. Off under Ray
-  Reconstruction, which wants the raw looks.
+
+The clouds have none: each pixel's look is exact (`program/clouds.csh`).
 
 ## Building
 
@@ -254,6 +256,8 @@ off:
     python3 shaderpack2/tools/compile_check.py  # compiles every program and option variant with glslangValidator
     shaderpack2/build.sh                     # zips the pack into shaderpack2/dist/
     python3 shaderpack2/tools/cloud_field.py # models the clouds again (shaders/textures/cloud_field.dat)
+    python3 shaderpack2/tools/cloud_streaks.py # paints the high thin ones (shaders/textures/cloud_streaks.dat)
+    python3 shaderpack2/tools/sky_paint.py   # the sky's and the clouds' colours by the hour (shaders/lib/sky_paint.glsl); again after a change to lib/post.glsl
     python3 shaderpack2/tools/cloud_noise.py # remakes the clouds' noise (shaders/textures/cloud_noise.dat)
     python3 shaderpack2/tools/wave_noise.py  # remakes the waves and their curvature (shaders/textures/water_waves.dat, water_curve.dat)
     python3 shaderpack2/tools/moon_map.py    # remakes the moon's surface (shaders/textures/moon.png) from NASA's maps

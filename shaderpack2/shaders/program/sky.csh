@@ -1,5 +1,7 @@
 // The air's tables (see lib/atmosphere.glsl): SKY_TRANSMITTANCE and SKY_MULTIPLE once, when the pack loads (setup,
-// setup1: they only depend on the air), and SKY_VIEW at the start of each frame (begin), from where the sun is.
+// setup1: they only depend on the air), and SKY_VIEW at the start of each frame (begin), from where the sun is. With
+// SKY_VIEW go the frame's other tables of the sky: the weather's map and the lane for the clouds, and the sky as it is
+// seen, painted from the hours' colours (lib/sky_paint.glsl).
 
 #include "/lib/atmosphere.glsl"
 
@@ -112,7 +114,8 @@ void main() {
 
 #elif defined SKY_VIEW
 
-// Two layers: the sun's sky (rows 0..107) and the moon's (108..215).
+// In rows: the sun's sky (0..107) and the moon's (108..215), the weather's map (128 rows), the painted sky (108), the
+// lane through the clouds and its trail (128).
 layout(local_size_x = 8, local_size_y = 4) in;
 const ivec3 workGroups = ivec3(32, 145, 1);
 
@@ -156,6 +159,8 @@ vec3 paint_hour_sky(int hour, float up, float near_sun) {
     return v * v;
 }
 
+// A texel of the sky as it is seen (sky_air_seen in lib/sky.glsl has the same layout), and beside its first two rows
+// what the hour makes of a cloud in the sun and in the shade.
 void paint(ivec2 texel, vec3 sun) {
     float at = paint_hour(sun.y);
     int hour = int(at);

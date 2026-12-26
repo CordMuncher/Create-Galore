@@ -1,4 +1,13 @@
-// The clouds (lib/clouds.glsl), one look for every render pixel.
+// The clouds (lib/clouds.glsl), one look for every render pixel, every frame, from scratch: no turns taken between
+// pixels, no noise in where a look starts, and nothing kept from the last frame, so nothing crawls, trails or has to
+// settle. That is affordable because the clouds are stored as distances: a look strides through clear air as far as
+// the nearest cloud is away, lands on its surface, and goes on in steps that grow with the depth.
+// - Inside a cloud the thickness between two steps is taken as a straight line, and the surface as where the distance
+//   goes through 0, so the picture doesn't show where the steps fell.
+// - The light is worked out at each step that shows: what is near towards the light every time, what is further off
+//   and how open it is to the sky every 14 blocks (light_far).
+// - A look that skims a long way along a cloud lengthens its stride (CLOUD_STEPS), so it always gets to its end.
+// Then, a share each frame: the clouds' shadow map, and the sky as water mirrors it (lib/sky_mirror.glsl).
 #include "/lib/settings.glsl"
 #include "/lib/gbuffer_read.glsl"
 
@@ -100,7 +109,7 @@ vec3 light_at(Look k, float t, float d, CloudMap map, vec2 far) {
     vec3 l = k.l;
     float quiet = 1.0 - smoothstep(700.0, 3000.0, t);
     float d1 = cloud_distance(rel + l.xz * 9.0, y + l.y * 9.0, map)
-            + cloud_worn(rel + l.xz * 9.0, y + l.y * 9.0, z + l.y * 9.0, max(t * k.pixel * 2.0, 3.0), quiet);
+            + cloud_worn(rel + l.xz * 9.0, y + l.y * 9.0, z + l.y * 9.0, 7.0, quiet); // the finest bubbles only shape the surface, not its light
     float d2 = cloud_distance(rel + l.xz * 26.0, y + l.y * 26.0, map);
     float tau = cloud_extinction * (cloud_thick(d1) * 18.0 + clamp(-d2 / 12.0, 0.0, 1.0) * 24.0 + far.x);
     // Shade is never one flat tone: it goes a little lighter and darker, as if laid on with a broad brush.
@@ -115,8 +124,10 @@ vec3 light_at(Look k, float t, float d, CloudMap map, vec2 far) {
         // day comes through.
         float under = (1.0 - smoothstep(25.0, 90.0, z)) * map.deck;
         float lift = smoothstep(-24.0, 24.0, z);
-        c = mix(c, c * mix(0.62, 1.25, lift) + (k.shade * 0.45 + k.sun * 0.06) * map.rift * lift, under);
-        c *= 1.0 - 0.55 * map.shade * under;
+        // A storm's is a dark slate.
+        vec3 dark = mix(vec3(1.0), vec3(0.26, 0.3, 0.37), map.shade);
+        vec3 day = (k.shade * 0.45 + k.sun * 0.06) * map.rift * (1.0 - 0.65 * map.shade);
+        c = mix(c, (c * mix(0.62, 1.25, lift) * dark + day * lift), under);
     }
     float far_off = t * length(k.dir.xz);
     float haze = 1.0 - exp(-far_off / 2600.0) * (1.0 - smoothstep(0.45, 0.8, far_off / cloud_reach));
@@ -160,12 +171,13 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
     k.sun = g_cloud_light.rgb;
     k.cos_theta = dot(dir, k.l);
     k.shade = cloud_sky_light();
-    k.below = g_cloud_light.rgb * max(k.l.y, 0.0) * vec3(0.07, 0.07, 0.05);
+    k.below = g_cloud_light.rgb * max(k.l.y, 0.0) * vec3(0.055, 0.055, 0.045);
     vec3 level = normalize(vec3(dir.x, max(dir.y, 0.02), dir.z));
     k.air = sky_look(sky_air_seen(level), level);
 
     float through = 1.0;
     vec3 light = vec3(0.0);
+    float covered = 0.0; // how much of what is behind they hide
     float mid_sum = 0.0;
     float t = t0;
     // The last look taken: where, how far from the surface, how thick the cloud there.
@@ -205,7 +217,7 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
                 // Where a sheet thins out it can be nearer than it looks.
                 float sure = map.deck > 0.0 && map.deck < 1.0 ? 0.6 : d > 12.0 ? 1.0 : 0.7;
                 // A look that skims along a cloud for long lengthens its stride, so it gets to its end.
-                t += max(d * sure, max(2.5, 0.006 * t)) * (1.0 + 0.04 * float(max(i - 20, 0)));
+                t += max(d * sure, max(2.5, 0.006 * t)) * (1.0 + 0.04 * float(max(i - CLOUD_STEPS + 4, 0)));
                 continue;
             }
             // Out the far side: up to where the surface was crossed.
@@ -222,8 +234,7 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
         }
         if (b > a) {
             float middle = 0.5 * (a + b);
-            float fade = 1.0 - smoothstep(0.7 * cloud_reach, cloud_reach, middle * flat_len);
-            float taken = through * (1.0 - exp(-0.5 * (thick_was + thick) * cloud_extinction * fade * (b - a)));
+            float taken = through * (1.0 - exp(-0.5 * (thick_was + thick) * cloud_extinction * (b - a)));
             // The light, wherever enough of the cloud shows to tell.
             if (taken > 0.015 || far_at < 0.0) {
                 if (abs(middle - far_at) > 14.0) {
@@ -232,23 +243,27 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
                 }
                 seen = light_at(k, middle, min(0.5 * (d_was + d), 0.0), map, far);
             }
-            light += seen * taken;
-            mid_sum += middle * taken;
+            // Fading out at the end of their reach as a whole, not getting thinner: a look still ends at their surface.
+            float shown = taken * (1.0 - smoothstep(0.7 * cloud_reach, cloud_reach, middle * flat_len));
+            light += seen * shown;
+            mid_sum += middle * shown;
+            covered += shown;
             through -= taken;
         }
         t_was = t;
         d_was = d;
         thick_was = thick;
-        t += clamp(abs(d) * 0.8, 3.5 + 0.5 * cover, 24.0);
+        t += clamp(abs(d) * 0.8, 84.0 / float(CLOUD_STEPS) + 0.5 * cover, 24.0);
     }
-    if (through < 1.0) {
-        m.mid = mid_sum / (1.0 - through);
+    if (covered > 1e-4) {
+        m.mid = mid_sum / covered;
     }
     if (through < 0.03) {
+        // What was left of it is taken as more of the same.
         light /= 1.0 - through;
-        through = 0.0;
+        covered /= 1.0 - through;
     }
-    m.light = vec4(light, through);
+    m.light = vec4(light, 1.0 - covered);
     return m;
 }
 
