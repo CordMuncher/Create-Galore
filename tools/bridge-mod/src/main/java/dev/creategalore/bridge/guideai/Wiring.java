@@ -69,6 +69,28 @@ public final class Wiring {
         return o;
     }
 
+    /** What a copycat block wears. */
+    static JsonObject skin(BlockPos at, BlockState skin) {
+        JsonObject o = cell(at);
+        o.addProperty("skin", net.minecraft.commands.arguments.blocks.BlockStateParser.serialize(skin));
+        return o;
+    }
+
+    /** Any other saved data of a block (a lever's position, a burner's setting), as its block entity writes it. */
+    static JsonObject data(BlockPos at, CompoundTag data) {
+        JsonObject o = cell(at);
+        o.addProperty("nbt", data.toString());
+        return o;
+    }
+
+    private static CompoundTag dataTag(JsonObject o) {
+        try {
+            return net.minecraft.nbt.TagParser.parseTag(o.get("nbt").getAsString());
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | RuntimeException e) {
+            return null;
+        }
+    }
+
     private static CompoundTag flightTag(JsonObject o) {
         try {
             return o.get("flight").isJsonPrimitive() ? net.minecraft.nbt.TagParser.parseTag(o.get("flight").getAsString()) : null;
@@ -139,6 +161,12 @@ public final class Wiring {
             if (!id.startsWith(FLIGHT)) return "Flight Control settings at " + where + ", which holds " + id + ", not a Flight Control block";
             return flightTag(o) == null ? "unreadable Flight Control settings at " + where : null;
         }
+        if (o.has("skin")) return id.contains("copycat") ? null : "a skin at " + where + ", which holds " + id;
+        if (o.has("nbt")) {
+            CompoundTag data = dataTag(o);
+            var type = data == null ? null : BuiltInRegistries.BLOCK_ENTITY_TYPE.get(ResourceLocation.parse(data.getString("id")));
+            return type != null && state != null && type.isValid(state) ? null : "settings at " + where + " that " + id + " doesn't take";
+        }
         if (o.has("tire")) {
             if (!id.equals(WHEEL_MOUNT)) return "a Tire at " + where + ", which holds " + id + ", not a Wheel Mount";
             if (!o.get("tire").isJsonPrimitive() || !dev.creategalore.bridge.WheelMountSchematics.isTire(ResourceLocation.tryParse(id(o.get("tire").getAsString()))))
@@ -177,7 +205,23 @@ public final class Wiring {
      */
     public static CompoundTag nbt(JsonObject o) {
         if (o.has("flight")) return flightTag(o);
+        if (o.has("nbt")) return dataTag(o);
         CompoundTag tag = new CompoundTag();
+        if (o.has("skin")) {
+            CompoundTag state = new CompoundTag(), item = new CompoundTag();
+            try {
+                BlockState skin = net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(),
+                        o.get("skin").getAsString(), false).blockState();
+                state = net.minecraft.nbt.NbtUtils.writeBlockState(skin);
+                item = stack(BuiltInRegistries.ITEM.getKey(skin.getBlock().asItem()).toString());
+            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+                return null;
+            }
+            tag.put("Material", state);
+            tag.put("Item", item);
+            tag.putBoolean("EnableCT", true);
+            return tag;
+        }
         if (o.has("link") && o.get("link").isJsonArray()) {
             List<String> items = items(o);
             if (items == null) return null;

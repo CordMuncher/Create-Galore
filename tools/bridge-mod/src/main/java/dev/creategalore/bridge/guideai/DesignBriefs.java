@@ -332,6 +332,8 @@ final class DesignBriefs {
         kinds.add(k);
         List<String> out = new ArrayList<>();
         for (String one : kinds) if (given.add(one)) out.add(brief(one));
+        String designs = given.add(k + " designs") ? Designs.list(k) : "";
+        if (!designs.isEmpty()) out.add(designs);
         if (out.isEmpty()) return "The " + k + " design guide is already above in this answer.";
         return "Design guide: " + k + " (for you: follow it, and tell the player what matters to them in plain words)\n"
                 + String.join("\n", out);

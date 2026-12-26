@@ -24,7 +24,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * the answer: the model gets pictures of it (Preview) to look at and fix first.
  */
 public final class Models {
-    public static final int MAX_SIZE = 32, MAX_ENTRIES = 256, MAX_LABELS = 12, MAX_PALETTE = 60, MAX_LINKS = 64;
+    public static final int MAX_SIZE = 48, MAX_ENTRIES = 256, MAX_LABELS = 12, MAX_PALETTE = 60, MAX_LINKS = 64;
     private static final int MIN_HOLDINGS = 24;
     static final String[] SHAPES = {"box", "hollow_box", "ellipsoid", "ellipsoid_shell", "streamlined", "streamlined_shell", "repaint"};
 
@@ -34,7 +34,8 @@ public final class Models {
      * (from_world): the copied blocks and world = cell + origin, so every later version stays the player's build.
      */
     record Draft(Map<BlockPos, BlockState> cells, int sx, int sy, int sz, JsonArray labels, JsonArray moving, String title,
-                 String caption, JsonArray speeds, boolean open, Map<BlockPos, BlockState> base, BlockPos origin, JsonArray wiring) {
+                 String caption, JsonArray speeds, boolean open, Map<BlockPos, BlockState> base, BlockPos origin, JsonArray wiring,
+                 JsonArray glue) {
     }
 
     private Models() {
@@ -128,9 +129,9 @@ public final class Models {
 
         JsonObject props = new JsonObject();
         props.add("title", WorldTools.prop("string", "A few words naming the model, or empty."));
-        props.add("size_x", WorldTools.prop("integer", "Width in blocks, 1 to " + MAX_SIZE + "; 0 to fit from_world or a laid-out vehicle."));
-        props.add("size_y", WorldTools.prop("integer", "Height in blocks, 1 to " + MAX_SIZE + "; 0 to fit, as for size_x."));
-        props.add("size_z", WorldTools.prop("integer", "Depth in blocks, 1 to " + MAX_SIZE + "; 0 to fit, as for size_x."));
+        props.add("size_x", WorldTools.prop("integer", "Width in blocks, 1 to " + MAX_SIZE + "; 0 to fit."));
+        props.add("size_y", WorldTools.prop("integer", "Height in blocks, 1 to " + MAX_SIZE + "; 0 to fit."));
+        props.add("size_z", WorldTools.prop("integer", "Depth in blocks, 1 to " + MAX_SIZE + "; 0 to fit."));
         JsonObject fromWorld = new JsonObject();
         fromWorld.addProperty("type", "array");
         fromWorld.addProperty("description", "Empty, or one box of the player's world to copy into the model before layers "
@@ -219,7 +220,7 @@ public final class Models {
                 + "them set (a sender and its receivers share one). Can be empty.");
         links.add("items", link);
         props.add("links", links);
-        props.add("airship", Airships.definition());
+        props.add("prefabs", Designs.definition());
         props.add("plane", Planes.definition());
         props.add("submarine", Submarines.definition());
         props.add("helicopter", Helicopters.definition());
@@ -236,8 +237,7 @@ public final class Models {
                 + "write only the changes (move slides a part over). The server checks it by the mods' own rules: rotation "
                 + "(faces, cogs, belts, sources, speeds), machine output, sails, posts, moving parts, and a vehicle's lift "
                 + "or buoyancy, trim, speed, turning, ceiling and crew (walking, reach, boarding, warmth). A model with a "
-                + "PROBLEM is refused with what to change. A vehicle's edge and corner steps are filled for you (Super "
-                + "Glue joins only faces); the result says where. Parts that move as Create contraptions go in moving, with the Super Glue the player puts on; "
+                + "PROBLEM is refused with what to change. Parts that move as Create contraptions go in moving, with the Super Glue the player puts on; "
                 + "write pistons retracted, poles behind them. Water and lava: a source is level=0, flowing 1 to 7, "
                 + "falling 8. To change a build of the player's, copy it in with from_world (bounds from trace_build or "
                 + "read_area) and write only what changes; you get the changes back in world coordinates. It returns the "
@@ -300,42 +300,41 @@ public final class Models {
         int sx = Diagrams.intOr(input, "size_x", 0), sy = Diagrams.intOr(input, "size_y", 0), sz = Diagrams.intOr(input, "size_z", 0);
         Map<BlockPos, BlockState> cells = new HashMap<>();
         boolean open = flag(input, "open_by_request");
-        // An airship the server lays out from the player's wishes: its cells are the model, and what it chose goes first.
+        // Finished designs and parts, put in over what the model starts from; what they are goes first in the result.
         String laidOut = null;
-        JsonArray airship = array(input, "airship");
         JsonArray airshipSpeeds = null, laidWiring = null;
-        if (airship.size() > 1) return Result.problem("Not built: airship takes one airship at most.");
-        if (airship.size() == 1 && airship.get(0).isJsonObject()) {
-            if (!array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0 || !array(input, "move").isEmpty()
-                    || !array(input, "layers").isEmpty() || !array(input, "blocks").isEmpty())
-                return Result.problem("Not built: the server lays out an airship by itself, so leave from_world, from_draft, move, "
-                        + "layers and blocks empty with it; change the result afterwards with from_draft.");
-            // The player's own build is being improved: a laid-out airship would swap it for a design of the book's.
-            if (!flag(input, "new_by_request") && ownBuild(drafts, briefs))
-                return Result.problem("Not built: this page is about the player's own build" + ownDraft(drafts) + ", and airship "
-                        + "would swap it for a new design of yours. Keep improving theirs: start from their copy with from_draft "
-                        + "(or copy it again with from_world) and fix each PROBLEM in its own shape and look, keeping their "
-                        + "envelope, gondola, propellers and drive where they can stay, the way the check says. When a change "
-                        + "breaks their drive, take that change back and make a smaller one. Set new_by_request true only if "
-                        + "the player asked for a new design rather than theirs made better.");
-            List<String> wrong = new ArrayList<>();
-            Airships.Spec spec = Airships.spec(airship.get(0).getAsJsonObject(), wrong);
-            Airships.Layout layout = wrong.isEmpty() ? Airships.design(spec, wrong) : null;
-            if (layout == null) return Result.problem("Not built: " + String.join("; ", wrong) + ".");
-            cells.putAll(layout.cells());
-            sx = layout.sx();
-            sy = layout.sy();
-            sz = layout.sz();
-            laidOut = layout.summary();
-            airshipSpeeds = speedsJson(layout.speeds());
-            laidWiring = layout.wiring();
-            if (!spec.enclosed()) open = true;
+        JsonArray prefabsIn = array(input, "prefabs");
+        if (prefabsIn.size() > Designs.MAX_PREFABS) return Result.problem("Not built: at most " + Designs.MAX_PREFABS + " prefabs.");
+        List<Designs.Placed> prefabs = new ArrayList<>();
+        int px = 0, py = 0, pz = 0;
+        for (JsonElement e : prefabsIn) {
+            if (!e.isJsonObject()) continue;
+            Designs.Placed p = Designs.place(e.getAsJsonObject(), problems);
+            if (p == null) return Result.problem("Not built: " + String.join("; ", problems) + ".");
+            // The player's own build is being improved: a finished craft would swap it for a design of the book's.
+            if (!p.entry().part() && !flag(input, "new_by_request") && ownBuild(drafts, briefs))
+                return Result.problem("Not built: this page is about the player's own build" + ownDraft(drafts) + ", and "
+                        + p.entry().id() + " would swap it for a design of yours. Keep improving theirs: start from their copy with "
+                        + "from_draft (or copy it again with from_world) and fix each PROBLEM in its own shape and look; parts can go "
+                        + "into it. When a change breaks their drive, take that change back and make a smaller one. Set "
+                        + "new_by_request true only if the player asked for a new design rather than theirs made better.");
+            for (BlockPos c : p.cells().keySet()) {
+                if (c.getX() < 0 || c.getY() < 0 || c.getZ() < 0)
+                    return Result.problem("Not built: prefab " + p.entry().id() + " reaches cell " + c.getX() + "," + c.getY() + ","
+                            + c.getZ() + ", and cells start at 0: put it further in.");
+                px = Math.max(px, c.getX() + 1);
+                py = Math.max(py, c.getY() + 1);
+                pz = Math.max(pz, c.getZ() + 1);
+            }
+            open |= p.entry().flag("open");
+            laidOut = (laidOut == null ? "" : laidOut + "\n") + p.summary();
+            prefabs.add(p);
         }
         // A plane the server lays out the same way.
         JsonArray plane = array(input, "plane");
         if (plane.size() > 1) return Result.problem("Not built: plane takes one plane at most.");
         if (plane.size() == 1 && plane.get(0).isJsonObject()) {
-            if (airship.size() > 0 || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
+            if (!prefabs.isEmpty() || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
                     || !array(input, "move").isEmpty() || !array(input, "layers").isEmpty() || !array(input, "blocks").isEmpty())
                 return Result.problem("Not built: the server lays out a plane by itself, so leave airship, from_world, from_draft, "
                         + "move, layers and blocks empty with it; change the result afterwards with from_draft.");
@@ -364,7 +363,7 @@ public final class Models {
         JsonArray submarine = array(input, "submarine");
         if (submarine.size() > 1) return Result.problem("Not built: submarine takes one submarine at most.");
         if (submarine.size() == 1 && submarine.get(0).isJsonObject()) {
-            if (airship.size() > 0 || plane.size() > 0 || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
+            if (!prefabs.isEmpty() || plane.size() > 0 || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
                     || !array(input, "move").isEmpty() || !array(input, "layers").isEmpty() || !array(input, "blocks").isEmpty())
                 return Result.problem("Not built: the server lays out a submarine by itself, so leave airship, plane, from_world, "
                         + "from_draft, move, layers and blocks empty with it; change the result afterwards with from_draft.");
@@ -391,7 +390,7 @@ public final class Models {
         JsonArray helicopter = array(input, "helicopter");
         if (helicopter.size() > 1) return Result.problem("Not built: helicopter takes one helicopter at most.");
         if (helicopter.size() == 1 && helicopter.get(0).isJsonObject()) {
-            if (airship.size() > 0 || plane.size() > 0 || submarine.size() > 0 || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
+            if (!prefabs.isEmpty() || plane.size() > 0 || submarine.size() > 0 || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
                     || !array(input, "move").isEmpty() || !array(input, "layers").isEmpty() || !array(input, "blocks").isEmpty())
                 return Result.problem("Not built: the server lays out a helicopter by itself, so leave airship, plane, submarine, from_world, "
                         + "from_draft, move, layers and blocks empty with it; change the result afterwards with from_draft.");
@@ -462,6 +461,12 @@ public final class Models {
             if (sy == 0) sy = draft0.sy();
             if (sz == 0) sz = draft0.sz();
         }
+        // Size 0 takes in the prefabs, and a size too small for them says which would do.
+        if (Diagrams.intOr(input, "size_x", 0) == 0) sx = Math.max(sx, px);
+        if (Diagrams.intOr(input, "size_y", 0) == 0) sy = Math.max(sy, py);
+        if (Diagrams.intOr(input, "size_z", 0) == 0) sz = Math.max(sz, pz);
+        if (px > sx || py > sy || pz > sz)
+            return Result.problem("Not built: the prefabs need a model of at least " + px + "x" + py + "x" + pz + "; write that size, or 0 to fit.");
         if (sx < 1 || sx > MAX_SIZE || sy < 1 || sy > MAX_SIZE || sz < 1 || sz > MAX_SIZE)
             return Result.problem("Not built: size_x, size_y and size_z must each be 1 to " + MAX_SIZE + ".");
         JsonArray speedsIn = array(input, "speeds");
@@ -521,6 +526,10 @@ public final class Models {
             n.addProperty("z", at.getZ());
             speedsNow.add(n);
         }
+        for (Designs.Placed p : prefabs) {
+            speedsNow.addAll(speedsJson(p.speeds()));
+            set.putAll(p.speeds());
+        }
         speedsIn = speedsNow;
         Drives.setModel(set);
         Map<BlockPos, JsonObject> wired = new java.util.LinkedHashMap<>();
@@ -528,6 +537,19 @@ public final class Models {
             if (!e.isJsonObject()) continue;
             BlockPos at = slide(Wiring.at(e.getAsJsonObject()), slid);
             wired.put(at, Wiring.moved(e.getAsJsonObject(), at));
+        }
+        // Super Glue comes along too: a box slides with the blocks in it.
+        JsonArray glue = new JsonArray();
+        if (draft0 != null && draft0.glue() != null) for (JsonElement e : draft0.glue()) glue.add(slide(e.getAsJsonArray(), slid));
+        for (Designs.Placed p : prefabs) {
+            p.cells().keySet().forEach(wired::remove);
+            cells.putAll(p.cells());
+            for (JsonObject o : p.wiring()) wired.put(Wiring.at(o), o);
+            for (int[] g : p.glue()) {
+                JsonArray box = new JsonArray();
+                for (int v : g) box.add(v);
+                glue.add(box);
+            }
         }
         JsonArray linksIn = array(input, "links");
         java.util.Set<BlockPos> linkedNow = new java.util.HashSet<>();
@@ -611,6 +633,10 @@ public final class Models {
             }
         JsonArray labelsIn = array(input, "labels");
         if (labelsIn.isEmpty() && draft0 != null) labelsIn = draft0.labels();
+        if (array(input, "labels").isEmpty() && prefabs.stream().anyMatch(p -> !p.labels().isEmpty())) {
+            labelsIn = labelsIn.deepCopy();
+            for (Designs.Placed p : prefabs) labelsIn.addAll(p.labels());
+        }
         if (labelsIn.size() > MAX_LABELS) problems.add("at most " + MAX_LABELS + " labels");
         JsonArray labels = new JsonArray();
         for (int i = 0; i < Math.min(MAX_LABELS, labelsIn.size()); i++) {
@@ -653,9 +679,12 @@ public final class Models {
                 if (!e.getValue().equals(base.get(e.getKey()))) changes.put(e.getKey(), false);
             for (BlockPos p : base.keySet()) if (!cells.containsKey(p)) changes.put(p, true);
         }
-        for (BlockPos p : set.keySet()) {
+        for (BlockPos p : List.copyOf(set.keySet())) {
             BlockState at = cells.get(p);
-            if (at == null || !BuiltInRegistries.BLOCK.getKey(at.getBlock()).toString().equals("create:rotation_speed_controller"))
+            boolean controller = at != null && BuiltInRegistries.BLOCK.getKey(at.getBlock()).toString().equals("create:rotation_speed_controller");
+            // A setting that came along with a draft or prefab goes with its block when that is replaced.
+            if (!controller && (speedsCarried || prefabs.stream().anyMatch(f -> f.speeds().containsKey(p)))) set.remove(p);
+            else if (!controller)
                 return Result.problem("Not built: speeds names cell " + p.getX() + "," + p.getY() + "," + p.getZ()
                         + ", which holds no Rotation Speed Controller.");
         }
@@ -670,7 +699,7 @@ public final class Models {
         boolean showsFault = input.has("shows_a_fault") && input.get("shows_a_fault").isJsonPrimitive()
                 && input.get("shows_a_fault").getAsBoolean();
         // A vehicle's corner steps are filled so it glues as one piece; the book is told where, so it builds them in.
-        List<BlockPos> steps = showsFault || base != null ? List.of() : VehicleCheck.closeSteps(cells, sx, sy, sz);
+        List<BlockPos> steps = showsFault || base != null || !glue.isEmpty() ? List.of() : VehicleCheck.closeSteps(cells, sx, sy, sz);
         if (level != null) connect(cells, level);
         // Moving parts first: the blocks that ride on them leave the network they sit against, so the rotation check
         // only looks at the blocks that stay put.
@@ -711,7 +740,7 @@ public final class Models {
         // Kept for the next version, refused or not: fixing a fault is a few changes on top of it.
         String saved = "";
         if (drafts != null) {
-            drafts.add(new Draft(new HashMap<>(cells), sx, sy, sz, labels, movingIn, title, caption, speedsIn, open, base, origin, wiring));
+            drafts.add(new Draft(new HashMap<>(cells), sx, sy, sz, labels, movingIn, title, caption, speedsIn, open, base, origin, wiring, glue));
             saved = "\nThis is model " + drafts.size() + ": start its next version with from_draft " + drafts.size()
                     + " and write only what changes.";
         }
@@ -741,6 +770,7 @@ public final class Models {
         JsonArray wiringOut = wiring.deepCopy();
         set.forEach((p, rpm) -> wiringOut.add(Wiring.value(p, Math.round(rpm))));
         if (!wiringOut.isEmpty()) model.add("wiring", wiringOut);
+        if (!glue.isEmpty()) model.add("glue", glue);
         if (motion != null) model.add("moving", motion.moving());
         String report = check == null ? "" : check.text();
         if (coveredNote != null) report = coveredNote + (report.isEmpty() ? "" : "\n" + report);
@@ -785,6 +815,16 @@ public final class Models {
             a.add(o);
         }
         return a;
+    }
+
+    private static JsonArray slide(JsonArray box, List<BlockPos[]> slid) {
+        BlockPos a = new BlockPos(box.get(0).getAsInt(), box.get(1).getAsInt(), box.get(2).getAsInt()),
+                b = new BlockPos(box.get(3).getAsInt(), box.get(4).getAsInt(), box.get(5).getAsInt());
+        BlockPos c = slide(a, slid), d = slide(b, slid);
+        if (!c.subtract(a).equals(d.subtract(b))) return box;
+        JsonArray out = new JsonArray();
+        for (int v : new int[] {c.getX(), c.getY(), c.getZ(), d.getX(), d.getY(), d.getZ()}) out.add(v);
+        return out;
     }
 
     private static BlockPos slide(BlockPos p, List<BlockPos[]> slid) {

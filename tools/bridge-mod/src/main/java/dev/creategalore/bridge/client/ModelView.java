@@ -107,6 +107,8 @@ final class ModelView {
     private final List<Change> changes = new ArrayList<>();
     /** What the schematic sets on a block (a Redstone Link's frequency, a setting), by cell index. */
     private final Map<Integer, net.minecraft.nbt.CompoundTag> wiring = new HashMap<>();
+    /** Super Glue boxes, inclusive cells, saved with the schematic. */
+    private final List<int[]> glue = new ArrayList<>();
     private final Map<BlockState, Boolean> hasQuads = new HashMap<>(), hasWorldQuads = new HashMap<>();
     /**
      * Block entities for the blocks whose moving parts are drawn by a block entity renderer (Create's shafts, cogs, water
@@ -220,6 +222,17 @@ final class ModelView {
                         m.wiring.put(m.index(c[0], c[1], c[2]), tag);
                 } catch (RuntimeException ignored) {
                     // skip the entry
+                }
+            }
+        }
+        if (o.has("glue") && o.get("glue").isJsonArray()) {
+            for (JsonElement e : o.getAsJsonArray("glue")) {
+                try {
+                    int[] box = new int[6];
+                    for (int i = 0; i < 6; i++) box[i] = e.getAsJsonArray().get(i).getAsInt();
+                    m.glue.add(box);
+                } catch (RuntimeException ignored) {
+                    // skip the box
                 }
             }
         }
@@ -529,8 +542,31 @@ final class ModelView {
         tag.put("size", ints(sx, sy, sz));
         tag.put("palette", palette);
         tag.put("blocks", blocks);
-        tag.put("entities", new net.minecraft.nbt.ListTag());
+        tag.put("entities", entities());
         return net.minecraft.nbt.NbtUtils.addCurrentDataVersion(tag);
+    }
+
+    /** The Super Glue boxes (inclusive cells) as the entities a schematic carries. */
+    private net.minecraft.nbt.ListTag entities() {
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        for (int[] g : glue) {
+            net.minecraft.nbt.CompoundTag data = new net.minecraft.nbt.CompoundTag(), e = new net.minecraft.nbt.CompoundTag();
+            double x = (g[0] + g[3] + 1) / 2.0, y = g[1], z = (g[2] + g[5] + 1) / 2.0;
+            data.putString("id", "create:super_glue");
+            data.put("From", doubles(g[0] - x, 0, g[2] - z));
+            data.put("To", doubles(g[3] + 1 - x, g[4] + 1 - y, g[5] + 1 - z));
+            e.put("pos", doubles(x, y, z));
+            e.put("blockPos", ints((int) Math.floor(x), g[1], (int) Math.floor(z)));
+            e.put("nbt", data);
+            list.add(e);
+        }
+        return list;
+    }
+
+    private static net.minecraft.nbt.ListTag doubles(double... values) {
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        for (double v : values) list.add(net.minecraft.nbt.DoubleTag.valueOf(v));
+        return list;
     }
 
     private static net.minecraft.nbt.ListTag ints(int... values) {
