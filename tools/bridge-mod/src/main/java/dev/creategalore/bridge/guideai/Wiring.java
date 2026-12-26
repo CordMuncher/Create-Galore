@@ -19,11 +19,13 @@ import net.minecraft.world.level.block.state.BlockState;
  * frequency and a block's value panel (written as {@code FrequencyFirst}/{@code FrequencyLast} and {@code ScrollValue}),
  * a mount's Tire, which the Bridge marks (WheelMountSchematics; the cannon takes a Tire from its chest for it), and
  * Flight Control's links and settings, which the Bridge marks too (FlightControlSchematics; a thruster's Nozzle is
- * charged like a block). Fuel the player adds by hand.
+ * charged like a block); a funnel's filter and how many items it moves at a time ({@code Filter}, {@code FilterAmount}; the
+ * cannon takes a List or Attribute Filter from its chest for it). Fuel the player adds by hand.
  *
  * <p>An entry is {@code {x, y, z, link: [first item, last item]}} or {@code {x, y, z, value: n}}, a mount's with
  * {@code tire: item} too, or {@code {x, y, z, flight: snbt}} with a Flight Control block's whole data (the server writes
- * those for the jets it lays out; the book never does), {@code {x, y, z, skin: block state}} for what a copycat wears, or
+ * those for the jets it lays out; the book never does), {@code {x, y, z, skin: block state}} for what a copycat wears,
+ * {@code {x, y, z, takes: [...], amount: n}} for a filter, or
  * {@code {x, y, z, nbt: snbt}} for any other data a tested design's block was saved with (a lever's position, a Control
  * Stand's modules; the server's own designs only). One entry can hold several of them. The model JSON carries them as
  * {@code wiring}, and the skins, which are many, as runs in {@code skins}; the client turns each into the block's data in
@@ -74,6 +76,172 @@ public final class Wiring {
         JsonObject o = cell(at);
         o.addProperty("flight", dev.creategalore.bridge.FlightControlSchematics.data(state, set).toString());
         return o;
+    }
+
+    /**
+     * A filter slot's entry (a Brass Funnel, a Smart Chute, a belt's Brass Tunnel): what it lets through and how many at a
+     * time (0 leaves that alone). {@code takes} holds words that name items: an item id, {@code #tag}, or what can be done
+     * with an item (smeltable, smokable, washable, crushable, furnace_fuel ...), several in one string or apart; an item
+     * passes if it fits any of them. A word with ! in front must not fit, and then every word has to hold.
+     */
+    static JsonObject filter(BlockPos at, List<String> takes, int amount) {
+        JsonObject o = cell(at);
+        JsonArray a = new JsonArray();
+        takes.forEach(a::add);
+        o.add("takes", a);
+        o.addProperty("amount", amount);
+        return o;
+    }
+
+    /** build_model's filters: the funnels the book sets itself. */
+    static JsonObject filtersDefinition() {
+        JsonObject o = new JsonObject(), p = new JsonObject(), takes = new JsonObject(), text = new JsonObject(), a = new JsonObject();
+        o.addProperty("type", "object");
+        for (String k : List.of("x", "y", "z", "amount")) {
+            JsonObject number = new JsonObject();
+            number.addProperty("type", "integer");
+            p.add(k, number);
+        }
+        text.addProperty("type", "string");
+        takes.addProperty("type", "array");
+        takes.add("items", text);
+        p.add("takes", takes);
+        o.add("properties", p);
+        JsonArray req = new JsonArray();
+        p.keySet().forEach(req::add);
+        o.add("required", req);
+        o.addProperty("additionalProperties", false);
+        a.addProperty("type", "array");
+        a.addProperty("description", "Brass Funnel filters.");
+        a.add("items", o);
+        return a;
+    }
+
+    private static List<String> words(List<String> takes) {
+        List<String> out = new java.util.ArrayList<>();
+        for (String t : takes) for (String w : t.strip().toLowerCase(java.util.Locale.ROOT).split("[\\s,]+")) if (!w.isEmpty()) out.add(w);
+        return out;
+    }
+
+    private static List<String> takes(JsonObject o) {
+        List<String> out = new java.util.ArrayList<>();
+        if (o.get("takes").isJsonArray()) for (JsonElement e : o.getAsJsonArray("takes")) if (e.isJsonPrimitive()) out.add(e.getAsString());
+        return words(out);
+    }
+
+    /** The filters of the funnels among {@code cells}, as entries: what the wiring sets and what the blocks were saved with. */
+    static Map<BlockPos, JsonObject> filters(JsonArray wiring, Map<BlockPos, BlockState> cells) {
+        Map<BlockPos, BlockState> slots = new java.util.HashMap<>();
+        cells.forEach((p, s) -> {
+            if (filters(BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString())) slots.put(p, s);
+        });
+        Map<BlockPos, CompoundTag> data = dataAt(wiring, slots);
+        Map<BlockPos, JsonObject> out = new java.util.HashMap<>();
+        for (BlockPos p : slots.keySet()) {
+            CompoundTag t = data.getOrDefault(p, BlockData.at(p));
+            if (t.contains("Filter") || t.contains("FilterAmount")) out.put(p, filter(p, filterWords(t.getCompound("Filter")), t.getInt("FilterAmount")));
+        }
+        return out;
+    }
+
+    /** A filter item in the words {@link #filter} takes; the other way round from {@link #filterItem}. */
+    private static List<String> filterWords(CompoundTag item) {
+        List<String> out = new java.util.ArrayList<>();
+        String id = item.getString("id");
+        CompoundTag parts = item.getCompound("components");
+        if (id.equals("create:filter")) {
+            String no = parts.getBoolean("create:filter_items_blacklist") ? "!" : "";
+            for (net.minecraft.nbt.Tag t : parts.getList("create:filter_items", net.minecraft.nbt.Tag.TAG_COMPOUND))
+                out.add(no + ((CompoundTag) t).getCompound("item").getString("id"));
+        } else if (id.equals("create:attribute_filter")) {
+            boolean none = parts.getString("create:attribute_filter_whitelist_mode").equals("blacklist");
+            for (net.minecraft.nbt.Tag t : parts.getList("create:attribute_filter_matched_attributes", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+                CompoundTag a = ((CompoundTag) t).getCompound("attribute");
+                String type = a.getString("type");
+                out.add((((CompoundTag) t).getBoolean("inverted") != none ? "!" : "") + (type.equals("create:in_tag") ? "#" + a.getString("value")
+                        : type.startsWith("create:") ? type.substring(7) : type));
+            }
+        } else if (!id.isEmpty() && !id.equals("minecraft:air")) out.add(id);
+        return out;
+    }
+
+    /** What a filter entry lets through, in its own words; null when it lets everything through. */
+    static String passes(JsonObject o) {
+        List<String> words = takes(o);
+        return words.isEmpty() ? null : String.join(" ", words);
+    }
+
+    /** Whether the word names one item rather than a kind of item. */
+    private static boolean named(String word) {
+        ResourceLocation id = ResourceLocation.tryParse(id(word));
+        return !word.startsWith("#") && id != null && BuiltInRegistries.ITEM.containsKey(id);
+    }
+
+    private static boolean kind(String word) {
+        ResourceLocation id = ResourceLocation.tryParse(word.contains(":") ? word : "create:" + word);
+        return id != null && com.simibubi.create.api.registry.CreateBuiltInRegistries.ITEM_ATTRIBUTE_TYPE.get(id)
+                instanceof com.simibubi.create.content.logistics.item.filter.attribute.SingletonItemAttribute.Type;
+    }
+
+    /** Why no filter can be made of {@code takes}, or null. */
+    static String filterProblem(List<String> takes) {
+        int items = 0, kinds = 0, not = 0;
+        for (String raw : words(takes)) {
+            boolean no = raw.startsWith("!");
+            String w = no ? raw.substring(1) : raw;
+            if (no) not++;
+            if (w.startsWith("#")) {
+                if (ResourceLocation.tryParse(w.substring(1)) == null) return "\"" + w + "\" isn't an item tag";
+                kinds++;
+            } else if (named(w)) items++;
+            else if (kind(w)) kinds++;
+            else return "\"" + w + "\" isn't an item, a #tag or something a filter knows (smeltable, smokable, blastable, washable, "
+                        + "hauntable, crushable, consumable, compostable, furnace_fuel)";
+        }
+        if (items > 0 && kinds > 0) return "a filter holds either named items or kinds of item, not both (" + String.join(" ", takes) + ")";
+        if (items > 0 && not > 0 && not < items) return "a filter of named items lets them all through or keeps them all out (" + String.join(" ", takes) + ")";
+        return items > 18 ? "a List Filter holds 18 items" : null;
+    }
+
+    /** The filter as an item: the one item itself, a List Filter of several, or an Attribute Filter of kinds; null for none. */
+    private static CompoundTag filterItem(List<String> words) {
+        if (words.isEmpty()) return null;
+        boolean not = words.stream().anyMatch(w -> w.startsWith("!"));
+        CompoundTag parts = new CompoundTag();
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        if (named(words.get(0).replace("!", ""))) {
+            if (words.size() == 1 && !not) return stack(id(words.get(0)));
+            for (String w : words) {
+                CompoundTag slot = new CompoundTag();
+                slot.putInt("slot", list.size());
+                slot.put("item", stack(id(w.replace("!", ""))));
+                list.add(slot);
+            }
+            parts.put("create:filter_items", list);
+            if (not) parts.putBoolean("create:filter_items_blacklist", true);
+        } else {
+            for (String w : words) {
+                boolean no = w.startsWith("!");
+                String k = no ? w.substring(1) : w;
+                CompoundTag attribute = new CompoundTag(), entry = new CompoundTag();
+                attribute.putString("type", k.startsWith("#") ? "create:in_tag" : k.contains(":") ? k : "create:" + k);
+                if (k.startsWith("#")) attribute.putString("value", ResourceLocation.parse(k.substring(1)).toString());
+                else attribute.put("value", new CompoundTag());
+                entry.put("attribute", attribute);
+                entry.putBoolean("inverted", no);
+                list.add(entry);
+            }
+            parts.putString("create:attribute_filter_whitelist_mode", not ? "whitelist_conj" : "whitelist_disj");
+            parts.put("create:attribute_filter_matched_attributes", list);
+        }
+        CompoundTag item = stack(parts.contains("create:filter_items") ? "create:filter" : "create:attribute_filter");
+        item.put("components", parts);
+        return item;
+    }
+
+    /** Whether the block has a slot for a filter that also sets how many items it moves. */
+    private static boolean filters(String id) {
+        return id.equals("create:brass_belt_funnel") || id.equals("create:brass_funnel") || id.equals("create:smart_chute");
     }
 
     /** What the copycat at {@code at} wears. */
@@ -199,6 +367,8 @@ public final class Wiring {
             if (!id.startsWith(FLIGHT)) return "Flight Control settings at " + where + ", which holds " + id + ", not a Flight Control block";
             if (flightTag(o) == null) return "unreadable Flight Control settings at " + where;
         }
+        if (o.has("takes")) return filters(id) ? filterProblem(takes(o))
+                : "a filter at " + where + ", which holds " + id + " (Brass Funnels and Smart Chutes keep one)";
         if (o.has("skin")) {
             if (!CopycatSkins.wears(state)) return "a skin at " + where + ", which holds " + id + " (only copycat blocks wear another block)";
             if (skinState(o) == null) return "the skin at " + where + " names " + o.get("skin") + ", which isn't a block";
@@ -256,6 +426,15 @@ public final class Wiring {
         if (o.has("flight")) {
             CompoundTag f = flightTag(o);
             if (f != null) tag.merge(f);
+        }
+        if (o.has("takes")) {
+            CompoundTag item = filterItem(takes(o));
+            int amount = Diagrams.intOr(o, "amount", 0);
+            if (item != null) tag.put("Filter", item);
+            if (amount > 0) {
+                tag.putInt("FilterAmount", Math.min(64, amount));
+                tag.putBoolean("UpTo", true);
+            }
         }
         if (o.has("skin") && CopycatSkins.wears(state)) {
             BlockState skin = skinState(o);
@@ -427,6 +606,8 @@ public final class Wiring {
     static String report(JsonArray wiring, Map<BlockPos, Float> speeds, Map<BlockPos, BlockState> cells, int glue) {
         int skins = 0, settings = 0, links = 0, values = 0, tires = 0, flight = 0;
         int stands = 0;
+        List<String> filters = new java.util.ArrayList<>();
+        boolean filterItems = false;
         boolean nozzles = false;
         java.util.Set<BlockPos> linked = new java.util.HashSet<>();
         for (JsonElement e : wiring) {
@@ -442,7 +623,15 @@ public final class Wiring {
                     && BuiltInRegistries.BLOCK.getKey(cells.get(at(o)).getBlock()).toString().equals(WHEEL_MOUNT)) values++;
             if (o.has("tire")) tires++;
             if (o.has("skin")) skins++;
-            if (o.has("nbt")) settings++;
+            if (o.has("nbt") && cells.get(at(o)) != null && !(cells.get(at(o)).getBlock() instanceof com.simibubi.create.content.kinetics.belt.BeltBlock)) settings++;
+            if (o.has("takes")) {
+                List<String> words = takes(o);
+                BlockPos p = at(o);
+                int amount = Diagrams.intOr(o, "amount", 0);
+                filters.add(p.getX() + "," + p.getY() + "," + p.getZ() + " " + (words.isEmpty() ? "anything" : String.join(" ", words))
+                        + (amount > 0 ? ", " + amount + " at a time" : ""));
+                filterItems |= words.size() > 1 || !words.isEmpty() && !named(words.get(0));
+            }
             if (o.has("flight")) {
                 flight++;
                 CompoundTag f = flightTag(o);
@@ -454,7 +643,7 @@ public final class Wiring {
             if (!linked.contains(p) && BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString().equals(LINK))
                 blank.add(p.getX() + "," + p.getY() + "," + p.getZ());
         });
-        if (links + values + tires + flight + skins + settings + glue + speeds.size() == 0 && blank.isEmpty()) return null;
+        if (links + values + tires + flight + skins + settings + glue + filters.size() + speeds.size() == 0 && blank.isEmpty()) return null;
         List<String> set = new java.util.ArrayList<>();
         if (links > 0) set.add(links + " Redstone Link frequenc" + (links == 1 ? "y" : "ies"));
         if (!speeds.isEmpty()) set.add(speeds.size() + " speed controller setting" + (speeds.size() == 1 ? "" : "s"));
@@ -464,6 +653,9 @@ public final class Wiring {
                 + "it faces, where the wheel hangs)");
         if (flight > 0) set.add("every Create: Flight Control link and setting on its " + flight + " Flight Control blocks"
                 + (nozzles ? " (and each thruster's Nozzle, which the Schematicannon takes from its chest like a block)" : ""));
+        if (!filters.isEmpty()) set.add("the filter and amount on " + filters.size() + " funnel" + (filters.size() == 1 ? "" : "s") + " ("
+                + String.join("; ", filters) + (filterItems ? "; the Schematicannon takes a List Filter for named items or an Attribute Filter "
+                + "for kinds from its chest for each of those" : "") + ")");
         if (settings > 0) set.add("the saved settings of " + settings + (settings == 1 ? " block" : " blocks") + " (levers, keys, sensors, frequencies)");
         if (skins > 0) set.add("the block each of " + skins + (skins == 1 ? " copycat" : " copycats") + " wears (one of that block each, from the cannon's chest)");
         StringBuilder s = new StringBuilder("Wiring: ");

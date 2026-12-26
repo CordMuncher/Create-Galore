@@ -1,0 +1,30 @@
+{
+ "title": "A pitched roof leaves the chimney of a smelt-and-cook hall open",
+ "from": "book-workshops 2026-12-26: the roof was laid over the flue and the hall blew up on a test server after 30 seconds",
+ "roots": [
+  "R3"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Hall",
+  "new_by_request": true,
+  "hall": [
+   {
+    "design": "smelt_and_cook",
+    "style": "mill gable",
+    "drive": "engine",
+    "stations": []
+   }
+  ]
+ },
+ "expect": {
+  "built": true,
+  "has": [
+   "is sealed; its Filter Frames take",
+   "Nothing here stops it working"
+  ],
+  "lacks": [
+   "PROBLEM"
+  ]
+ }
+}
