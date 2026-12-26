@@ -374,7 +374,7 @@ void main() {
         paint = mix(paint, luminance(paint) * vec3(1.08, 1.0, 0.9), 0.5 * pink);
     }
     vec3 diffuse_color = burning(paint * paint_share(s), s.emission);
-    vec3 color = lit_color(parts, diffuse_color);
+    vec3 color = lit_color(parts, diffuse_color, night_strength(s.sky, parts.sky));
 #if defined SUNLIGHT
     if (thin) {
         color += g_light_color.rgb * shadow_edge(sun_reach) * leaf_glow(s.albedo, v, l) * s.subsurface;
