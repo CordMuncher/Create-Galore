@@ -105,7 +105,7 @@ final class ModelView {
     private final BlockState[] cells;
     private final List<Label> labels = new ArrayList<>();
     private final List<Change> changes = new ArrayList<>();
-    /** What its schematic carries besides the blocks: settings, what each copycat wears ({@code schematic.skins}), glue. */
+    /** What its schematic carries besides the blocks: settings, what each copycat wears, glue. */
     private dev.creategalore.bridge.guideai.ModelSchematic schematic;
     private final Map<BlockState, Boolean> hasQuads = new HashMap<>(), hasWorldQuads = new HashMap<>();
     /**
@@ -763,7 +763,7 @@ final class ModelView {
     private void makeMovers(Minecraft mc) {
         if (mc.level == null) return;
         try {
-            Movers.Made made = Movers.make(mc, cells, sx, sy, sz, wiring);
+            Movers.Made made = Movers.make(mc, cells, sx, sy, sz, schematic);
             world = made.world();
             movers = made.movers();
             worn = made.worn();
@@ -843,7 +843,7 @@ final class ModelView {
         record Made(net.minecraft.world.level.BlockAndTintGetter world, BlockEntity[] movers, ModelData[] worn) {
         }
 
-        static Made make(Minecraft mc, BlockState[] cells, int sx, int sy, int sz, Map<Integer, net.minecraft.nbt.CompoundTag> saved) {
+        static Made make(Minecraft mc, BlockState[] cells, int sx, int sy, int sz, dev.creategalore.bridge.guideai.ModelSchematic saved) {
             // Not handed to Flywheel: Create's renderers then draw the moving parts themselves, as they do with Flywheel off.
             var world = new com.simibubi.create.foundation.virtualWorld.VirtualRenderWorld(mc.level, 0, sy, net.minecraft.core.Vec3i.ZERO, () -> {
             }) {
@@ -871,7 +871,7 @@ final class ModelView {
                         if (s == null || !(s.getBlock() instanceof EntityBlock eb) || s.getRenderShape() != RenderShape.MODEL
                                 && !(s.getRenderShape() == RenderShape.ENTITYBLOCK_ANIMATED && !itemDrawsIt(mc, s)))
                             continue;
-                        net.minecraft.nbt.CompoundTag data = saved.get(i);
+                        net.minecraft.nbt.CompoundTag data = saved == null ? null : saved.data(new BlockPos(x, y, z));
                         try {
                             BlockEntity be = eb.newBlockEntity(new BlockPos(x, y, z), s);
                             if (be == null) continue;

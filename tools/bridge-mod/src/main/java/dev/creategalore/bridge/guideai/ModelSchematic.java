@@ -25,8 +25,6 @@ import net.minecraft.world.level.block.state.BlockState;
  * and its Schematic Table reads. The client saves it for the player; the casebook writes it to print on a test server.
  */
 public final class ModelSchematic {
-    /** What each copycat wears, by cell. */
-    public final Map<BlockPos, BlockState> skins = new HashMap<>();
     private final Map<BlockPos, CompoundTag> data = new HashMap<>();
     private final List<int[]> glue = new ArrayList<>();
 
@@ -48,7 +46,6 @@ public final class ModelSchematic {
             runs(model.getAsJsonObject("skins"), (p, skin) -> {
                 BlockState state = cells.apply(p);
                 if (!CopycatSkins.wears(state)) return;
-                skins.put(p, skin);
                 data.computeIfAbsent(p, k -> new CompoundTag()).merge(CopycatSkins.data(state, skin));
             });
         }
@@ -59,6 +56,11 @@ public final class ModelSchematic {
                 // no glue then
             }
         }
+    }
+
+    /** What the schematic sets on the block at a cell, or null. */
+    public CompoundTag data(BlockPos p) {
+        return data.get(p);
     }
 
     /**

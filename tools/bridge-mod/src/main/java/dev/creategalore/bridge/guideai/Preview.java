@@ -1,7 +1,6 @@
 package dev.creategalore.bridge.guideai;
 
 import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
@@ -17,9 +16,7 @@ import java.util.Map;
 import javax.imageio.ImageIO;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -47,7 +44,7 @@ final class Preview {
      */
     static byte[] render(Map<BlockPos, BlockState> cells, int sx, int sy, int sz, Map<BlockPos, BlockState> moved, JsonArray wiring) {
         try {
-            Map<BlockPos, CompoundTag> saved = saved(wiring);
+            Map<BlockPos, CompoundTag> saved = Wiring.dataAt(wiring, cells);
             BufferedImage img = new BufferedImage(VIEW * 2, VIEW * (moved == null ? 2 : 4), BufferedImage.TYPE_INT_RGB);
             Graphics2D g = img.createGraphics();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -93,35 +90,6 @@ final class Preview {
         g.drawLine(0, oy + VIEW, VIEW * 2, oy + VIEW);
     }
 
-    /** What the schematic sets on each block, as the block would load it. */
-    private static Map<BlockPos, CompoundTag> saved(JsonArray wiring) {
-        Map<BlockPos, CompoundTag> out = new HashMap<>();
-        for (JsonElement e : wiring) {
-            if (!e.isJsonObject()) continue;
-            CompoundTag tag = Wiring.nbt(e.getAsJsonObject());
-            if (tag != null) out.merge(Wiring.at(e.getAsJsonObject()), tag, CompoundTag::merge);
-        }
-        return out;
-    }
-
-    /**
-     * The block a copycat wears by its saved data, or null: Create's and Copycats+' keep it as Material; one with several
-     * parts (a slab, a board) keeps one for each part, of which the first that isn't bare gives the colour here.
-     */
-    private static BlockState worn(CompoundTag saved) {
-        if (saved == null) return null;
-        CompoundTag state = saved.getCompound("Material");
-        if (state.isEmpty()) {
-            CompoundTag parts = saved.getCompound("material_data");
-            for (String part : new java.util.TreeSet<>(parts.getAllKeys())) {
-                state = parts.getCompound(part).getCompound("material");
-                if (!state.isEmpty() && !state.getString("Name").equals("create:copycat_base")) break;
-            }
-        }
-        if (state.isEmpty()) return null;
-        BlockState worn = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), state);
-        return worn.isAir() || BuiltInRegistries.BLOCK.getKey(worn.getBlock()).toString().equals("create:copycat_base") ? null : worn;
-    }
 
     /** How far from its axle each of Offroad's Tires reaches, and about half how wide it is. */
     private static final Map<String, double[]> TIRES = Map.of("offroad:small_tire", new double[] {0.75, 0.25}, "offroad:tire",
@@ -154,7 +122,7 @@ final class Preview {
             BlockPos p = e.getKey();
             BlockState s = e.getValue();
             tire(out, p, s, saved.get(p));
-            BlockState worn = worn(saved.get(p));
+            BlockState worn = dev.creategalore.bridge.CopycatSkins.skin(saved.get(p));
             int rgb;
             boolean glassy = false;
             try {
