@@ -40,7 +40,7 @@ const float GOLD = 0.0022;      // what floats in the evening air
 const float BEAM = 0.01;        // what a beam shines on outdoors
 const float BEAM_INDOORS = 0.04; // and in a room
 const float RAIN_VEIL = 0.004;  // the veils of rain, on top of the haze it brings
-const float SMOG = 0.03;
+const float SMOG = 0.022;
 
 // --- Where and when mist lies ----------------------------------------------------------------------------------------
 
@@ -164,7 +164,7 @@ void main() {
     const vec3 silver = vec3(0.9, 1.0, 1.16);
     vec3 rain_light = luminance(g_sky_up.rgb) * silver * (0.85 + 0.45 * smoothstep(-0.1, 0.4, dir.y));
     dry_color = mix(dry_color, luminance(dry_color) * silver, 0.75 * rainStrength);
-    vec3 smog_light = (g_sky_up.rgb + 0.35 * g_light_color.rgb) * vec3(0.42, 0.34, 0.25);
+    vec3 smog_light = luminance(g_sky_up.rgb + 0.3 * g_light_color.rgb) * vec3(0.34, 0.27, 0.15); // soot takes most of it
 
     vec3 added = vec3(0.0);
     float clear = 1.0;       // what gets through the mist
