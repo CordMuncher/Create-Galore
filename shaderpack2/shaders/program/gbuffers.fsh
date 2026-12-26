@@ -297,15 +297,13 @@ void main() {
             vec3 middle = textureLod(gtexture, v_uv, 4.0).rgb * v_color.rgb;
             albedo = mix(albedo, middle, 0.25 + 0.35 * deep + 0.3 * away);
             shade *= mix(1.0, 0.55, deep);
-            // Blossom: pink under the blue light of the shade comes out violet, so its own colour is held back, the more
-            // the deeper it sits, and it stays blossom.
             pink = smoothstep(0.0, 0.08, middle.b - middle.g);
-            albedo = mix(albedo, vec3(luminance(albedo)) * vec3(1.08, 1.0, 0.86), pink * (0.45 + 0.35 * deep));
         } else {
             deep *= deep;
             shade *= mix(1.0, 0.6, deep);
         }
-        // What light gets in there came through or off other leaves and out of the sky: cooler, never just darker.
+        // What light gets in there came through or off other leaves and out of the sky: cooler, never just darker
+        // (blossom is pale enough to show that by itself).
         albedo *= mix(vec3(1.0), vec3(0.84, 0.92, 0.98), deep * (1.0 - pink));
     }
 #endif
