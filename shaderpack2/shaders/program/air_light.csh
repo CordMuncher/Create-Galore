@@ -45,7 +45,7 @@ vec4 map_light(vec3 p) {
 float open_to_sky(ivec3 world_block, float near) {
     ivec2 place = world_block.xz >> 4;
     vec4 ground = texelFetch(colortex13, air_heights_at + (place & (air_map_side - 1)), 0);
-    if (ground.zw != vec2((place >> 7) & 1023)) {
+    if (ground.zw != place_mark(place)) {
         ground.xy = vec2(63.0, 56.0); // not known
     }
     float y = float(world_block.y);

@@ -83,8 +83,9 @@ Mist mist_at(vec2 xz, float hour, float span) {
     vec2 f = at - vec2(base);
     vec2 slot = vec2((cam + base) & (air_map_side - 1)) + 0.5 + f;
     vec4 ground = textureLod(colortex13, (vec2(air_map_at) + slot) / vec2(air_sum_size), 0.0);
-    float edge = 1.0 - smoothstep(48.0, 60.0, max(abs(at.x), abs(at.y)));
-    ground = mix(vec4(63.0, 0.0, 1.5, 63.0), ground, edge * step(0.99, ground.z));
+    float edge = 1.0 - smoothstep(48.0, 60.0, max(abs(xz.x), abs(xz.y)) / air_map_cell);
+    float known = mix(1.0, smoothstep(0.0, 1.0, ground.z), edge); // no mist where the land isn't known
+    ground = mix(vec4(63.0, 0.0, 1.5, 63.0), ground, edge);
     // Mist lies in banks, lens-shaped and with a top and an edge you can see: where the noise is high the mist stands well
     // over the low ground, where it is low its top dips under it and the land is clear. More of them the deeper the
     // valley and over water, few on a plain. Too far off to tell them apart they even out.
@@ -97,10 +98,10 @@ Mist mist_at(vec2 xz, float hour, float span) {
     Mist m;
     m.top = ground.x + deep * (1.6 * bank - 0.6);
     m.soft = 0.7 + 0.07 * deep;
-    m.density = MIST_BANK * hour * bank;
+    m.density = MIST_BANK * hour * bank * known;
     float wisp = smoothstep(0.5, 0.7, fine.a) * (1.0 - smoothstep(16.0, 48.0, span));
     m.sheet = ground.w + 1.0 + 2.5 * wisp;
-    m.sheet_density = MIST_WISP * hour * wisp;
+    m.sheet_density = MIST_WISP * hour * wisp * known;
     return m;
 }
 
@@ -223,7 +224,8 @@ void main() {
         if (t < 128.0 && max3(light.rgb) > 0.0) {
             float covered = (1.0 - smoothstep(0.5, 0.9, light.a)) * (1.0 - smoothstep(16.0, 40.0, t));
             float broken = smoothstep(0.1, 0.8, 1.0 - luminance(air_light(p, 8.0).rgb));
-            beam = mix(BEAM * broken * beam_hour, BEAM_INDOORS, covered) * (1.0 - smoothstep(32.0, 128.0, t));
+            // (Indoors too: open air the Bridge has no light for counts as covered, and would glow all over.)
+            beam = broken * mix(BEAM * beam_hour, BEAM_INDOORS, covered) * (1.0 - smoothstep(32.0, 128.0, t));
         }
 
         float all = mist + rain + smog;
