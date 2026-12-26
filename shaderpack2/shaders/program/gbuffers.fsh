@@ -284,16 +284,21 @@ void main() {
         lit_from = normalize(v_plant.xyz);
         float deep = clamp(v_plant.w, 0.0, 1.0);
         float away = smoothstep(16.0, 96.0, length(v_scene_pos));
+        float pink = 0.0;
         if (leaves) {
             vec3 middle = textureLod(gtexture, v_uv, 4.0).rgb * v_color.rgb;
             albedo = mix(albedo, middle, 0.25 + 0.35 * deep + 0.3 * away);
             shade *= mix(1.0, 0.55, deep);
+            // Blossom: pink under the blue light of the shade comes out violet, so its own colour is held back, the more
+            // the deeper it sits, and it stays blossom.
+            pink = smoothstep(0.0, 0.08, middle.b - middle.g);
+            albedo = mix(albedo, vec3(luminance(albedo)) * vec3(1.08, 1.0, 0.86), pink * (0.45 + 0.35 * deep));
         } else {
             deep *= deep;
             shade *= mix(1.0, 0.6, deep);
         }
         // What light gets in there came through or off other leaves and out of the sky: cooler, never just darker.
-        albedo *= mix(vec3(1.0), vec3(0.72, 0.9, 1.0), deep);
+        albedo *= mix(vec3(1.0), vec3(0.72, 0.9, 1.0), deep * (1.0 - pink));
     }
 #endif
     float glow = glow_of(srgb_to_linear(albedo), v_block, v_emission);
