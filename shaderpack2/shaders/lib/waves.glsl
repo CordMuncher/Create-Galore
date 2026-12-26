@@ -269,6 +269,19 @@ vec2 facing_tilt(float rough, vec3 to_eye) {
     return -to_eye.xz / across * (rough / (tan_e + 0.8 * sqrt(rough)));
 }
 
+// The look the water mirrors: to_eye off its surface n. The back of a wave throws it down towards the horizon, but much of
+// that back is hidden behind its own crest, and what leaves it so low meets the next wave, which sends it on up. So it
+// goes down only half of the way: the waves' backs take the tone of the sky a little over the horizon and not its palest
+// band, and lie on the sea as brush strokes, not as white rags. (In the evening the low sky is the best of it: nearly all.)
+vec3 water_look(vec3 to_eye, vec3 n) {
+    vec3 r = reflect(-to_eye, n);
+    if (n.y > 0.5 && to_eye.y > 0.0) {
+        float held = mix(0.15, 0.55, smoothstep(0.1, 0.4, abs(g_sun_dir.y)));
+        r = normalize(vec3(r.x, r.y + held * max(to_eye.y - r.y, 0.0), r.z));
+    }
+    return r;
+}
+
 // Rain on the water: each drop makes a ring that spreads to 0.4 blocks and dies away, about one a second in each
 // 0.24-block cell, at random times and places. The slope it adds (scaled by amount), and through rough what it adds
 // where its rings are finer than a pixel.

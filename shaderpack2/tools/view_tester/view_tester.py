@@ -282,7 +282,7 @@ vec3 water_open_sea(vec3 scene, ivec2 texel) {
     float fresnel = s.fresnel;
     glow += water_crest_glow(s, to_eye, sun);
     VT_FOAM
-    vec3 r = reflect(-to_eye, s.n);
+    vec3 r = VT_LOOK;
     r.y = abs(r.y);
     vec3 mirrored = reflect_sky(r, scene, s.soft);
     VT_ROAD
@@ -335,6 +335,8 @@ INCLUDES = INCLUDES.replace('VT_BODY', 'water_body(%s through)' % (
 INCLUDES = INCLUDES.replace('VT_ROAD', 'vec3 road = water_road(w, to_eye, road_reach(1.0, cloud_shadow(scene))) * (1.0 - white);'
                             if 'vec3 water_road(' in SHADE else 'vec3 road = vec3(0.0);\n'
                             '    if (g_light_dir.w > 0.5) {\n        mirrored += sun_seen(r, s.spread) * shade;\n    }')
+INCLUDES = INCLUDES.replace('VT_LOOK', 'water_look(to_eye, s.n)' if HAS_WATER and 'vec3 water_look(' in (ROOT / 'lib/waves.glsl').read_text()
+                            else 'reflect(-to_eye, s.n)')
 if HAS_WATER:
     INCLUDES = '#define VT_WATER\n' + INCLUDES
 SURFACE = 'c = vt_sea(texel, scene);'
