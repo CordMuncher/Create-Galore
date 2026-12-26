@@ -9,7 +9,7 @@ final class AirWashSource {
     static final int WAY_X = 3, WAY_Y = 4, WAY_Z = 5; // the way a jet blows; a craft's heading
     static final int STRENGTH = 6; // 0..1, for coming in and going out
     static final int RADIUS = 7;
-    static final int SPEED = 8, HIT = 9, REACH = 10, PHASE = 11, GROUND = 12; // a jet's
+    static final int SPEED = 8, HIT = 9, REACH = 10, PHASE = 11, GROUND = 12; // a jet's (GROUND: a screw's depth)
     static final int HALF_LENGTH = 8, HALF_WIDTH = 9; // a craft's
     static final int HALF_HEIGHT = 13, MOVES_X = 14, MOVES_Z = 15; // a craft's or a body's
     static final int SIZE = 16;
@@ -38,6 +38,8 @@ final class AirWashSource {
     // What a jet hits, looked up every so often, and how it is followed.
     long hitLooked;
     double hit, ground;
+    /** Whether it turns under water (then ground is how deep under its surface): a ship's screw. */
+    boolean wet;
 
     AirWashSource(Object key, int kind) {
         this.key = key;

@@ -28,7 +28,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * What pushes the air near the camera, and who stands in the grass, for a shader pack whose plants and water move with
- * it: turning propellers and rotors, rocket thrusters and fans (on ships or standing still), craft and trains that go
+ * it: turning propellers and rotors (a ship's screws too), rocket thrusters and jets, fans (on ships or standing still), craft and trains that go
  * by low and fast, and players and animals. A pack whose palette image (cg_palette_img, see {@link WorldGrid}) is two
  * rows taller than the weather's row ({@link WeatherMap}) gets them in those rows; for any other pack nothing here runs.
  *
@@ -62,7 +62,7 @@ public final class AirWash {
     private static final int COLUMNS = 64;
 
     /** The kinds, as the pack knows them. */
-    static final int JET = 1, CRAFT = 2, BODY = 3;
+    static final int JET = 1, CRAFT = 2, BODY = 3, SCREW = 4; // a screw is a jet under water
 
     /** How long a thing takes to come in or go out (seconds). */
     private static final double EASE = 0.4;
@@ -238,7 +238,7 @@ public final class AirWash {
                 head[at + 4] = halves(v[AirWashSource.WAY_Z], v[AirWashSource.RADIUS]);
                 head[at + 5] = halves(v[AirWashSource.SPEED] * strength, v[AirWashSource.HIT]);
                 head[at + 6] = halves(v[AirWashSource.REACH], v[AirWashSource.PHASE]);
-                head[at + 7] = halves(v[AirWashSource.GROUND], JET);
+                head[at + 7] = halves(v[AirWashSource.GROUND], s.wet ? SCREW : JET);
             }
             case CRAFT -> {
                 head[at + 3] = halves(v[AirWashSource.WAY_X], v[AirWashSource.WAY_Z]);
@@ -270,7 +270,7 @@ public final class AirWash {
                 double wx = v[AirWashSource.WAY_X], wz = v[AirWashSource.WAY_Z];
                 double back = 1.5 * radius;
                 capsule(x - wx * back, z - wz * back, x + wx * end, z + wz * end, 1.9 * (radius + WIDENS * end), bit, bx, bz);
-                if (v[AirWashSource.GROUND] > 0.0 && v[AirWashSource.WAY_Y] < 0.0 && hit < v[AirWashSource.REACH]) {
+                if (!s.wet && v[AirWashSource.GROUND] > 0.0 && v[AirWashSource.WAY_Y] < 0.0 && hit < v[AirWashSource.REACH]) {
                     double ring = Math.min(5.0 * (radius + WIDENS * hit) + 3.0, 26.0);
                     capsule(x + wx * hit, z + wz * hit, x + wx * hit, z + wz * hit, ring, bit, bx, bz);
                 }

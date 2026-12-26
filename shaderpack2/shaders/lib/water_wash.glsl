@@ -1,6 +1,7 @@
 // What a propeller's jet does to the water it blows on (the entries of lib/wash.glsl): under it the wind waves are
 // pressed flat and the surface goes dull with ripples too fine to see, rings run out from the spot it hits, and a strong
-// one tears a ring of spray loose where it turns outwards.
+// one tears a ring of spray loose where it turns outwards. And what a ship's screw does from below: a white, churned
+// stream behind it, wider and fainter the further it goes and the deeper the screw turns.
 
 #if !defined LIB_WATER_WASH
 #define LIB_WATER_WASH
@@ -45,6 +46,23 @@ void jet_on_water(vec3 q, vec3 way, float radius, float speed, float hit, float 
     w.spray = max(w.spray, smoothstep(8.0, 18.0, flow) * smoothstep(2.6, 1.1, x) * smoothstep(0.35, 0.7, torn + 0.1 * sin(ring)));
 }
 
+// A screw under water, the same way: deep is how far under the surface it turns.
+void screw_on_water(vec3 q, vec3 way, float radius, float speed, float deep, float reach, float run, inout WaterWash w) {
+    float along = dot(q, way);
+    vec3 side = q - along * way;
+    float wide = radius + 0.18 * max(along, 0.0) + 0.3;
+    float strong = smoothstep(1.0, 12.0, speed) * smoothstep(-radius, radius, along) * (1.0 - smoothstep(0.25, 1.0, along / reach))
+            * sqr(max(1.0 - dot(side.xz, side.xz) / sqr(1.7 * wide), 0.0)) * (1.0 - smoothstep(0.5, 2.5, deep - radius));
+    if (strong <= 0.0) {
+        return;
+    }
+    // Boils that come up and go astern: run is how far the stream has, in 8 blocks (the noise repeats there).
+    vec4 boil = textureLod(cg_cloud_noise, vec3(along - run, frameTimeCounter * 2.0, dot(q.xz, vec2(-way.z, way.x))) / 8.0, 0.0);
+    w.slope += (boil.ra - 0.5) * 0.5 * strong;
+    w.press = max(w.press, 0.7 * strong);
+    w.spray = max(w.spray, (1.0 - smoothstep(0.25, 0.75, boil.a - 0.45 * strong + 0.15)) * smoothstep(0.05, 0.6, strong) * 0.85);
+}
+
 WaterWash wash_on_water(vec3 scene_pos) {
     WaterWash w;
     w.slope = vec2(0.0);
@@ -60,15 +78,24 @@ WaterWash wash_on_water(vec3 scene_pos) {
         int e = wash_now + findLSB(left) * 8;
         left &= left - 1u;
         float kind = unpackHalf2x16(wash_word(e + 7)).y;
-        if (kind < 0.5 || kind > 1.5) {
+        if (kind < 0.5 || kind > 1.5 && kind < 3.5) {
             continue;
         }
         vec3 q = at - uintBitsToFloat(uvec3(wash_word(e), wash_word(e + 1), wash_word(e + 2)));
         vec2 w4 = unpackHalf2x16(wash_word(e + 4));
         vec2 w5 = unpackHalf2x16(wash_word(e + 5));
-        jet_on_water(q, vec3(unpackHalf2x16(wash_word(e + 3)), w4.x), w4.y, w5.x, w5.y,
-                     unpackHalf2x16(wash_word(e + 6)).x, w);
+        vec3 way = vec3(unpackHalf2x16(wash_word(e + 3)), w4.x);
+        vec2 w6 = unpackHalf2x16(wash_word(e + 6));
+        if (kind < 1.5) {
+            jet_on_water(q, way, w4.y, w5.x, w5.y, w6.x, w);
+        } else {
+            screw_on_water(q, way, w4.y, w5.x, unpackHalf2x16(wash_word(e + 7)).x, w6.x, w6.y, w);
+        }
     }
+    float near = wash_near(scene_pos);
+    w.slope *= near;
+    w.press *= near;
+    w.spray *= near;
     return w;
 }
 
