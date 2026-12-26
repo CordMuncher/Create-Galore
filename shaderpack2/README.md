@@ -67,13 +67,12 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   drawn yet. The far haze takes the sky's colour. Sunlight on the land turns warmer at
   dawn and dusk. Rain closes the sky into an even grey, a little brighter overhead than low down, thickens the far
   haze, and hides the sun, the moon and the stars.
-- **Clouds**: a layer of real clouds drawn as a volume, their bases gathering round Y 230 (option Cloud Height),
-  always above the pollution's smog, so they never hide what goes on below them. The bases rise and fall over a
-  kilometre or two and from cloud to cloud (15 blocks under the layer's height to 20 over it), so the layer never
-  reads as one flat floor. A slow weather map says where the sky is clear blue, scattered, broken or nearly closed,
-  and what kind of cloud is there: flat stratocumulus sheets 20 to 30 blocks deep with gaps, fair-weather cumulus 45
-  to 70 tall, or big cumulus towering up to 150 where the cover is thick; rain closes it into one grey deck. They
-  gather in groups with clear sky between rather than spreading out evenly. **With the Winds & Weather mod the
+- **Clouds**: heaped white cumulus drawn as real volumes, their flat bases gathering round Y 230 (option Cloud
+  Height), always above the pollution's smog, so they never hide what goes on below them. A slow weather map says
+  where the sky is clear blue, scattered, broken or nearly closed, and how high the clouds there grow: small flat
+  fair-weather ones, cumulus, or big towers where the cover is thick; as the cover rises the clouds swell and new
+  ones grow from small puffs between them, and a sky that closes fills in with a grey sheet. Rain closes it into one
+  deck. **With the Winds & Weather mod the
   weather is the mod's** (option Follow Winds & Weather, on by default; the Bridge 1.194.0, pack 0.6.89, or later).
   The mod makes the world's weather in patches a few kilometres across that sweep over the land at 5 to 12 blocks a
   second, and draws its own clouds for them in place of Minecraft's, which this pack switches off. So the Bridge
@@ -82,24 +81,24 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   its fair weather, a quarter of the sky in its middle (half a world is fairer than that), broken cloud beyond, and
   over its wet cores, a twentieth of a world, a closed deck, lower and deeper the heavier the weather, with the sun
   breaking through where it is only just closed; a storm is a dark deck that fills the cloud layer. The clouds'
-  shapes, clusters and kinds stay the pack's own (the mod's flat kinds, overcast, drizzle, fog and mist, are
-  sheets). You see weather coming: a closed deck far off keeps its darkness through the haze, a dark band under the
+  shapes stay the pack's own (the mod's flat kinds, overcast, drizzle, fog and mist, stay low). You see weather coming: a closed deck far off keeps its darkness through the haze, a dark band under the
   fair clouds that grows as it nears, and from under one the fair weather beyond is a bright strip along the
   horizon. Under a closed sky the sky's light goes grey, the haze thickens a little, the clouds' shadows let next
   to no sun through and the cloud bases get little light back from the ground; rain is the game's own, as before,
   and still closes the whole sky. Without the mod, with an older Bridge or with the option off, the weather is the
-  pack's own slow map. Their shapes are heaps of round lumps
-  from a baked noise volume: a cloud is where that noise is over a level which rises with height, slowly at first and
-  then faster, so a cumulus stands on a wide flat base and narrows into a dome or a tower, and a sheet keeps its
-  width up to a flat top. A cloud thickens inwards from its outline (soft, see-through edges, a solid heart), and
-  round billows are worn into every side of it (cauliflower), finer up close. Far above, thin streaks and soft
-  ripples (cirrus and cirrocumulus) in places. Lit by the sun through the cloud between, the light scattered again
+  pack's own slow map. The clouds
+  are modelled, not grown out of noise: a few hundred of them, each a cluster of turrets heaped up from round bubbles
+  that carry smaller bubbles, built once and stored as how far every point of a sky 4096 blocks across is from the
+  nearest cloud (`tools/cloud_field.py`). So they have the shapes real cumulus have, and a look through the sky crosses
+  clear air in long strides, lands on a cloud's surface exactly, and finds the same cloud there in every frame. The
+  finest bubbles, and the frayed undersides, are added while drawing. A cloud thickens inwards from its surface (soft
+  edges, a solid heart). Far above, thin curling streaks (cirrus) in places. Lit by the sun through the cloud between, the light scattered again
   and again inside: a top in the sun is white, its shaded side and the folds between its billows grey, the base of a
   thick cloud dark, a thin edge towards the sun silver, and the sun burns through thin cloud. The sky lights them
   from above and the ground from below; gold and pink at dusk and dawn, moonlit at night; they fade into the sky's
   colour far off and reach 5000 blocks. Seen from above, they stay in front of the land's haze, the water and glass.
-  Each pixel's look crosses the layer in even steps that lengthen with distance, from a start that moves a little
-  each frame; detail too fine to show at a distance gives way to its average, so nothing far off flickers. The
+  Inside a cloud each pixel's look goes in short steps that lengthen with depth and distance, from a start that moves
+  a little each frame; detail too fine to show at a distance gives way to its average, so nothing far off flickers. The
   game's clock moves them (they don't jump, they are where they were when you reload, and with the daylight cycle
   stopped they stop too) at about a block a second (option Cloud Speed), the wind's direction wandering over days.
   Every pixel is worked out every frame at half the render size each way and smoothed over a few frames, never a
@@ -211,7 +210,8 @@ off:
     python3 shaderpack2/programs.py          # writes the program files Iris looks for (after adding or removing one)
     python3 shaderpack2/tools/compile_check.py  # compiles every program and option variant with glslangValidator
     shaderpack2/build.sh                     # zips the pack into shaderpack2/dist/
-    python3 shaderpack2/tools/cloud_noise.py # remakes the clouds' noise and shapes (shaders/textures/cloud_noise.dat, cloud_shape.dat)
+    python3 shaderpack2/tools/cloud_field.py # models the clouds again (shaders/textures/cloud_field.dat)
+    python3 shaderpack2/tools/cloud_noise.py # remakes the clouds' noise (shaders/textures/cloud_noise.dat)
     python3 shaderpack2/tools/wave_noise.py  # remakes the waves and their curvature (shaders/textures/water_waves.dat, water_curve.dat)
     python3 shaderpack2/tools/moon_map.py    # remakes the moon's surface (shaders/textures/moon.png) from NASA's maps
     python3 shaderpack2/tools/light_tester/light_tester.py SCENE.py OUT.png  # the block light without Minecraft

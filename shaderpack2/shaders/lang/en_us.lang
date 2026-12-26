@@ -71,7 +71,7 @@ option.REAL_CLOUDS.comment=Heaped clouds drawn as a volume, lit by the sun and t
 option.CLOUD_AMOUNT=Cloud Amount
 option.CLOUD_AMOUNT.comment=How cloudy the weather runs. It still changes from place to place and day to day, from clear to nearly closed. Rain closes the sky up.
 option.CLOUD_HEIGHT=Cloud Height
-option.CLOUD_HEIGHT.comment=Where the clouds' bases gather. They spread from 15 blocks under it to 20 over it, and big cumulus heap up about 150 higher. Every choice keeps them above Pollution of the Realms' smog (Y 189-192), so they never hide what goes on below.
+option.CLOUD_HEIGHT.comment=Where the clouds' bases gather. They stay within about a dozen blocks of it, and big cumulus heap up about 150 higher. Every choice keeps them above Pollution of the Realms' smog (Y 189-192), so they never hide what goes on below.
 option.CLOUD_SPEED=Cloud Speed
 option.CLOUD_SPEED.comment=How fast the wind carries the clouds, in blocks a second. They follow the game's clock: with the daylight cycle stopped, they stop too.
 option.CLOUD_SHADOWS=Cloud Shadows
@@ -81,7 +81,7 @@ option.MOD_WEATHER.comment=With the Winds & Weather mod, the clouds follow its w
 option.MOON_SIZE=Moon Size
 option.MOON_SIZE.comment=How big the moon looks, against Minecraft's own moon. Its surface is from NASA's maps of the Moon.
 option.CLOUD_STEPS=Cloud Quality
-option.CLOUD_STEPS.comment=How many looks into the clouds each ray takes: more keeps the far clouds' detail finer, at some cost.
+option.CLOUD_STEPS.comment=How finely each look steps through the clouds: more makes their edges and far detail crisper, at some cost.
 
 option.WATER_QUALITY=Water Reflections
 option.WATER_QUALITY.comment=Low: the sky and its clouds only. Medium: what is on screen, then the sky. High: the world itself with its blocks' textures, traced through the voxel copy, so the reflection holds what is off screen and doesn't change as you look around; mobs and Create's machines from the screen. Ultra: the same, reaching further.

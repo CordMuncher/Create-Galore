@@ -178,8 +178,13 @@ noise_n = round((len(noise_bytes) // 4) ** (1 / 3))
 noise = ctx.texture3d((noise_n,) * 3, 4, noise_bytes)
 noise.filter = (moderngl.LINEAR, moderngl.LINEAR)
 noise.repeat_x = noise.repeat_y = noise.repeat_z = True
-shape_path = pathlib.Path(os.environ.get('SHAPE', str(ROOT / 'textures/cloud_shape.dat')))
+# The clouds: the modelled ones (0.8.3 on), or the shape noise of an older ROOT.
+shape_path = ROOT / 'textures/cloud_shape.dat'
 shape = ctx.texture3d((128,) * 3, 1, shape_path.read_bytes() if shape_path.exists() else bytes(128 ** 3))
+field_path = pathlib.Path(os.environ.get('FIELD', str(ROOT / 'textures/cloud_field.dat')))
+field = ctx.texture3d((512, 24, 512), 1, field_path.read_bytes() if field_path.exists() else bytes(512 * 24 * 512))
+field.filter = (moderngl.LINEAR, moderngl.LINEAR)
+field.repeat_x = field.repeat_y = field.repeat_z = True
 shape.filter = (moderngl.LINEAR, moderngl.LINEAR)
 shape.repeat_x = shape.repeat_y = shape.repeat_z = True
 waves_path = ROOT / 'textures/water_waves.dat'
@@ -192,7 +197,7 @@ moon.filter = (moderngl.LINEAR, moderngl.LINEAR)
 
 IMAGES = {'cg_sky_img': sky, 'cg_globals_img': globals_tex, 'cg_data_img': data, 'cg_cloud_img': cloud,
           'vt_out': out_img, 'cg_vox_img': vox, 'cg_sdf_img': sdf}
-SAMPLERS = {'cg_water_waves': waves, 'cg_sky_tex': sky, 'cg_globals_tex': globals_tex, 'cg_cloud_noise': noise, 'cg_cloud_shape': shape, 'cg_moon': moon,
+SAMPLERS = {'cg_water_waves': waves, 'cg_sky_tex': sky, 'cg_globals_tex': globals_tex, 'cg_cloud_noise': noise, 'cg_cloud_shape': shape, 'cg_cloud_field': field, 'cg_moon': moon,
             'depthtex0': depth, 'depthtex1': depth, 'colortex0': blank, 'colortex1': blank, 'colortex2': blank,
             'colortex3': blank, 'colortex4': blank, 'cg_world_tex': vox, 'cg_palette_tex': palette, 'cg_sdf_tex': sdf}
 
@@ -395,7 +400,7 @@ def render(spec):
         'eyeBrightnessSmooth': (0, 240), 'fogColor': (0.6, 0.7, 1.0),
     }
     for fr in range(FRAMES):
-        u['frameCounter'] = fr
+        u['frameCounter'] = fr + int(os.environ.get('FRAME0', '0'))
         u['frameTimeCounter'] = 10.0 + fr / 60.0
         for name in ('setup', 'setup1') if fr == 0 else ():
             progs[name].run(u)

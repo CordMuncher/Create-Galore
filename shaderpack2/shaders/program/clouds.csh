@@ -1,6 +1,7 @@
 // The clouds (lib/clouds.glsl), at half the render size each way: each pixel looks through the cloud layer as far as
-// the farthest of its four render pixels sees (the sky, or a mountain inside the clouds), gathering the cloud's light
-// and what still gets through it, from a starting point along the look that moves a little each frame. Then this
+// the farthest of its four render pixels sees (the sky, or a mountain inside the clouds): in long strides through clear
+// air to the next cloud's surface, then in short steps through the cloud, gathering its light and what still gets
+// through it, from a start that moves a little each frame. Then this
 // frame's result is mixed with last frame's at the same spot in the clouds (found by where most of the cloud is along
 // the look and how far the wind carried it), held within the range of this frame's results around it so nothing
 // stale lingers, and the mix over a few frames smooths away the moving start. Where last frame's can't be kept (a
@@ -68,7 +69,7 @@ void shadow_texel(ivec2 cell) {
     vec4 above = vec4(tau.x + tau.y + tau.z + tau.w, tau.y + tau.z + tau.w, tau.z + tau.w, tau.w);
     // Scattered clouds' shadows keep a twentieth of the light; under a closed sky (rain, or a deck of the mod's
     // weather) next to none gets through, so nothing there casts a sun shadow.
-    through = max(exp(-above), vec4(mix(0.05, 0.01, smoothstep(0.8, 1.0, map.cover))));
+    through = max(exp(-above), vec4(mix(0.05, 0.01, map.deck)));
 #endif
     imageStore(cg_sky_img, cloud_shadow_slot(cell), through);
 }
@@ -132,21 +133,24 @@ March march(vec3 from, vec3 dir, float limit, float jitter, float pixel) {
         return m;
     }
 
-    // Steps that grow with the distance (a fiftieth of it, never under six blocks nor under what a pixel covers
-    // there), every one of them looked at, at a point along it that moves from frame to frame (the mix over frames
-    // smooths the steps away): nothing is skipped on a guess, so a thin cloud far off is never missed on one frame and
-    // found on the next. In clear air a step costs one look at the shapes' noise. Past half the steps they grow
-    // faster, so a look from inside the layer still reaches the far clouds.
+    // Through clear air by the distance to the nearest cloud, so the look lands on each cloud's own surface; then
+    // through the cloud in short steps that lengthen as it goes in, from a start that moves a little each frame (the
+    // mix over frames smooths the steps away). Far off, where a pixel covers more, everything is coarser.
     vec4 lit = g_cloud_light;
     vec3 l = lit.w > 0.5 ? g_sun_dir.xyz : g_moon_dir.xyz;
     float cos_theta = dot(dir, l);
     vec3 sky_light = cloud_sky_light(dir);
     vec3 ground_light = cloud_ground_light(sky_light);
-    vec3 sky_seen = sky_look(sky_air_seen(dir), dir);
+    // The air's colour behind them, from just over the horizon for a look down: they stand in the same air on both sides
+    // of eye level.
+    vec3 level = normalize(vec3(dir.x, max(dir.y, 0.02), dir.z));
+    vec3 sky_seen = sky_look(sky_air_seen(level), level);
     vec3 origin = cloud_origin() + from;
 
-    // The weather is read every 64 blocks across the ground (it changes over hundreds) and evened out between.
-    float map_span = 64.0 / max(flat_len, 0.25);
+    // The weather is read every 80 blocks across the ground (it changes over hundreds), less often far off, and evened
+    // out between.
+    float across = 1.0 / max(flat_len, 0.25);
+    float map_span = max(80.0 * across, t0 * 0.1);
     float map_from = t0;
     CloudMap map_a = cloud_map((origin + dir * t0).xz);
     CloudMap map_b = cloud_map((origin + dir * (t0 + map_span)).xz);
@@ -156,75 +160,104 @@ March march(vec3 from, vec3 dir, float limit, float jitter, float pixel) {
     float mid_sum = 0.0;
     float weight_sum = 0.0;
     float t = t0;
-    const int steps = CLOUD_STEPS * 4;
-    for (int i = 0; i < steps; i++) {
-        float rate = max(0.02, pixel * 2.0) * (1.0 + 0.06 * float(max(i - steps / 2, 0)));
-        float dt = clamp(t * rate, 6.0, 128.0);
-        float ts = t + dt * jitter;
-        if (ts >= t1 || through < 0.01) {
-            break;
-        }
-        t += dt;
-        if (ts >= map_from + map_span) {
-            float spans = floor((ts - map_from) / map_span);
-            map_from += map_span * spans;
-            // One stretch on (the usual case: the steps are shorter than a stretch out to 3200 blocks), the far end
-            // of the last stretch is the near end of this one, and is not read again.
-            if (spans < 1.5) {
+    float stride = 0.0; // the last step inside a cloud
+    int since_lit = 0;  // steps the light worked out last still stands for
+    vec3 sample_light = vec3(0.0);
+    const int steps = 48 + CLOUD_STEPS * 2;
+    for (int i = 0; i < steps && t < t1 && through > 0.04; i++) {
+        if (t >= map_from + map_span) {
+            float next = map_from + map_span;
+            map_span = max(80.0 * across, t * 0.1);
+            // One stretch on, the far end of the last stretch is the near end of this one, and is not read again.
+            if (t < next + map_span) {
+                map_from = next;
                 map_a = map_b;
             } else {
-                map_a = cloud_map((origin + dir * map_from).xz);
+                map_from = t;
+                map_a = cloud_map((origin + dir * t).xz);
             }
             map_b = cloud_map((origin + dir * (map_from + map_span)).xz);
         }
-        CloudMap map = cloud_map_between(map_a, map_b, (ts - map_from) / map_span);
-        vec3 p = origin + dir * ts;
-        float y = y0 + dir.y * ts;
-        // What one of these pixels covers there (blocks): detail finer than that, or than the step, would only
-        // shimmer.
-        float blur = max(dt, ts * pixel * 3.0);
-        float inside;
-        float density = cloud_density(p, y, map, blur, inside);
-        density *= 1.0 - smoothstep(1500.0, cloud_reach, ts * flat_len);
-        if (density <= 0.002) {
+        CloudMap map = cloud_map_between(map_a, map_b, clamp((t - map_from) / map_span, 0.0, 1.0));
+        vec3 p = origin + dir * t;
+        float y = y0 + dir.y * t;
+        float d = cloud_distance(p, y, map);
+        // What one of these pixels covers there (blocks).
+        float cover = t * pixel;
+        if (d > cloud_bumps) {
+            // Clear air: on to just outside where the small bubbles can reach.
+            t += max(d - cloud_bumps + 1.0, max(3.0, 2.0 * cover));
+            stride = 0.0;
+            since_lit = 0;
             continue;
         }
-
-        // The light's way out: five looks towards it, each standing for the stretch of the way round it. Near by,
-        // the first three take the billows, so the folds between them shade.
-        float shade = 0.0;
-        for (int j = 0; j < 5; j++) {
-            float d = j == 0 ? 3.0 : (j == 1 ? 9.0 : (j == 2 ? 21.0 : (j == 3 ? 45.0 : 93.0)));
-            float w = j == 0 ? 6.0 : (j == 1 ? 6.0 : (j == 2 ? 18.0 : (j == 3 ? 30.0 : 66.0)));
-            float unused;
-            shade += (j < 3 && blur < 24.0 ? cloud_density(p + l * d, y + l.y * d, map, max(blur, 4.0 + d), unused)
-                                           : cloud_body(p + l * d, y + l.y * d, map)) * w;
+        float fine = max(3.0, max(cover * 2.0, t * 0.005)) * (24.0 / float(CLOUD_STEPS));
+        float dt = stride > 0.0 ? min(stride * 1.35, fine * 5.0) : fine;
+        t += stride > 0.0 ? 0.0 : dt * (jitter - 0.5);
+        stride = dt;
+        float z = y - map.base;
+        // Deep in, where the small bubbles could not make it any less thick, they are not looked up.
+        float inside = d;
+        if (d > -cloud_edge - cloud_bumps - cloud_fine) {
+            inside += cloud_worn(p, z, max(cover * 2.0, 0.5 * dt), map.drift);
         }
-        float tau = shade * cloud_extinction;
-        // The ground under a closed sky (rain, or a deck of the mod's weather) is not in the sun: little comes back
-        // up from it.
-        vec3 from_below = ground_light * (1.0 - 0.75 * smoothstep(0.85, 1.0, map.cover));
-        vec3 sample_light = cloud_shade(tau, cos_theta, cloud_above(inside, y, map), y - map.base, lit.rgb, sky_light,
-                                        from_below);
-        // A storm's cloud is darker than its depth alone makes it, most at its base (none of it at its top, which
-        // stays white in the sun).
-        sample_light *= 1.0 - 0.55 * map.shade * (1.0 - smoothstep(0.25, 0.75, (y - map.base) / map.tall));
-        // Far off, the clouds take on the sky's colour behind them and fade into the haze; a closed deck half as
-        // much, so heavy weather far off stands dark against the sky instead of paling into it.
-        float haze = (1.0 - exp(-ts * flat_len / 1200.0)) * 0.95 * (1.0 - 0.5 * smoothstep(0.85, 1.0, map.cover));
-        sample_light = mix(sample_light, sky_seen, haze);
+        t += dt;
+        if (inside >= 0.0) {
+            stride = 0.0;
+            since_lit = 0;
+            t += max(inside - dt, 0.0) * 0.5;
+            continue;
+        }
+        float density = cloud_thick(inside) * (1.0 - smoothstep(2500.0, cloud_reach, t * flat_len));
+
+        // The light at every other step inside a cloud, every third once half of it is behind: it changes slowly next to
+        // how thick the cloud is, and each time costs six looks.
+        if (since_lit > 0) {
+            since_lit--;
+        } else {
+            since_lit = through > 0.5 ? 1 : 2;
+            // The light's way out: five looks towards it, each standing for the stretch of the way round it. The first
+            // two take the small bubbles, so the folds between them shade.
+            float shade = density * 1.5;
+            for (int j = 0; j < 5; j++) {
+                float o = j == 0 ? 5.0 : (j == 1 ? 13.0 : (j == 2 ? 28.0 : (j == 3 ? 56.0 : 105.0)));
+                float w = j == 0 ? 7.0 : (j == 1 ? 11.0 : (j == 2 ? 20.0 : (j == 3 ? 38.0 : 55.0)));
+                vec3 q = p + l * o;
+                float qy = y + l.y * o;
+                float qd = cloud_distance(q, qy, map);
+                if (j < 2 && cover < 6.0) {
+                    qd += cloud_worn(q, qy - map.base, max(cover * 2.0, 9.0), map.drift);
+                }
+                shade += cloud_thick(qd) * w;
+            }
+            float tau = shade * cloud_extinction;
+            // How open the point is to the sky: how far the clouds are from the spot a little over it.
+            float over = cloud_distance(p + vec3(0.0, 22.0, 0.0), y + 22.0, map);
+            float open = clamp(0.4 + (over + 0.6 * inside) / 36.0, 0.0, 1.0);
+            // The ground under a closed sky (rain, or a deck of the mod's weather) is not in the sun: little comes back
+            // up from it.
+            vec3 from_below = ground_light * (1.0 - 0.75 * map.deck);
+            sample_light = cloud_shade(tau, cos_theta, open, z, lit.rgb, sky_light, from_below);
+            // A storm's cloud is darker than its depth alone makes it, most at its base (none of it at its top, which
+            // stays white in the sun).
+            sample_light *= 1.0 - 0.55 * map.shade * (1.0 - smoothstep(25.0, 90.0, z));
+            // Far off, the clouds take on the sky's colour behind them and fade into the haze; a closed deck half as
+            // much, so heavy weather far off stands dark against the sky instead of paling into it.
+            float haze = (1.0 - exp(-t * flat_len / 2200.0)) * 0.95 * (1.0 - 0.5 * map.deck);
+            sample_light = mix(sample_light, sky_seen, haze);
+        }
 
         float step_through = exp(-density * cloud_extinction * dt);
         float taken = through * (1.0 - step_through);
         light += sample_light * taken;
         if (m.front >= cloud_far_sky) {
-            m.front = ts;
+            m.front = t - dt;
         }
-        mid_sum += ts * taken;
+        mid_sum += (t - 0.5 * dt) * taken;
         weight_sum += taken;
         through *= step_through;
     }
-    if (through < 0.01) {
+    if (through < 0.04) {
         light /= 1.0 - through;
         through = 0.0;
     }
