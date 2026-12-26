@@ -267,6 +267,68 @@ final class DesignBriefs {
             a part or two still gets the helicopter, with what to make first (set for_later). One without brass yet: \
             offer a hot air balloon now, and say what to make next for the helicopter.""";
 
+    /**
+     * The car and truck guide: how to pick, repaint and put together the finished vehicles and their parts (data files,
+     * driven on a test server), what drives one, and what a body of the book's own must keep. Measured in game.
+     */
+    static final String LAND = """
+            CAR AND TRUCK DESIGN GUIDE. These rules go before the general vehicle ones: a car drives its wheels, not a \
+            propeller; its throttle is also its brake; it is fuelled from the ground while parked, and the driver sits, so \
+            nobody walks about on board.
+            Start: when the player asks for a kind of car or truck, or for ideas, start from a finished design (design_guide \
+            land lists them, and the parts), through build_model's prefabs, and make it theirs: colours that suit what they \
+            said (ask nothing), then from_draft for what it lacks. Each was printed, assembled and driven on a test server. \
+            pickup is the all-round first car; buggy the cheapest, fastest over rough ground and nimblest; trail-truck for \
+            woods and hills; rally-car to go fast anywhere, sports-car only on roads; camper-van to live in; box-truck or \
+            log-truck to haul; tractor for a farm; the rest for their looks. When they describe a car of their own, build \
+            that: rolling-chassis carries everything that must work, and you shape the body round it. One the player built \
+            stays theirs: copy it with from_world and improve it in its own shape by the rules below, never by swapping in a \
+            design.
+            Your own body on the rolling chassis: a model 7 wide, about 6 high and 17 to 19 long, nose toward +z (south). \
+            rolling-chassis goes at x 1, y 0, z 0 and fills x 1 to 5 of the bottom two layers: frame rows z 0 to 16, axles \
+            on rows 3 and 14, seats on row 7 (x 2, and the driver at x 4), the wheel on row 8, engines on row 13. It also \
+            holds x 6 on row 8, which carries the steering signal. Never write over a cell it fills. The body sides are x 0 \
+            and 6. In this order: rolling-chassis, wheel-arch at (0, 0, 1) and (0, 0, 12), door-and-ladder at (0, 0, 6), \
+            tail-kit at (0, 0, 0), nose-kit at (0, 0, 15), then your own blocks. A plain pickup is those plus: painted \
+            Copycat Blocks at y 1 and black sills at y 0 on both sides between door and arch (z 9 to 11); a painted layer 2 \
+            high on the sides at y 2; a back wall at z 5 and a dashboard at z 9 to 10, both x 1 to 5 at y 1; side windows at \
+            y 2 (x 1 and 5, z 5 to 8), a windscreen of Copycat Slopes wearing glass at y 2, z 9, facing north; a roof at y \
+            3, z 5 to 8, sloped off at the edges; and a hood of Copycat Layers 1 high at y 2, z 10 to 15. That is a start to \
+            change, not the answer: move the cabin, raise the tail, open the top, stretch the bed. A model of another length \
+            takes its axles from the drive-axle, steer-axle and axle-rear parts, with a cockpit part; long-nose-cab wants \
+            two driven rear axles behind it.
+            What drives it: push = 1.75 x RPM x driven wheels. Drag = 1.5 x suspension x wheels + 0.09 x weight + 0.2 for \
+            each wool or envelope block. Top speed is push / drag in blocks a second. Push / weight of 2.7 or more climbs \
+            hills; under 2.2 it stalls on one. A driven Wheel Mount takes 16 stress units per RPM, so each driven wheel \
+            needs a Stirling Engine of its own, on its own Solid Burner: two for a car, four over 160 weight. Set the \
+            engines to 128 RPM, or 192 for a light car (up to 100 weight) meant to be fast. Suspension 5 in every mount: at \
+            0 the body lies on the ground, and 10 costs two fifths of the speed.
+            Weight: a dressed Copycat Block, Slab or Board weighs next to nothing whatever it wears, a layer 0.125 for each \
+            of its thicknesses, other copycat shapes 0.5, wood 0.5, stone, metal and concrete 1. So the frame at axle height \
+            is real planks and the body above is painted copycats ("copycats:copycat_block as minecraft:red_concrete"): \
+            light, and low where it counts.
+            Steering and brakes: a mount turns its wheel by a signal in the cell ahead of it or behind it, one side for left \
+            and the other for right; a rear axle wired the other way round halves the turning circle. A signal on top of a \
+            mount brakes its wheel and cuts its drive, so one inverted Throttle Lever is throttle and brake: at one end 15, \
+            parked; at the other nothing, flat out. Reverse is a small lever to a gearshift on each half axle, for when it \
+            stands still. Every link pair needs its own frequency (the parts have theirs, made fresh for each model). Use a \
+            plain lever with a Redstone Link behind it. Without brass for the Throttle Lever yet, an Analog Lever in its \
+            place works the same: 15 is parked.
+            Shape that works: large tires climb one-block steps if nothing at axle height reaches more than 2 rows ahead of \
+            the front axle; standard tires are for roads. At most 13 blocks between two axles and 5 rows of tail behind the \
+            last, or it grounds on hilltops. The hood stays within one block and a layer above the driver's floor, or it \
+            hides the road. The cell outside each burner stays open to the wheel opening, for fuel. The way in is \
+            door-and-ladder: the painted panel flips up on a click.
+            Looks: a car is 6 or 7 wheel diameters long; the cabin is a block narrower on each side than the body; the body \
+            is flush with the tires and arched over them. One paint, one dark trim (sills, bumper, grille), one accent in a \
+            stripe or a roof. Slope the nose, the windscreen and the roof edges with copycat slopes, slope layers and \
+            vertical slopes; give the hood a line, the back a lip. A real front (grille, two headlights, a bumper) and red \
+            lamps behind. Look at the pictures from the side: hood, cabin and tail should read as three shapes.
+            Tell the player, in their words, the steps listed with the design or the chassis (fuel through the wheel \
+            openings, brakes at one end of the lever, the wheel stays where it is left), the speed and turning circle, and \
+            that a test script drove it, not yet a person. What it takes: andesite, iron, copper and zinc; dried kelp for \
+            the tires; a Blast Furnace for each burner; brass only for the Throttle Lever.""";
+
     static final String BOAT = """
             When a player asks for a boat or for ideas, start from the finished design below that fits, paint it their \
             way and make it theirs; the parts go on a hull you draw yourself or on the player's own: send the hull \
@@ -323,7 +385,7 @@ final class DesignBriefs {
             of a tower, above the waterline when surfaced, with a ladder down; every engine is reached from inside.""";
 
     /** The kinds design_guide hands over. */
-    static final List<String> KINDS = List.of("plane", "airship", "helicopter", "submarine", "boat");
+    static final List<String> KINDS = List.of("plane", "airship", "helicopter", "submarine", "boat", "land");
 
     /** The design_guide tool: one kind's guide, asked for when a question is about one (it is long, so not sent always). */
     static com.google.gson.JsonObject definition() {
@@ -343,7 +405,7 @@ final class DesignBriefs {
         String k = kind == null ? "" : kind.strip().toLowerCase(java.util.Locale.ROOT);
         if (!KINDS.contains(k)) return "No design guide for '" + kind + "': kind is one of " + String.join(", ", KINDS) + ".";
         List<String> kinds = new ArrayList<>(List.of("vehicle"));
-        if (!k.equals("submarine") && !k.equals("boat")) kinds.add("aircraft");
+        if (!k.equals("submarine") && !k.equals("boat") && !k.equals("land")) kinds.add("aircraft");
         kinds.add(k);
         List<String> out = new ArrayList<>();
         for (String one : kinds) if (given.add(one)) out.add(brief(one));
@@ -363,6 +425,7 @@ final class DesignBriefs {
             case "plane" -> PLANE;
             case "submarine" -> SUBMARINE;
             case "helicopter" -> HELICOPTER;
+            case "land" -> LAND;
             default -> BOAT;
         };
     }
@@ -403,6 +466,7 @@ final class DesignBriefs {
         else if (wing && prop) kinds.add("plane");
         if (sub) kinds.add("submarine");
         else if (water) kinds.add("boat");
+        else if (wheels && !envelope && !rotor && !(wing && prop)) kinds.add("land");
         List<String> out = new ArrayList<>();
         for (String k : kinds) if (given.add(k)) out.add(brief(k));
         return out;

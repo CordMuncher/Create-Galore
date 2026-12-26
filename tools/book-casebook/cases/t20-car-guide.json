@@ -1,0 +1,23 @@
+{
+ "title": "The car guide comes with its finished designs and parts, and without the rules for aircraft",
+ "from": "2026-12-26 land vehicle workshop: the book had no guide for cars at all",
+ "roots": [
+  "R3"
+ ],
+ "kind": "tool",
+ "tool": "design_guide",
+ "input": {
+  "kind": "land"
+ },
+ "expect": {
+  "has": [
+   "CAR AND TRUCK DESIGN GUIDE",
+   "land/pickup",
+   "land/parts/rolling-chassis",
+   "land/parts/wheel-arch"
+  ],
+  "lacks": [
+   "Design an aircraft"
+  ]
+ }
+}

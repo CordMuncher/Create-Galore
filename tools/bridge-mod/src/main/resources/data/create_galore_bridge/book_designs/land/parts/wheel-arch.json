@@ -1,0 +1,18 @@
+{
+  "kind": "land",
+  "title": "Wheel arch",
+  "about": "The body side round an axle: an arched opening for a large tire, both sides.",
+  "front": "south",
+  "size": "7 wide, 1 high, 5 long",
+  "facts": [],
+  "joins": "x 0, y 0, z = axle row - 2 (rows 1 and 12 on the rolling chassis). List it before nose-kit and tail-kit.",
+  "colors": {
+    "main": [
+      "minecraft:cyan_concrete"
+    ],
+    "trim": [
+      "minecraft:black_concrete"
+    ]
+  },
+  "tested": "driven on a test server as part of a vehicle; no person has driven it"
+}
