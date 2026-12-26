@@ -551,6 +551,16 @@ vec3 nether_haze() {
     return hue * 0.022 * NIGHT_BRIGHTNESS;
 }
 
+// A colour of the Nether's air as the biome has it. The red biomes, which are most, keep it as it is given, and in the
+// others it takes their fog's own hue, held back (a soul sand valley's teal, a warped forest's violet, the ash grey of
+// basalt deltas), and is darker, since cold smoke that bright would lie over everything like milk.
+vec3 nether_hue(vec3 color) {
+    vec3 fog = srgb_to_linear(fogColor);
+    float red = smoothstep(0.1, 0.7, (fog.r - max(fog.g, fog.b)) / max(fog.r, 1e-5));
+    vec3 hue = mix(vec3(1.0), fog / max(luminance(fog), 1e-5), 0.6) * vec3(0.8, 1.0, 1.06) * 0.7;
+    return mix(luminance(color) * hue, color, red);
+}
+
 // How thick it is (per block): from the fog colour's own brightness, so basalt deltas' ash and the soul sand valley's
 // blue haze are the thickest and the warped forest the clearest (about half gone at 25, 35, 70 and 85 blocks).
 float nether_thickness() {

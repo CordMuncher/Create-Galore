@@ -147,6 +147,7 @@ void main() {
 #else
 
 #include "/lib/far_lights.glsl"
+#include "/lib/lava_crust.glsl"
 #include "/lib/far_slope.glsl"
 #include "/lib/globals.glsl"
 
@@ -167,7 +168,7 @@ void main() {
     }
 #endif
     // Lava and lit blocks glow; its beacon beams too.
-    float glow = v_material == DH_BLOCK_ILLUMINATED ? 1.0 : v_material == DH_BLOCK_LAVA ? 0.8 : 0.0;
+    float glow = v_material == DH_BLOCK_ILLUMINATED ? 1.0 : v_material == DH_BLOCK_LAVA ? lava_glow : 0.0;
     vec2 light = v_light;
     vec3 color = v_color.rgb;
 #ifdef PROGRAM_DH_TERRAIN
@@ -179,7 +180,10 @@ void main() {
     }
     // The lights of home (lib/far_lights.glsl): its lamps shine by how bright they are (it calls every block that gives
     // any light a lamp), in a warmer version of their colour, and lamplit walls show windows.
-    if (v_material == DH_BLOCK_ILLUMINATED) {
+    if (v_material == DH_BLOCK_LAVA) {
+        // The same lava as in Minecraft's own chunks (program/gbuffers.fsh).
+        color = lava_color(v_normal.y > 0.5 ? lava_crust(v_scene_pos, frameTimeCounter, 0.6) : 0.6);
+    } else if (v_material == DH_BLOCK_ILLUMINATED) {
         glow = smoothstep(0.55, 0.9, light.x);
         color = mix(color, linear_to_srgb(light_color_from_texture(srgb_to_linear(color)) * vec3(1.0, 0.72, 0.42)), glow);
     } else if (v_material == DH_BLOCK_WOOD || v_material == DH_BLOCK_METAL) {
