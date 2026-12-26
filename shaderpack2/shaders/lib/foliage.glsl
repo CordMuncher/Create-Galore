@@ -17,7 +17,7 @@ vec3 meadow_family(vec2 place) {
     float wide = gust_noise(place / 64.0, ivec2(32), 21);
     float small = gust_noise(place / 16.0 + 0.5, ivec2(128), 22);
     float warm = smoothstep(0.2, 0.8, 0.7 * wide + 0.3 * small);
-    return mix(vec3(0.86, 0.98, 1.02), vec3(1.10, 1.02, 0.78), warm) * mix(0.95, 1.05, small);
+    return mix(vec3(0.93, 0.98, 0.94), vec3(1.18, 1.04, 0.74), warm) * mix(0.95, 1.05, small);
 }
 
 // The same for leaves, where every few blocks are another tree's.

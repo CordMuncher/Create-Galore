@@ -334,10 +334,11 @@ void main() {
     parts.sun = sun;
 
     // Shade: the corners' shading and the face's turn, inside the mix. The screen's ambient occlusion darkens the
-    // whole lit colour afterwards (not mobs, which it would outline).
+    // whole lit colour afterwards (not mobs, which it would outline, and not plants: it draws a line round every leaf that
+    // sticks out, and how deep in its crown a leaf sits is known already, program/gbuffers.fsh).
     float ao = mix(1.0, s.ao, AO_STRENGTH);
     float screen_ao = 1.0;
-    if (s.material != MAT_ENTITY && !lod) {
+    if (s.material != MAT_ENTITY && !thin && !lod) {
         screen_ao = mix(1.0, ssao(view, mat3(gbufferModelView) * s.face, texel), AO_STRENGTH);
     }
     parts.shade = ao * side_shade(n);
