@@ -194,7 +194,7 @@ void main() {
     vec3 night_sky = night_fill * NIGHT_BRIGHTNESS * (0.65 + 0.35 * g_moon_dir.w) * night;
     // A low moon only grazes the ground, which would make the first and the last hour of a night its darkest: what it
     // can't give then comes from the sky all round.
-    night_sky += 0.8 * moon_now * night * (1.0 - smoothstep(0.1, 0.65, moon.y));
+    night_sky += 0.6 * moon_now * night * (1.0 - smoothstep(0.1, 0.65, moon.y));
     float greyed = mix(0.7, 0.25, night) * grey; // a closed sky by night is still blue
     vec3 up_lit = push_from_grey(up, saturation) * sky_tint + night_sky;
     up_lit = mix(up_lit, luminance(up_lit) * overcast, greyed) * mix(1.0, 0.5, rain);
@@ -213,8 +213,12 @@ void main() {
             low += 0.25 * sky_air_seen(normalize(vec3(way.x, 0.25, way.y)));
             mid += 0.25 * sky_air_seen(normalize(vec3(way.x, 1.0, way.y)));
         }
-        up_lit = max(up_lit, dusk * (0.7 * mid + 0.3 * sky_air_seen(vec3(0.0, 1.0, 0.0))));
-        side_lit = max(side_lit, dusk * 0.6 * (0.6 * low + 0.4 * mid));
+        // The greater of the two by day. Once the sun is down they run together softly: the glow goes as the night's own
+        // light comes, and the greater of them alone would leave a dark minute between the two.
+        vec3 join = vec3(mix(2.0, 8.0, smoothstep(0.0, 0.1, sun.y)));
+        up_lit = pow(pow(max(up_lit, 0.0), join)
+                + pow(max(dusk * (0.7 * mid + 0.3 * sky_air_seen(vec3(0.0, 1.0, 0.0))), 0.0), join), 1.0 / join);
+        side_lit = pow(pow(max(side_lit, 0.0), join) + pow(max(dusk * 0.6 * (0.6 * low + 0.4 * mid), 0.0), join), 1.0 / join);
     }
 
     // The ground under the horizon: lit by the sun and the sky, a dull grey-green.
