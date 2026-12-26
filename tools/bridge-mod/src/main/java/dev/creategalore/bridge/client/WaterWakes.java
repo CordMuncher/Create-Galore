@@ -60,11 +60,33 @@ public final class WaterWakes {
     private WaterWakes() {
     }
 
+    /** Whether this frame's movers are still to be worked out, and when the frame started. */
+    private static boolean due;
+    private static long frameTime;
+
+    /**
+     * The start of a frame. The movers are only worked out when a program of the pack asks for them (Iris asks for a
+     * uniform's value only where a program has it), so a pack without wakes costs nothing.
+     */
+    public static void newFrame() {
+        due = true;
+        frameTime = System.nanoTime();
+    }
+
+    private static void ready() {
+        if (due) {
+            due = false;
+            update();
+        }
+    }
+
     public static int count() {
+        ready();
         return count;
     }
 
     public static float[] mover(int i) {
+        ready();
         return MOVERS[i];
     }
 
@@ -116,8 +138,8 @@ public final class WaterWakes {
         }
     }
 
-    /** Once a frame. */
-    public static void update() {
+    /** Once a frame, at the first look at the movers. */
+    private static void update() {
         count = 0;
         budget = SCAN_BUDGET;
         Minecraft mc = Minecraft.getInstance();
@@ -125,7 +147,7 @@ public final class WaterWakes {
         if (level == null) return;
         Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
         float partial = mc.getTimer().getGameTimeDeltaPartialTick(true);
-        long now = System.nanoTime();
+        long now = frameTime;
         List<Candidate> found = new ArrayList<>();
 
         for (Entity e : level.entitiesForRendering()) {
