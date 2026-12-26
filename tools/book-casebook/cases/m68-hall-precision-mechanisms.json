@@ -1,0 +1,31 @@
+{
+ "title": "A precision mechanism works laid out from build_model hall has no PROBLEM",
+ "from": "machine workshop 2026-12-26: ran on a test server with real items",
+ "roots": [
+  "R3"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Hall",
+  "new_by_request": true,
+  "hall": [
+   {
+    "design": "mechanisms",
+    "style": "brassworks",
+    "drive": "engine",
+    "stations": []
+   }
+  ]
+ },
+ "expect": {
+  "built": true,
+  "has": [
+   "create:deployer",
+   "1 at a time",
+   "Nothing here stops it working"
+  ],
+  "lacks": [
+   "PROBLEM"
+  ]
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "title": "A hall whose store stands before its machines is refused with why",
+ "from": "machine workshop 2026-12-26: ran on a test server with real items",
+ "roots": [
+  "R3"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Hall",
+  "new_by_request": true,
+  "hall": [
+   {
+    "design": "line",
+    "style": "mill",
+    "drive": "engine",
+    "stations": [
+     {
+      "does": "store",
+      "takes": [],
+      "amount": 0
+     },
+     {
+      "does": "wash",
+      "takes": [],
+      "amount": 0
+     }
+    ]
+   }
+  ]
+ },
+ "expect": {
+  "built": false,
+  "has": [
+   "store ends a hall"
+  ]
+ }
+}

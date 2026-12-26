@@ -192,7 +192,9 @@ final class TestBench {
             case 1 -> {
                 BlockPos far = AT.offset(r.job.size()[0] + MARGIN, 0, r.job.size()[2] + MARGIN);
                 if (level.isPositionEntityTicking(AT) && level.isPositionEntityTicking(far)) {
+                    clearTicks(level, r); // a chunk brings its saved ticks along only once it has loaded
                     place(level, r);
+                    if (r.job.test().has("edge")) edge(level, r);
                     r.from = clock.time;
                     r.lastChange = r.from;
                     r.until = r.from + Math.round(20 * (r.job.test().has("seconds") ? r.job.test().get("seconds").getAsDouble() : 60));
@@ -200,6 +202,13 @@ final class TestBench {
                 } else if (r.wait++ > 400) throw new IllegalStateException("the workshop's chunks didn't load");
             }
             case 2 -> {
+                // Out at the edge the clock starts once the chunks have stepped down.
+                if (r.job.test().has("edge") && r.sampled < 0 && level.isPositionEntityTicking(AT) && r.wait++ < 600) {
+                    r.until += clock.time - r.from;
+                    r.from = clock.time;
+                    r.lastChange = r.from;
+                    return;
+                }
                 long start = System.nanoTime();
                 boolean idleStop = r.job.test().has("until_idle") && r.job.test().get("until_idle").getAsBoolean();
                 while (clock.time < r.until && System.nanoTime() - start < r.job.budgetNanos()) {
@@ -216,6 +225,8 @@ final class TestBench {
             }
             default -> {
                 sample(level, r);
+                if (r.job.test().has("edge")) r.trouble.add("at the edge: scheduled ticks " + (level.isPositionEntityTicking(AT) ? "still ran" : "stood still")
+                        + ", block entities " + (level.shouldTickBlocksAt(AT) ? "ran" : "stood still"));
                 JsonObject out = inspect(level, r);
                 run = null;
                 clear(level, r);
@@ -229,6 +240,16 @@ final class TestBench {
         ChunkPos a = new ChunkPos(AT.offset(-MARGIN - 16, 0, -MARGIN - 16)),
                 b = new ChunkPos(AT.offset(r.job.size()[0] + MARGIN + 16, 0, r.job.size()[2] + MARGIN + 16));
         for (int x = a.x; x <= b.x; x++) for (int z = a.z; z <= b.z; z++) level.setChunkForced(x, z, on);
+    }
+
+    /**
+     * Leaves the machine in the ring just outside the ticking distance, where its belts and fans still run but nothing
+     * that waits on a scheduled tick does (what happens to a machine whose player walks a way off).
+     */
+    private static void edge(ServerLevel level, Run r) {
+        chunks(level, r, false);
+        ChunkPos a = new ChunkPos(AT), b = new ChunkPos(AT.offset(r.job.size()[0], 0, 0));
+        for (int x = a.x; x <= b.x; x++) level.setChunkForced(x, a.z - 1, true);
     }
 
     /** Random ticks (crops growing, smog rising), which a level gives only around players. */
@@ -254,12 +275,16 @@ final class TestBench {
                 Vec3.atLowerCornerOf(AT.offset(r.job.size()[0] + MARGIN + 24, r.job.size()[1] + 48, r.job.size()[2] + MARGIN + 24)));
     }
 
-    private static void clear(ServerLevel level, Run r) {
-        // Ticks still waiting from the last machine would hold up the same blocks of the next one.
+    /** Ticks still waiting from the last machine would hold up the same blocks of the next one. */
+    private static void clearTicks(ServerLevel level, Run r) {
         net.minecraft.world.level.levelgen.structure.BoundingBox all = net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(
                 AT.offset(-MARGIN - 16, -60, -MARGIN - 16), AT.offset(r.job.size()[0] + MARGIN + 16, 180, r.job.size()[2] + MARGIN + 16));
         level.getBlockTicks().clearArea(all);
         level.getFluidTicks().clearArea(all);
+    }
+
+    private static void clear(ServerLevel level, Run r) {
+        clearTicks(level, r);
         for (Entity e : level.getEntities((Entity) null, area(r), e -> true)) if (!(e instanceof ServerPlayer)) e.discard();
         for (BlockPos p : space(r)) {
             BlockState to = p.getY() == AT.getY() - 1 ? Blocks.SMOOTH_STONE.defaultBlockState() : Blocks.AIR.defaultBlockState();

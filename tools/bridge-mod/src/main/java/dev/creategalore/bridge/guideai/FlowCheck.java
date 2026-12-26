@@ -1,5 +1,7 @@
 package dev.creategalore.bridge.guideai;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.simibubi.create.content.kinetics.belt.BeltBlock;
 import com.simibubi.create.content.kinetics.belt.BeltPart;
 import com.simibubi.create.content.kinetics.belt.BeltSlope;
@@ -83,11 +85,15 @@ final class FlowCheck {
         String feeder;
         /** Whether something other than a store fed the lava air: what it leaves that can't smelt burns. */
         boolean worked;
+        /** What the feeder's filter lets through, null when the model sets none. */
+        String takes;
         String lost;
         boolean stored;
     }
 
     private final Map<BlockPos, BlockState> cells;
+    /** The model's funnel filters and amounts ({@link Wiring#filter}). */
+    private final Map<BlockPos, JsonObject> filters;
     private final SchematicLevel world;
     private final Map<BlockPos, Float> rpm;
     private final Map<BlockPos, Belt> beltAt = new LinkedHashMap<>();
@@ -103,7 +109,8 @@ final class FlowCheck {
     /** The most items a second that come out done at each of them. */
     private final Map<BlockPos, Float> flow = new HashMap<>();
 
-    private FlowCheck(Map<BlockPos, BlockState> cells, ServerLevel level, Map<BlockPos, Float> rpm, int way) {
+    private FlowCheck(Map<BlockPos, BlockState> cells, ServerLevel level, Map<BlockPos, Float> rpm, Map<BlockPos, JsonObject> filters, int way) {
+        this.filters = filters;
         this.cells = new TreeMap<>(Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparingInt(BlockPos::getZ).thenComparingInt(BlockPos::getX));
         this.cells.putAll(cells);
         this.rpm = new HashMap<>();
@@ -116,13 +123,14 @@ final class FlowCheck {
     }
 
     /** Null when nothing in the model moves items. {@code sure}: the line's way round is known, not the water's or wind's. */
-    static BuildCheck.Report check(Map<BlockPos, BlockState> cells, ServerLevel level, Map<BlockPos, Float> rpm, boolean sure) {
+    static BuildCheck.Report check(Map<BlockPos, BlockState> cells, ServerLevel level, Map<BlockPos, Float> rpm, boolean sure, JsonArray wiring) {
         try {
-            FlowCheck as = new FlowCheck(cells, level, rpm, 1);
+            Map<BlockPos, JsonObject> filters = Wiring.filters(wiring);
+            FlowCheck as = new FlowCheck(cells, level, rpm, filters, 1);
             if (!as.run()) return null;
             boolean turned = false;
             if (!sure && !as.faults.isEmpty()) {
-                FlowCheck other = new FlowCheck(cells, level, rpm, -1);
+                FlowCheck other = new FlowCheck(cells, level, rpm, filters, -1);
                 if (other.run() && other.faults.size() < as.faults.size()) {
                     as = other;
                     turned = true;
@@ -462,8 +470,10 @@ final class FlowCheck {
             Ride r = new Ride();
             r.batch = batch(f.by());
             r.feeder = f.how();
+            r.takes = takes(f.by());
             follow(f.onto(), f.how(), r);
-            String start = (f.from() != null ? "from " + what(f.from()) + ", " + f.how() + " puts items " : f.how() + " puts items ")
+            String start = (f.from() != null ? "from " + what(f.from()) + ", " + f.how() : f.how()) + " puts " + (r.takes == null ? "items" : r.takes)
+                    + (filters.containsKey(f.by()) && r.batch > 0 ? ", " + r.batch + " at a time, " : " ")
                     + (beltAt.containsKey(f.onto()) ? "on the belt at " + xyz(f.onto()) : "into " + what(f.onto()));
             if (r.lost != null) faults.add(start + (r.steps.isEmpty() ? "" : ", they pass " + String.join(", then ", r.steps)) + ", and " + r.lost);
             else said.add(start + (r.steps.isEmpty() ? "" : ": they pass " + String.join(", then ", r.steps)));
@@ -542,7 +552,7 @@ final class FlowCheck {
                     gets.add(store(into));
                     r.stored = true;
                     r.taken.add(top);
-                    r.steps.add(what(top) + ", which takes " + (brass ? "what its filter lets through (all of it without a filter)" : "all of it") + " into " + what(into));
+                    r.steps.add(what(top) + ", which takes " + (!brass ? "all of it" : takes(top) != null ? takes(top) : "what its filter lets through (all of it without a filter)") + " into " + what(into));
                     if (!brass) return;
                     now = null;
                     ticks = 0;
@@ -650,6 +660,9 @@ final class FlowCheck {
         if (type == AllFanProcessingTypes.BLASTING && r.worked)
             notes.add("lava air burns up whatever it can't smelt. Iron, gold and copper nuggets, redstone, flint and gems that came out of the "
                     + "step before are lost in it: take those off the belt first (a filtered funnel), and send only ores and crushed ores on");
+        else if (type == AllFanProcessingTypes.BLASTING && r.batch == 64 && r.takes == null)
+            notes.add("lava air burns up whatever it can't smelt, food and nuggets too: unless only ores go in, set " + r.feeder
+                    + " to take smeltable !smokable");
         r.worked = true;
         String says = type(type) + " for " + String.format(Locale.ROOT, "%.1f", ticks / 20) + " s";
         int batch = (int) Math.floor((ticks - 1) / need) * 16;
@@ -670,7 +683,13 @@ final class FlowCheck {
     /** How many items a funnel sends at once as placed: brass a stack, andesite one. 0 when it isn't a funnel. */
     private int batch(BlockPos p) {
         BlockState s = world.getBlockState(p);
-        return !FunnelBlock.isFunnel(s) ? 0 : id(s).contains("brass") ? 64 : 1;
+        int set = filters.containsKey(p) ? Diagrams.intOr(filters.get(p), "amount", 0) : 0;
+        return !FunnelBlock.isFunnel(s) ? 0 : !id(s).contains("brass") ? 1 : set > 0 ? set : 64;
+    }
+
+    /** What the filter set on the funnel lets through, in the words it was set with; null without one. */
+    private String takes(BlockPos p) {
+        return filters.containsKey(p) ? Wiring.passes(filters.get(p)) : null;
     }
 
     // ---------- smoke ----------

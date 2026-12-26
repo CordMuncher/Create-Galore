@@ -307,8 +307,44 @@ final class DesignBriefs {
             the hull lets the sea in. The hatch is an iron trapdoor on the roof, above the waterline when surfaced, \
             with a ladder down; every engine is reached from inside.""";
 
+    /**
+     * Create machines that move items: what a belt line stands or falls by, and the halls build_model lays out. Handed over
+     * by design_guide, or with the first model of a question whose funnels meet belts. Every number was run with real items.
+     */
+    static final String MACHINE = """
+            Start a new machine from build_model's hall: name a design, or design line with your own stations, and the \
+            server lays out the belts, drive, funnel filters and a building in a style (foundry brick, mill timber, \
+            brassworks deepslate; add saw or gable for the roof, as in mill saw); then change it with from_draft only where \
+            the player asked for something else. drive is water (Water Wheels behind it, for early on) or engine (a Portable \
+            Engine, which takes a sequenced assembly line to make). Designs: smelt_and_cook (one mixed store in, one out: ores blasted, food \
+            smoked), kiln, smokehouse, laundry, ore_works (crush and wash), bakery, brass_works, alloy_works, press_works, \
+            storage_sorter, mechanisms (precision mechanisms), glasshouse_wheat, _carrots, _potatoes, _beetroots. A line \
+            starts with load, crush, mix or heat_mix, goes through wash, blast, smoke, haunt, press, sort and buffer in any \
+            order and ends in store; crush and each air take 8 blocks, the rest 4, 28 at most. takes says what a funnel \
+            lets through: item ids, #tags or what can be done with the item (smeltable, smokable, washable ...), with ! for \
+            not; in sort each entry is one store. amount is how many at once, 0 the usual. A machine the player built stays theirs: improve it by the rules below, \
+            and set its Brass Funnels with filters, whose takes and amount read the same.
+            Belts: a funnel feeds a belt only from on top of it (a belt funnel over the belt, its back to the store); one \
+            level beside the belt drops the items on the floor. pushing puts items on the belt, pulling takes them off. A \
+            belt runs into another belt or a basin by itself, but into a store only through a funnel over its last block. \
+            Along x a belt runs east at negative speed, along z south at positive. A belt is 20 blocks at most.
+            Amounts: a Brass Funnel hands out up to 64 at once, an Andesite Funnel one at a time (150 a minute). Fans treat \
+            16 as fast as 1 and 64 four times slower, about 7.6 s for 16, so set funnels that feed a fan to 16 and keep them \
+            in the air that long: blow along the belt, not across it (across treats one block), six blocks at 16 RPM. A fan \
+            reaches 3 blocks plus one for every 15 RPM. Presses and mixers do 15 to 20 a minute each at 32 RPM; crushing \
+            wheels are fastest fed 64 at once, so put a store between them and a fan.
+            Air: lava blasts, a campfire smokes, water washes, soul fire haunts; bars hold lava and water back and let the \
+            air through. Blasting burns up everything it can't smelt, so a filter lets only smeltable !smokable near it; the \
+            other airs leave what they can't treat alone, so they can follow each other. Smelting here gives off smoke that \
+            blows up when it gathers: give the tunnel a chamber three blocks high, a flue open to the sky and Filter Frames \
+            in its foot, eight of iron for a full belt.
+            Stores: a sorter needs a way out for what fits no filter, or it jams. A basin needs a store and hopper of its \
+            own for each ingredient, or the first fills it. A harvester only cuts the way it faces, and two Portable Storage \
+            Interfaces meet with one free block between them, not touching.
+            House a machine: a floor, bays between posts, windows onto the moving parts, its engine reached from outside.""";
+
     /** The kinds design_guide hands over. */
-    static final List<String> KINDS = List.of("plane", "airship", "helicopter", "submarine", "boat");
+    static final List<String> KINDS = List.of("plane", "airship", "helicopter", "submarine", "boat", "machine");
 
     /** The design_guide tool: one kind's guide, asked for when a question is about one (it is long, so not sent always). */
     static com.google.gson.JsonObject definition() {
@@ -318,17 +354,17 @@ final class DesignBriefs {
         KINDS.forEach(kinds::add);
         kind.add("enum", kinds);
         props.add("kind", kind);
-        return WorldTools.tool("design_guide", "How to design one kind of vehicle here: its parts, the numbers that decide "
-                + "how it flies, its controls, what each part takes. Read it before you design, judge or advise on a plane, "
-                + "airship, helicopter or submarine.", props);
+        return WorldTools.tool("design_guide", "How to design one kind of build here: its parts, the numbers that decide "
+                + "how it works, what each part takes. Read it before you design, judge or advise on a plane, "
+                + "airship, helicopter, submarine or Create machine.", props);
     }
 
     /** design_guide: the briefs for a kind not yet given in this answer, marking them given. */
     static String guide(String kind, Set<String> given) {
         String k = kind == null ? "" : kind.strip().toLowerCase(java.util.Locale.ROOT);
         if (!KINDS.contains(k)) return "No design guide for '" + kind + "': kind is one of " + String.join(", ", KINDS) + ".";
-        List<String> kinds = new ArrayList<>(List.of("vehicle"));
-        if (!k.equals("submarine") && !k.equals("boat")) kinds.add("aircraft");
+        List<String> kinds = new ArrayList<>(k.equals("machine") ? List.of() : List.of("vehicle"));
+        if (!k.equals("submarine") && !k.equals("boat") && !k.equals("machine")) kinds.add("aircraft");
         kinds.add(k);
         List<String> out = new ArrayList<>();
         for (String one : kinds) if (given.add(one)) out.add(brief(one));
@@ -346,6 +382,7 @@ final class DesignBriefs {
             case "plane" -> PLANE;
             case "submarine" -> SUBMARINE;
             case "helicopter" -> HELICOPTER;
+            case "machine" -> MACHINE;
             default -> BOAT;
         };
     }
@@ -355,7 +392,7 @@ final class DesignBriefs {
 
     /** The briefs for the kinds of build this model is, not counting those already given in this answer. */
     static List<String> forModel(Map<BlockPos, BlockState> cells, Set<String> given) {
-        boolean envelope = false, wing = false, prop = false, water = false, wheels = false, sub = false, rotor = false;
+        boolean envelope = false, wing = false, prop = false, water = false, wheels = false, sub = false, rotor = false, line = false;
         int bottom = Integer.MAX_VALUE, building = 0;
         for (BlockPos p : cells.keySet()) bottom = Math.min(bottom, p.getY());
         for (Map.Entry<BlockPos, BlockState> e : cells.entrySet()) {
@@ -375,6 +412,7 @@ final class DesignBriefs {
             if (id.equals("create_submarine:ballast_tank") || id.equals("create_submarine:oxygene_diffuser")
                     || id.equals("create_submarine:submarine_propeller") || id.equals("create_submarine:command_sub")) sub = true;
             if (id.equals("offroad:wheel_mount")) wheels = true;
+            if (s.getBlock() instanceof com.simibubi.create.content.logistics.funnel.BeltFunnelBlock) line = true;
         }
         List<String> kinds = new ArrayList<>();
         if (building >= SHOWPIECE) kinds.add("build");
@@ -385,6 +423,7 @@ final class DesignBriefs {
         else if (wing && prop) kinds.add("plane");
         if (sub) kinds.add("submarine");
         else if (water) kinds.add("boat");
+        if (line && !kinds.contains("vehicle")) kinds.add("machine");
         List<String> out = new ArrayList<>();
         for (String k : kinds) if (given.add(k)) out.add(brief(k));
         return out;

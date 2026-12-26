@@ -215,14 +215,16 @@ public final class Models {
         link.addProperty("additionalProperties", false);
         JsonObject links = new JsonObject();
         links.addProperty("type", "array");
-        links.addProperty("description", "Redstone Link frequencies, carried in the schematic so a Schematicannon prints "
-                + "them set (a sender and its receivers share one). Can be empty.");
+        links.addProperty("description", "Redstone Link frequencies, carried in the schematic so it prints them "
+                + "set (a sender and its receivers share one).");
         links.add("items", link);
         props.add("links", links);
         props.add("airship", Airships.definition());
         props.add("plane", Planes.definition());
         props.add("submarine", Submarines.definition());
         props.add("helicopter", Helicopters.definition());
+        props.add("hall", Halls.definition());
+        props.add("filters", Wiring.filtersDefinition());
         props.add("open_by_request", WorldTools.prop("boolean", "True only when the player asked for an open vehicle (no cabin)."));
         props.add("new_by_request", WorldTools.prop("boolean", "True if the player asked for a new design."));
         props.add("part_of_vehicle", WorldTools.prop("boolean", "True only when the model shows one part of a vehicle (an "
@@ -415,6 +417,30 @@ public final class Models {
             airshipSpeeds = speedsJson(layout.speeds());
             laidWiring = layout.wiring();
         }
+        // A Create machine in its own building, laid out from stations.
+        JsonArray hall = array(input, "hall");
+        if (hall.size() > 1) return Result.problem("Not built: hall takes one machine at most.");
+        if (hall.size() == 1 && hall.get(0).isJsonObject()) {
+            if (laidOut != null || !array(input, "from_world").isEmpty() || Diagrams.intOr(input, "from_draft", 0) != 0
+                    || !array(input, "move").isEmpty() || !array(input, "layers").isEmpty() || !array(input, "blocks").isEmpty())
+                return Result.problem("Not built: the server lays out a hall by itself, so leave the vehicles, from_world, from_draft, "
+                        + "move, layers and blocks empty with it; change the result afterwards with from_draft.");
+            if (!flag(input, "new_by_request") && ownBuild(drafts, briefs))
+                return Result.problem("Not built: this page is about the player's own build" + ownDraft(drafts) + ", and hall "
+                        + "would swap it for a new design of yours. Keep improving theirs: start from their copy with from_draft "
+                        + "(or copy it again with from_world) and fix each PROBLEM in its own shape and look. Set new_by_request "
+                        + "true only if the player asked for a new design rather than theirs made better.");
+            List<String> wrong = new ArrayList<>();
+            Halls.Spec spec = Halls.spec(hall.get(0).getAsJsonObject(), wrong);
+            Airships.Layout layout = wrong.isEmpty() ? Halls.design(spec, wrong) : null;
+            if (layout == null) return Result.problem("Not built: " + String.join("; ", wrong) + ".");
+            cells.putAll(layout.cells());
+            sx = layout.sx();
+            sy = layout.sy();
+            sz = layout.sz();
+            laidOut = layout.summary();
+            laidWiring = layout.wiring();
+        }
         // A build copied from the world: its blocks are the starting point, and what changes on them is marked.
         Map<BlockPos, BlockState> base = null;
         BlockPos origin = null;
@@ -539,6 +565,15 @@ public final class Models {
             linkedNow.add(at);
         }
         if (linksIn.size() > MAX_LINKS) problems.add("at most " + MAX_LINKS + " links");
+        for (JsonElement e : array(input, "filters")) {
+            if (!e.isJsonObject()) continue;
+            JsonObject f = e.getAsJsonObject();
+            BlockPos at = new BlockPos(Diagrams.intOr(f, "x", 0), Diagrams.intOr(f, "y", 0), Diagrams.intOr(f, "z", 0));
+            List<String> takes = new ArrayList<>();
+            for (JsonElement t : array(f, "takes")) if (t.isJsonPrimitive()) takes.add(t.getAsString());
+            wired.put(at, Wiring.filter(at, takes, Math.max(0, Math.min(64, Diagrams.intOr(f, "amount", 0)))));
+            linkedNow.add(at);
+        }
         String coveredNote = covered.isEmpty() ? null : "Note: " + String.join("; ", covered)
                 + ". If that wasn't meant, move those blocks first or take the slide back.";
         Map<Character, BlockState> keys = new HashMap<>();
@@ -687,7 +722,7 @@ public final class Models {
         // One pipeline, three lenses: does it do its job, can a player use it, can this player build it now.
         BuildCheck.Report works = join(level == null ? null : BuildCheck.check(fixed, level), RigCheck.check(cells));
         if (level != null) works = join(works, OutputCheck.check(fixed, level));
-        if (level != null && !vehicleParts(fixed)) works = join(works, FlowCheck.check(fixed, level, BuildCheck.rpm(fixed, level, new ArrayList<>()), BuildCheck.sure(fixed)));
+        if (level != null && !vehicleParts(fixed)) works = join(works, FlowCheck.check(fixed, level, BuildCheck.rpm(fixed, level, new ArrayList<>()), BuildCheck.sure(fixed), wiring));
         net.minecraft.world.item.Item goal = GoalCheck.goal(input);
         if (goal != null && level != null) works = join(works, GoalCheck.check(cells, goal, GuideText.string(input, "goal"), level));
         if (motion != null) works = join(works, motion.report());
