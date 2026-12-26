@@ -345,7 +345,7 @@ void main() {
     parts.glow = s.emission * 4.0;
 
     vec3 diffuse_color = burning(s.albedo * (1.0 - 0.7 * s.metal), s.emission);
-    vec3 color = lit_color(diffuse_color, parts);
+    vec3 color = lit_color(parts, diffuse_color);
 #if defined SUNLIGHT
     if (thin) {
         color += g_light_color.rgb * shadow_edge(sun_reach) * leaf_glow(s.albedo, v, l) * mix(1.0, ao, 0.5);
