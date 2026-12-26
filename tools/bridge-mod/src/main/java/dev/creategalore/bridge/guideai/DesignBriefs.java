@@ -88,129 +88,85 @@ final class DesignBriefs {
             numbers behind these rules.""";
 
     /**
-     * The plane design guide: every part this world has for a plane and how each works, from a sweep of the mods' own code
-     * and the Book's laid-out biplane flown in a test world. Long, so it comes only when a plane does: through
-     * design_guide, or with the first plane model of an answer. The pilot flies it (ailerons, elevator); a gyroscope is an
-     * add-on only, since it stops the rolls and loops a plane is for.
+     * The plane design guide: the finished planes, the parts the server puts planes together from, and what was measured
+     * flying them, to pick one, change one, explain it and judge one the player built. Long, so it comes only when a plane
+     * does: through design_guide, or with the first plane model of an answer. The pilot flies it; a gyroscope is an add-on
+     * only, since it stops the rolls and loops a plane is for.
      */
     static final String PLANE = """
-            PLANE DESIGN GUIDE: the parts this world has for a plane and how each works, to design one, explain it and \
-            judge one the player built.
-            Start: design every new small plane through build_model's plane: seats (one or two), wood and colour, engine \
-            prop or jet, then wings 1 (one wide wing), 2 (a biplane) or 0, wing_block copycat_wing (the default) or sail, \
-            span 0 unless the player named a size, tips round (a softer look) or square (the most lift). The server lays \
-            it out joined, geared, wired and balanced, checks it and says what it does and how to build and fly it; say \
-            why you chose what you did, and quote its take-off and landing runs. Change it with from_draft only where the \
-            player asked for something it doesn't cover (paint, trim, a window), keeping its engines, gear, wing and tail \
-            in place. One the player built stays theirs: copy it with from_world and improve it in its own shape by the \
-            rules below, never by swapping in a laid-out plane. When a draft fails, change the design.
-            How it flies: only lift blocks facing up lift it, more the faster it goes and less as the air thins with \
-            height, so it needs a run to rise and has a ceiling. Lift for weight per block: Copycat Wing (8m) 0.71 for \
-            0.25, the best there is (cut a Wing on a Mechanical Saw or stonecutter for a Copycat Wing, place one and use a \
-            second on it); Copycat Wing (4m) and a Create sail 0.48 for 0.25; Copycat Wing (12m) 0.95 for 0.5; a Wing or \
-            Tempered Wing 0.48 for a whole 1. A Copycat Wing takes the look of any block used on it (white wool or \
-            concrete for a classic wing) at the same weight, and shows a bare frame until then. Copycat Wings make the \
-            smallest plane: a two-seater flies on a biplane 13 wide and 4 deep of them, but needs one 17 wide and 6 deep \
-            of sails, and one deck of sails can't lift it at all. Symmetric \
-            Sails lift nothing and drag when angled to the air: fins, the tail's stabiliser, control surfaces, propeller \
-            blades. Weight per block: wool, wooden stairs and slabs, trapdoors, fences, panes, ladders, sails and \
-            Redstone Links 0.25; planks, logs, shafts, cogwheels and seats 0.5; most machines and full blocks 1; a Wheel \
-            Mount and stone 2; metal blocks and flywheels 4.
-            Shape: it reads as an aircraft: a slim body of light wood (stairs rather than planks, closed at the sides, no \
-            sky through it) narrowing back to a tail with a flat stabiliser and an upright fin, the wings over the centre \
-            of mass, every part visibly joined to the next (a sail is a thin panel across the middle of its block and joins \
-            only blocks beside it). The pilot sits with every control in reach, a low nose and a window ahead of their \
-            eyes, and no engine, machine or wing in front of the windscreen. A nose propeller must leave the way ahead \
-            open, and spinning it sweeps a full disc: give it two slim blades with open sky between them, never a solid \
-            disc of sails at the pilot's eye line (the check spins it and faults one that hides more than a quarter of \
-            the middle of the view: from the back seat two blades five wide hide about a sixth, a five-wide disc half). \
-            Keep its hub about level with the centre of mass: a propeller set low pulls below it and noses the plane up \
-            with power. Its lowest tip clears the ground by half a block or more, parked on its wheels. A tandem cockpit \
-            seats the pilot in the back, as in an open-cockpit biplane, and a passenger in front.
-            Flying it level: nothing holds a plane level by itself, and that is what lets it bank, roll and loop: the \
-            pilot flies it, as a real one. Ailerons near the wingtips roll it, an elevator behind the tail's stabiliser \
-            pitches it: each a strip of Symmetric Sails glued out from the face of a Swivel Bearing (each strip its own \
-            small glue box), the bearing's cog turned by a Tilt Adapter on a turning shaft. A Tilt Adapter swings its \
-            output shaft to (right signal minus left signal)/15 of 45 degrees and holds it there (an Advanced Tilt \
-            Adapter, with a Precision Mechanism, goes to 90), so Redstone Links on its two sides, on the stick's \
-            frequencies, are its control wires. A Swivel Bearing turns at its cog's speed, up to 96 RPM; a Portable \
-            Engine's 32 RPM is plenty. Other ways to swing a surface: an Aeroworks Mechanical Servo (signal strength sets \
-            an angle between two set ones) or Stepper Servo (steps either way by strength), brass tier, 4 stress units \
-            per RPM; or a Torsion Spring, which springs back to centre, fed through a Directional Gearshift. Banked, its \
-            wings' tipped lift curves it round while the fin swings the nose after it; a little back stick holds the \
-            height in a turn.
-            The Aeroworks Gyroscope is an add-on, never the default: turned from below (full strength at 256 RPM, 16 \
-            stress units per RPM: 4096, two Portable Engines of its own) it pulls the plane level and damps every roll, \
-            pitch and turn, so it fights banking and stops rolls and loops. Give one only to a player who asks for a \
-            plane that flies itself or who can't fly one by hand, and say what it costs them; redstone into its east or \
-            west side weakens it about one axis and into its north or south side the other (15 switches that axis off), \
-            so a lever there frees it for aerobatics. A jet's Smart Attitude Stabilizer levels it the same way, and its \
-            Master Switch turns that off.
-            Push: a propeller pushes only up to its airflow speed, so spin it at 256 RPM, the most a shaft turns. A \
-            Propeller Bearing turning a glued disc of sails (sails, wool and Symmetric Sails all count as blades) pushes \
-            0.2 x sails^1.5 x RPM for 2 stress units per sail per RPM, with an airflow of 0.05 x the square root of its \
-            sails x RPM: twelve sails at 256 RPM push about 2100 for 6144 stress, three Portable Engines, and a bigger \
-            slower disc pushes more for the same engines. A Wooden or Andesite Propeller pushes 1 x RPM for 4 stress per \
-            RPM (airflow a tenth of its RPM). Push at the height of the centre of mass, or the nose pitches as the power \
-            changes. Reaching 256 RPM needs no tower of cogwheels: a Rotation Speed Controller (brass casing and a \
-            Precision Mechanism) takes any turning shaft through it and turns the Large Cogwheel on top at the speed on \
-            its value panel, whatever drives it (it starts at 16, so set it; below zero turns the other way). Or a source \
-            that runs at 256 itself: an Electric Motor (Crafts & Additions; 16384 stress at 256, on Forge energy from an \
-            Accumulator), a Stirling Engine (Create Propulsion; 4096 at 256, over a Solid or Liquid Burner) or a TFMG \
-            engine (up to 256 on its throttle signal, with cylinders, fuel and an exhaust). A Portable Engine (any furnace \
-            fuel in its one slot; a stack of Coal Blocks lasts hours) turns 32 RPM with 2048 stress, 64 RPM and 4096 on \
-            Blaze Cake; every machine costs its stress per RPM x its own RPM, so a line stepped up from 32 to 256 turns an \
-            eighth as much per engine. Portable Engines on one line add up, and one lit while the line already turns sets \
-            its own direction to match. The throttle is an Analog Transmission in the line (shaft in, cogwheel on toward \
-            the propeller): no signal passes full speed, a stronger one slows it, 15 stops it.
-            Wheels: three Offroad Wheel Mounts, each facing sideways with a Tire on its front, the face it faces, which \
-            must be open (a Tire goes on only there, by right-clicking that face; Small, Tire, Large or Monstrous differ \
-            only in size): one under the nose, two just behind the centre of mass. A mount's suspension \
-            (its value panel, 5 to 180, starting at 10) sets how firmly it holds, and a wheel drags 1.5 x that per \
-            block/s until the plane lifts off, so a light plane runs them at 5, their lowest. Redstone into a mount's top \
-            brakes it by strength; into its sides it steers (up to 30 degrees). They don't retract; never Grindstones or \
-            bare blocks as gear. A plane that sits back on its main wheels and tail, nose wheel off the ground, steers on \
-            the ground by braking one main wheel, as light planes do with toe brakes: a Pedal per wheel.
-            Cockpit: the pilot flies from an Aeroworks Control Stand (or Control Desk), never a ship's wheel. It has two \
-            small sockets, one large (taking the place of both) and three pedal sockets; each direction of each module \
-            sends its own Redstone Link frequency (two items) at strength 0 to 15, set with Shift + right-click, where \
-            Idle Power, Full Power, Swap Idle and Full Power and Range (Full or one way only) shape it. The stick is a \
-            Joystick Module: Left and Right for the ailerons, Forward and Back for the elevator, on the mouse, springing \
-            back. The throttle is a Lever Module (it stays where left): Forward on the throttle's frequency, Range \
-            Forward Only, Swap Idle and Full Power pressed, so back sends 15 (stopped) and forward 0 (full). Pedal \
-            Modules spring back: brakes. A Yoke Module (large socket) also pitches and rolls; a Throttle Quadrant has \
-            four levers. The lever and pedals start on the W and S keys, so give each its own. Right-click the stand \
-            with an empty hand to fly, Esc to let go. build_model writes each receiving Redstone Link's frequency \
-            (links), each Rotation Speed Controller's speed, each Wheel Mount's suspension and a Tire in each mount \
-            into the model, so a Schematicannon prints them set (Tires come from its chest like blocks); the Control \
-            Stand's modules and their frequencies the player fits by hand: tell them.
-            Building it: on open flat ground or a runway pointed into the open, every engine cold. Glue it with Super \
-            Glue in boxes covering all of it but each control surface's strip, and give each strip a small box of its \
-            own; use the Physics Assembler; then right-click each Swivel Bearing with an empty hand to give it its strip; \
-            only then fuel the engines (a propeller turning when it is assembled loses its blades, and controllers spun \
-            up during assembly drop off). It lands to refuel.
-            Flying: at full power it lifts off by itself and keeps nosing up, so once the wheels are off the pilot brings \
-            the throttle back and holds a gentle climb; loops and rolls want height to spare; it lands at low power with \
-            the nose a little down, then brakes. The layout says the numbers for its own design.
-            Jets: engine jet trades the propeller drive for two Smart Vector Thrusters (Create: Flight Control) either \
-            side of the tail and a Flight Control Computer that swings and throttles them, fed by a Smart Attitude \
-            Stabilizer (Level, Medium preset: keeps it level), a Velocity Coupler (the throttle: holds the speed set in \
-            it, 30 blocks/s) and an Angular Velocity Coupler (the turns), all flown from the same Control Stand through \
-            a Redstone Proxy. Lava or TFMG fuel lasts long at cruise. A jet needs Control Units (sequenced assembly; \
-            diamonds); its schematic prints every Flight Control link and setting, turned or mirrored with it (built by \
-            hand, the Flight Control Tool Gun links it), so give one to a \
-            player who asks for a jet or thrusters, or can make those parts and wants speed or height. To judge a \
-            player's jet: its thrusters go far from the centre of mass (the computer pitches it by swinging them; a \
-            block or two from it, holding level took so much thrust that the plane ran away past its set speed and \
-            climbed off), its wing balances it fore and aft by itself, it needs no gyroscope, and it is assembled with \
-            the controllers' engine cold. Copycat Integrated Sails (Flight Control) lift only once aerodynamics is \
-            switched on in their screen, and the computer can work them as flaps.
-            What each part takes: a Tilt Adapter and an Andesite Propeller are andesite; a Portable Engine needs iron \
-            plate, an Engine Assembly and a blast furnace; a Swivel Bearing an industrial iron block; a Propeller Bearing, \
-            an Analog Transmission and a Rotation Speed Controller brass (the controller a Precision Mechanism too); the \
-            Control Stand copper casing, a Precision Mechanism and an Electron Tube, and its modules brass casing and a \
-            transmitter. When the player can't make a part yet, say what it is, build the nearest plane they can, and \
-            name what to make next.""";
+            PLANE DESIGN GUIDE
+            Which way to go. The player's own plane stays theirs: copy it with from_world and improve it in its own shape by \
+            the rules below. For a new one, start from a finished plane when its kind is what they asked for, or put one \
+            together through build_model's plane when they want their own mix of wing, tail and colours. Adapt either to the \
+            request: their colours first (body, trim and one bright accent), then from_draft for a window, a name, a chest. \
+            Asked only for ideas, name three or four finished ones that differ. Never place wings block by block: a plane \
+            flies on balance the server works out. Parts are for the player's own plane, or for a kind neither way gives.
+            Finished planes and their parts go in with build_model's prefabs; the list with names, measured numbers and \
+            colours follows this guide. A finished plane is already balanced: repaint it freely, but a block swapped for a \
+            heavier one, or a wing moved, changes how it flies.
+            build_model's plane: seats 1 or 2 (two sit in tandem, the pilot behind); wing sport (large moving tips, the \
+            all-rounder), clipped (short, square, quick), round (the widest, gentle), swept (fast looks) or thin (slim, for a \
+            biplane), and 'biplane' after its name puts a second wing on struts above: off the ground in a few blocks, slower to roll; tail \
+            low (all-round), wide, small, split (two halves beside the fin) or arrow (swept halves); fin round, tall, swept or \
+            square; boosters two Solid Fuel Thrusters under the wing, lit by a button; body and trim a full block each \
+            (red_concrete, spruce_planks, white_wool), accent a dye for seat, stripes and tips. The server slides the wing \
+            and tail until it balances and says how it will fly. More seats, a cabin or a jet: a finished plane.
+            They come complete: cockpit fitted, keys and signals set, skins on, Tires in, glue on. The Schematicannon takes the \
+            modules, skins and Tires from its chest like blocks. A copycat weighs next to nothing whatever it wears \
+            (block or slab 0.01, layer 0.125, slope 0.5), so the plane looks solid and flies light; never swap skins for real \
+            blocks.
+            Tell the player, in this order: print on open flat ground with a clear run ahead; use the Physics Assembler (on \
+            the cockpit's side); right-click each Swivel Bearing and the propeller's bearing with an empty hand; fuel the \
+            engines last (any furnace fuel, a stack of coal blocks lasts hours). Right-click the Control Stand with an empty \
+            hand to fly: the mouse or WASD is the stick, R opens and V closes the throttle, Z and C brake the wheels, B lights \
+            boosters, Esc lets go. Full throttle, pull back gently at about 20 blocks/s; bank and hold the stick back to turn; \
+            loops and rolls only above y 100 (a roll loses 30 to 35 blocks); land at low power on the main wheels. No person \
+            has flown these yet, only a test script through their own cockpits: say so when you quote numbers.
+            How a plane flies here: a wing's lift grows with speed and fades with height, and doesn't change with its angle, \
+            so there is no stall. The speed at which it holds itself up is weight x 11 / (0.98 x lift). Aim it at 23 to 28 \
+            blocks/s: a plane with too much wing holds itself up at 15, rears up at full power and tips over. If it climbs by \
+            itself give it less wing or less throttle; if it won't loop give it more push (twice its weight), not more wing. \
+            Lift sits within a third of a block of the centre of weight, and wing and tail together must resist about 3 blocks \
+            behind it: less and it wanders, more and it won't pitch. The propeller's line is level with the centre of weight; \
+            above it, power pushes the nose down.
+            Lift and weight per block, facing up: Copycat Wing (12m) 0.95, (8m) 0.71, (4m) 0.48, a sail or Wing 0.48, each \
+            weighing 0.25. Symmetric Sails lift nothing and resist: fins, tails, moving tips, propeller blades. Weights: \
+            wool, wooden slabs and stairs, fences, ladders, sails, links and encased envelope shafts 0.25; planks, cogwheels, \
+            shafts and seats 0.5; most machines 1; a Wheel Mount and stone 2; metal blocks 4.
+            Push: a Propeller Bearing gives 0.2 x sails^1.5 x RPM for 2 stress per sail per RPM and fades toward its airflow, \
+            0.05 x the root of its sails x RPM. Twelve sails at 256 RPM push 2128 for 6144 stress, three Portable Engines, and \
+            carry up to about 100 weight in loops. It pushes the same way whichever way it faces: keep the Rotation Speed \
+            Controller at -256. Two slim blades, seven wide and two deep, leave the pilot's view open; hub blocks two deep need \
+            a Honey Block between them. A copycat in the hub counts as the block it wears: in wool it is one sail more, and \
+            engines at their limit stall, so give it concrete. A Solid Fuel Thruster pushes about 230 at any speed, full on or off, about 13 minutes \
+            on a coal block. The throttle is an Analog Transmission: 15 stops it, no signal is full power, so a plane without \
+            its cockpit set runs away when fuelled.
+            Controls: each moving surface is a strip of Symmetric Sails on the face of a Swivel Bearing, glued to itself and to \
+            nothing else; a fixed Symmetric Sail touching it sticks to it and it stops moving. A Tilt Adapter in a turning \
+            shaft swings to 45 degrees times (one side's signal minus the other's)/15. One gearbox and one adapter work both \
+            wing tips, opposite ways. Whole moving tips roll three times faster than a strip behind the wing; a tailplane that \
+            moves in one piece beats a small elevator. A Redstone Link under a planks block or a full Copycat Block beside the \
+            adapter works through it, so it all hides in the body (glass, slabs, slopes and stairs pass no signal).
+            Cockpit: an Aeroworks Control Stand with a Joystick Module and a Lever Module in its two small sockets (the large \
+            socket blocks both) and two Pedal Modules. Built by hand, Shift + right-click it to set each direction's two \
+            frequency items, the same as on its receiver; the lever on a propeller plane sends 15 at rest and 0 pushed fully, \
+            on thrusters 0 at rest. The pilot of two sits behind, and nothing solid stands ahead of their eyes (1.3 above the \
+            seat's floor).
+            Wheels: two Wheel Mounts just ahead of the centre of weight with a skid under the tail, or two just behind it and \
+            small ones at the nose, suspension 5 (a wheel drags 1.5 x that per block/s). A signal into a mount's top or back \
+            link brakes it, and braking one steers on the ground. The Physics Assembler goes on a wall, never on the ground: \
+            there it takes hold of the ground's block and nothing else.
+            Looks: keep it short (18 to 21 long); round the nose and slope the canopy; taper or sweep the wing; step the fin \
+            backwards; trim on the nose and one band near the tail, the accent on tips; hide engines and shafts inside, with a \
+            hatch to fuel each engine from the ground.
+            The Aeroworks Gyroscope is never on a plane unless the player asks for one that flies itself: it stops rolls and \
+            loops. Offer the private jet for that: its Flight Control Computer holds speed and keeps it level, the stick turns \
+            it flat, the throttle is its height, and it burns lava.
+            What parts take: Tilt Adapters are andesite; a Portable Engine needs iron plate, an Engine Assembly and a blast \
+            furnace; a Swivel Bearing an industrial iron block; the Propeller Bearing, Analog Transmission and Rotation Speed \
+            Controller brass; the Control Stand copper casing, a Precision Mechanism and an Electron Tube, its modules brass \
+            casing and a transmitter; the private jet Control Units (diamonds). A plane is a brass-age build: when the player \
+            can't make a part yet, show the plane anyway and say what to make first.""";
 
     static final String AIRSHIP = """
             When the player asks for an airship, blimp, flying ship or balloon, or for ideas, start from one of the finished \
@@ -411,7 +367,7 @@ final class DesignBriefs {
         };
     }
 
-    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> WINDMILL_SAILS =
+    static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> WINDMILL_SAILS =
             net.minecraft.tags.BlockTags.create(net.minecraft.resources.ResourceLocation.parse("create:windmill_sails"));
 
     /** The briefs for the kinds of build this model is, not counting those already given in this answer. */

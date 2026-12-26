@@ -18,7 +18,8 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
  * nothing in the game protocol a client (or someone faking one) could ask for to learn the key.
  */
 public final class GuideAiNet {
-    static final int MAX_QUESTION = 500;
+    /** The question line holds 500; an answer to a card adds the choices picked on it. */
+    static final int MAX_QUESTION = 800;
     private static final int MAX_TEXT = 32000;
 
     private GuideAiNet() {
@@ -28,7 +29,7 @@ public final class GuideAiNet {
     public static final int LIST = 0, OPEN = 1, ASK = 2, DELETE = 3, SAVE = 4, AWAY = 5;
     /** Page kinds: a conversation, or a page keeping one saved drawing or model. */
     public static final int KIND_CHAT = ThreadStore.KIND_CHAT, KIND_DRAWING = ThreadStore.KIND_DRAWING, KIND_MODEL = ThreadStore.KIND_MODEL;
-    public static final int WHO_PLAYER = 0, WHO_BOOK = 1, WHO_NOTE = 2, WHO_DIAGRAM = 3;
+    public static final int WHO_PLAYER = 0, WHO_BOOK = 1, WHO_NOTE = 2, WHO_DIAGRAM = 3, WHO_CARD = 4;
 
     /**
      * Client to server: list my pages, open one, ask on one (empty id starts a new page), tear one out, or save a
@@ -54,8 +55,12 @@ public final class GuideAiNet {
         }
     }
 
-    /** One page in the list: writing, the book is answering on it now; unread, an answer came that they haven't opened. */
-    public record Summary(String id, String title, int questions, long updated, int kind, boolean writing, boolean unread) {
+    /**
+     * One page in the list: writing, the book is answering on it now; unread, an answer came that they haven't opened;
+     * asks, the book put a card of choices on it and waits for theirs.
+     */
+    public record Summary(String id, String title, int questions, long updated, int kind, boolean writing, boolean unread,
+                          boolean asks) {
         private static final StreamCodec<ByteBuf, String> ID = ByteBufCodecs.stringUtf8(64), TITLE = ByteBufCodecs.stringUtf8(256);
         // More fields than StreamCodec.composite takes, so written out.
         static final StreamCodec<ByteBuf, Summary> CODEC = StreamCodec.of((buf, s) -> {
@@ -66,8 +71,9 @@ public final class GuideAiNet {
             ByteBufCodecs.VAR_INT.encode(buf, s.kind);
             buf.writeBoolean(s.writing);
             buf.writeBoolean(s.unread);
+            buf.writeBoolean(s.asks);
         }, buf -> new Summary(ID.decode(buf), TITLE.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf),
-                ByteBufCodecs.VAR_INT.decode(buf), buf.readBoolean(), buf.readBoolean()));
+                ByteBufCodecs.VAR_INT.decode(buf), buf.readBoolean(), buf.readBoolean(), buf.readBoolean()));
     }
 
     /** Server to client: whether the voice is on here, a line to show if not, and the player's pages. */
@@ -138,15 +144,16 @@ public final class GuideAiNet {
     }
 
     /**
-     * Server to client: the book finished an answer on this page (answered: false when it couldn't), sent wherever the
-     * player is, so a closed book or another page can tell them.
+     * Server to client: the book finished an answer on this page (answered: false when it couldn't; asks: it put a
+     * card of choices there instead), sent wherever the player is, so a closed book or another page can tell them.
      */
-    public record Answered(String pageId, String title, boolean answered) implements CustomPacketPayload {
+    public record Answered(String pageId, String title, boolean answered, boolean asks) implements CustomPacketPayload {
         public static final Type<Answered> TYPE = new Type<>(id("ask_answered"));
         static final StreamCodec<ByteBuf, Answered> CODEC = StreamCodec.composite(
                 ByteBufCodecs.stringUtf8(64), Answered::pageId,
                 ByteBufCodecs.stringUtf8(256), Answered::title,
                 ByteBufCodecs.BOOL, Answered::answered,
+                ByteBufCodecs.BOOL, Answered::asks,
                 Answered::new);
 
         @Override
@@ -177,7 +184,8 @@ public final class GuideAiNet {
             // Optional: a client or server without this Bridge version still connects; the button just says so.
             // Version 2 (pack 0.2.22): page kinds and saving drawings. Version 3: field of view in requests, claim box.
             // Version 4: several pages written at once, unread pages, answer notices.
-            var registrar = event.registrar("4").optional();
+            // Version 5: cards of choices.
+            var registrar = event.registrar("5").optional();
             registrar.playToServer(Request.TYPE, codec(Request.CODEC), (payload, context) -> GuideAi.handle(payload, context.player()));
             registrar.playToClient(Pages.TYPE, codec(Pages.CODEC),
                     (payload, context) -> dev.creategalore.bridge.client.GuideAiClient.onPages(payload));

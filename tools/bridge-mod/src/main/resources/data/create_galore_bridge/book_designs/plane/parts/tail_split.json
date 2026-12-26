@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Swept tail",
+  "about": "Two moving halves with a swept fin between them, for jets.",
+  "joins": "Its gearbox goes at 0,2,0; the halves sit one row up.",
+  "front": "north",
+  "origin": [
+    6,
+    -1,
+    6
+  ],
+  "size": "13 x 7 x 11, weight 18",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

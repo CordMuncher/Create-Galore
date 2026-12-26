@@ -1,0 +1,58 @@
+{
+  "title": "The finished stunt plane in the player's colours: a dye pair repaints sails, engines and copycat skins alike, and nothing of its wiring is lost",
+  "from": "2026-11-14: one-seat planes never laid out; 2026-12-26: the stunt plane was printed, assembled, looped and rolled on a test server",
+  "roots": [
+    "R3",
+    "R4"
+  ],
+  "kind": "model",
+  "model": {
+    "title": "Green stunt plane",
+    "size_x": 0,
+    "size_y": 0,
+    "size_z": 0,
+    "from_world": [],
+    "from_draft": 0,
+    "move": [],
+    "palette": [],
+    "layers": [],
+    "blocks": [],
+    "labels": [],
+    "caption": "",
+    "draft": false,
+    "goal": "",
+    "shows_a_fault": false,
+    "for_later": false,
+    "speeds": [],
+    "airship": [],
+    "plane": [],
+    "open_by_request": true,
+    "new_by_request": true,
+    "part_of_vehicle": false,
+    "prefabs": [
+      {
+        "name": "plane/stunt_plane",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "turn": 0,
+        "paint": "main=green, accent=orange"
+      }
+    ]
+  },
+  "expect": {
+    "built": true,
+    "has": [
+      "right-click each Swivel Bearing",
+      "No person has flown it yet",
+      "Physics Assembler",
+      "Nothing here stops it working",
+      "Prefab plane/stunt_plane (Stunt plane)",
+      "a loop in 9.8 s"
+    ],
+    "lacks": [
+      "PROBLEM",
+      "Gyroscope at"
+    ]
+  }
+}

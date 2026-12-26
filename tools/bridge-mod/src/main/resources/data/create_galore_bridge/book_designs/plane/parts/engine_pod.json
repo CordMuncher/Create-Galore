@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Wing engine",
+  "about": "A whole engine for under or on a wing: four-blade propeller, engines, throttle link and a wheel. One on each side; both hear the same throttle.",
+  "joins": "The middle of the wing goes over it at 0,2,3.",
+  "front": "north",
+  "origin": [
+    2,
+    0,
+    2
+  ],
+  "size": "5 x 5 x 11, weight 18",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

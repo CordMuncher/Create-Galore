@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Four-blade propeller",
+  "about": "Twelve sails in a small 5 x 5 disc, for a pusher or a wing engine, not in front of a pilot. Its axis stands 3 above the ground.",
+  "joins": "The Propeller Bearing goes at 0,2,0 with the shaft from behind.",
+  "front": "north",
+  "origin": [
+    2,
+    0,
+    2
+  ],
+  "size": "5 x 5 x 3, weight 5",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Jet cockpit",
+  "about": "One seat; the throttle lever has a burner button (B) for the second set of thrusters.",
+  "joins": "Body 3 wide, y 1 to 3; ladder on the left, assembler on the right.",
+  "front": "north",
+  "origin": [
+    2,
+    0,
+    1
+  ],
+  "size": "5 x 5 x 4, weight 5",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

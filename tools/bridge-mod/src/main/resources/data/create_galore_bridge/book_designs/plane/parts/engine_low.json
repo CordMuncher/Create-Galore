@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Nose engine",
+  "about": "Three Portable Engines, gearing, speed controller at -256 and throttle in 3 x 3 x 3, enough for one 12-sail propeller with nothing left over. Hangs under its shaft.",
+  "joins": "Its shaft comes out forward to the bearing at 0,2,0; the throttle link is under 0,0,1. Body 3 wide, y 0 to 2.",
+  "front": "north",
+  "origin": [
+    1,
+    0,
+    -1
+  ],
+  "size": "3 x 3 x 3, weight 7",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}
