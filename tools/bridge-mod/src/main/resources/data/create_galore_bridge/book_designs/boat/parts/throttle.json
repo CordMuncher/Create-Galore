@@ -1,0 +1,15 @@
+{
+  "kind": "boat",
+  "title": "Throttle",
+  "about": "A Throttle Lever for the pilot, printed at stop, with the Redstone Link that sends to boat/twin-screw or submarine/twin-drive.",
+  "size": "3 wide, 2 high, 2 long",
+  "front": "north",
+  "joins": "x y z is the lever's cell, on a floor within reach of the wheel, facing a pilot who looks north.",
+  "origin": [
+    1,
+    1,
+    0
+  ],
+  "tested": "driven on a test server as part of a finished craft",
+  "default": true
+}

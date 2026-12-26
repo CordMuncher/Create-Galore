@@ -1,5 +1,6 @@
 package dev.creategalore.bridge.guideai;
 
+import com.google.gson.JsonArray;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
@@ -9,19 +10,29 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.imageio.ImageIO;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.AABB;
 
 /**
  * Pictures of a draft model for the model itself to look at before it shows the build: two corner views and the
  * front and side, drawn on the server from each block's real shape (stairs, slabs and fences keep their shape) in its
- * map colour. Plain shading, no textures: enough to judge the shape, proportions and colours of a build.
+ * map colour, a copycat in the colour of the block it wears and a Wheel Mount with its Tire. Plain shading, no textures:
+ * enough to judge the shape, proportions and colours of a build.
  */
 final class Preview {
     private static final int VIEW = 360;
@@ -30,23 +41,21 @@ final class Preview {
     private Preview() {
     }
 
-    /** A PNG with four views of the cells, or null if it couldn't be drawn. */
-    static byte[] render(Map<BlockPos, BlockState> cells, int sx, int sy, int sz) {
-        return render(cells, sx, sy, sz, null);
-    }
-
     /**
-     * The four views, and with {@code moved} four more below them of the build with its moving parts at the end of
-     * their motion (which may reach outside the model's box, so those views are framed on everything).
+     * A PNG with four views of the cells, or null if it couldn't be drawn. With {@code moved}, four more below them of the
+     * build with its moving parts at the end of their motion (which may reach outside the model's box, so those views are
+     * framed on everything). {@code wiring} holds what the schematic sets on the blocks (Wiring): what a copycat wears and
+     * each Wheel Mount's Tire.
      */
-    static byte[] render(Map<BlockPos, BlockState> cells, int sx, int sy, int sz, Map<BlockPos, BlockState> moved) {
+    static byte[] render(Map<BlockPos, BlockState> cells, int sx, int sy, int sz, Map<BlockPos, BlockState> moved, JsonArray wiring) {
         try {
+            Map<BlockPos, CompoundTag> saved = Wiring.dataAt(wiring, cells);
             BufferedImage img = new BufferedImage(VIEW * 2, VIEW * (moved == null ? 2 : 4), BufferedImage.TYPE_INT_RGB);
             Graphics2D g = img.createGraphics();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setColor(BACK);
             g.fillRect(0, 0, img.getWidth(), img.getHeight());
-            views(g, boxes(cells), sx, sy, sz, 0, "");
+            views(g, boxes(cells, saved), sx, sy, sz, 0, "");
             if (moved != null) {
                 int x0 = 0, y0 = 0, z0 = 0, x1 = sx, y1 = sy, z1 = sz;
                 for (BlockPos p : moved.keySet()) {
@@ -59,7 +68,7 @@ final class Preview {
                 }
                 Map<BlockPos, BlockState> shifted = new java.util.HashMap<>();
                 for (Map.Entry<BlockPos, BlockState> e : moved.entrySet()) shifted.put(e.getKey().offset(-x0, -y0, -z0), e.getValue());
-                views(g, boxes(shifted), x1 - x0, y1 - y0, z1 - z0, VIEW * 2, "moved: ");
+                views(g, boxes(shifted, Map.of()), x1 - x0, y1 - y0, z1 - z0, VIEW * 2, "moved: ");
                 g.setColor(INK);
                 g.fillRect(0, VIEW * 2 - 1, VIEW * 2, 3);
             }
@@ -86,15 +95,59 @@ final class Preview {
         g.drawLine(0, oy + VIEW, VIEW * 2, oy + VIEW);
     }
 
-    private static List<Box> boxes(Map<BlockPos, BlockState> cells) {
+
+    /** How far from its axle each of Offroad's Tires reaches, and about half how wide it is. */
+    private static final Map<String, double[]> TIRES = Map.of("offroad:small_tire", new double[] {0.75, 0.25}, "offroad:tire",
+            new double[] {0.97, 0.3}, "offroad:large_tire", new double[] {1.25, 0.4}, "offroad:monstrous_tire", new double[] {2, 0.5});
+    private static final int RUBBER = 0x2B2B2E, HUB = 0x9A9A9A;
+
+    /** The Tire on a Wheel Mount's front, as a stack of slices of a disc. */
+    private static void tire(List<Box> out, BlockPos p, BlockState mount, CompoundTag saved) {
+        if (saved == null || !mount.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) return;
+        double[] size = TIRES.get(saved.getCompound("CurrentStack").getString("id"));
+        if (size == null) return;
+        Direction f = mount.getValue(BlockStateProperties.HORIZONTAL_FACING);
+        boolean alongX = f.getAxis() == Direction.Axis.X;
+        double r = size[0], half = size[1], cy = p.getY() + 0.5;
+        double cx = p.getX() + 0.5 + f.getStepX(), cz = p.getZ() + 0.5 + f.getStepZ();
+        int slices = 10;
+        for (int i = 0; i < slices; i++) {
+            double y0 = -r + 2 * r * i / slices, y1 = -r + 2 * r * (i + 1) / slices, mid = (y0 + y1) / 2, w = Math.sqrt(r * r - mid * mid);
+            out.add(alongX ? new Box(cx - half, cy + y0, cz - w, cx + half, cy + y1, cz + w, RUBBER, false)
+                    : new Box(cx - w, cy + y0, cz - half, cx + w, cy + y1, cz + half, RUBBER, false));
+        }
+        double h = r * 0.4, o = half + 0.03;
+        out.add(alongX ? new Box(cx - o, cy - h, cz - h, cx + o, cy + h, cz + h, HUB, false)
+                : new Box(cx - h, cy - h, cz - o, cx + h, cy + h, cz + o, HUB, false));
+    }
+
+    /**
+     * The dye in a block's name, where the block itself gives maps one colour for every dye: all Symmetric Sails say wood, so a
+     * white wing tip would be drawn brown. Null for a block whose own map colour is right.
+     */
+    private static MapColor dye(BlockState s) {
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(s.getBlock());
+        for (DyeColor d : DyeColor.values()) {
+            if (!id.getPath().startsWith(d.getName() + "_")) continue;
+            String kind = id.getPath().substring(d.getName().length());
+            Block white = BuiltInRegistries.BLOCK.get(id.withPath("white" + kind)), black = BuiltInRegistries.BLOCK.get(id.withPath("black" + kind));
+            return white != Blocks.AIR && black != Blocks.AIR && white.defaultMapColor() == black.defaultMapColor() ? d.getMapColor() : null;
+        }
+        return null;
+    }
+
+    private static List<Box> boxes(Map<BlockPos, BlockState> cells, Map<BlockPos, CompoundTag> saved) {
         List<Box> out = new ArrayList<>();
         for (Map.Entry<BlockPos, BlockState> e : cells.entrySet()) {
             BlockPos p = e.getKey();
             BlockState s = e.getValue();
+            tire(out, p, s, saved.get(p));
+            BlockState worn = dev.creategalore.bridge.CopycatSkins.skin(saved.get(p));
             int rgb;
             boolean glassy = false;
             try {
-                MapColor c = s.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+                BlockState seen = worn == null ? s : worn;
+                MapColor dye = dye(seen), c = dye != null ? dye : seen.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
                 rgb = c == null ? 0 : c.col;
             } catch (RuntimeException ex) {
                 rgb = 0;
@@ -137,8 +190,8 @@ final class Preview {
         for (Box b : boxes) {
             view.add(backRight ? new Box(sx - b.x1, b.y0, sz - b.z1, sx - b.x0, b.y1, sz - b.z0, b.rgb, b.glassy) : b);
         }
-        // Screen position of (x, y, z): u = -(x + z) * 0.866 across, v = (z - x) * 0.5 - y down. Fit the model's box.
-        double uMin = -(sx + sz) * 0.866, uMax = 0, vMin = -sx * 0.5 - sy, vMax = sz * 0.5;
+        // Screen position of (x, y, z): u = (x + z) * 0.866 across, v = (z - x) * 0.5 - y down. Fit the model's box.
+        double uMin = 0, uMax = (sx + sz) * 0.866, vMin = -sx * 0.5 - sy, vMax = sz * 0.5;
         double scale = Math.min((VIEW - 24) / (uMax - uMin), (VIEW - 36) / (vMax - vMin));
         double cx = ox + (VIEW - (uMax - uMin) * scale) / 2 - uMin * scale, cy = oy + 26 + (VIEW - 36 - (vMax - vMin) * scale) / 2 - vMin * scale;
         // Far to near: depth towards the camera is (z - x) + y.
@@ -159,7 +212,7 @@ final class Preview {
         Polygon poly = new Polygon();
         for (int i = 0; i < pts.length; i += 3) {
             double x = pts[i], y = pts[i + 1], z = pts[i + 2];
-            poly.addPoint((int) Math.round(cx - (x + z) * 0.866 * scale), (int) Math.round(cy + ((z - x) * 0.5 - y) * scale));
+            poly.addPoint((int) Math.round(cx + (x + z) * 0.866 * scale), (int) Math.round(cy + ((z - x) * 0.5 - y) * scale));
         }
         g.setColor(c);
         g.fillPolygon(poly);

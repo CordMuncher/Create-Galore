@@ -1,0 +1,1163 @@
+{
+  "title": "A blimp whose Redstone Links all send and whose propellers push astern is refused for both",
+  "from": "The Opus 5.5 and 5.6 build test (2026-12-26): the check passed it, it could not be flown",
+  "roots": [
+    "R3"
+  ],
+  "kind": "model",
+  "model": {
+    "title": "Marigold sky cruiser",
+    "size_x": 23,
+    "size_y": 16,
+    "size_z": 23,
+    "blocks": [
+      {
+        "block": "simulated:white_symmetric_sail[axis=x]",
+        "x": 11,
+        "y": 10,
+        "z": 18,
+        "x2": 11,
+        "y2": 13,
+        "z2": 22,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=x]",
+        "x": 11,
+        "y": 5,
+        "z": 18,
+        "x2": 11,
+        "y2": 8,
+        "z2": 22,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=y]",
+        "x": 7,
+        "y": 9,
+        "z": 18,
+        "x2": 15,
+        "y2": 9,
+        "z2": 22,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:air",
+        "x": 11,
+        "y": 13,
+        "z": 18,
+        "x2": 11,
+        "y2": 13,
+        "z2": 18,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:air",
+        "x": 11,
+        "y": 13,
+        "z": 19,
+        "x2": 11,
+        "y2": 13,
+        "z2": 19,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:air",
+        "x": 11,
+        "y": 12,
+        "z": 18,
+        "x2": 11,
+        "y2": 12,
+        "z2": 18,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:air",
+        "x": 11,
+        "y": 5,
+        "z": 18,
+        "x2": 11,
+        "y2": 5,
+        "z2": 18,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:air",
+        "x": 11,
+        "y": 5,
+        "z": 19,
+        "x2": 11,
+        "y2": 5,
+        "z2": 19,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:air",
+        "x": 11,
+        "y": 6,
+        "z": 18,
+        "x2": 11,
+        "y2": 6,
+        "z2": 18,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:air",
+        "x": 7,
+        "y": 9,
+        "z": 18,
+        "x2": 8,
+        "y2": 9,
+        "z2": 19,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:air",
+        "x": 14,
+        "y": 9,
+        "z": 18,
+        "x2": 15,
+        "y2": 9,
+        "z2": 19,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:air",
+        "x": 7,
+        "y": 6,
+        "z": 0,
+        "x2": 15,
+        "y2": 13,
+        "z2": 22,
+        "shape": "streamlined"
+      },
+      {
+        "block": "aeronautics:white_envelope",
+        "x": 7,
+        "y": 6,
+        "z": 0,
+        "x2": 15,
+        "y2": 13,
+        "z2": 22,
+        "shape": "streamlined_shell"
+      },
+      {
+        "block": "aeronautics:orange_envelope",
+        "x": 7,
+        "y": 9,
+        "z": 0,
+        "x2": 15,
+        "y2": 9,
+        "z2": 22,
+        "shape": "repaint"
+      },
+      {
+        "block": "aeronautics:white_envelope",
+        "x": 8,
+        "y": 6,
+        "z": 3,
+        "x2": 14,
+        "y2": 6,
+        "z2": 13,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:air",
+        "x": 10,
+        "y": 6,
+        "z": 5,
+        "x2": 12,
+        "y2": 6,
+        "z2": 10,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:dark_oak_planks",
+        "x": 9,
+        "y": 1,
+        "z": 3,
+        "x2": 13,
+        "y2": 1,
+        "z2": 12,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:spruce_planks",
+        "x": 9,
+        "y": 2,
+        "z": 3,
+        "x2": 13,
+        "y2": 4,
+        "z2": 12,
+        "shape": "hollow_box"
+      },
+      {
+        "block": "minecraft:dark_oak_planks",
+        "x": 9,
+        "y": 5,
+        "z": 3,
+        "x2": 13,
+        "y2": 5,
+        "z2": 12,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:glass_pane",
+        "x": 10,
+        "y": 3,
+        "z": 3,
+        "x2": 12,
+        "y2": 4,
+        "z2": 3,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:glass",
+        "x": 9,
+        "y": 3,
+        "z": 4,
+        "x2": 9,
+        "y2": 4,
+        "z2": 8,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:glass",
+        "x": 13,
+        "y": 3,
+        "z": 4,
+        "x2": 13,
+        "y2": 4,
+        "z2": 8,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:air",
+        "x": 10,
+        "y": 2,
+        "z": 4,
+        "x2": 12,
+        "y2": 4,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:air",
+        "x": 11,
+        "y": 2,
+        "z": 12,
+        "x2": 11,
+        "y2": 3,
+        "z2": 12,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:spruce_planks",
+        "x": 10,
+        "y": 2,
+        "z": 11,
+        "x2": 10,
+        "y2": 2,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:spruce_planks",
+        "x": 12,
+        "y": 2,
+        "z": 11,
+        "x2": 12,
+        "y2": 2,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:spruce_trapdoor[facing=north,half=top,open=false]",
+        "x": 9,
+        "y": 1,
+        "z": 2,
+        "x2": 13,
+        "y2": 1,
+        "z2": 2,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:stripped_dark_oak_log[axis=y]",
+        "x": 9,
+        "y": 2,
+        "z": 3,
+        "x2": 9,
+        "y2": 4,
+        "z2": 3,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:stripped_dark_oak_log[axis=y]",
+        "x": 9,
+        "y": 2,
+        "z": 12,
+        "x2": 9,
+        "y2": 4,
+        "z2": 12,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:stripped_dark_oak_log[axis=y]",
+        "x": 13,
+        "y": 2,
+        "z": 3,
+        "x2": 13,
+        "y2": 4,
+        "z2": 3,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:stripped_dark_oak_log[axis=y]",
+        "x": 13,
+        "y": 2,
+        "z": 12,
+        "x2": 13,
+        "y2": 4,
+        "z2": 12,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:lantern[hanging=true]",
+        "x": 9,
+        "y": 4,
+        "z": 2,
+        "x2": 9,
+        "y2": 4,
+        "z2": 2,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:lantern[hanging=true]",
+        "x": 13,
+        "y": 4,
+        "z": 2,
+        "x2": 13,
+        "y2": 4,
+        "z2": 2,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:spruce_trapdoor[facing=north,half=top,open=false]",
+        "x": 9,
+        "y": 5,
+        "z": 2,
+        "x2": 13,
+        "y2": 5,
+        "z2": 2,
+        "shape": "box"
+      },
+      {
+        "block": "aeronautics:adjustable_burner",
+        "x": 11,
+        "y": 5,
+        "z": 6,
+        "x2": 11,
+        "y2": 5,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:lever[face=ceiling,facing=north]",
+        "x": 11,
+        "y": 4,
+        "z": 6,
+        "x2": 11,
+        "y2": 4,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "aeronautics:adjustable_burner",
+        "x": 11,
+        "y": 5,
+        "z": 9,
+        "x2": 11,
+        "y2": 5,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:lever[face=ceiling,facing=north]",
+        "x": 11,
+        "y": 4,
+        "z": 9,
+        "x2": 11,
+        "y2": 4,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:steering_wheel[facing=south]",
+        "x": 11,
+        "y": 2,
+        "z": 5,
+        "x2": 11,
+        "y2": 2,
+        "z2": 5,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:comparator[facing=east]",
+        "x": 10,
+        "y": 2,
+        "z": 5,
+        "x2": 10,
+        "y2": 2,
+        "z2": 5,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:comparator[facing=west]",
+        "x": 12,
+        "y": 2,
+        "z": 5,
+        "x2": 12,
+        "y2": 2,
+        "z2": 5,
+        "shape": "box"
+      },
+      {
+        "block": "create:redstone_link[facing=west]",
+        "x": 9,
+        "y": 2,
+        "z": 5,
+        "x2": 9,
+        "y2": 2,
+        "z2": 5,
+        "shape": "box"
+      },
+      {
+        "block": "create:redstone_link[facing=east]",
+        "x": 13,
+        "y": 2,
+        "z": 5,
+        "x2": 13,
+        "y2": 2,
+        "z2": 5,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:throttle_lever[facing=north]",
+        "x": 12,
+        "y": 2,
+        "z": 6,
+        "x2": 12,
+        "y2": 2,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "create:redstone_link[facing=up]",
+        "x": 12,
+        "y": 2,
+        "z": 7,
+        "x2": 12,
+        "y2": 2,
+        "z2": 7,
+        "shape": "box"
+      },
+      {
+        "block": "create:orange_seat",
+        "x": 10,
+        "y": 2,
+        "z": 7,
+        "x2": 10,
+        "y2": 2,
+        "z2": 7,
+        "shape": "box"
+      },
+      {
+        "block": "create:orange_seat",
+        "x": 10,
+        "y": 2,
+        "z": 8,
+        "x2": 10,
+        "y2": 2,
+        "z2": 8,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:physics_assembler",
+        "x": 12,
+        "y": 2,
+        "z": 4,
+        "x2": 12,
+        "y2": 2,
+        "z2": 4,
+        "shape": "box"
+      },
+      {
+        "block": "create:gearbox[axis=y]",
+        "x": 9,
+        "y": 3,
+        "z": 11,
+        "x2": 9,
+        "y2": 3,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:orange_portable_engine[facing=south]",
+        "x": 9,
+        "y": 3,
+        "z": 10,
+        "x2": 9,
+        "y2": 3,
+        "z2": 10,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:orange_portable_engine[facing=west]",
+        "x": 10,
+        "y": 3,
+        "z": 11,
+        "x2": 10,
+        "y2": 3,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:analog_transmission[axis=x]",
+        "x": 8,
+        "y": 3,
+        "z": 11,
+        "x2": 8,
+        "y2": 3,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "create:redstone_link[facing=up]",
+        "x": 8,
+        "y": 4,
+        "z": 11,
+        "x2": 8,
+        "y2": 4,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "create:cogwheel[axis=x]",
+        "x": 8,
+        "y": 2,
+        "z": 11,
+        "x2": 8,
+        "y2": 2,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "create:large_cogwheel[axis=x]",
+        "x": 7,
+        "y": 2,
+        "z": 11,
+        "x2": 7,
+        "y2": 2,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "create:cogwheel[axis=x]",
+        "x": 7,
+        "y": 3,
+        "z": 10,
+        "x2": 7,
+        "y2": 3,
+        "z2": 10,
+        "shape": "box"
+      },
+      {
+        "block": "create:large_cogwheel[axis=x]",
+        "x": 6,
+        "y": 3,
+        "z": 10,
+        "x2": 6,
+        "y2": 3,
+        "z2": 10,
+        "shape": "box"
+      },
+      {
+        "block": "create:cogwheel[axis=x]",
+        "x": 6,
+        "y": 4,
+        "z": 9,
+        "x2": 6,
+        "y2": 4,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:spruce_planks",
+        "x": 7,
+        "y": 4,
+        "z": 9,
+        "x2": 7,
+        "y2": 4,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:spruce_planks",
+        "x": 7,
+        "y": 3,
+        "z": 9,
+        "x2": 7,
+        "y2": 3,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "create:clutch[axis=x]",
+        "x": 5,
+        "y": 4,
+        "z": 9,
+        "x2": 5,
+        "y2": 4,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "create:redstone_link[facing=up]",
+        "x": 5,
+        "y": 5,
+        "z": 9,
+        "x2": 5,
+        "y2": 5,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "create:shaft[axis=x]",
+        "x": 3,
+        "y": 4,
+        "z": 9,
+        "x2": 4,
+        "y2": 4,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "create:gearbox[axis=z]",
+        "x": 2,
+        "y": 4,
+        "z": 9,
+        "x2": 2,
+        "y2": 4,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "create:shaft[axis=y]",
+        "x": 2,
+        "y": 5,
+        "z": 9,
+        "x2": 2,
+        "y2": 8,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "create:gearbox[axis=x]",
+        "x": 2,
+        "y": 9,
+        "z": 9,
+        "x2": 2,
+        "y2": 9,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "create:shaft[axis=z]",
+        "x": 2,
+        "y": 9,
+        "z": 8,
+        "x2": 2,
+        "y2": 9,
+        "z2": 8,
+        "shape": "box"
+      },
+      {
+        "block": "aeronautics:propeller_bearing[facing=north]",
+        "x": 2,
+        "y": 9,
+        "z": 7,
+        "x2": 2,
+        "y2": 9,
+        "z2": 7,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=z]",
+        "x": 1,
+        "y": 8,
+        "z": 6,
+        "x2": 3,
+        "y2": 10,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:orange_symmetric_sail[axis=z]",
+        "x": 0,
+        "y": 9,
+        "z": 6,
+        "x2": 0,
+        "y2": 9,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:orange_symmetric_sail[axis=z]",
+        "x": 4,
+        "y": 9,
+        "z": 6,
+        "x2": 4,
+        "y2": 9,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:orange_symmetric_sail[axis=z]",
+        "x": 2,
+        "y": 7,
+        "z": 6,
+        "x2": 2,
+        "y2": 7,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:orange_symmetric_sail[axis=z]",
+        "x": 2,
+        "y": 11,
+        "z": 6,
+        "x2": 2,
+        "y2": 11,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=z]",
+        "x": 4,
+        "y": 10,
+        "z": 6,
+        "x2": 4,
+        "y2": 10,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=z]",
+        "x": 1,
+        "y": 11,
+        "z": 6,
+        "x2": 1,
+        "y2": 11,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=z]",
+        "x": 0,
+        "y": 8,
+        "z": 6,
+        "x2": 0,
+        "y2": 8,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=z]",
+        "x": 3,
+        "y": 7,
+        "z": 6,
+        "x2": 3,
+        "y2": 7,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:stripped_spruce_log[axis=z]",
+        "x": 2,
+        "y": 9,
+        "z": 6,
+        "x2": 2,
+        "y2": 9,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "create:gearbox[axis=y]",
+        "x": 13,
+        "y": 3,
+        "z": 11,
+        "x2": 13,
+        "y2": 3,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:orange_portable_engine[facing=south]",
+        "x": 13,
+        "y": 3,
+        "z": 10,
+        "x2": 13,
+        "y2": 3,
+        "z2": 10,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:orange_portable_engine[facing=east]",
+        "x": 12,
+        "y": 3,
+        "z": 11,
+        "x2": 12,
+        "y2": 3,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:analog_transmission[axis=x]",
+        "x": 14,
+        "y": 3,
+        "z": 11,
+        "x2": 14,
+        "y2": 3,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "create:redstone_link[facing=up]",
+        "x": 14,
+        "y": 4,
+        "z": 11,
+        "x2": 14,
+        "y2": 4,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "create:cogwheel[axis=x]",
+        "x": 14,
+        "y": 2,
+        "z": 11,
+        "x2": 14,
+        "y2": 2,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "create:large_cogwheel[axis=x]",
+        "x": 15,
+        "y": 2,
+        "z": 11,
+        "x2": 15,
+        "y2": 2,
+        "z2": 11,
+        "shape": "box"
+      },
+      {
+        "block": "create:cogwheel[axis=x]",
+        "x": 15,
+        "y": 3,
+        "z": 10,
+        "x2": 15,
+        "y2": 3,
+        "z2": 10,
+        "shape": "box"
+      },
+      {
+        "block": "create:large_cogwheel[axis=x]",
+        "x": 16,
+        "y": 3,
+        "z": 10,
+        "x2": 16,
+        "y2": 3,
+        "z2": 10,
+        "shape": "box"
+      },
+      {
+        "block": "create:cogwheel[axis=x]",
+        "x": 16,
+        "y": 4,
+        "z": 9,
+        "x2": 16,
+        "y2": 4,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:spruce_planks",
+        "x": 15,
+        "y": 4,
+        "z": 9,
+        "x2": 15,
+        "y2": 4,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:spruce_planks",
+        "x": 15,
+        "y": 3,
+        "z": 9,
+        "x2": 15,
+        "y2": 3,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "create:clutch[axis=x]",
+        "x": 17,
+        "y": 4,
+        "z": 9,
+        "x2": 17,
+        "y2": 4,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "create:redstone_link[facing=up]",
+        "x": 17,
+        "y": 5,
+        "z": 9,
+        "x2": 17,
+        "y2": 5,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "create:shaft[axis=x]",
+        "x": 18,
+        "y": 4,
+        "z": 9,
+        "x2": 19,
+        "y2": 4,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "create:gearbox[axis=z]",
+        "x": 20,
+        "y": 4,
+        "z": 9,
+        "x2": 20,
+        "y2": 4,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "create:shaft[axis=y]",
+        "x": 20,
+        "y": 5,
+        "z": 9,
+        "x2": 20,
+        "y2": 8,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "create:gearbox[axis=x]",
+        "x": 20,
+        "y": 9,
+        "z": 9,
+        "x2": 20,
+        "y2": 9,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "create:shaft[axis=z]",
+        "x": 20,
+        "y": 9,
+        "z": 8,
+        "x2": 20,
+        "y2": 9,
+        "z2": 8,
+        "shape": "box"
+      },
+      {
+        "block": "aeronautics:propeller_bearing[facing=north]",
+        "x": 20,
+        "y": 9,
+        "z": 7,
+        "x2": 20,
+        "y2": 9,
+        "z2": 7,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=z]",
+        "x": 19,
+        "y": 8,
+        "z": 6,
+        "x2": 21,
+        "y2": 10,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:orange_symmetric_sail[axis=z]",
+        "x": 18,
+        "y": 9,
+        "z": 6,
+        "x2": 18,
+        "y2": 9,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:orange_symmetric_sail[axis=z]",
+        "x": 22,
+        "y": 9,
+        "z": 6,
+        "x2": 22,
+        "y2": 9,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:orange_symmetric_sail[axis=z]",
+        "x": 20,
+        "y": 7,
+        "z": 6,
+        "x2": 20,
+        "y2": 7,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:orange_symmetric_sail[axis=z]",
+        "x": 20,
+        "y": 11,
+        "z": 6,
+        "x2": 20,
+        "y2": 11,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=z]",
+        "x": 22,
+        "y": 10,
+        "z": 6,
+        "x2": 22,
+        "y2": 10,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=z]",
+        "x": 19,
+        "y": 11,
+        "z": 6,
+        "x2": 19,
+        "y2": 11,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=z]",
+        "x": 18,
+        "y": 8,
+        "z": 6,
+        "x2": 18,
+        "y2": 8,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "simulated:white_symmetric_sail[axis=z]",
+        "x": 21,
+        "y": 7,
+        "z": 6,
+        "x2": 21,
+        "y2": 7,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:stripped_spruce_log[axis=z]",
+        "x": 20,
+        "y": 9,
+        "z": 6,
+        "x2": 20,
+        "y2": 9,
+        "z2": 6,
+        "shape": "box"
+      }
+    ],
+    "links": [
+      {
+        "x": 9,
+        "y": 2,
+        "z": 5,
+        "first": "minecraft:lime_dye",
+        "second": "minecraft:arrow"
+      },
+      {
+        "x": 13,
+        "y": 2,
+        "z": 5,
+        "first": "minecraft:red_dye",
+        "second": "minecraft:arrow"
+      },
+      {
+        "x": 12,
+        "y": 2,
+        "z": 7,
+        "first": "minecraft:redstone",
+        "second": "minecraft:feather"
+      },
+      {
+        "x": 8,
+        "y": 4,
+        "z": 11,
+        "first": "minecraft:redstone",
+        "second": "minecraft:feather"
+      },
+      {
+        "x": 5,
+        "y": 5,
+        "z": 9,
+        "first": "minecraft:lime_dye",
+        "second": "minecraft:arrow"
+      },
+      {
+        "x": 14,
+        "y": 4,
+        "z": 11,
+        "first": "minecraft:redstone",
+        "second": "minecraft:feather"
+      },
+      {
+        "x": 17,
+        "y": 5,
+        "z": 9,
+        "first": "minecraft:red_dye",
+        "second": "minecraft:arrow"
+      }
+    ],
+    "caption": "Small two-person blimp: closed spruce gondola, twin propellers on outriggers, wheel and throttle at the helm.",
+    "airship": [],
+    "plane": [],
+    "submarine": [],
+    "helicopter": [],
+    "from_world": [],
+    "draft": false,
+    "for_later": true,
+    "new_by_request": true
+  },
+  "expect": {
+    "built": false,
+    "has": [
+      "Redstone Links send and none receives",
+      "it drives backwards"
+    ]
+  }
+}

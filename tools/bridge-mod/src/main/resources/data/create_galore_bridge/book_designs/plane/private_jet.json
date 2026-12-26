@@ -1,0 +1,48 @@
+{
+  "kind": "plane",
+  "title": "Private jet",
+  "about": "A closed cabin for six and two thrusters at the tail; its flight computer keeps it level and holds its speed, so nobody has to balance it. For trips and for players who want no aerobatics.",
+  "front": "north",
+  "seats": 6,
+  "size": "23 wide, 9 high, 21 long",
+  "facts": [
+    "377 blocks, weight 85",
+    "take-off run 100 to 150 blocks",
+    "34 blocks/s at full throttle, climbing by itself to about y 225 and staying there; a turn adds speed and with it height, up to y 285",
+    "the throttle is its height: less throttle, lower and slower",
+    "turns flat, half a circle in about 16 s",
+    "lets itself down and lands level with the throttle shut"
+  ],
+  "use": [
+    "Print it on open flat ground with the nose toward a clear run (150 blocks); every engine cold and the throttle shut.",
+    "Get in by the glass door on the left, up the ladder, and use the Physics Assembler on the cabin wall.",
+    "Fuel the Portable Engine behind the cabin (it runs the flight computer's controls), then pour lava buckets into both tanks by the thrusters (8 a side).",
+    "Right-click the Control Stand with an empty hand to fly, Esc lets go: R opens the throttle, V closes it, mouse or A and D turn, Z and C brake the left and right wheel. The stick does not tip the nose: the throttle does the climbing.",
+    "Open the throttle fully and wait: it lifts off by itself. To come down shut the throttle and steer; it sinks level and rolls out on its wheels."
+  ],
+  "colors": {
+    "main": [
+      "white"
+    ],
+    "trim": [
+      "blue"
+    ],
+    "accent": [
+      "light_blue"
+    ]
+  },
+  "versions": {
+    "blue": "",
+    "black": "white=black, blue=yellow, light_blue=yellow"
+  },
+  "open": false,
+  "cells": {
+    "Physics Assembler": "12 2 11",
+    "Control Stand": "11 2 3",
+    "Portable Engine": "11 1 12",
+    "lava tank 1": "8 3 14",
+    "lava tank 2": "14 3 14"
+  },
+  "tested": "printed, assembled and flown on a test server from its own cockpit; no person has flown it yet",
+  "default": true
+}

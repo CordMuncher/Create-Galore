@@ -1,0 +1,48 @@
+{
+  "title": "A block can be written with its settings in braces, as commands take it: only settings a player can make, in the range their panel has, and never what a block contains",
+  "from": "2026-12-26, with the settings of a player's own build coming along: the book needs a way to change one, and a printed model must hand out nothing",
+  "kind": "model",
+  "model": {
+    "title": "Settings",
+    "caption": "",
+    "size_x": 4,
+    "size_y": 3,
+    "size_z": 3,
+    "layers": [
+      [
+        "....",
+        "....",
+        "...."
+      ]
+    ],
+    "palette": [],
+    "blocks": [
+      {
+        "block": "minecraft:chest[facing=north]{Items:[{Slot:0b,id:\"minecraft:diamond\",count:64}]}",
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      {
+        "block": "offroad:wheel_mount[facing=west]{ScrollValue:500}",
+        "x": 1,
+        "y": 0,
+        "z": 0
+      },
+      {
+        "block": "offroad:wheel_mount[facing=west]{CurrentStack:{id:\"minecraft:diamond\",count:1}}",
+        "x": 2,
+        "y": 0,
+        "z": 0
+      }
+    ]
+  },
+  "expect": {
+    "built": false,
+    "has": [
+      "entry 0: Items isn't a setting a schematic carries on minecraft:chest",
+      "can't be set to ScrollValue:500",
+      "entry 2: CurrentStack isn't a setting"
+    ]
+  }
+}

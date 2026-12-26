@@ -286,6 +286,38 @@ public final class EntityMotion {
         put(pointer, px, py, pz, WORLD);
     }
 
+    /**
+     * {@link #write} for {@code count} vertices in a row, from {@code vertex} on, {@code stride} bytes apart, each with
+     * its position first and the attribute {@code offset} bytes in. The usual case (an entity or block entity that was
+     * drawn last frame too) goes through in one loop.
+     */
+    public static void writeAll(long vertex, int offset, int stride, int count) {
+        boolean render = RenderSystem.isOnRenderThread();
+        Track thing = render ? current : null;
+        if (thing == null || handSpace || shadowPlayer) {
+            for (int i = 0; i < count; i++, vertex += stride) {
+                if (thing == null && !(shadowPlayer && render)) {
+                    unknown(vertex + offset);
+                } else {
+                    write(vertex + offset, MemoryUtil.memGetFloat(vertex), MemoryUtil.memGetFloat(vertex + 4), MemoryUtil.memGetFloat(vertex + 8));
+                }
+            }
+            return;
+        }
+        thing.drawn += count;
+        while (count > 0) {
+            // First the cube's own vertices, then the rest as the thing's.
+            boolean cube = cubeLeft > 0;
+            int n = cube ? Math.min(cubeLeft, count) : count;
+            if (cube) {
+                cubeLeft -= n;
+            }
+            (cube ? cubeTrack : thing).writeWorld(vertex, offset, stride, n);
+            vertex += (long) n * stride;
+            count -= n;
+        }
+    }
+
     private static void unknown(long pointer) {
         put(pointer, 0.0f, 0.0f, 0.0f, 0.0f);
     }
@@ -299,7 +331,10 @@ public final class EntityMotion {
 
     /** One thing's (or one of its cubes') vertex positions this frame and last frame, in drawing order. */
     private static final class Track {
+        /** Frames between sweeps of a thing's cubes. */
+        private static final long PRUNE_EVERY = 64;
         private long frame = Long.MIN_VALUE;
+        private long pruned;
         float[] now = new float[3 * 64];
         int nowCount;
         float[] last = new float[3 * 64];
@@ -318,6 +353,15 @@ public final class EntityMotion {
             if (frame == current) {
                 return false;
             }
+            // Forget cubes it no longer draws. Their positions are no use after a frame away (see consecutive below), and
+            // some models are built anew while the game runs, so every cube object ever drawn piled up here: on a long
+            // session the tracks, their cubes and the cubes' vertices took over 6 GB and the heap ran full.
+            if (current - pruned >= PRUNE_EVERY) {
+                pruned = current;
+                if (!cubes.isEmpty()) {
+                    cubes.values().removeIf(t -> t.frame < current - 1);
+                }
+            }
             boolean consecutive = frame == current - 1;
             boolean changed = consecutive && drawnBefore >= 0 && drawn != drawnBefore;
             drawnBefore = consecutive ? drawn : -1;
@@ -329,6 +373,39 @@ public final class EntityMotion {
             nowCount = 0;
             frame = current;
             return changed;
+        }
+
+        /** {@code count} vertices relative to the camera (see {@link EntityMotion#writeAll}). */
+        void writeWorld(long vertex, int offset, int stride, int count) {
+            int first = 3 * nowCount;
+            nowCount += count;
+            if (first + 3 * count > now.length) {
+                now = java.util.Arrays.copyOf(now, Math.max(now.length * 2, first + 3 * count));
+            }
+            float[] to = now;
+            float[] from = last;
+            int known = 3 * lastCount;
+            for (int i = first, end = first + 3 * count; i < end; i += 3, vertex += stride) {
+                float x = MemoryUtil.memGetFloat(vertex);
+                float y = MemoryUtil.memGetFloat(vertex + 4);
+                float z = MemoryUtil.memGetFloat(vertex + 8);
+                to[i] = x;
+                to[i + 1] = y;
+                to[i + 2] = z;
+                if (i < known) {
+                    float px = from[i] + camDX;
+                    float py = from[i + 1] + camDY;
+                    float pz = from[i + 2] + camDZ;
+                    float dx = px - x;
+                    float dy = py - y;
+                    float dz = pz - z;
+                    if (!(dx * dx + dy * dy + dz * dz > MAX_JUMP * MAX_JUMP)) {
+                        put(vertex + offset, px, py, pz, WORLD);
+                        continue;
+                    }
+                }
+                unknown(vertex + offset);
+            }
         }
 
         int add(float x, float y, float z) {

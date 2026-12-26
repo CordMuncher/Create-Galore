@@ -1,0 +1,235 @@
+{
+ "title": "A smelt-and-cook sorter whose chest funnels stand level with its belts drops every item on the floor",
+ "from": "machine workshop 2026-12-26: a stand-in answer that passed every check and moved nothing on a test server",
+ "roots": [
+  "R3"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Smoke-or-blast sorter",
+  "size_x": 14,
+  "size_y": 3,
+  "size_z": 13,
+  "from_world": [],
+  "from_draft": 0,
+  "move": [],
+  "palette": [
+   {
+    "key": "A",
+    "block": "simulated:red_portable_engine[facing=east]"
+   },
+   {
+    "key": "B",
+    "block": "create:rotation_speed_controller"
+   },
+   {
+    "key": "C",
+    "block": "create:andesite_casing"
+   },
+   {
+    "key": "D",
+    "block": "simulated:red_portable_engine[facing=south]"
+   },
+   {
+    "key": "E",
+    "block": "create:encased_chain_drive[axis=z]"
+   },
+   {
+    "key": "F",
+    "block": "create:encased_fan[facing=south]"
+   },
+   {
+    "key": "G",
+    "block": "minecraft:campfire[facing=east]"
+   },
+   {
+    "key": "H",
+    "block": "create:belt[facing=south,part=start,slope=horizontal]"
+   },
+   {
+    "key": "I",
+    "block": "create:belt[facing=east,part=start,slope=horizontal]"
+   },
+   {
+    "key": "J",
+    "block": "create:belt[facing=east,part=middle,slope=horizontal]"
+   },
+   {
+    "key": "K",
+    "block": "create:belt[facing=east,part=end,slope=horizontal]"
+   },
+   {
+    "key": "L",
+    "block": "create:belt[facing=south,part=middle,slope=horizontal]"
+   },
+   {
+    "key": "M",
+    "block": "create:shaft[axis=z]"
+   },
+   {
+    "key": "N",
+    "block": "create:brass_funnel[facing=north,extracting=true]"
+   },
+   {
+    "key": "O",
+    "block": "create:large_cogwheel[axis=z]"
+   },
+   {
+    "key": "P",
+    "block": "minecraft:chest[facing=east]"
+   },
+   {
+    "key": "Q",
+    "block": "create:brass_funnel[facing=south,extracting=true]"
+   },
+   {
+    "key": "R",
+    "block": "minecraft:lava[level=0]"
+   },
+   {
+    "key": "S",
+    "block": "create:gearbox[axis=y]"
+   },
+   {
+    "key": "T",
+    "block": "create:belt[facing=south,part=end,slope=horizontal]"
+   },
+   {
+    "key": "U",
+    "block": "create:encased_fan[facing=north]"
+   },
+   {
+    "key": "V",
+    "block": "create:andesite_funnel[facing=north,extracting=false]"
+   },
+   {
+    "key": "W",
+    "block": "minecraft:chest[facing=north]"
+   },
+   {
+    "key": "X",
+    "block": "simulated:red_portable_engine[facing=north]"
+   }
+  ],
+  "layers": [
+   [
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    ".AB...........",
+    "..............",
+    "..............",
+    "......CC......",
+    "..............",
+    "..............",
+    ".............."
+   ],
+   [
+    ".....D........",
+    ".....EEE......",
+    "......FF......",
+    "......GG....H.",
+    "..IJJJJJJJJKL.",
+    "..MN........L.",
+    "..OPCCCCCCCCL.",
+    "..MQ........L.",
+    "..IJJJJJJJJKL.",
+    ".....CRRC..ST.",
+    "......UU....V.",
+    ".....EEE....W.",
+    ".....X........"
+   ],
+   [
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    ".............."
+   ]
+  ],
+  "blocks": [],
+  "labels": [
+   {
+    "text": "input chest",
+    "x": 3,
+    "y": 1,
+    "z": 6
+   },
+   {
+    "text": "food funnel",
+    "x": 3,
+    "y": 1,
+    "z": 5
+   },
+   {
+    "text": "ore funnel",
+    "x": 3,
+    "y": 1,
+    "z": 7
+   },
+   {
+    "text": "smoking",
+    "x": 6,
+    "y": 1,
+    "z": 3
+   },
+   {
+    "text": "blasting",
+    "x": 6,
+    "y": 1,
+    "z": 9
+   },
+   {
+    "text": "output chest",
+    "x": 12,
+    "y": 1,
+    "z": 11
+   },
+   {
+    "text": "set to 4 RPM",
+    "x": 2,
+    "y": 0,
+    "z": 6
+   }
+  ],
+  "caption": "Food is smoked on the top belt, everything else blasted on the bottom one; both end in one chest.",
+  "draft": false,
+  "goal": "",
+  "shows_a_fault": false,
+  "for_later": false,
+  "moving": [],
+  "speeds": [
+   {
+    "x": 2,
+    "y": 0,
+    "z": 6,
+    "rpm": 4
+   }
+  ],
+  "links": [],
+  "airship": [],
+  "plane": [],
+  "submarine": [],
+  "helicopter": [],
+  "open_by_request": false,
+  "new_by_request": true,
+  "part_of_vehicle": false
+ },
+ "expect": {
+  "built": false,
+  "has": [
+   "level with"
+  ]
+ }
+}

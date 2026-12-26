@@ -760,3 +760,127 @@ what it is when you see it in the water.
 - Tested in a client: 5 fish scraps on a rod moved to the slot on set-in, shown in the window; 20 more added by
   shift-click (25); rod out carried 16, 9 stayed. On a Fuel drive, Cast now took 16 onto the hook, a forced bite ate
   one, 15 came back into the slot. Goggles during the fight read "Fish on!".
+## Floating labels drawn with the HUD (0.3.26)
+
+- The 0.3.24 name-tag recipe fixed Complementary, but Photon still drew the see-through backing over the letters.
+  Each pack draws world text its own way, so no in-world recipe holds for all of them. `FloatingLabel` now collects
+  the labels while the block entities render (one per block, since a shadow pass renders them again) and draws them
+  in a HUD layer under every other one: the label's top projected with the AFTER_SKY view and projection matrices
+  and the camera position, scaled to the size a 0.0125-block font pixel has at that depth. It hides with F1 and is
+  not covered by blocks in front, which doesn't matter: a label only shows while the crosshair is on its block.
+
+## Cats and ocelots eat any raw fish (0.3.27)
+
+- Asked for: cats take any raw fish, the pack's own ones too, except a fish too big to cook whole; they do eat
+  the fillets and steaks cleaned out of one.
+- `create_galore_fishing:cat_fish` lists every raw fish (Tide's cookable ones, its lava and End ones, vanilla
+  cod, salmon and tropical fish, Hybrid Aquatic, Alex's Caves, Better End, Cataclysm, Naturalist, Critters and
+  Companions, Aquamirae) and the raw cuts (Aquaculture fillets, Hybrid Aquatic steaks and fish meat, Farmer's Delight
+  slices); other mods' entries are optional. `minecraft:cat_food` and `minecraft:ocelot_food` take it whole, and
+  Aquaculture adds its own fish to both itself. Pufferfish, Hybrid Aquatic's blowfish and Ocean's Delight's fugu
+  slice stay out (poison fish), as do shellfish, tentacles and Nether "fish" from the delight mods.
+- `CatFoodMixin` (on `Cat` and `Ocelot`): `isFood` is false for a stack `WholeFishIngredient.small` refuses, the
+  furnace's 3 kg rule, so taming, trusting, healing and breeding all refuse it. A big fish still tempts them
+  (the tempt goals read the tag), which only means they follow you.
+- The animal food rate and troughs (Bridge) and Animal Husbandry only handle cows, pigs, sheep, goats and chickens;
+  cats keep vanilla feeding.
+- Self-test `processing`: a cat and an ocelot eat fish from each mod and the cuts, refuse a 6 kg salmon, a
+  pufferfish and cooked fish.
+
+## Goggles show line out of the total (0.3.28)
+
+- Asked for: a rod machine's goggle readout gives the line out against how much line the rod has, so a long run
+  shows at a glance how close it is to the spool.
+- `MachineInfo` reads `RodStats.lineMeters()` (line on the rod, capped by the reel or a pole's fixed length) and
+  shows "Line out: 40 / 120 m", gold from 85% of it. With the line in it reads "Line in: 0 / 120 m". A rod with
+  no line falls back to the old wording.
+
+## A drive never casts a rod that can't be cast (0.3.29)
+
+- Reported: a dedicated server stopped (`NoSuchElementException` in `RodStats.tackle`, from `CastHook.strike`). A
+  fish had just broken the line on a Geared Reel Drive with autocast on. `wantsToCast` only asked for "a rod with a
+  reel and a lure or bait", never for a line, so the drive cast the lineless rod, a fish bit, the drive struck and
+  `tackle()` found no line.
+- Asked for: a drive refuses only a rod that can't be cast at all (no line, no reel, bait but no hook) and says so;
+  a poor rig is still cast: a bare hook on a line with no bait, float or sinker, or a lure.
+- `ReelDrive.castState()` (Ready / No rod / Can't cast) uses `RodStats.canCast()` (the hand rule) plus "has a reel";
+  `DATA_CAN_CAST` sends it. The old "no bait, don't cast" rule is gone: an empty bait slot no longer stops a drive.
+  The window's status reads No rod or Can't cast, the goggles add "Can't cast: <the first missing part>".
+- `CastHook.tick` lets a line go (as when the angler drops the rod) once the rod in the hand or machine can't cast:
+  another rod switched in, or the line, reel or hook taken off while the rig is out. That covers hand rods and any
+  other path to a strike on a rod short of a part.
+- Self-tests: `partsgone` (line, reel taken off, a bare rod switched in during a bite, line taken off in a fight;
+  before the fix three of those threw the server's exception and the fight one kept fighting) and `machines`
+  (a geared drive casts a bare hook and a hookless lure, refuses no line, no reel, bait with no hook).
+
+## Twisted Line, the brass-age line (0.3.30)
+
+- Asked for: a line between String (4 kg) and the oil-age lines. Before this, every line past String needed TFMG
+  plastic or rubber, so an Iron Rod (9 kg) and a Brass Precision reel (10 kg drag) fished on 4 kg string until oil;
+  B3 above left exactly this open. Wanted: about 8 kg, made after string and before rubber, Create-themed, weaker and
+  easier to see than Mono, suited to an iron rod and an iron or brass reel.
+- Chosen: **Twisted Cord** (new item): a **heated** Mixer twists 3 string (`#c:strings`) with 100 mB Fish Oil or one
+  Honeycomb into 2 cord, the way linen and silk lines were dressed with oil or wax before nylon. Heat means a Blaze
+  Burner, the same step that makes brass, so it lands in the brass age. **Twisted Line**: 4 cord and a stick (6 string
+  a spool), 8 kg test, 60% stretch, 60% visible, 120 m.
+- **Mono 8 -> 10 kg, Clear 10 -> 12 kg**, so Mono stays stronger than Twisted as well as harder to see, and the
+  plastic lines keep their place between Twisted (8) and Braided (18). Clear Line now matches the Clear Leader (12).
+- Sim (`sim.sh` on a `/cgfish simulate export` from a full pack server, 187 species, 300 fights, careful angler),
+  Iron Rod + Brass Precision reel with String then Twisted Line: salmon 76% -> 96%, muskellunge 67% -> 94%,
+  tambaqui 44% -> 89%, spinefish 57% -> 95%, halibut 24% -> 56% (Steel rig 80%), mahi-mahi 15% -> 60% (Steel 87%),
+  stingray 8% -> 17% (Steel 66%). Species landed 80%+ of the time: 142 -> 151 (Steel rig 144, it takes bigger hooks
+  and so bigger fish). The same rig with the old 8 kg Mono landed the same, so this is the rig the old "iron" preset
+  already assumed, now reachable before oil. Shy fish still bite less on it (60% visible against Mono's 40%).
+- Sim presets: "iron" is now what it really is before brass (Iron Rod, Iron reel, String), a new "brass" preset is
+  Iron Rod, Brass Precision reel, Twisted Line.
+- Old worlds: lines already made keep working; Mono and Clear spools on rods now hold 10 and 12 kg.
+- Reverse: drop `twisted_line` from `gen_tackle.py`, the two `mixing/twisted_cord_*` entries from `gen_processing.py`,
+  `recipe/twisted_line.json` and the two items in `FishingRegistry`; Mono and Clear back to 8 and 10.
+
+## A drag below the rod's rating keeps the rod safe (13 Nov 2026, mod 0.3.31, pack 0.6.81)
+
+Reported: a full-durability 9 kg Iron Rod kept breaking mid-fight on big fish with the drag at 7.6 kg.
+
+- **Cause.** `Fight` wore the rod whenever the load passed 70% of its rating (`(load - 0.7) x 2` a second, 15
+  durability a unit). Held at a 7.6 kg drag (84% of 9 kg) that is about 4.3 durability a second: a 20 kg fish cost
+  ~120 of the rod's 450, a 40 kg one ~290, an 80 kg one wore it through (sim, 300 fights each, hand and geared drive
+  the same). A worn rod also holds less (`RodStats.rodLoad`, down to 60%), so after one big fight the 7.6 kg drag was
+  over the weakened rating and the next fight cracked it outright. Separately, a jump or run on a low-stretch line
+  could push the peak past the rod's rating even with the drag under it (the spike cap only protected the line).
+- **Fix.** A rod wears only past its rating (`ROD_WEAR_PER_OVERLOAD = 2` a second per unit over), and the spike cap
+  that keeps a drag under the line's test from snapping it now also keeps a drag under the rod's rating from
+  overloading the rod (peak at most drag + 90% of the margin). Same rule as for lines: the drag protects what it is
+  set under. A drag over the rod's rating still wears and cracks it (Iron Rod, 10 kg drag, 20 kg fish: ~73% cracked).
+- After: the same fights all land (bar the odd thrown hook) with no rod wear past the 1 a fight. Self-test "a rod with a drag
+  below its rating never wears or cracks" (fails on the old rule: broke in 1 s).
+
+## "Can wind against" shows the drive, not the gear (14 Nov 2026, mod 0.3.32, pack 0.6.85)
+
+Reported: a Fuel Reel Drive's goggles read "Can wind against 6.0 kg" with a 7.5 kg drag; it should read more than the
+drag, since a fish fights rather than weighs in the water and a drive must be able to wind in a fish pulling over it.
+The readout was `torque / current gear`; with a small fish the gearbox sits in gear 2.0, so the Fuel drive's 12 kgf
+rating read 6 kg. Nothing in the fight changed (the readout code predates the 0.3.31 rod fix; which gear a fight
+sits in decides what it showed). Now `torque / lowest gear` (0.25): 48 kg for the Fuel drive, the network's headroom x 4
+for the Geared one. The Basic drive has no gearbox and is unchanged. `/cgfish machine` still prints the current gear's
+limit.
+
+## Hooked fish stay out of waterfalls; chasing one in a boat gains line (14 Nov 2026, mod 0.3.33, pack 0.6.86)
+
+Reported: a hooked fish swam into a waterfall pouring off a floating island and ended up at the top of the island in
+one tick; and a fast boat chasing a hooked fish never gained on it, the fish seemed to speed up to the boat's pace.
+
+- **Waterfall cause.** `FishingWater.surface` climbed any fluid above the spot (up to 32 blocks), so under a waterfall
+  the "surface" was the top of the fall, and `CastHook.moveFish` puts the fish just under the surface. `fishFits` also
+  accepted falling water as somewhere to swim.
+- **Waterfall fix.** The surface search stops at falling fluid (`FishingWater.falling`: flowing with FALLING set), and
+  a hooked fish swims only in `swimmable` fluid (its medium, not falling) whose surface is within
+  `MAX_SURFACE_STEP` (1 block) of the one it is under, so a waterfall or a higher pool turns it back like a shore.
+  Waiting rigs use the same surface, so a float towed under a waterfall stays on the pool too.
+- **Chase cause.** `CastHook.recede` (and `Fight`) only counted the angler moving away (`max(0, away)`). Moving toward
+  the fish did nothing in the fight, and `moveFish` re-placed the fish at the fight's full distance from the rod tip
+  every tick, so it moved with the boat.
+- **Chase fix.** `recede` is signed: closing on the fish feeds straight into the line spring, the line slackens by
+  that much and the reel takes it up. The fish keeps its own speed through the water. Not winding while chasing just
+  leaves slack (which can throw the hook, as before). Simulator fights have `recede = 0`, so Monte Carlo is unchanged.
+- Checks: FightRules "chasing at 8 m/s ... winding" closes ~28 m in 5 s (standing still loses ~4 m). Self-test `side`
+  adds a chase (closes, fish moves no more than it swims) and a falling-water curtain over the pool (fish stays in it).

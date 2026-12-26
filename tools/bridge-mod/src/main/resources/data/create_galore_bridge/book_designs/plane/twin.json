@@ -1,0 +1,60 @@
+{
+  "kind": "plane",
+  "title": "Twin",
+  "about": "A propeller on each wing, a closed cabin for six and nothing in front of the windscreen: the one for trips together.",
+  "front": "north",
+  "seats": 6,
+  "size": "25 wide, 5 high, 20 long",
+  "facts": [
+    "495 blocks, weight 142",
+    "take-off run 68 to 76 blocks",
+    "35 to 37 blocks/s at full power, best near y 130",
+    "it needs 85% throttle or more to hold its height",
+    "turns banked 35 degrees; never loop or roll it"
+  ],
+  "use": [
+    "Print it on open flat ground with the nose toward a clear run (120 blocks); every engine cold and the throttle shut.",
+    "Climb the ladder on the left side and use the Physics Assembler at the back of the cabin, then right-click each Swivel Bearing and the Propeller Bearing with an empty hand so each takes hold of its part.",
+    "Fuel the engines last: any furnace fuel, a stack of coal blocks lasts hours.",
+    "Right-click the Control Stand with an empty hand to fly, Esc lets go: the mouse or WASD is the stick (back is nose up), R opens the throttle, V closes it, Z and C brake the left and right wheel.",
+    "Full throttle, pull back gently at about 20 blocks/s, climb to about y 130 and bank no more than 35 degrees. It is no stunt plane. Bring the throttle back slowly to come down and land on the main wheels."
+  ],
+  "colors": {
+    "main": [
+      "white"
+    ],
+    "trim": [
+      "cyan"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "versions": {
+    "cyan": "",
+    "red": "cyan=red"
+  },
+  "open": true,
+  "cells": {
+    "Physics Assembler": "13 2 12",
+    "Control Stand": "12 2 3",
+    "Swivel Bearing 1": "2 1 11",
+    "Swivel Bearing 2": "11 2 17",
+    "Swivel Bearing 3": "13 2 17",
+    "Swivel Bearing 4": "22 1 11",
+    "Propeller Bearing 1": "6 2 2",
+    "Propeller Bearing 2": "18 2 2",
+    "Portable Engine 1": "5 0 3",
+    "Portable Engine 2": "5 0 5",
+    "Portable Engine 3": "7 0 4",
+    "Portable Engine 4": "12 1 8",
+    "Portable Engine 5": "12 1 11",
+    "Portable Engine 6": "17 0 3",
+    "Portable Engine 7": "17 0 5",
+    "Portable Engine 8": "19 0 4",
+    "Rotation Speed Controller 1": "6 0 4",
+    "Rotation Speed Controller 2": "18 0 4"
+  },
+  "tested": "printed, assembled and flown on a test server from its own cockpit; no person has flown it yet",
+  "default": true
+}

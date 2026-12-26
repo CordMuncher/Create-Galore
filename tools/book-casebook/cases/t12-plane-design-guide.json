@@ -1,0 +1,36 @@
+{
+  "title": "The plane design guide comes on request: finished planes and parts by name, the plane composer, and how a pilot-flown plane works (moving tips and tail on Tilt Adapters, a fitted cockpit, no gyroscope unless asked)",
+  "from": "pack 0.6.84: the book still put a gyroscope on every plane (no flips), a tower of cogwheels for 256 RPM, and its plane knowledge came only with a model",
+  "roots": [
+    "R1",
+    "R3"
+  ],
+  "kind": "tool",
+  "tool": "design_guide",
+  "input": {
+    "kind": "plane"
+  },
+  "expect": {
+    "has": [
+      "PLANE DESIGN GUIDE",
+      "build_model's plane: seats 1 or 2",
+      "plane/stunt_plane",
+      "plane/bush_plane",
+      "plane/parts/tail_low",
+      "never swap a build of theirs for one",
+      "Tilt Adapter",
+      "is never on a plane unless the player asks",
+      "Joystick Module",
+      "so there is no stall",
+      "(8m) 0.71",
+      "right-click each Swivel Bearing",
+      "No person has flown these yet"
+    ],
+    "lacks": [
+      "Laid out by the server",
+      "keeps the wings level, in proportion",
+      "Yoke Module sends Turn Left",
+      "is an add-on, never the default"
+    ]
+  }
+}

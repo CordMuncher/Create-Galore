@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "High wing",
+  "about": "17 across, for a cabin roof, for a plane up to weight 105.",
+  "joins": "Its gearbox goes at 0,5,0 in the roof of a 5-wide body.",
+  "front": "north",
+  "origin": [
+    8,
+    -4,
+    3
+  ],
+  "size": "17 x 2 x 6, weight 28, lift 47",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

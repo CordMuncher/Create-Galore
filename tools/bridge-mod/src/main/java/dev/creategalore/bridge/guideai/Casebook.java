@@ -45,6 +45,9 @@ import org.slf4j.Logger;
  * the way the book calls them, with no API key and no model, so a change can be tested against every past failure.
  * <ul>
  * <li>{@code model}: a build_model input, as the book would send it.</li>
+ * <li>{@code schematic}: a schematic's name in the casebook's schematics folder, checked as a model of those blocks and
+ * their saved settings would be: the craft flown, sailed and driven on a test server, which the checks must let through,
+ * and builds that were seen to fail, which they must refuse.</li>
  * <li>{@code world}: commands that build something in the world (run from the case's origin, so {@code ~} works and
  * {@code {x}}, {@code {y+2}}... give absolute coordinates), a wait for it to start turning, then the live machine
  * check on every block in {@code box}. The area is cleared afterwards.</li>
@@ -100,6 +103,12 @@ final class Casebook {
                                 .executes(ctx -> start(ctx, StringArgumentType.getString(ctx, "case"))))))
                 .then(Commands.literal("dump").then(Commands.argument("dir", StringArgumentType.string())
                         .executes(ctx -> dump(ctx.getSource(), Path.of(StringArgumentType.getString(ctx, "dir"))))))
+                .then(Commands.literal("schematic").then(Commands.argument("in", StringArgumentType.string())
+                        .then(Commands.argument("out", StringArgumentType.string()).executes(ctx -> {
+                            schematics(ctx.getSource().getServer(), Path.of(StringArgumentType.getString(ctx, "in")),
+                                    Path.of(StringArgumentType.getString(ctx, "out")));
+                            return 1;
+                        }))))
                 .then(Commands.literal("as").then(Commands.argument("case", StringArgumentType.string())
                         .then(Commands.argument("out", StringArgumentType.string())
                                 .executes(ctx -> as(ctx.getSource(), Path.of(StringArgumentType.getString(ctx, "case")),
@@ -257,6 +266,9 @@ final class Casebook {
                     PlacedBlocks placed = GuideAi.placed();
                     Models.Copier copier = placed == null ? null : (a, b, max) -> Builds.copy(p, placed, GuideAi.view(p.getUUID()), a, b, max);
                     Models.Result r = Models.build(input, server.overworld(), copier, p, s.drafts, s.plain ? null : s.briefs);
+                    // The schematic a player would save, to print on the test server.
+                    net.minecraft.nbt.CompoundTag schematic = r.model() == null ? null : ModelSchematic.of(r.model());
+                    if (schematic != null) net.minecraft.nbt.NbtIo.writeCompressed(schematic, Path.of(out + ".nbt"));
                     if (r.problem() != null) result = r.problem();
                     else if (r.draft()) {
                         picture = r.picture();
@@ -268,6 +280,25 @@ final class Casebook {
                         result = "Built as diagram " + s.drawings.size() + "." + (r.check().isEmpty() ? "" : "\n" + r.check());
                     }
                 }
+                // A saved schematic as this answer's next draft, as a tested design comes in: {file, key, glue: false to drop its own}.
+                case "load_schematic" -> {
+                    net.minecraft.nbt.CompoundTag file = net.minecraft.nbt.NbtIo.readCompressed(Path.of(GuideText.string(input, "file")),
+                            net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+                    Airships.Layout l = ModelSchematic.layout(file, "");
+                    List<int[]> glue = input.has("glue") && !input.get("glue").getAsBoolean() ? List.of() : l.glue();
+                    // "only": [x, y, z] keeps just the boxes joined to that cell, as a part brings them.
+                    if (input.has("only")) {
+                        JsonArray o = input.getAsJsonArray("only");
+                        glue = GlueBoxes.joined(l.cells(), l.glue(), new BlockPos(o.get(0).getAsInt(), o.get(1).getAsInt(), o.get(2).getAsInt()));
+                    }
+                    JsonArray speeds = new JsonArray();
+                    s.drafts.add(new Models.Draft(l.cells(), l.sx(), l.sy(), l.sz(), new JsonArray(), new JsonArray(), "Loaded", "", speeds, true, null,
+                            null, Wiring.freshSignals(l.wiring(), Diagrams.intOr(input, "key", 1)), glue,
+                            glue.isEmpty() || input.has("only") ? java.util.Set.of() : GlueBoxes.loose(l.cells(), glue),
+                            Diagrams.intOr(input, "key", 1), null));
+                    result = "Loaded as model " + s.drafts.size();
+                }
+                case "design_guide" -> result = DesignBriefs.guide(GuideText.string(input, "kind"), s.plain ? new java.util.HashSet<>() : s.briefs);
                 case "draw_diagram" -> {
                     String problem = Diagrams.check(input, new ArrayList<>());
                     if (problem == null) {
@@ -333,7 +364,8 @@ final class Casebook {
     /** One tick of the run: a world case waits out its ticks; otherwise cases run until the next world case starts. */
     private static void step(Run run) {
         if (run.waiting != null) {
-            if (--run.ticksLeft > 0) return;
+            // On a busy server the ticks can pass before the case's chunks are in, and entities (Super Glue) aren't seen until then.
+            if (--run.ticksLeft > 0 || run.ticksLeft > -600 && !run.server.overworld().isPositionEntityTicking(run.waitingAt)) return;
             finishWorld(run);
         }
         while (!run.cases.isEmpty()) {
@@ -341,6 +373,7 @@ final class Casebook {
             String kind = GuideText.string(c, "kind");
             switch (kind) {
                 case "model" -> judge(run, c, model(run, c));
+                case "schematic" -> judge(run, c, schematic(run, c));
                 case "tool" -> judge(run, c, tool(run, c));
                 case "answer" -> judge(run, c, answer(run, c));
                 case "loop" -> judge(run, c, loop(run, c));
@@ -369,6 +402,70 @@ final class Casebook {
         return new Result(built, built ? r.check() : r.problem());
     }
 
+    /** The checks on a {@code schematic} (a .nbt file in the casebook's schematics folder), as if the book had built it. */
+    private static Result schematic(Run run, JsonObject c) {
+        Path dir = Files.isDirectory(run.dir.resolve("schematics")) ? run.dir.resolve("schematics") : run.dir;
+        BuildCheck.Report r = schematic(run.server, dir.resolve(GuideText.string(c, "schematic") + ".nbt"),
+                !c.has("open_by_request") || c.get("open_by_request").getAsBoolean());
+        return new Result(r != null && r.faults().isEmpty(), r == null ? "(nothing to check)" : r.text());
+    }
+
+    /** Every schematic in a folder (or one file) through the checks, each report written to {@code out}/name.txt. */
+    static void schematics(MinecraftServer server, Path in, Path out) {
+        try (Stream<Path> files = Files.isDirectory(in) ? Files.list(in) : Stream.of(in)) {
+            Files.createDirectories(out);
+            for (Path f : files.filter(p -> p.toString().endsWith(".nbt")).sorted().toList()) {
+                String text;
+                try {
+                    BuildCheck.Report r = schematic(server, f, true);
+                    text = r == null ? "(nothing to check)" : r.text();
+                } catch (RuntimeException | LinkageError e) {
+                    LOG.error("Casebook schematic {}", f, e);
+                    text = "ERROR " + e;
+                }
+                Files.writeString(out.resolve(f.getFileName().toString().replace(".nbt", ".txt")), text, StandardCharsets.UTF_8);
+            }
+            Files.writeString(out.resolve("done"), "done");
+        } catch (IOException e) {
+            LOG.error("Casebook schematics", e);
+        }
+    }
+
+    private static BuildCheck.Report schematic(MinecraftServer server, Path file, boolean open) {
+        ServerLevel level = server.overworld();
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> cells = new java.util.HashMap<>();
+        java.util.Map<BlockPos, net.minecraft.nbt.CompoundTag> data = new java.util.HashMap<>();
+        List<net.minecraft.world.level.levelgen.structure.BoundingBox> glue = new ArrayList<>();
+        try {
+            net.minecraft.nbt.CompoundTag tag = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+            net.minecraft.nbt.ListTag palette = tag.getList("palette", 10), blocks = tag.getList("blocks", 10);
+            for (int i = 0; i < blocks.size(); i++) {
+                net.minecraft.nbt.CompoundTag b = blocks.getCompound(i);
+                net.minecraft.nbt.ListTag at = b.getList("pos", 3);
+                BlockPos p = new BlockPos(at.getInt(0), at.getInt(1), at.getInt(2));
+                var state = net.minecraft.nbt.NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), palette.getCompound(b.getInt("state")));
+                if (state.isAir()) continue;
+                cells.put(p, state);
+                if (b.contains("nbt")) data.put(p, b.getCompound("nbt"));
+            }
+            for (net.minecraft.nbt.Tag t : tag.getList("entities", 10)) {
+                net.minecraft.nbt.CompoundTag e = (net.minecraft.nbt.CompoundTag) t, body = e.getCompound("nbt");
+                if (!body.getString("id").equals("create:super_glue")) continue;
+                double[] at = new double[3], from = new double[3], to = new double[3];
+                for (int i = 0; i < 3; i++) {
+                    at[i] = e.getList("pos", 6).getDouble(i);
+                    from[i] = at[i] + body.getList("From", 6).getDouble(i);
+                    to[i] = at[i] + body.getList("To", 6).getDouble(i);
+                }
+                glue.add(net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(BlockPos.containing(from[0] + 0.5, from[1] + 0.5, from[2] + 0.5),
+                        BlockPos.containing(to[0] - 0.5, to[1] - 0.5, to[2] - 0.5)));
+            }
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return BlockData.with(data, glue, () -> Drives.asking(null, BlockData.speeds(cells, data), () -> Models.works(cells, level, open)));
+    }
+
     /** The answer audit on a written answer, with {@code diagrams} the diagrams its answer made (as JSON). */
     private static Result answer(Run run, JsonObject c) {
         List<String> made = new ArrayList<>();
@@ -382,7 +479,7 @@ final class Casebook {
         List<JsonObject> turns = new ArrayList<>();
         for (JsonElement e : array(c, "turns")) turns.add(e.getAsJsonObject());
         try {
-            return new Result(null, GuideAi.replay(run.server, GuideText.string(c, "question"), turns));
+            return new Result(null, GuideAi.replay(run.server, GuideText.string(c, "question"), GuideText.string(c, "reply"), turns));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return new Result(null, "(interrupted)");
@@ -504,15 +601,44 @@ final class Casebook {
         List<BlockPos> blocks = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(at.offset(b[0], b[1], b[2]), at.offset(b[3], b[4], b[5])))
             if (!level.getBlockState(p).isAir()) blocks.add(p.immutable());
-        Result result = c.has("tool") ? new Result(null, WorldTools.run(GuideText.string(c, "tool"),
+        Result result = c.has("models") ? models(run, c, at, blocks)
+                : c.has("tool") ? new Result(null, WorldTools.run(GuideText.string(c, "tool"),
                 c.has("input") ? c.getAsJsonObject("input") : new JsonObject(), tester(run, c, at), run.server))
                 : new Result(null, MachineCheck.check(level, blocks));
+        PlacedBlocks marks = GuideAi.placed();
+        if (marks != null && c.has("models")) for (BlockPos p : blocks) marks.remove(level, p);
         judge(run, c, result);
         for (BlockPos p : BlockPos.betweenClosed(at.offset(b[0], b[1], b[2]), at.offset(b[3], b[4], b[5])))
             level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
         level.getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(at.offset(b[0], b[1], b[2]).getCenter(),
                 at.offset(b[3], b[4], b[5]).getCenter()).inflate(2), e -> !(e instanceof ServerPlayer)).forEach(e -> e.discard());
         forceLoad(level, at, c, false);
+    }
+
+    /**
+     * A world case's {@code models}: build_model calls made in order, as the book makes them in one answer (sharing its
+     * drafts and design briefs), on the setup's blocks marked as the player's own build, so from_world copies them.
+     * {x}, {y+1}... in an input give absolute coordinates. The text judged is every result, each under its number.
+     */
+    private static Result models(Run run, JsonObject c, BlockPos at, List<BlockPos> blocks) {
+        ServerLevel level = run.server.overworld();
+        PlacedBlocks placed = GuideAi.placed();
+        if (placed == null) return new Result(null, "(no placed-block marks on this server)");
+        for (BlockPos p : blocks) placed.add(level, p, level.getBlockState(p));
+        ServerPlayer player = tester(run, c, at);
+        Models.Copier copier = (a, b, max) -> Builds.copy(player, placed, null, a, b, max);
+        List<Models.Draft> drafts = new ArrayList<>();
+        java.util.Set<String> briefs = new java.util.HashSet<>();
+        StringBuilder text = new StringBuilder();
+        Boolean built = null;
+        int n = 0;
+        for (JsonElement e : array(c, "models")) {
+            JsonObject input = JsonParser.parseString(place(e.toString(), at)).getAsJsonObject();
+            Models.Result r = Models.build(input, level, copier, player, drafts, briefs);
+            built = r.problem() == null;
+            text.append("=== model ").append(++n).append(" ===\n").append(built ? r.check() : r.problem()).append('\n');
+        }
+        return new Result(built, text.toString());
     }
 
     private static int[] box(JsonObject c) {

@@ -1,4 +1,4 @@
-<!-- sources sha256:4a4384568f22bf06c6b226e98a554510d25ab015fc7e416db1a8d7fc09355cd0 -->
+<!-- sources sha256:d842f307a7433080c3861bb02935e491b04c12b2208b66e7a79e089e11de62c6 -->
 # Trains and Rides (transport)
 How you cross the world: travel by building.
 
@@ -17,7 +17,7 @@ How you cross the world: travel by building.
   - Twilight Forest (see exploration/twilight_forest) gear
   - Alex's Caves: Cloak of Darkness
 - Want Elytra back (in depth): world-wide switch for whoever runs the game. Close game/server, move config/paxi/optional/create-galore-with-elytra into config/paxi/datapacks, restart. Unexplored End Cities and loot have Elytra again. README has details.
-- Intended ways to travel: Trains (see transport/trains), Airships (see flight/airships), Submarines (see ocean/submarines), Hypertubes (see transport/hypertubes), Jetpack (see transport/jetpack).
+- Intended ways to travel: Trains (see transport/trains), Cars and Trucks (see transport/cars), Airships (see flight/airships), Submarines (see ocean/submarines), Hypertubes (see transport/hypertubes), Jetpack (see transport/jetpack).
 
 ## transport/trains | Trains
 - Create trains run on their own track network; cars are glued (see glossary/super_glue) blocks. Drive yourself or give a schedule. Tip: hold W over any item to see its Ponder (see start_here/tools).
@@ -31,6 +31,17 @@ How you cross the world: travel by building.
 - Track works in unloaded chunks (see glossary/chunk): trains still travel and stop, but on-board machines wait until a player is near.
 - Riding along: sit in a seat when the train is fast; a player standing near the edge of a moving deck can slide off, and a hard stop at the end of a line throws standing riders. Passing through a Nether portal lets go of the controls: right-click them again on the other side.
 - Related: Signals and Schedules (see transport/train_signals), Train Add-ons (see transport/train_addons), Contraptions (see create_basics/contraptions).
+
+## transport/cars | Cars and Trucks
+- Car = glued body on Wheel Mounts [offroad:wheel_mount] with tires, turned into a vehicle by a Physics Assembler (see flight/ship_building)
+- Wheels: each mount faces out to the side, its tire on that face; its shaft drives the wheel; suspension 5 rolls easiest and still carries 118 of weight a wheel; at 0 the car sits on its belly
+- Engines: a driven wheel takes 16 stress units per RPM = one Stirling Engine [createpropulsion:stirling_engine] on a Solid Burner for each driven wheel (two move a pickup, four a truck); with fewer the wheels don't turn at all; leave each burner reachable for fuel
+- Steering and brakes: redstone in front of or behind a mount turns its wheel, on top brakes it; Steering Wheel and Throttle Lever at the seat (see flight/controls) send Redstone Links to the mounts; every car its own link items, or two cars work each other's wheels
+- Speed: RPM and driven wheels push; weight, suspension and wool drag; 128 RPM = 9 to 13 blocks a second, light cars at 192 RPM 16 to 18; painted Copycat Blocks over a wooden frame; real concrete bodies are slow and stall on hills
+- Steps and hills: Large Tires climb a one-block step, the normal Tire stops at about half; nothing at axle height more than 2 rows ahead of the front wheels, at most 13 blocks between axles, 5 rows of tail
+- Turning radius: about 1.75 x the distance between axles with front steering; rear wheels steering the other way halve it
+- Ask the Book: where the book has its voice, ask it for a car or truck (pickup, buggy, sports or rally car, camper, monster truck, ice cream van, log, tank and box trucks, tractor, fire engine, vintage car and more) or for a body of the player's own on a ready chassis; its schematic prints with tires, engines, links and glue in place, only fuel to add
+- Related: Getting Around (see transport/getting_around), Building a Ship (see flight/ship_building), Steering and Controls (see flight/controls), Super Glue (see glossary/super_glue)
 
 ## transport/train_signals | Signals and Schedules
 - Train Signal [create:track_signal]: splits track into segments, each holds ONE train at a time. Signals only govern trains nobody is driving. Placed beside a track like a station. A scheduled train never crosses one against its direction unless a second signal faces that way.

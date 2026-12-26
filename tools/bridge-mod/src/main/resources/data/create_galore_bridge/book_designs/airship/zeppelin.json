@@ -1,0 +1,34 @@
+{
+  "kind": "airship",
+  "title": "Zeppelin",
+  "about": "Travel airship with a closed cabin: bow window, bed, chests, smoker, engine room. The all-rounder, and what \"a blimp\" usually means.",
+  "size": "11 wide, 19 high, 30 long",
+  "front": "north",
+  "facts": ["8.8 blocks/s", "turns 13 degrees/s", "stops climbing at y 250", "mass 293", "3 Portable Engines"],
+  "use": [
+    "Right-click the Physics Assembler, then fuel the engines (the burner needs no fuel).",
+    "Raise the lift lever beside the wheel and wait 20 to 30 seconds while the balloon fills; its top notch stops at y 250, lower notches lower.",
+    "It stays parked until the Throttle Lever goes up: push it up in two steps, since slamming it dips the nose. The wheel steers: right is right."
+  ],
+  "colors": {"body": ["white"], "ends": ["red"], "stripe": ["yellow"], "wood": ["dark_oak"], "posts": ["birch"]},
+  "versions": {
+    "ruby": "",
+    "midnight": "white=blue, red=light_blue, dark_oak=spruce",
+    "forest": "red=green, yellow=lime, dark_oak=spruce, birch=oak",
+    "sunset": "white=yellow, red=orange, yellow=red, dark_oak=acacia",
+    "cherry": "red=pink, yellow=magenta, dark_oak=cherry",
+    "copper": "white=light_gray, red=brown, yellow=orange, birch=spruce"
+  },
+  "tested": "printed with a Schematicannon, assembled and flown on a test server; no person has flown it yet",
+  "default": true,
+  "cells": {
+    "Steering Wheel": "5 2 7",
+    "Throttle Lever": "4 2 7",
+    "lift lever": "6 2 7",
+    "Physics Assembler": "7 2 13",
+    "first Portable Engine": "4 2 13",
+    "burner": "5 5 11",
+    "fan on its Swivel Bearing": "5 11 27"
+  },
+  "free": [[4, 2, 8, 7, 2, 11], [4, 2, 12, 6, 2, 12], [3, 2, 8, 3, 2, 8]]
+}

@@ -1,0 +1,26 @@
+{
+  "kind": "boat",
+  "title": "Longship",
+  "about": "A Viking ship with a striped square sail and round shields along the rail, steered from a wheel aft; sail only.",
+  "size": "11 wide, 14 high, 32 long",
+  "front": "north",
+  "facts": ["3 to 4 blocks/s with the wind behind, 1 into it", "turns 5 to 8 degrees/s", "mass 168", "sits 2.2 deep"],
+  "use": [
+    "Print it over open water 4 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Right-click the Physics Assembler and it settles in and floats by itself.",
+    "Right-click the Swivel Bearing over the rudder once after assembling, or the wheel turns nothing.",
+    "The wind drives it: best from behind, a third of that from the side, nothing past 120 degrees off. For calm days offer a small Boat Engine at the stern."
+  ],
+  "colors": {
+    "hull": ["minecraft:spruce_planks", "minecraft:spruce_stairs"],
+    "strakes": ["dark_oak"],
+    "stripes": ["red"],
+    "sail": ["white"],
+    "shields": ["yellow", "black"]
+  },
+  "versions": {"red": "", "black_and_yellow": "stripes=black, sail=yellow, hull=oak, strakes=mangrove"},
+  "paint": "versions black_and_yellow; groups hull (spruce_planks), strakes (dark_oak), stripes (red), sail (white), shields (yellow).",
+  "open": true,
+  "tested": "printed with a Schematicannon, assembled with its own Physics Assembler and driven on a test server; no person has steered it yet",
+  "default": true,
+  "cells": {"chest": "4 2 22", "barrel": "5 2 12", "rudder's Swivel Bearing": "5 2 29", "Steering Wheel": "5 3 24", "Physics Assembler": "6 3 25"}
+}

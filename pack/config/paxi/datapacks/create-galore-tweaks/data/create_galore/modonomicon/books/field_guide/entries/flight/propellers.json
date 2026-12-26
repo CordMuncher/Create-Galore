@@ -67,7 +67,7 @@
     {
       "type": "modonomicon:text",
       "title": "Gearing up",
-      "text": "Each large cogwheel driving a small one doubles the speed, so a Portable Engine's 32 RPM takes three such steps to reach 256.\\\n\\\nAt 256 RPM a Wooden Propeller draws 1024 stress units, so one Portable Engine turns two of them."
+      "text": "Each large cogwheel driving a small one doubles the speed, so a Portable Engine's 32 RPM takes three such steps to reach 256. A **Rotation Speed Controller** takes none: any turning shaft through it turns the Large Cogwheel on top at the speed set on its panel, up to 256 either way. It starts at 16, so set it.\\\n\\\nAt 256 RPM a Wooden Propeller draws 1024 stress units, so one Portable Engine turns two of them."
     },
     {
       "type": "modonomicon:text",
@@ -95,12 +95,32 @@
     {
       "type": "modonomicon:text",
       "title": "A plane that flies",
-      "text": "[#](FFFFFF)\ue103[#]() **In depth.** A 19-block biplane with about 130 sails, two Portable Engines at 256 RPM on four Wooden Propellers and a Gyroscope on a third engine takes off at about 15 blocks a second and cruises near 16."
+      "text": "[#](FFFFFF)[#]() **In depth.** A low-wing plane for one, 17 wide and 19 long, weight 77. In its nose three Portable Engines drive a Rotation Speed Controller set to -256, whose shaft runs through an Analog Transmission, the throttle, to a Propeller Bearing with two slim blades of six sails. Two more engines turn the Tilt Adapters that swing its wing tips and tail on Swivel Bearings. Its wing is 38 Copycat Wings (12m), its body copycat blocks, which weigh next to nothing whatever they wear. It lifts off after about 28 blocks and flies level at 32 blocks a second, loops in 10 seconds and rolls in 4."
     },
     {
       "type": "modonomicon:text",
       "title": "",
-      "text": "A Steering Wheel at the seat steers it: a comparator at each side of the wheel slows one side's Analog Transmission while it is turned that way. Turn it briefly and back, since held over it spins and sinks. A Throttle Lever sets the speed through the same transmissions."
+      "text": "In a two-seater the pilot sits behind the passenger. Nothing holds the plane level, so the pilot flies it, and it loops and rolls. A Control Stand holds a Joystick Module (wing tips and tail), a Lever Module (the throttle) and two Pedal Modules (the brakes), each direction on its own Redstone Link frequency. Bank to turn, with a touch of back stick to hold the height."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "Landing gear",
+      "text": "**Wheel Mounts** with a Tire are a plane's landing gear: two just ahead of the centre of mass and a skid under the tail, or two just behind it and one under the nose, each facing sideways. A wheel drags harder the faster it rolls, so scroll each mount's suspension down to 5, its lowest: that halves the drag. Redstone into a mount's top brakes it.\\\n\\\nSat back on its tail, nose wheel up, a plane steers on the ground by braking one main wheel: give each its own pedal."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "Fitting the Tires",
+      "text": "A Tire goes on a Wheel Mount only at its front, the face it faces, where the wheel hangs: right-click that face with it.\\\n\\\nA schematic of a mount that holds a Tire carries it: the Schematicannon prints the mount with its Tire, taking one from its chest like a block."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "Stopping and seeing",
+      "text": "Pull the throttle back and brake both main wheels after touching down: a light plane stops in about 15 blocks.\\\n\\\nKeep engines, machines and wings out from in front of the windscreen."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "The nose propeller",
+      "text": "Give it two slim blades with sky between them: seen from a few blocks behind, a five-wide disc of sails hides half the view ahead, two blades a sixth.\\\n\\\nKeep its hub level with the centre of mass (a low one noses the plane up under power) and its tips at least half a block off the ground when parked."
     },
     {
       "type": "modonomicon:text",

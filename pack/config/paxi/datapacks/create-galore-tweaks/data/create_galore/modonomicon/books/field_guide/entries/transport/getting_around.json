@@ -43,7 +43,7 @@
     {
       "type": "modonomicon:text",
       "title": "Ways to travel",
-      "text": "The intended ones.\n\n- [#](2E5AAC)[Trains](entry://transport/trains)[#]()\n- [#](2E5AAC)[Airships](entry://flight/airships)[#]()\n- [#](2E5AAC)[Submarines](entry://ocean/submarines)[#]()\n- [#](2E5AAC)[Hypertubes](entry://transport/hypertubes)[#]()\n- [#](2E5AAC)[Jetpack](entry://transport/jetpack)[#]()"
+      "text": "The intended ones.\n\n- [#](2E5AAC)[Trains](entry://transport/trains)[#]()\n- [#](2E5AAC)[Cars and Trucks](entry://transport/cars)[#]()\n- [#](2E5AAC)[Airships](entry://flight/airships)[#]()\n- [#](2E5AAC)[Submarines](entry://ocean/submarines)[#]()\n- [#](2E5AAC)[Hypertubes](entry://transport/hypertubes)[#]()\n- [#](2E5AAC)[Jetpack](entry://transport/jetpack)[#]()"
     }
   ]
 }

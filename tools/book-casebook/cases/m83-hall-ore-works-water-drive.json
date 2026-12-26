@@ -1,0 +1,33 @@
+{
+ "title": "An ore works laid out from build_model hall on water wheels: crushes, washes, no PROBLEM",
+ "from": "machine workshop 2026-12-26: ran on a test server with real items",
+ "roots": [
+  "R3"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Hall",
+  "new_by_request": true,
+  "hall": [
+   {
+    "design": "ore_works",
+    "style": "foundry",
+    "drive": "water",
+    "stations": []
+   }
+  ]
+ },
+ "expect": {
+  "built": true,
+  "has": [
+   "3 Water Wheels",
+   "splashing air",
+   "filter and amount on 2 funnels",
+   "prints no fluids",
+   "Nothing here stops it working"
+  ],
+  "lacks": [
+   "PROBLEM"
+  ]
+ }
+}

@@ -1,0 +1,18 @@
+{
+  "title": "A plane that flew: nose-wheel take-off, a pilot in the back seat and engines on the line are accepted",
+  "from": "The Opus 5.6 design workshops (2026-12-26): this file was printed, assembled and run on a test server, and the check of pack 0.6.97 refused it",
+  "roots": [
+    "R3"
+  ],
+  "kind": "schematic",
+  "schematic": "swift",
+  "expect": {
+    "built": true,
+    "has": [
+      "Nothing here stops it working"
+    ],
+    "lacks": [
+      "PROBLEM"
+    ]
+  }
+}

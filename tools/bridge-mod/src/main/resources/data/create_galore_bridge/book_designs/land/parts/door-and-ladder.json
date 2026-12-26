@@ -1,0 +1,18 @@
+{
+  "kind": "land",
+  "title": "Door and ladder",
+  "about": "Both sides at the seats: a painted door panel that flips up on a click and a ladder in the sill.",
+  "front": "south",
+  "size": "7 wide, 2 high, 3 long",
+  "facts": [],
+  "joins": "x 0, y 0, z = seat row - 1 (row 6 on the rolling chassis).",
+  "colors": {
+    "main": [
+      "minecraft:cyan_concrete"
+    ],
+    "trim": [
+      "minecraft:black_concrete"
+    ]
+  },
+  "tested": "driven on a test server as part of a vehicle; no person has driven it"
+}

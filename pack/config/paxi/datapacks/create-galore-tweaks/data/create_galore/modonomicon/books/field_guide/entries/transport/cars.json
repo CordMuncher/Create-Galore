@@ -1,0 +1,72 @@
+{
+  "category": "transport",
+  "name": "Cars and Trucks",
+  "description": "Wheel Mounts, engines and a Physics Assembler make a car you can drive.",
+  "icon": {
+    "item": "offroad:wheel_mount"
+  },
+  "x": -3,
+  "y": 1,
+  "sort_number": 7,
+  "parents": [
+    {
+      "entry": "transport/getting_around",
+      "draw_arrow": true,
+      "line_enabled": true,
+      "line_reversed": false
+    }
+  ],
+  "pages": [
+    {
+      "type": "modonomicon:text",
+      "title": "Cars and Trucks",
+      "text": "[#](FFFFFF)[#]() **Key points**\n\n- **Wheel Mounts** with tires carry a glued body that a Physics Assembler turns into a vehicle.\n- **One Stirling Engine for each driven wheel.**\n- Suspension **5** on every mount.\n- Large Tires climb a one-block step."
+    },
+    {
+      "type": "modonomicon:spotlight",
+      "item": {
+        "item": "offroad:wheel_mount"
+      },
+      "title": "Wheels",
+      "text": "Each mount faces out to the side, its tire on that face. Turn its shaft and the wheel drives. Scroll the suspension to 5: the car rolls easiest and each wheel still carries 118 of weight. At 0 the car sits on its belly."
+    },
+    {
+      "type": "modonomicon:spotlight",
+      "item": {
+        "item": "createpropulsion:stirling_engine"
+      },
+      "title": "Engines",
+      "text": "A driven wheel takes 16 stress units per RPM, just what one Stirling Engine on a Solid Burner gives. Two driven wheels move a pickup, four a truck. With fewer engines the wheels don't turn at all. Leave each burner where you can reach it with fuel."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "Steering and brakes",
+      "text": "Redstone in front of or behind a mount turns its wheel left or right; redstone on top brakes it. So a Steering Wheel and a Throttle Lever at the seat, each sent by Redstone Links to the mounts, drive the whole car. Give every car link items of its own, or two cars work each other's wheels."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "How fast",
+      "text": "More RPM and more driven wheels push harder; weight, high suspension and wool hold it back. At 128 RPM cars do 9 to 13 blocks a second, light ones at 192 RPM 16 to 18. Paint a car with Copycat Blocks over a wooden frame: a body of real concrete is slow and stalls on hills."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "Steps and hills",
+      "text": "Large Tires climb a one-block step; the normal Tire stops at about half of them. Keep everything at axle height within two rows ahead of the front wheels, at most 13 blocks between axles and 5 rows of tail, or the car catches its nose, belly or tail."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "Turning",
+      "text": "With front wheels steering, a car turns in a circle about 1.75 times as wide to each side as its axles are apart. Let the rear wheels steer the other way and it needs about half of that."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "Ask the Book",
+      "text": "Where the book has its voice, ask it for a car or truck: a pickup, a buggy, a sports or rally car, a camper, a monster truck, an ice cream van, log, tank and box trucks, a tractor, a fire engine, a vintage car and more, or a body of your own on a ready chassis. Its schematic prints with tires, engines, links and glue in place; add fuel."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "Related",
+      "text": "- [#](2E5AAC)[Getting Around](entry://transport/getting_around)[#]()\n- [#](2E5AAC)[Building a Ship](entry://flight/ship_building)[#]()\n- [#](2E5AAC)[Steering and Controls](entry://flight/controls)[#]()\n- [#](2E5AAC)[Super Glue](entry://glossary/super_glue)[#]()"
+    }
+  ]
+}

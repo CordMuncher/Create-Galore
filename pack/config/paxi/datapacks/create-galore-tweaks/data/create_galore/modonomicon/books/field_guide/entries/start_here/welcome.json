@@ -63,7 +63,12 @@
     {
       "type": "modonomicon:text",
       "title": "",
-      "text": "**Improving your builds**\\\nAsk it to improve or fix something you built and it copies the build into a 3D model with its changes outlined: green for blocks to add or change, red for blocks to take out."
+      "text": "**When the book asks you**\\\nA wide-open request, such as \"make me a plane\", gets a card of choices first: one to build today or one to work towards, how many seats, and so on. Click what you like, skip what you don't mind, or type your own answer below it. Say what you want from the start and the book gets straight to it."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "",
+      "text": "**Improving your builds**\\\nAsk it to improve or fix something you built and it copies the build into a 3D model with its changes outlined: green for blocks to add or change, red for blocks to take out.\\\n\\\nNothing built yet? Ask for a Create factory, such as an ore works, a bakery or a kiln, and it draws a working hall to start from."
     },
     {
       "type": "modonomicon:text",

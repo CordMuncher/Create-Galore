@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Rocket tail",
+  "about": "Four Solid Fuel Thrusters for the tail end of a body: 920 push on coal blocks, on or off, about 13 minutes. Keep 10 clear blocks behind.",
+  "joins": "Sits round 0,2,0 at the body's end.",
+  "front": "north",
+  "origin": [
+    1,
+    -1,
+    0
+  ],
+  "size": "3 x 3 x 1, weight 6",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

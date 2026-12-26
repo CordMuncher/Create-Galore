@@ -20,7 +20,7 @@
     {
       "type": "modonomicon:text",
       "title": "Sailing and Boats",
-      "text": "[#](FFFFFF)\ue100[#]() **Key points**\n\n- [#](FFFFFF)\ue10e[#]() Surface ships are the same physical vessels as submarines, but float and travel by wind, engine or oar.\n- A ship needs **enough canvas** for its size. Steer along the Wind Vane's arrow for top speed.\n- A **Rudder** at the stern tells sails which way is forward."
+      "text": "[#](FFFFFF)\ue100[#]() **Key points**\n\n- [#](FFFFFF)\ue10e[#]() Surface ships are the same physical vessels as submarines, but float and travel by wind, engine or oar.\n- 6 to 13 **sail blocks** pull as hard as any number, so more only adds weight. With the wind behind, expect 3.5 to 7 blocks a second.\n- A **Rudder** at the stern tells sails which way is forward."
     },
     {
       "type": "modonomicon:text",
@@ -33,7 +33,7 @@
         "item": "create_high_seas:white_sail"
       },
       "title": "Sail",
-      "text": "Comes in all 16 dyes. A ship needs enough canvas for its size, and big ships need more sails to get going."
+      "text": "Comes in all 16 dyes. 6 to 13 of them drive any ship; the rest is for the look."
     },
     {
       "type": "modonomicon:spotlight",
@@ -46,7 +46,7 @@
     {
       "type": "modonomicon:text",
       "title": "",
-      "text": "Wind has a baseline, gusts, and extra strength in rain and thunderstorms.\n\n- Terrain upwind can block it.\n- Sailing straight into the wind keeps only part of your speed.\n- A **Rudder** at the stern tells sails which way is forward; mount it on a [#](2E5AAC)[Swivel Bearing](entry://flight/ship_building)[#]() to steer."
+      "text": "Wind has a baseline, gusts, and extra strength in rain and thunderstorms.\n\n- Terrain upwind can block it.\n- Sailing straight into the wind keeps only part of your speed.\n- A **Rudder** at the stern tells sails which way is forward; glue it under a [#](2E5AAC)[Swivel Bearing](entry://flight/ship_building)[#]() turned by the Steering Wheel, and right-click the bearing once after assembling, to steer."
     },
     {
       "type": "modonomicon:spotlight",
@@ -90,6 +90,11 @@
       "type": "modonomicon:text",
       "title": "",
       "text": "[#](FFFFFF)\ue103[#]() **In depth.** **Steel Cables** and **Pulleys** let a ship ride a cable. An **Arresting Hook** under a ship grabs a cable and brakes it, like a carrier landing. An **Underwater Mine** on a [#](2E5AAC)[contraption](entry://create_basics/contraptions)[#]() detonates when entities or boats come close."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "Ask the Book",
+      "text": "Where the book has its voice, ask it for a boat: a launch, a cabin cruiser, a narrowboat, a trawler, a paddle steamer, a sloop, a longship or a brigantine, in your colours and with your changes, or the parts for a hull of your own, as a 3D model you can save as a schematic."
     },
     {
       "type": "modonomicon:text",

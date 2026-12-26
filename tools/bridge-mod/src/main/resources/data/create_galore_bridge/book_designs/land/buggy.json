@@ -1,0 +1,33 @@
+{
+  "kind": "land",
+  "title": "Buggy",
+  "about": "A small open three-seater on four steered wheels: the fastest and nimblest, and the cheapest to build.",
+  "front": "south",
+  "size": "7 wide, 5 high, 13 long",
+  "facts": [
+    "18.2 blocks/s",
+    "turning radius 7",
+    "stops in 11",
+    "weight 68",
+    "2 Stirling Engines at 192 RPM",
+    "all wheels steer",
+    "climbs steps and 1-in-2 hills"
+  ],
+  "use": [
+    "Print it on flat ground with room ahead: glue, link signals, tires, suspension and lever positions come with the schematic. Right-click the Physics Assembler (on the floor behind the driver), then fuel it. It stands still until the throttle moves, because the lever prints at its brake end.",
+    "Fuel: any furnace fuel in every Solid Burner, right-clicked from outside through the wheel openings; one Coal burns about 160 seconds and a burner holds a stack. The engines start by themselves.",
+    "Get in: click the painted door panel (a Copycat Trapdoor) to flip it up, climb the ladder in the sill, right-click the seat.",
+    "Drive: hold right-click on the Throttle Lever and move the mouse. One end is brakes on, the other full speed, and the brakes hold again when it goes back. The Steering Wheel works the same way and stays where it is left, so turn it back to go straight. The small lever beside the throttle is reverse: stop first."
+  ],
+  "colors": {
+    "main": [
+      "minecraft:orange_concrete"
+    ],
+    "trim": [
+      "minecraft:black_concrete"
+    ]
+  },
+  "seats": 3,
+  "tested": "printed with its glue, put together by the Physics Assembler and driven on a test server (flat, one-block step, 12-block hill, rough ground, full braking); no person has driven it",
+  "default": true
+}

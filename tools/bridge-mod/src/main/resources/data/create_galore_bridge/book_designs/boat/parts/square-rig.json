@@ -1,0 +1,20 @@
+{
+  "kind": "boat",
+  "title": "Mast with square sail",
+  "about": "A 12-high mast with a striped square sail: pulls with the wind behind, a third as well from the side, not at all past 120 degrees off.",
+  "size": "11 wide, 14 high, 3 long",
+  "front": "north",
+  "joins": "x y z is the mast's foot on keel or deck, on the centre line: off it the ship heels over. One such sail is enough: more canvas adds nothing.",
+  "origin": [
+    5,
+    1,
+    1
+  ],
+  "colors": {
+    "stripes": ["red"],
+    "sail": ["white"]
+  },
+  "paint": "groups stripes (red), sail (white).",
+  "tested": "driven on a test server as part of a finished craft",
+  "default": true
+}

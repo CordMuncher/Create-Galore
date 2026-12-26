@@ -1,0 +1,26 @@
+{
+  "kind": "boat",
+  "title": "Brigantine",
+  "about": "The big two-masted sailing ship, or pirate ship: six cannons, a captain's cabin with bed, desk and globe, ladders to a dry hold as big as a house.",
+  "size": "13 wide, 28 high, 32 long",
+  "front": "north",
+  "facts": ["up to 6.8 blocks/s with the wind behind, 4 across it", "turns 8 to 11 degrees/s", "mass 540", "sits 3.2 deep", "level within 2 degrees"],
+  "use": [
+    "Print it over open water 5 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Right-click the Physics Assembler and it settles in and floats by itself.",
+    "Right-click the Swivel Bearing over the rudder once after assembling, or the wheel turns nothing.",
+    "It has no engine: it goes with the wind behind or on the side, so plan the trip by the wind."
+  ],
+  "colors": {
+    "hull": ["dark_oak"],
+    "band": ["bamboo"],
+    "bottom": ["minecraft:waxed_exposed_cut_copper", "minecraft:waxed_exposed_cut_copper_stairs"],
+    "deck": ["spruce"],
+    "sails": ["white"],
+    "flags": ["red"]
+  },
+  "versions": {"merchant": "", "pirate": "sails=black, flags=black, band=mangrove"},
+  "paint": "versions pirate; groups hull (dark_oak), band (bamboo), bottom (waxed_exposed_cut_copper), deck (spruce), sails (white), flags (red).",
+  "tested": "printed with a Schematicannon, assembled with its own Physics Assembler and driven on a test server; no person has steered it yet",
+  "default": true,
+  "cells": {"barrel": "3 1 13", "chest": "4 1 23", "rudder's Swivel Bearing": "6 7 30", "Steering Wheel": "6 8 25", "Physics Assembler": "8 8 24"}
+}

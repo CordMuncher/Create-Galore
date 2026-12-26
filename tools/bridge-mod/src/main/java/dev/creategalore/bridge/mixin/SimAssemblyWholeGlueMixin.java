@@ -5,6 +5,7 @@ import dev.simulated_team.simulated.content.entities.honey_glue.HoneyGlueEntity;
 import dev.simulated_team.simulated.util.assembly.SimAssemblyContraption;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Queue;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -50,6 +51,10 @@ public abstract class SimAssemblyWholeGlueMixin {
     @Final
     private ObjectOpenHashSet<HoneyGlueEntity> honeyGlueCache;
 
+    /** The longest side of a glue box (Honey Glue goes up to 48). */
+    @Unique
+    private static final double create_galore_bridge$LONGEST = 48;
+
     /** The ship's glue: every box reached so far, and the boxes joined to them. */
     @Unique
     private final Set<Entity> create_galore_bridge$shipGlue = new HashSet<>();
@@ -65,7 +70,9 @@ public abstract class SimAssemblyWholeGlueMixin {
         if (pos == null || world.isOutsideBuildHeight(pos) || !world.isLoaded(pos) || pos.equals(anchor)) return;
         BlockState state = world.getBlockState(pos);
         if (state.isAir() || state.getBlock() instanceof LiquidBlock) return;
-        for (Entity glue : world.getEntitiesOfClass(Entity.class, new AABB(pos), SimAssemblyWholeGlueMixin::create_galore_bridge$isGlue)) {
+        // Every box around a block already in the ship's glue overlaps a box that joined, so it joined with that one.
+        if (!ignoreEnclosingGlue && create_galore_bridge$inShipGlue(pos)) return;
+        for (Entity glue : create_galore_bridge$near(world, new AABB(pos))) {
             if (glue.getBoundingBox().contains(pos.getCenter())) create_galore_bridge$join(world, glue);
         }
     }
@@ -98,9 +105,19 @@ public abstract class SimAssemblyWholeGlueMixin {
         else if (glue instanceof HoneyGlueEntity honeyGlue) honeyGlueCache.add(honeyGlue);
         if (ignoreEnclosingGlue) return;
         // Boxes overlapping or sharing a face with this one belong to the same ship.
-        for (Entity other : world.getEntitiesOfClass(Entity.class, box.inflate(0.5), SimAssemblyWholeGlueMixin::create_galore_bridge$isGlue)) {
+        for (Entity other : create_galore_bridge$near(world, box)) {
             if (create_galore_bridge$touches(box, other.getBoundingBox())) create_galore_bridge$join(world, other);
         }
+    }
+
+    /**
+     * The glue boxes that may reach into this one. The game files an entity under the chunk section its feet stand in and
+     * looks only 2 blocks further than it is asked, so a box whose middle stands in the next section was missed: the same
+     * two boxes held in one spot of the world and came apart in another. Look as far as the longest glue box is.
+     */
+    @Unique
+    private static List<Entity> create_galore_bridge$near(Level world, AABB box) {
+        return world.getEntitiesOfClass(Entity.class, box.inflate(create_galore_bridge$LONGEST), SimAssemblyWholeGlueMixin::create_galore_bridge$isGlue);
     }
 
     @Unique

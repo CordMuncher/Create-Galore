@@ -68,6 +68,7 @@ public final class CreateGaloreBridge {
         BLOCKS.register(modBus);
         modBus.addListener(CreateGaloreBridge::addToTabs);
         modBus.addListener((FMLCommonSetupEvent event) -> KnifeUnify.resolve());
+        modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(SchematicPrintItems::register));
         GuideCleanup.register();
         NatureHeal.register();
         PredatorFeeding.register();
@@ -81,9 +82,14 @@ public final class CreateGaloreBridge {
         ExhaustPressure.register();
         GuideAi.register(modBus);
         ShipGlueCheck.register(modBus);
+        FilterPressure.register(modBus);
         PinnedSchematics.register(modBus);
+        ShipMapForget.register(modBus);
         SharedSchematics.register(modBus);
         SchematicannonGlue.register(modBus);
+        WheelMountSchematics.register(modBus);
+        FlightControlSchematics.register(modBus);
+        SpeedControllerSchematics.register(modBus);
         AnimalCare.register();
         AnimalTroughs.register();
         Wear.register(modBus);

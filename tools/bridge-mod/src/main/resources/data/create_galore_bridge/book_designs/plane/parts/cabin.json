@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Bush cabin",
+  "about": "A closed cabin: pilot, three seats, two barrels, glass doors both sides, ladder, cockpit fitted.",
+  "joins": "Behind an open bay; the body behind it tapers from 5 to 3 wide.",
+  "front": "north",
+  "origin": [
+    3,
+    1,
+    1
+  ],
+  "size": "6 x 6 x 9, weight 32",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

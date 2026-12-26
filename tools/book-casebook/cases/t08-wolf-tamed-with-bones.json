@@ -1,0 +1,21 @@
+{
+  "title": "Taming is tried for real, so a wolf comes back tamed with a bone, not its food",
+  "from": "pack 0.6.80: the book told a player a hedgehog can't be a pet",
+  "roots": [
+    "R1",
+    "R2"
+  ],
+  "kind": "tool",
+  "tool": "check_pet",
+  "input": {
+    "creature": "minecraft:wolf"
+  },
+  "expect": {
+    "has": [
+      "Bone [minecraft:bone]",
+      "sits down",
+      "starts after its owner",
+      "goes for whatever hurts its owner"
+    ]
+  }
+}

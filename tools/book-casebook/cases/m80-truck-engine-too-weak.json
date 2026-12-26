@@ -1,0 +1,550 @@
+{
+  "title": "A truck with one Portable Engine on four driven wheels stalls before it moves",
+  "from": "The Opus 5.5 and 5.6 build test (2026-12-26): the check passed it, it could not move",
+  "roots": [
+    "R3"
+  ],
+  "kind": "model",
+  "model": {
+    "title": "Ridgeback off-road truck",
+    "caption": "Four-wheel-drive, four-wheel-steer flatbed for two.",
+    "size_x": 9,
+    "size_y": 6,
+    "size_z": 14,
+    "palette": [
+      {
+        "key": "A",
+        "block": "minecraft:warped_planks"
+      },
+      {
+        "key": "B",
+        "block": "minecraft:dark_oak_planks"
+      },
+      {
+        "key": "C",
+        "block": "minecraft:stripped_dark_oak_log[axis=z]"
+      },
+      {
+        "key": "D",
+        "block": "minecraft:spruce_planks"
+      },
+      {
+        "key": "E",
+        "block": "minecraft:warped_trapdoor[facing=south,half=bottom,open=false]"
+      },
+      {
+        "key": "F",
+        "block": "minecraft:dark_oak_fence[south=true,north=true]"
+      },
+      {
+        "key": "G",
+        "block": "minecraft:dark_oak_slab[type=top]"
+      },
+      {
+        "key": "H",
+        "block": "minecraft:iron_bars[west=true,east=true]"
+      },
+      {
+        "key": "I",
+        "block": "minecraft:glass_pane[west=true,east=true]"
+      },
+      {
+        "key": "J",
+        "block": "minecraft:black_wool"
+      },
+      {
+        "key": "K",
+        "block": "create:shaft[axis=x]"
+      },
+      {
+        "key": "L",
+        "block": "minecraft:acacia_trapdoor[facing=south,half=bottom,open=false]"
+      },
+      {
+        "key": "M",
+        "block": "create:redstone_link[facing=down,receiver=true]"
+      },
+      {
+        "key": "N",
+        "block": "create:encased_chain_drive[axis=x,axis_along_first=false,part=middle]"
+      },
+      {
+        "key": "O",
+        "block": "minecraft:dark_oak_slab[type=bottom]"
+      },
+      {
+        "key": "P",
+        "block": "minecraft:stripped_dark_oak_log[axis=x]"
+      },
+      {
+        "key": "Q",
+        "block": "minecraft:barrel[facing=up]"
+      },
+      {
+        "key": "R",
+        "block": "minecraft:warped_stairs[facing=north,half=bottom,shape=straight]"
+      },
+      {
+        "key": "S",
+        "block": "minecraft:warped_trapdoor[facing=north,half=bottom,open=true]"
+      },
+      {
+        "key": "T",
+        "block": "minecraft:stripped_dark_oak_log[axis=y]"
+      },
+      {
+        "key": "U",
+        "block": "minecraft:glass_pane[south=true,north=true]"
+      },
+      {
+        "key": "V",
+        "block": "minecraft:warped_stairs[facing=west,half=bottom]"
+      },
+      {
+        "key": "W",
+        "block": "minecraft:warped_stairs[facing=east,half=bottom]"
+      },
+      {
+        "key": "X",
+        "block": "minecraft:dark_oak_stairs[facing=north,half=top]"
+      },
+      {
+        "key": "Y",
+        "block": "minecraft:dark_oak_stairs[facing=south,half=top]"
+      },
+      {
+        "key": "Z",
+        "block": "minecraft:lightning_rod[facing=up]"
+      },
+      {
+        "key": "a",
+        "block": "minecraft:lantern[hanging=false]"
+      },
+      {
+        "key": "b",
+        "block": "create:redstone_link[facing=up,receiver=false]"
+      },
+      {
+        "key": "c",
+        "block": "minecraft:dark_oak_fence[west=true,east=true]"
+      },
+      {
+        "key": "d",
+        "block": "create:cogwheel[axis=x]"
+      },
+      {
+        "key": "e",
+        "block": "offroad:wheel_mount[facing=east]"
+      },
+      {
+        "key": "f",
+        "block": "offroad:wheel_mount[facing=west]"
+      },
+      {
+        "key": "g",
+        "block": "minecraft:ochre_froglight"
+      },
+      {
+        "key": "h",
+        "block": "create:redstone_link[facing=up,receiver=true]"
+      },
+      {
+        "key": "i",
+        "block": "create:orange_seat"
+      },
+      {
+        "key": "j",
+        "block": "minecraft:red_stained_glass"
+      },
+      {
+        "key": "k",
+        "block": "minecraft:ladder[facing=east]"
+      },
+      {
+        "key": "l",
+        "block": "minecraft:ladder[facing=west]"
+      },
+      {
+        "key": "m",
+        "block": "minecraft:cobbled_deepslate_wall"
+      },
+      {
+        "key": "n",
+        "block": "minecraft:chest[facing=north,type=single]"
+      },
+      {
+        "key": "o",
+        "block": "minecraft:brown_wool"
+      },
+      {
+        "key": "p",
+        "block": "create:encased_chain_drive[axis=x,axis_along_first=false,part=start]"
+      },
+      {
+        "key": "q",
+        "block": "create:encased_chain_drive[axis=x,axis_along_first=false,part=end]"
+      },
+      {
+        "key": "r",
+        "block": "simulated:orange_portable_engine[facing=south]"
+      },
+      {
+        "key": "s",
+        "block": "create:shaft[axis=z]"
+      },
+      {
+        "key": "t",
+        "block": "create:rotation_speed_controller[axis=z]"
+      },
+      {
+        "key": "u",
+        "block": "create:large_cogwheel[axis=x]"
+      },
+      {
+        "key": "v",
+        "block": "create:gearshift[axis=x]"
+      },
+      {
+        "key": "w",
+        "block": "simulated:analog_transmission[axis=x]"
+      },
+      {
+        "key": "x",
+        "block": "simulated:steering_wheel[facing=north]"
+      },
+      {
+        "key": "y",
+        "block": "minecraft:comparator[facing=west]"
+      },
+      {
+        "key": "z",
+        "block": "minecraft:comparator[facing=east]"
+      },
+      {
+        "key": "0",
+        "block": "create:redstone_link[facing=north,receiver=false]"
+      },
+      {
+        "key": "1",
+        "block": "minecraft:warped_door[facing=west,half=lower,hinge=left]"
+      },
+      {
+        "key": "2",
+        "block": "minecraft:warped_door[facing=west,half=upper,hinge=left]"
+      },
+      {
+        "key": "3",
+        "block": "minecraft:warped_door[facing=east,half=lower,hinge=left]"
+      },
+      {
+        "key": "4",
+        "block": "minecraft:warped_door[facing=east,half=upper,hinge=left]"
+      },
+      {
+        "key": "5",
+        "block": "simulated:throttle_lever[face=floor,facing=south]"
+      },
+      {
+        "key": "6",
+        "block": "simulated:physics_assembler"
+      },
+      {
+        "key": "7",
+        "block": "minecraft:warped_stairs[facing=north,half=bottom,shape=outer_right]"
+      }
+    ],
+    "layers": [
+      [
+        ".........",
+        ".M.....M.",
+        ".fKKqKKe.",
+        ".M..N..M.",
+        "..C.N.C..",
+        ".CC.N.CC.",
+        "OCC.N.CCO",
+        "lCC.N.CCk",
+        "OCC.N.CCO",
+        "..C.N.C..",
+        ".M..N..M.",
+        ".fKKpKde.",
+        ".M.....M.",
+        ".PPPPPPP."
+      ],
+      [
+        "YAAAAAAAY",
+        "GADDDDDAG",
+        "GADDDDDAG",
+        "GADDDDDAG",
+        "XADDDDDAX",
+        ".ABBBBBA.",
+        ".ABBBBBA.",
+        "lABBBBBAk",
+        ".AB.BBBA.",
+        "YABrBBBAY",
+        "GABsBBBAG",
+        "GA.t..dAG",
+        "GAJJJJJAG",
+        "XAHHHHHAX"
+      ],
+      [
+        ".jSSSSSj.",
+        ".A.....A.",
+        "OA.....AO",
+        ".A.....A.",
+        ".AQQQQQA.",
+        ".AAAAAAA.",
+        ".A6.b..A.",
+        ".3.i5i.1.",
+        ".A.....A.",
+        ".AA0zxyb.",
+        ".AAAhAhA.",
+        "OA.uvKwAO",
+        ".AJJJJJA.",
+        ".gHHHHHg."
+      ],
+      [
+        ".F.....F.",
+        ".F.....F.",
+        ".F.....F.",
+        ".F.....F.",
+        ".mn...nm.",
+        ".TIIIIIT.",
+        ".U.....U.",
+        ".4.....2.",
+        ".U.....U.",
+        ".TIIIIIT.",
+        ".EELELEE.",
+        ".EELELEE.",
+        ".EELELEE.",
+        ".EELELEE."
+      ],
+      [
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".Z.....Z.",
+        ".WAAAAAV.",
+        ".WAAAAAV.",
+        ".WAAAAAV.",
+        ".WAAAAAV.",
+        "..RRRRR7.",
+        ".........",
+        ".........",
+        ".........",
+        "........."
+      ],
+      [
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".Z.....Z.",
+        "..FcccF..",
+        "..FQ.oF..",
+        "..F..oF..",
+        "..aabaa..",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        "........."
+      ]
+    ],
+    "blocks": [
+      {
+        "block": "minecraft:warped_stairs[facing=north,half=bottom,shape=outer_left]",
+        "x": 1,
+        "y": 4,
+        "z": 9,
+        "x2": 1,
+        "y2": 4,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:lever[face=ceiling,facing=south]",
+        "x": 4,
+        "y": 3,
+        "z": 8,
+        "x2": 4,
+        "y2": 3,
+        "z2": 8,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:warped_trapdoor[facing=east,half=bottom,open=true]",
+        "x": 8,
+        "y": 2,
+        "z": 9,
+        "x2": 8,
+        "y2": 2,
+        "z2": 9,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:spruce_slab[type=bottom]",
+        "x": 4,
+        "y": 5,
+        "z": 6,
+        "x2": 4,
+        "y2": 5,
+        "z2": 6,
+        "shape": "box"
+      },
+      {
+        "block": "minecraft:orange_wool",
+        "x": 3,
+        "y": 5,
+        "z": 7,
+        "x2": 3,
+        "y2": 5,
+        "z2": 7,
+        "shape": "box"
+      }
+    ],
+    "speeds": [
+      {
+        "x": 3,
+        "y": 1,
+        "z": 11,
+        "rpm": 128
+      }
+    ],
+    "links": [
+      {
+        "x": 6,
+        "y": 2,
+        "z": 10,
+        "first": "minecraft:redstone",
+        "second": "minecraft:iron_ingot"
+      },
+      {
+        "x": 4,
+        "y": 2,
+        "z": 10,
+        "first": "minecraft:redstone",
+        "second": "minecraft:gold_ingot"
+      },
+      {
+        "x": 7,
+        "y": 2,
+        "z": 9,
+        "first": "minecraft:redstone",
+        "second": "minecraft:lapis_lazuli"
+      },
+      {
+        "x": 3,
+        "y": 2,
+        "z": 9,
+        "first": "minecraft:redstone",
+        "second": "minecraft:emerald"
+      },
+      {
+        "x": 4,
+        "y": 2,
+        "z": 6,
+        "first": "minecraft:redstone",
+        "second": "minecraft:iron_ingot"
+      },
+      {
+        "x": 4,
+        "y": 5,
+        "z": 8,
+        "first": "minecraft:redstone",
+        "second": "minecraft:gold_ingot"
+      },
+      {
+        "x": 7,
+        "y": 0,
+        "z": 12,
+        "first": "minecraft:redstone",
+        "second": "minecraft:lapis_lazuli"
+      },
+      {
+        "x": 7,
+        "y": 0,
+        "z": 10,
+        "first": "minecraft:redstone",
+        "second": "minecraft:emerald"
+      },
+      {
+        "x": 1,
+        "y": 0,
+        "z": 12,
+        "first": "minecraft:redstone",
+        "second": "minecraft:emerald"
+      },
+      {
+        "x": 1,
+        "y": 0,
+        "z": 10,
+        "first": "minecraft:redstone",
+        "second": "minecraft:lapis_lazuli"
+      },
+      {
+        "x": 7,
+        "y": 0,
+        "z": 3,
+        "first": "minecraft:redstone",
+        "second": "minecraft:emerald"
+      },
+      {
+        "x": 7,
+        "y": 0,
+        "z": 1,
+        "first": "minecraft:redstone",
+        "second": "minecraft:lapis_lazuli"
+      },
+      {
+        "x": 1,
+        "y": 0,
+        "z": 3,
+        "first": "minecraft:redstone",
+        "second": "minecraft:lapis_lazuli"
+      },
+      {
+        "x": 1,
+        "y": 0,
+        "z": 1,
+        "first": "minecraft:redstone",
+        "second": "minecraft:emerald"
+      }
+    ],
+    "labels": [
+      {
+        "text": "throttle: up slows and stops",
+        "x": 4,
+        "y": 2,
+        "z": 7
+      },
+      {
+        "text": "forward / reverse",
+        "x": 4,
+        "y": 3,
+        "z": 8
+      },
+      {
+        "text": "fuel the engine through the floor hatch",
+        "x": 3,
+        "y": 1,
+        "z": 9
+      }
+    ],
+    "airship": [],
+    "plane": [],
+    "submarine": [],
+    "helicopter": [],
+    "from_world": [],
+    "draft": false,
+    "for_later": true,
+    "new_by_request": true
+  },
+  "expect": {
+    "built": false,
+    "has": [
+      "draw about 8192 stress units",
+      "Create stalls the line and no wheel turns"
+    ]
+  }
+}

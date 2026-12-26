@@ -5,6 +5,703 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.100
+
+Ships, submarines and Create production halls complete the book's finished designs. They were driven, dived and run with real items on a test server; nobody has used one by hand yet, so tell us how they do.
+
+### Added
+- Create Galore Bridge 1.205.0.
+- **Eight boats and four submarines from Ask the Book**, from a small launch to a brigantine and from a yellow explorer to a grand old Nautilus, plus 14 parts for ships of your own.
+- **Create production halls from Ask the Book**: ore works, bakery, kiln, smokehouse, laundry, brass, alloy and press works, precision mechanisms, a storage sorter and glasshouses, in three styles, on Water Wheels or an engine.
+- The book's check finds more builds that can't work: cars whose engine is too weak for their wheels, vehicles nothing steers, Redstone Links that only send or only listen, craft that drive backwards or turn left when steered right, sails that need a rudder, Physics Assemblers standing on the ground, lanterns, doors or torches that nothing holds, and machines that would drop, burn or jam items.
+- The Field Guide has a page on cars and trucks: engines, wheels, steering, speed and hills.
+
+### Changed
+- The book keeps an airship's height when you have it changed: the burners are set again for the new weight.
+- The book can cover a finished plane, car or ship in planks or stone, not only dye it.
+
+### Fixed
+- When the book improves a build of yours, it keeps how you set it: Tires, suspension, engine speed, link signals, filters, copycat paint and Super Glue come along into the model and its schematic. What your chests and burners hold never does.
+- The book can change a setting on your build, such as a car's suspension, and lists what to set where.
+- About 300 modded blocks (Copycat Wings, TFMG engines, supports, seats, ship rudders and more) kept pointing the old way when a schematic or structure was turned. They now turn with it, so ships printed facing east or west steer the right way.
+- Crushing Wheels sometimes spilled ore when their dust settled between them.
+- The book's camper van was printed without its side door.
+- Lanterns hung in mid-air when the book gave an airship a new balloon.
+- The boat speeds the book promises are close to what boats really do.
+- The take-off runs the book gives are longer, as measured, and the private jet's is 100 to 150 blocks.
+- The book counted a Stirling Engine nobody had set as slower than it runs.
+- The book saw sails in the wrong colour when it checked its own drafts.
+- The Field Guide's airship, sailing and submarine pages have the right steering and numbers.
+
+### Removed
+- The book's old laid-out submarine. The new designs replace it.
+
+## 0.6.99
+
+Cars, trucks, helicopters and new planes join the book's finished designs, and the book now asks when a request is wide open. The vehicles were driven and flown on a test server; nobody has taken one out by hand yet, so tell us how they handle.
+
+### Added
+- Create Galore Bridge 1.204.0.
+- **Cars and trucks from Ask the Book that really drive**: a pickup, trail truck, sports car, rally car, buggy, two vintage cars, tractor, camper van, ice cream van, three long-nose trucks, a monster truck and a fire engine, in the colours you ask for. Right-click the Physics Assembler, add fuel, and drive with one lever (throttle and brakes) and a Steering Wheel.
+- **A car of your own.** Describe it and the book builds its body on a tested chassis, with doors, wheel arches, lights and bumpers to pick from.
+- **Five helicopters from Ask the Book**: scout, rescue, gunship, sky crane and camper. They fly about 18 blocks a second with a level cabin and hold the height you set on the lever.
+- **Helicopter parts** (cockpits, cabins, an engine deck, tail booms, skids and more), so the book can put together a helicopter to your description, in your colours.
+- **Eight finished planes from Ask the Book**, from a stunt plane to a private jet that levels itself, plus 24 plane parts. The book also puts a plane together from the wing, tail, fin and colours you pick, and its schematic prints complete.
+- **The book asks when a request is wide open.** "Make me a plane" gets a card with a few questions and choices to click. Skip any you don't mind, or type your own answer. Say what you want from the start and the book gets straight to it.
+- The book's page list and its notice say when it is waiting for your choice.
+- The Field Guide's Helicopters page explains the tilting rotor head and holding height.
+
+### Fixed
+- Trucks from the book lay on their belly, lacked the engine power to move, or rolled away as soon as they had fuel.
+
+### Removed
+- The book's old helicopter layout, which was slow and flew nose down. The new designs replace it.
+- The book's old laid-out planes, which tipped over at full power. The new ones replace them.
+
+## 0.6.98
+
+Ask the Book starts building from finished designs that were printed and flown on a test server. Nobody has flown them by hand yet, so tell us how they handle.
+
+### Added
+- Create Galore Bridge 1.203.0.
+- **Eight new airships from Ask the Book**: a zeppelin, a freighter with a loading bay, a sky galleon, a flying cottage, a whale, a small skiff, a hot air balloon and a sightseeing ferry, in 32 colour versions. Ask for one, or for ideas, and the book fits it to your wishes.
+- **A balloon made to measure.** The book can fit one to a cabin, cottage, ship hull or boat, so it hangs level and stops climbing at the height you want.
+- **The book's schematics are complete.** A vehicle you save from the book prints with its Super Glue, lever positions, link signals and wheel suspension, so it can be assembled as it stands. Parts that turn are glued apart from the hull.
+- **Painted copycats in the book's models.** The picture on the page shows the block each copycat wears, and the Schematicannon prints it dressed.
+- The book's models can be up to 48 blocks long (was 32).
+
+### Fixed
+- **Ask the Book called working vehicles broken.** Its check now understands tilting helicopter rotors, planes that lift off with the nose raised or have their elevator in front, steering through Redstone Links, ship and submarine rudders, and gearing on Swivel Bearings. An engine that sits high up on a parked vehicle is mentioned, not refused.
+- Ask the Book now reads the settings of a vehicle that stands in the world (engine speed, wheel suspension, what copycats wear), so its advice on your own build is closer to how it really drives.
+- Ask the Book now notices fence and wall posts that stand on slopes and hang half a block in the air.
+- **Assembling a big ship could leave part of it behind** where two Super Glue areas meet. It depended on where in the world the ship stood.
+- **A schematic turned before printing ran everything behind a Rotation Speed Controller backwards.**
+- **The Schematicannon skipped potted plants and tall Steam 'n' Rails smokestacks** without saying so. It prints them now.
+- **Pre-glue glued moving parts to the hull** on schematics that bring their own glue. It now leaves those schematics as they are.
+- Wheels in the book's cars were printed with no suspension, so the body lay on the ground, and an inverted Throttle Lever started at full power.
+
+### Removed
+- The book's old laid-out airships, which didn't leave the ground as drawn. The new designs replace them.
+
+## 0.6.97
+
+### Added
+- Create Galore Bridge 1.202.0.
+- **Ask the Book answers with Claude Opus 5.6** at medium effort. The price per token is the same as Opus 5.5. A server whose settings file still names Opus 5.5 moves over by itself at its next start, once; any other model in it stays, and so does Opus 5.5 if you set it back afterwards.
+- Long answers have more room: the default output limit is now 64,000 tokens.
+
+### Fixed
+- **An answer could fail when the book looked something up on the web in the same step as using its own tools**, and after one such failure it stopped using the web until the server was restarted.
+- **An answer cut off right after a paused web search could fail** instead of being asked again.
+
+### Removed
+- Nothing.
+
+## 0.6.96
+
+### Added
+- Create Galore Bridge 1.201.0.
+
+### Fixed
+- **A Schematicannon printed Ask the Book's machines without their belts.** Only bare shafts arrived, because a schematic made from blocks alone doesn't say how long each belt is. The cannon now measures the belt from the blocks.
+- **A Linked Throttle Lever kept sending from the spot where a vehicle was built.** Assembling the vehicle left an invisible copy of the lever behind that held its last signal, so some cars never moved. The Linked Analog Lever did the same.
+- **The server could crash when a ship was removed while pieces of it were still coming loose.**
+- **Smog from fan smelting got lost in a narrow flue**, and some smelted items skipped the smog pressure check.
+
+### Removed
+- Nothing.
+
+## 0.6.95
+
+### Added
+- Create Galore Bridge 1.200.0.
+- **Less work each frame with Photon and DLSS.** Water and see-through particles hidden behind something are no longer lit first and thrown away after, masks only FSR 3 uses are no longer made for DLSS, and the motion of moving things is written about a third faster. The picture stays exactly the same.
+
+### Fixed
+- **Photon lit every hidden bit of water in full.** The Bridge's additions to Photon had switched off the graphics card's own early check for what is hidden.
+
+### Removed
+- Nothing.
+
+## 0.6.94
+
+The game starts faster. Nothing in it changes: the same models, blocks and structures load, only sooner.
+
+### Added
+- Create Galore Bridge 1.199.0.
+
+### Fixed
+- **Launching was slowed down by two sail blocks.** For every line of a block's model file, the game checked every state the block can be in. Aeronautics Winds' cotton and canvas sails have 30,240 states and up to 7,614 lines each, so those two blocks alone took 289 million of the pack's 368 million checks, all on one processor core while everything else waited. The Bridge now looks the states up in an index. On a 4-core test machine the menu came up after 94 s instead of 115 s.
+- **Every world start unpacked and read 2,900 structure files again** to find that nothing in them needed converting. The Bridge's structure cache now remembers those files, so the background work at every world start went from 15 s to 2 s.
+
+## 0.6.93
+
+### Added
+- Create Galore Bridge 1.198.0.
+- **Less work each frame with shaders on.** Ship hulls' shade under water is worked out once a frame instead of once for every terrain pass of the sun's shadows, and wakes only for shader packs that draw them. The picture stays exactly the same.
+- **Groundwork for future shader packs:** the copy of the blocks around the player is read about twice as fast while you move and goes to the graphics card in far fewer pieces, with the same blocks in it.
+
+### Fixed
+- **The sea could shade a ship's deck again after switching or reloading shaders.** The Bridge could use settings it remembered for a shader program that was already gone.
+
+### Removed
+- Nothing.
+
+## 0.6.92
+
+A security pass over the updater and the Create Galore Bridge.
+
+### Added
+- Create Galore Bridge 1.197.0.
+- **Server-wide limits for Ask the Book.** `server_daily_questions` (default 300) caps the questions all players together can ask in a day, on top of each player's own limit, and `min_permission` (default 0; 2 for operators only) sets who may ask. New servers get both lines in `field-guide-ai.properties`; on an existing server, add them there to change the defaults.
+
+### Fixed
+- **The server's update check ran the Server Setup app without checking it.** It now runs the downloaded app only when it matches the checksum the release lists, and takes only a plain version number from GitHub, so a tampered or broken download is never run.
+- **Players and servers updated to the branch even when the release build failed.** The updater now installs the latest release's pack, read at the exact commit that release was built from and checked against its checksum.
+- **Updates could come over plain http.** The updater refuses http:// pack addresses and redirects to http://, and caps the size of what it downloads. The Field Guide voice won't send the API key to an http:// address (except a proxy on the same computer).
+- **A shader pack zip could write files outside its folder.** The Photon + DLAA patcher now refuses any zip entry that would land outside its copy (on Windows a name with backslashes could reach the mods folder), stops at 256 MB, and never follows a link when it deletes its old copy.
+- **NVIDIA Reflex could load an nvapi64.dll from the game folder or PATH** on PCs without an NVIDIA card. System DLLs now load from System32 only, and the Bridge's own helper DLL is reused only when it matches the jar's copy byte for byte.
+- **A shader pack's settings could make the Bridge build a huge shader.** Its attachment numbers are now checked (0 to 15).
+- **Any player could unpin anyone's pinned schematic and pin nonstop.** Only the player who pinned a schematic, or an operator, can unpin it; pins are 30 seconds apart per player, and a build too big to lay out is refused before the server starts on it.
+- **A client could make the server read and send schematics and book pages nonstop.** Those requests are now paced per player, and a schematic file over the size limit is never read.
+- **Casing a door ignored land claims.** It is now refused wherever breaking the door would be.
+- **The book could list what is in a container the player only clicked.** It now counts a container only when the click really opened it: not one a claim mod protects, not a locked one without its key.
+- **The Field Guide casebook's test commands existed on every server.** They read and write files anywhere on the host, so they now exist only on a test server started with `-Dcreate_galore_bridge.casebook=true`, which `tools/book-casebook` sets.
+- **A server could make a client hold memory for schematics it never asked for**, and a pinned schematic's data is now checked before it is read.
+- **Installers ran unchecked.** The install scripts and the Server Setup app check the NeoForge installer and the packwiz jars against pinned checksums before running them.
+- **The pack's build tools weren't pinned.** packwiz, xwin and the DLSS, Streamline and FidelityFX SDKs are pinned to exact versions and checksums, and the Bridge's build refuses a DLL that doesn't match `tools/bridge-mod/natives.sha256`.
+
+### Removed
+- Nothing.
+
+## 0.6.91
+
+### Added
+- Create Galore Bridge 1.196.0.
+- **Create: Flight Control craft print linked.** A Schematicannon now prints a Flight Control craft with every link and setting it had when the schematic was saved: thrusters to their computer and tanks, couplers and the stabilizer to the computer, the control proxy's faces, each coupler's limits and the stabilizer's mode. Links are kept relative to the block, so a turned or mirrored print is linked the same way, and the couplers' and stabilizer's axes turn with it so the craft still flies nose-first. Each thruster's Nozzle comes from the cannon's chest like a block; fuel and runtime state stay behind. A mirrored craft flies right when its nose points north or south or it has a Forward Indicator; one pointing east or west without an indicator is better turned than mirrored.
+- **Ask the Book's jets print ready to fly.** The book's jet schematic carries all of its Flight Control links and settings, so a printed jet lights and flies once its tanks are filled, with no Tool Gun work; the book still gives the hand steps for a jet built block by block.
+- **Field Guide:** a Flight Control page on printing a craft from a schematic.
+
+### Fixed
+- **A printed jet came out unlinked.** A player asked why a schematic couldn't simply carry a jet's links; now it does (see above).
+- **The book's steps for linking a jet by hand were off.** The Tool Gun links a tank when the thruster is selected first and the tank clicked second, not the other way round, and the stabilizer stays off until its Default Enabled is set On. The steps now say so and use the names the screens show.
+
+### Removed
+- Nothing.
+
+## 0.6.90
+
+### Added
+- Create Galore Bridge 1.195.0.
+- **Wheel Mounts print with their Tires.** A Schematicannon now prints an Offroad Wheel Mount with the Tire it held when the schematic was saved, taking a Tire from its chest for each one like any other block. Only Offroad's own Tires are copied, one per mount. Ask the Book's plane schematics carry a Tire in every mount.
+- **Ask the Book checks the pilot can see past the propeller.** A plane whose spinning propeller crosses too much of the pilot's view ahead is sent back with a fix (slim blades with sky between them, a smaller propeller, or the seat farther back), and so is one whose propeller tips would strike or skim the ground when parked.
+- **Field Guide:** new Propellers pages on fitting a Tire to a Wheel Mount and on a nose propeller you can see past.
+
+### Fixed
+- **The pilot couldn't see out of the book's planes.** A player reported that the nose propeller, a five-wide disc of sails, filled the view ahead. It is now two slim blades with open sky between them, twelve sails on a Honey Block hub at the old height on the nose: from the pilot's back seat the spinning blades cross about a sixth of the view ahead, where the disc covered about half. The planes are laid out again for its weight (the Copycat-winged ones are now 19 wide) and were flown again in a test world.
+- **Tires wouldn't go on a printed plane's Wheel Mounts.** A Tire goes on only at the mount's front, the face it faces, where the wheel hangs, and the book never said so. The book and the Field Guide now do, and the schematic carries the Tires anyway.
+- **The sail-winged biplane's flying notes were a guess.** It noses up harder as it lifts than the Copycat-winged one; the book now says to bring the power back to about 60% once the wheels are off and hold the stick half forward, measured in a test world.
+- **A jet's schematic looked as if it came wired.** A Schematicannon copies only what a block marks safe to copy, and Create: Flight Control's links and settings aren't, so a printed jet is linked with the Tool Gun after printing. The book now says so plainly before walking through each step.
+
+### Removed
+- The five-wide sail disc on the nose of the book's planes.
+
+## 0.6.89
+
+### Added
+- Create Galore Bridge 1.194.0.
+- **More groundwork for future shader packs: Winds & Weather's weather for the sky.** Winds & Weather draws its weather regions' clouds in place of Minecraft's, and a shader pack that draws its own clouds switches those off, so its sky knew nothing of the mod's weather. A pack can now ask the Bridge for a map of that weather far round the player, 10 kilometres across: how much cloud the mod has at each place, how dark it is and how heaped. With it a pack's own clouds can clear where the mod's weather is fair and close over its fronts and storms, so weather shows coming from afar. Shader packs that don't ask for it, Photon and the others, are not affected.
+
+### Fixed
+- Nothing.
+
+### Removed
+- Nothing.
+
+## 0.6.88
+
+### Added
+- Create Galore Bridge 1.193.0.
+- **Ask the Book's planes are flown by hand.** A plane the book lays out has no gyroscope: a fourth Portable Engine works Tilt Adapters that swing its ailerons and elevator on Swivel Bearings, so the pilot banks it to turn, and it loops and rolls. The book adds a Gyroscope only for a player who asks for a plane that holds itself level, and says what that costs (it fights every roll and loop).
+- **One propeller on the nose, on a speed controller.** Three Portable Engines under the cockpit floor drive a Rotation Speed Controller set to -256 (no tower of cogwheels); its shaft runs through an Analog Transmission, the throttle, to a twelve-sail Propeller Bearing on the nose. In a test world the two-seater lifts off in about 20 blocks and flies level at about 16 blocks a second on 60% power.
+- **Toe brakes and a real cockpit.** Each main wheel has its own brake, so the plane steers on the ground by braking one wheel, as light planes do. It is flown from a Control Stand with a Joystick Module for the stick, a Lever Module for the throttle and a Pedal Module for each brake.
+- **Schematics print wired.** A model the book saves as a schematic now carries each Redstone Link's frequency, each Rotation Speed Controller's speed and each Wheel Mount's suspension, and a Schematicannon prints them set.
+- **The pilot sits in the back cockpit**, as in an open-cockpit biplane, where the nose propeller doesn't fill the view; a passenger sits in front. One-seat planes lay out this way too.
+- **Sail-winged biplanes.** Asked for sail wings, the book now lays out a 17-wide sail biplane that flies; one deck of sails still can't lift a plane, and the book says so and offers the biplane or Copycat Wings.
+- **The plane guide loads only when it is needed.** What the book knows about plane parts (every one in the pack, from a sweep of the mods: wings, propellers, engines, servos, Tilt Adapters, wheel mounts, consoles and their modules) is a guide it reads when a plane, airship, helicopter or submarine comes up, instead of riding along with every question.
+
+### Fixed
+- **The book said two Portable Engines on one shaft fight each other.** One lit while its shaft already turns sets its own direction to match, so their stress adds up; the check now says that instead of telling the player to turn one round.
+- **The plane search ruled out whole wing sizes** after a heavy tail failed on one, hiding smaller planes that fly; the two-seater is now a 13-wide biplane.
+- **Field Guide flight pages** (Propellers, Thrusters and Engines, Steering and Controls, Designing Aircraft) taught the old plane; they now describe the hand-flown one, the speed controller and toe brakes.
+
+### Removed
+- The gyroscope tower and the wing-mounted propellers from the book's default plane.
+
+## 0.6.87
+
+### Added
+- Create Galore Bridge 1.192.0.
+- **Ask the Book tries any creature out as a pet.** A new check, for every mod's creatures alike, tames one with a stand-in owner and then really tries it: what its owner's right-click does with an empty hand, with Shift and with every food, taming item and item of its own mod (sit, heal, breed, ride, an inventory, armor or a collar, a mod's own switches such as a Whistle), whether it starts after its owner and stops while sitting, whether it goes for what hurts its owner, whether its babies are born tamed and whether it despawns. The book answers pet questions from that, so no creature needs notes of its own. The check runs a little each tick, so the server never stalls while it works.
+- **Acorn weevils in the Field Guide** (Exploration, Creatures): Critters and Companions' acorn weevil is a pet. Acorns from oak leaves tame it, 1 try in 10; a tamed one follows, sits on an empty-hand right-click, can be patted, heals and breeds on acorns, and throws mud balls at whatever hurts its owner. The Acorn Hat is there too.
+
+### Fixed
+- **Taming odds could be far off.** The book's taming odds came from 100 tries, so a 1 in 10 chance could read 1 in 7 or 1 in 20; the items it names now get 1,000 tries.
+
+### Removed
+- Nothing.
+
+## 0.6.86
+
+### Added
+- Create Galore Fishing 0.3.33.
+
+### Fixed
+- **A hooked fish could climb a waterfall.** A fish that swam under a waterfall (such as one pouring off a floating island) was put at the top of the fall in a single moment. Falling water and pools more than a block higher now turn a hooked fish back like a shore, and a float under a waterfall stays on the pool.
+- **Chasing a hooked fish in a boat never gained on it.** Driving toward a fish put the fish back at the full line length every moment, so it kept pace with the boat. Closing on a fish now slackens the line, winding the slack in gains line, and the fish swims at its own speed through the water.
+
+## 0.6.85
+
+### Added
+- Create Galore Fishing 0.3.32.
+
+### Fixed
+- **Goggles on a Geared or Fuel Reel Drive showed "Can wind against" for the gear it was in, not for the drive.** A small fish puts the gearbox in top gear, where the crank's limit is a quarter of the lowest gear's, so a Fuel Reel Drive read 6.0 kg while it could shift down and wind against 48 kg. The readout now shows the most the drive can wind against: the limit in its lowest gear, which the gearbox drops to before a fish can stall it. How the drives fight is unchanged.
+
+### Removed
+- Nothing.
+
+## 0.6.84
+
+### Added
+- Create Galore Bridge 1.191.0.
+- **Ask the Book lays out small jets.** Asked for a plane, the book can now pick a jet engine instead of a propeller: two Smart Vector Thrusters either side of the tail, each fed by its own Fluid Tank, run by a Flight Control Computer with an Attitude Stabilizer (Medium preset) that holds the wings and nose level, a Velocity Coupler that holds the cruising speed and an Angular Velocity Coupler that turns it flat. It is flown from a Control Stand: the Yoke Module's Turn Left and Turn Right turn it, and a latched lever on the Redstone Proxy is the throttle. The answer covers the Flight Control Tool Gun links (they are made after the plane is placed), the nozzles and fuel, and assembling with the controllers' engine stopped. A test jet built this way flies level at about 28 blocks a second, holds its heading, turns about 8 degrees a second and sinks gently with the throttle off.
+- **The book's vehicle check knows Flight Control.** Smart Vector Thrusters count as thrust, a Flight Control Computer with a stabilizer holds a plane level without a gyroscope, the Velocity Coupler caps the speed, and a jet whose thrusters sit too close to the centre of weight (so holding level drives it past its speed) is named as a problem.
+
+### Fixed
+- **Planes stood on Grindstones.** The book's planes now stand on Wheel Mounts with tires and their suspension turned down, and the check rolls them the way the mounts really roll.
+- **Planes were steered with a ship's Steering Wheel.** They now use a Control Stand with a Yoke Module (or a Wheel Module's Left and Right).
+- **Copycat wings showed as holey metal struts** in the book's 3D models; they now show filled, and the book's planes default to copycat wings.
+- **The check called every thruster on or off only;** that is true only of Solid Fuel Thrusters, and the wording now says so only for them.
+
+## 0.6.83
+
+### Added
+- Create Galore Bridge 1.190.0.
+- **Ask the Book lays out helicopters.** Asked for a helicopter, the book now names the seats, wood and seat colour, and the server lays one out and checks it, keeping the smallest that passes: a Gyroscopic Propeller Bearing rotor of Sails sized to the craft's weight (the gyro keeps its push upright, so the cabin hangs level under it), Portable Engines turning the rotor through an Analog Transmission on a Throttle Lever (the collective) and a second transmission and lever for the push, which steps up to 256 RPM and runs along the tail boom to a Swivel Bearing with a Wooden Propeller turned by the Steering Wheel, and a tail fin that stops the turn when the wheel comes back. Its answer covers setting the bearing to push air up, the glue boxes (the swivel's part gets its own), assembly and how to hover, climb and land. A test craft built this way lifts off, climbs about 4 blocks a second, hovers on half collective near the ground, flies forward at 8 blocks a second and more, and turns about 23 degrees a second.
+- **Field Guide, Flight: Helicopters** covers why a rotor needs the gyroscopic bearing, sizing the rotor, which way it pushes, the collective and push levers, steering with a swivel tail propeller and a fin, keeping the rotor's sweep clear, gluing and assembling, and a helicopter that flies.
+
+### Fixed
+- **The book's vehicle check let rotors climb faster than they can.** A propeller's push falls off as the craft speeds up toward the air the propeller moves, and the climb now counts that, as forward speed already did.
+- **Rotor craft turned far too fast in the check** (about 300 degrees a second where a test craft turned 23): the check now counts the drag of upright fins and walls swinging sideways round the rotor.
+- **A block in the sweep of a rotor** passed the check; it is struck by the blades and joins the ship to them, so the check now names it as a problem.
+
+## 0.6.82
+
+### Added
+- Create Galore Bridge 1.189.0.
+- **Ask the Book lays out submarines.** Asked for a submarine, the book now names who goes aboard, beds, barrels, a copper or iron hull and a bow window, and the server lays it out by Create Deep Seas' own rules, checks it and keeps the smallest that passes: an Electrolyzer on its own engine making oxygen from sea water for an Oxygen Diffuser (without air a build is only a boat), Ballast Tanks in the roof sized to its weight, a Pump Controller run by an Onboard Computer at the helm, a 3x3 Submarine Propeller square each side of the stern on its own engine, steered by comparators at the Steering Wheel and throttled by a Throttle Lever, a Pressurized Glass window and an iron hatch on the roof with a ladder down. A test sub built this way dives, holds its depth, surfaces, stays dry inside, runs about 5 blocks a second under water and turns about 25 degrees a second.
+- **Field Guide, Ocean: Submarines** has four pages on building one that works: air, roof tanks, propeller squares level with the sub's weight, steering and the hatch.
+
+### Fixed
+- **The book's submarine checks missed what makes a sub work.** A submarine with no running Oxygen Diffuser passed, although Deep Seas treats it as a boat that floods inside and tilts under water; the check now follows the oxygen from the Ballast Vent through the pumps and Electrolyzer to the Diffuser and its lever, and catches an Electrolyzer or Diffuser with a block on top (they break themselves).
+- **A 2x2 or 3x3 Submarine Propeller square driven through one block** was reported as three or eight propellers that rotation never reaches; one driven block turns the whole square, and its push now counts the way it spins (a wrenched square pushes the other way).
+- **A Winds & Weather Rudder** was taken to follow any Steering Wheel on board; it follows only a wheel joined straight above it by shafts. On a submarine it spun and tipped the sub at the surface, so the check now says to steer a sub with a propeller square each side.
+- **Sub checks now cover** tanks for the sub's weight (about 75 mass each) and how long the pumps take before it starts down, a sealed cabin and a hatch above the waterline, propellers still under water when surfaced, propellers pushing above or below the sub's weight (a low pair tipped a test sub 26 degrees bow up and drove it to the surface), going bow first, steering and throttle. Speed and turning were measured in a test pool and the check now matches them (speed grows with the square root of the push). A hatch trapdoor no longer makes the ladder under it the hull's weakest block.
+- **Field Guide, Ocean: Submarines** said to fit a few spare tanks; extra tanks only slow the dive, so it now says to fit about the sub's mass divided by 75 and a couple spare. The Submarine Propeller page now covers 3x3 squares, one driven block and which way it pushes.
+
+### Removed
+- The check's "under water it rolls over" fault: Deep Seas pulls a submerged sub upright itself.
+
+## 0.6.81
+
+### Added
+- Create Galore Fishing 0.3.31.
+
+### Fixed
+- **Rods broke mid-fight with the drag set below their rating.** A rod wore down whenever it was loaded past 70% of its rating, so a full-durability 9 kg Iron Rod on a 7.6 kg drag lost about 120 durability to a 20 kg fish, nearly 300 to a 40 kg one and broke outright on bigger fish; a rod worn that way also holds less, so the next fight cracked it even sooner. A rod now wears and can crack only while it is loaded past its rating, and a drag at or below the rod's rating slips before a jump or run can push the rod past it, the same way the drag already protects the line. In hand fishing and on Reel Drives alike, a rod under such a drag now only pays the 1 durability every fight costs. A drag set over the rod's rating still wears and cracks it.
+- **Field Guide, Fishing: The Fight** now says a rod wears only past its rating.
+
+### Removed
+- Rod wear from loads under the rod's rating.
+
+## 0.6.80
+
+### Added
+- Create Galore Bridge 1.188.0.
+- **Ask the Book knows which creatures can be pets.** When a player asks about a creature, the server now tries taming it for real: a stand-in hands a creature made for the test (never added to the world) every food and taming item there is, a hundred times each, and the book gets which items tame it and how often, whether it sits when told, follows its owner (and whether that can be switched with a Whistle) and stays. Farm animals that Animal Husbandry looks after are named as farm animals, not pets. Asking for "pet" or "tame" finds the tameable creatures.
+- **Field Guide, Exploration: Creatures** has Hedgehogs as pets and a Whistle page.
+
+### Fixed
+- **The book said a hedgehog can't be a pet.** Naturalist's hedgehog can: sweet berries or glow berries tame it (1 try in 2), it follows its owner straight away, sits and stands on an empty-hand right-click, can be patted, and a Whistle switches it between following and wandering. The book had no notes on it and answered no; it now checks taming on the server instead of going by its notes, and the guide says how to keep one.
+
+### Removed
+- Nothing.
+
+## 0.6.79
+
+### Added
+- Create Galore Bridge 1.187.0.
+
+### Fixed
+- **No more water caustics inside a ship's hull.** With Photon (and other shader packs that draw water into their sun shadows), the sea a hull sits in still went into the shadow map, so a deck or hold floor below the waterline got water caustics and a green water tint in sunlight. The sea inside a hull is now left out of the sun's shadows the same way it is hidden from view, and stays out while the ship moves, turns or leans. The sea around the ship keeps its caustics.
+
+### Removed
+- Nothing.
+
+## 0.6.78
+
+### Added
+- **Connected textures.** Fusion (Connected Textures) 1.3.16 with the Fusion Connected Glass and Fusion Connected Blocks resource packs, always on. Glass, the stained glasses, tinted glass and glass panes join into one sheet, so a window has a single frame round its edge instead of a frame on every block. Bookshelves, sandstone, smooth stone, quartz, purpur pillars, the polished stones (andesite, diorite, granite, deepslate, blackstone, tuff, with their slabs and stairs) and blocks of iron, gold, copper, diamond, lapis and netherite join the same way. The joins show on Create contraptions and ships too, and with shader packs. Create's framed and tiled glass already joined; glass from other mods keeps its frame on every block.
+- **Field Guide, Home: Building** has a Connected Textures page.
+
+### Fixed
+- Nothing.
+
+### Removed
+- Nothing.
+
+## 0.6.77
+
+### Added
+- Create Galore Bridge 1.186.0.
+- **Ask the Book designs planes to suit you.** Ask for a plane and the book picks its shape for what you want and can make: one wing or two, Create sails or Copycat Wings (8m), how wide, and round or square wingtips. The server builds every part joined, geared and balanced, works out whatever was left open and checks it, or says why a choice can't fly and what would. A biplane on Copycat Wings comes out about 21 blocks across and climbs higher than a sail-winged one; a single wing only flies on Copycat Wings (about 27 across).
+- **Field Guide, Flight: Designing Aircraft** has a Choosing the wings page.
+
+### Fixed
+- **The book's planes fly dead level.** A Gyroscope only pulls back at full strength at 256 RPM, and at 128 the plane still flew a few degrees banked. Its Gyroscope now has two Portable Engines of its own, stacked behind the passenger so both can be refuelled from the cockpit, geared up to 256 RPM; flown in a test world, every wing choice flew with no lean at all, and the Copycat biplane cruises near 17.5 blocks a second. The extra engine is weight, so a sail-winged biplane is now about 27 blocks across, and the book aims for a ceiling of y 105.
+- **The book's plane gyroscope tower sits on the middle line.** Its step-up cogwheels were all on one side.
+- **A plane's top wing beside the windscreen joins it.** The book's plane check judged the windscreen panes before they joined their neighbours, so a top wing next to them could pass and then hang loose once built.
+
+### Removed
+- Nothing.
+
+## 0.6.76
+
+### Added
+- Create Galore Bridge 1.185.0.
+- **Ask the Book checks that a flying build looks built.** Every plane, airship, blimp or balloon the book designs or reads is now checked for parts that hang loose (glued on, but with a gap all round, like a Grindstone under a top slab or a fin over a slab) and for a hull the sky shows through. Each one is named with where it is, how big the gap or hole is and what closes it.
+- **Field Guide, Flight:** a Built solid page in Designing Aircraft; the Wing page gives how much each wing block lifts for its weight (a Wing lifts like a sail at four times the weight; the middle Copycat Wing lifts half again as much as a sail for the same weight); Keeping it level says a Gyroscope's strength follows its RPM.
+
+### Fixed
+- **The book's plane is solid.** The two-seat plane it lays out had a body of slabs with open sides, landing gear hanging under half slabs, a tail fin and stabiliser floating over a slab boom, wings and bare cogwheels with gaps round them, so it looked see-through and in pieces. It now has a closed wooden body and tail boom, gear set into the body, its gearing in casings at the wings' roots, and every part joined to the next. The solid body is heavier, so the wings grew: 25 blocks across with 270 sails; it lifts off in about 30 blocks and climbs to about y 113, flown in a test world.
+- **The book's plane flies level.** Its Gyroscope turned at a Portable Engine's 32 RPM, where it pulls back with an eighth of its strength, so the plane flew leaning about 8 degrees. It is now geared up to 128 RPM and leans about 2.
+- **Airship cabins have no slit beside the door.** A glass pane beside a door stops half way, leaving a gap the sky showed through; the door's jambs are planks now.
+
+### Removed
+- Nothing.
+
+## 0.6.75
+
+### Added
+- Create Galore Bridge 1.184.0.
+- **Ask the Book lays out small planes.** Ask for a plane (one or two seats, a wood and a colour) and the book starts from a worked layout: a biplane about 15 blocks long and 21 wide with two Portable Engines, Grindstone landing gear, a closed nose with a windscreen, one Steering Wheel and a Throttle Lever at the seat, and a lever that reverses the propellers to brake after landing. Its page gives the take-off run, lift-off speed, top speed, ceiling and stopping distance, and the Redstone Link frequencies of each control.
+- **Plane checks on the ground.** The book's vehicle check now works out how a winged build stands and rolls: what it stands on, whether it tips onto its nose or tail, how many blocks it needs to take off from a field and how far it rolls after touching down, with and without its propellers reversed. Wheel mounts with no drive drag hard, so a plane on them is told its run is too long and that Grindstones roll almost freely.
+- **Field Guide, Flight: Propellers** has new pages on landing gear and on stopping and seeing out of a plane.
+
+### Fixed
+- **Ask the Book shows a small plane when asked for one.** Asked for a basic two-seat plane that doesn't need a long runway, the book wired a huge three-engine biplane by hand, never got it to pass its checks and showed no model. It now starts from the laid-out plane.
+- **The pilot's view is judged from the seat.** The book checked the view ahead from wherever a player could stand at the controls, even facing back over the wings, so a plane with a seat at the helm could fail for a view the pilot never has. With a seat at the helm, the view is judged from the seat.
+- **Engines turn the way they face.** The book counted every Portable Engine as turning the same way, so on a plane with an engine facing each way it got one propeller's direction wrong.
+- **Undriven wheel mounts are no longer a fault.** Wheel mounts that only roll (as on a plane) were reported as machines the drive never reaches.
+
+### Removed
+- Nothing.
+
+## 0.6.74
+
+### Added
+- Create Galore Bridge 1.183.0.
+
+### Fixed
+- **The game no longer fills its memory over a long session with DLAA on.** The motion vectors that DLAA and FSR get for mobs, block entities and the hand kept every model piece they had ever seen, and some models are rebuilt while the game runs, so the list only grew: after an hour or two of play it held over 6 GB, the memory sat at 98-99%, frames dropped and Distant Horizons warned about low memory. Pieces that are no longer drawn are now forgotten after a frame, so memory stays flat. The motion vectors themselves are unchanged.
+
+### Removed
+- Nothing.
+
+## 0.6.73
+
+### Added
+- Create Galore Fishing 0.3.30.
+- **Twisted Line, a fishing line for the brass age.** Between String Line and the lines made from plastic and rubber there was nothing, so an Iron Rod and a Brass Precision reel fished on 4 kg string until oil. Twisted Line holds 8 kg, stretches 60%, is 60% visible and comes 120 m to a spool: weaker and easier for shy fish to see than Mono, but it lets an iron rod go after salmon, muskellunge, carp and other mid-sized fish. It is made from **Twisted Cord**: a heated Mixer twists 3 string with 100 mB of Fish Oil or a Honeycomb into 2 cord, and 4 cord around a stick make the spool.
+- **Field Guide, Reels, Lines and Hooks** has a Twisted Line page and the new line in the list.
+
+### Fixed
+- **Mono and Clear Line hold more than the lines before them.** Mono Line now holds 10 kg (was 8) and Clear Line 12 kg (was 10), so each plastic line is stronger than Twisted Line as well as harder to see. Spools already on rods change with them.
+
+### Removed
+- Nothing.
+
+## 0.6.72
+
+### Added
+- Create Galore Bridge 1.182.0.
+
+### Fixed
+- **Ask the Book keeps improving your own airship instead of swapping it for one of its own.** Asked to show a better version of a blimp you built, the book copied it and started changing it, but when a try came back with faults (its bigger balloon cut the drive to the propellers) it gave up and showed its own laid-out airship as your blimp improved, which looked nothing like yours. While a page is about your build, the book now has to fix the faults on your copy, a smaller change at a time, and can only lay out a new airship when you ask for a new design.
+- **Ask the Book leaves your open deck open.** Asked to make an open blimp fly higher, the book counted its open helm up in the cold as a fault and walled in a cabin nobody asked for. On a build of yours, an open deck is your choice: the book keeps it open and tells you about the cold up high (Windproof Lining on your armour, or a cabin if you want one).
+- **No open slots round shafts in laid-out airship cabins.** The steering shaft ran along the middle of the cabin floor as a bare shaft, which left an open slot the length of the floor, and the drive shaft left a hole in the roof where it rose to the envelope. Where a shaft passes through the floor or roof it is now an Andesite Encased Shaft, so the cabin is closed.
+
+### Removed
+- Nothing.
+
+## 0.6.71
+
+### Added
+- Create Galore Bridge 1.181.0.
+- **PatPat.** Pat any animal, mob or other player: with an empty hand, hold Shift and right-click it (change the keys under Controls, PatPat). A hand pats its head, it squishes down a little and you hear a soft pat, and on a server the players nearby see and hear it too. Its settings are under Mods, PatPat, Config.
+- **Creatures keep their own Shift + right-click.** On its own, PatPat takes every Shift + right-click with an empty hand on a creature, so a tamed horse, donkey or llama could no longer open its inventory. In the pack, a creature that does something of its own on Shift + right-click does it, and is patted only when that does nothing. Every other creature is patted instead of its plain right-click: a pet dog stays standing and a villager doesn't open trades.
+- **Field Guide, Creatures: Patting** says how to pat and which creatures keep their own Shift + right-click.
+
+### Fixed
+- Nothing.
+
+### Removed
+- Nothing.
+
+## 0.6.70
+
+### Added
+- Create Galore Bridge 1.180.0.
+
+### Fixed
+- **Ask the Book improves your own builds as yours.** When you ask the book to improve something you built (an airship of your own shape, a boat, a base), it copies your build and changes it. From its second try on it forgot the build was yours: it was handed its instructions for designing a new airship from scratch and for building a showpiece, and it lost the list of blocks to place and break in your world. Now every try stays your build: it is told to keep your design's shape, look and layout and to change only what you asked for and what keeps it from working, the changes stay outlined on the model and listed by where they go in your world, and the materials list counts only the blocks you have to add (it counted your whole build, so it said you were short of blocks you had already placed).
+
+### Removed
+- Nothing.
+
+## 0.6.69
+
+### Added
+- Create Galore Bridge 1.179.0.
+- **Airship styles.** Ask the Book's laid-out airships come in three looks: sleek (long and slim, about three times as long as wide, with long swept fins), classic (about two and a half times as long as wide, stripped logs at the gondola's corners and lanterns) and cargo (fat, for big loads, with a boxy cabin under a slab roof). Say which you want, or the book picks from how you describe it. A sleek envelope carries more cloth for the air it holds, so it drags more: for a very fast, very high airship the book offers classic or cargo instead.
+- **Airships look the part.** Swept cross fins at the tail (the upright one of envelope cloth, flat Symmetric Sail fins either side), a trim colour on the fins, a stripe along the top and the propeller blades (red on white, white on blue, orange on yellow and so on), propellers with four broad blades, closed cabins with a band of side windows, a stepped keel, overhanging eaves and lanterns under them, and open decks hung on chains with log posts at their corners.
+
+### Fixed
+- **Laid-out airships no longer all look alike.** Every one came out the same: a stubby envelope (1.6 to 2.3 times as long as wide), a plain plank box of a cabin or a raft hung up to 7 blocks down on thin posts. Envelopes now keep to their style's proportions and an open deck hangs at most 6 blocks under the belly.
+- **Flying level at full speed without odd shapes.** The fine trim that keeps a laid-out airship level at full speed is now a ridge of envelope along its top (cloth drags like the rest of the envelope, so each block lifts the middle of the drag a little), instead of a deck hung far down or an envelope made taller than wide. Every laid-out airship still hangs within 1 degree at rest and 1.5 degrees at full speed.
+- **The speed controller is set for the speed asked.** Laid-out airships ran their propellers at the top 128 RPM and overshot the speed asked (13.7 blocks a second for 10), which dipped them more at speed and took more engines. The setting is now just enough for the speed asked and for brisk steering.
+- **Laid-out airships turn briskly.** A long envelope damps turning hard, so a layout that would turn slower than about 3.3 degrees a second now loses to one that doesn't, and a style goes a little shorter than usual when at its usual length nothing reaches the speed and height asked, hangs level and turns.
+- **Field Guide, Designing Aircraft: level at full speed** now explains the ridge of envelope along the top.
+
+### Removed
+- Nothing.
+
+## 0.6.68
+
+### Added
+- Create Galore Bridge 1.178.0.
+- **Ask the Book lays out airships for you.** Ask for an airship or blimp and say what you want (a closed cabin or an open deck, how many beds and chests, how fast, how high, the wood and the envelope colour), and the server lays it out by the Field Guide's airship rules: a streamlined envelope with the gondola under it, every Portable Engine inside the gondola, one shaft up through the belly to fans along the envelope (ahead of the nose, behind the tail, or both), one Steering Wheel swinging a propeller on a Swivel Bearing under the tail, a Throttle Lever, and a Hot Air Burner (two for a big envelope). It tries envelopes from 9 to 15 wide and every place for the gondola, fins, swivel and Physics Assembler, and keeps the smallest, with the fewest engines, that reaches the speed and height asked for, hangs level (within 1 degree) and flies level at full speed (within 1.5 degrees). Up to 4 beds and 8 chests fit; with many rooms the gondola widens to 9 blocks with two rows of rooms each side. The layout says where the wheel, throttle, burner, Physics Assembler, beds, chests and engines are. The book then builds it as a 3D model you can save as a schematic, and changes it from there only where you asked for something more.
+- **Field Guide, Designing Aircraft: hanging level.** A new page explains why a compact airship tips so easily (its air centres only 2 to 4 blocks above its weight, so one block of gondola tips it 5 to 10 degrees, and the tapering tail makes a bare envelope hang tail-down), the fan ahead of the nose is added as a good place to push from, a page explains flying level at full speed (the gondola drags too, so the middle of the drag sits a shade under a round envelope's axis, and an envelope a row taller than wide puts it back on the shaft), and a page says the book can lay an airship out.
+
+### Fixed
+- **Ask the Book's airships hang level.** When an airship the book checks hangs more than 1.5 degrees, it is now told how far its weight has to move, what one block of gondola slide does, how many whole blocks to slide, what to move for the rest, and how much of the tilt the envelope's own tail causes, instead of only that it hangs nose-down. Its designs kept tipping because one block of gondola tips a compact airship several degrees.
+- **Airships fly level at full speed.** The book's airships flew about 5 degrees nose-down at full throttle: the fans pushed on the envelope's axis, but the gondola drags too, so the middle of the drag sits a shade lower, and on a compact airship a tenth of a block of that is a degree or two. Laid-out airships now put the middle of the drag on the fans' shaft, with an envelope a row taller than wide or an open deck hung a little lower, and the check's advice for a ship that pitches at speed names the fix for that way round (it used to say to push level with the middle of the envelope).
+- **Sliding part of a model keeps its speed settings.** When the book slid part of an earlier model (a gondola toward the bow), a Rotation Speed Controller in it lost its speed setting and the model was refused. Speed settings and labels now move with their blocks, and the book is told when a slide lands on blocks already there.
+- **A shaft that lets a balloon's air out is named.** A bare shaft (or another block that isn't airtight) carried through the envelope's skin is now named with where it is and that an Envelope Encased Shaft seals it, both when the air gets out completely and when it stops filling partway down. It used to be reported as "a bigger envelope would lift more", or as a gap somewhere in the envelope.
+- **Open decks are allowed when asked for.** An open deck on an airship that flies above y 192 is a note (sew Windproof Lining onto your armour) instead of a fault when the player asked for an open airship, and its engines are no longer said to be better reached from a closed room: the note says Windproof Lining keeps whoever fuels them warm. The book could never finish an open blimp.
+- **Steering with two side fans and a swivel.** A ship with a propeller on each side and a Swivel Bearing swung by its Steering Wheel was credited with turning by running its side propellers unevenly, though nothing aboard does that, and its wheel was reported as steering nothing. It is now judged by the swivel it really steers with.
+- **Block states the book gets wrong.** When the book writes a block state the server doesn't have (such as a Portable Engine facing up), it is now told every property that block takes and its values, so the next try is right.
+
+### Removed
+- Nothing.
+
+## 0.6.67
+
+### Added
+- Create Galore Bridge 1.177.0.
+
+### Fixed
+- **The map no longer fills up with airships that are long gone.** Create - Xaero's Map keeps a picture of a ship that leaves view while standing still, and let it go only when a player came within 48 blocks of that spot, which almost never happens for a ship high in the air. Flyover airships that stalled at the edge of the loaded area, and ships removed out of view, stayed on the minimap and world map for good, dozens along every route. The server now tells each player's map which ships were removed (also while the player was away) and which are passing flyovers, and the map drops their pictures; a parked ship that is still there keeps its picture as before. Pictures saved before this version are cleared once per world, so a parked ship of your own shows again the next time it is in view.
+
+### Removed
+- Nothing.
+
+## 0.6.66
+
+### Added
+- Create Galore Bridge 1.176.0.
+- **Groundwork for future shader packs: how big and heavy a ship is in the water.** For a ship that moves through water, the Bridge now also tells a shader pack how deep its hull goes, how much water it pushes aside, and whether its bow and stern come to a point, so a pack can draw a bigger wake behind a big laden ship than behind a small boat, shaped to the hull. The Bridge works this out once for each ship (again every two seconds, or when the ship sinks deeper or rises), a little each frame, not anew every frame.
+
+### Fixed
+- Nothing.
+
+### Removed
+- Nothing.
+
+## 0.6.65
+
+### Added
+- Create Galore Bridge 1.175.0.
+- **Groundwork for future shader packs: what moves through the water.** The Bridge now tells a shader pack where boats, ships, swimming players and mobs move through water, how fast and how big they are, so a pack can draw the wake each one drags behind it.
+- **Groundwork for future shader packs: the height of the land far out.** With Distant Horizons installed, the Bridge reads the height of the ground for about a kilometre around the camera from Distant Horizons' own terrain data, on a thread of its own, and hands it to a shader pack. A pack can then cast sun shadows past the range of the game's shadow map, such as a mountain shading the valley beside it. Each part of the land is read once and kept until Distant Horizons reports that it changed.
+
+### Fixed
+- Nothing.
+
+### Removed
+- Nothing.
+
+## 0.6.64
+
+### Added
+- Create Galore Bridge 1.174.0.
+- **Groundwork for future shader packs: block textures in the block grid.** Next to each block's shape, colour and light, the grid now also tells a shader pack where each side of a block finds its texture in the game's block atlas, and how the texture lies on that side, with the block's tint (grass, leaves and water take their colour). A pack that traces rays through the grid can then draw what a ray hits with its real texture instead of one flat colour per block.
+
+### Fixed
+- **The block grid starts over after a resource reload.** Switching a resource pack (or pressing F3+T) stitches the block textures anew, and the grid kept colours and texture places from before. It now notices the new block atlas and refills itself, which takes a few frames.
+- **The Bridge no longer sets up its wear screen without an accessory mod.** Without Curios or Accessories installed, it still registered the screen and its key for a menu that never exists. The pack always has one of them, so players never saw this.
+
+### Removed
+- Nothing.
+
+## 0.6.63
+
+### Added
+- Create Galore Bridge 1.173.0.
+
+### Fixed
+- **Standing on a turning airship no longer drops you into the crawl.** The pose check asked whether a player had room to stand against the ship as it was one tick earlier, with the player's whole box, so on any quick turn a rail beside you or the deck tilting under your feet counted as "no room" and you went into the crawl animation until you shook loose. The check now uses the ship where it is and the middle of the player only. A real low roof on a ship still makes you crouch or crawl, and crouching under a slab on a ship now works like it does on land.
+- **The other player no longer vanishes from a flying ship.** While someone stands on a ship, the server sends their spot on the ship and the game turns it into a world position at the end of that player's tick, but Entity Culling skips most of the tick for anyone you can't see at that moment. The other player then stayed behind where you last saw them while the ship flew on: rubber banding, or gone for good, and you couldn't hit them either. Anyone standing on a ship now always gets their full tick, so they stay where they really are. Seated players were never affected.
+
+### Removed
+- Nothing.
+
+## 0.6.62
+
+### Added
+- Create Galore Bridge 1.172.0.
+- **Ask the Book designs aircraft from real design principles.** Its airships were boxy envelopes with engines on plank platforms off the sides. It now works from lift, weight, push and drag: a streamlined envelope (round in section, about two to three times as long as wide, tapering to the tail) sized to the load, a compact gondola close under the belly, every engine inside the gondola where the crew can refuel it, shafts carrying the power up through the envelope, propellers pushing in line with the envelope's middle (a big fan behind the tail or a pair at its widest point), tail fins, and one wheel and throttle at the helm. Hot air balloons and planes get the same treatment, and when what a player asks for can't fly with what they can make yet, the book says so with the numbers and builds the nearest design that does.
+- **A new Field Guide page, Designing Aircraft**, with those principles and their numbers: how much an envelope block drags, how much air a load needs, why dead weight costs about four times its own drag, where to push, and a hauling blimp that cruises at about 9 blocks a second with its four engines in the gondola.
+- The book's 3D models can draw streamlined bodies (an envelope, fuselage or hull in one entry).
+
+### Fixed
+- **The book no longer counts an engine as reachable because a funnel sits beside it.** Fuel has to reach the engine by hand or along a funnel, chute or hopper line from somewhere the crew can stand; a funnel fed from nothing no longer passes.
+- **A hot air balloon without propellers is a balloon, not a broken airship.** The book refused any balloon that nothing pushed, so a starter balloon grew into a small steered airship; now it explains that the balloon climbs, sinks and drifts with the wind, and what would push it.
+- The book can call a swivelling fin of Symmetric Sails a rudder, and a Propeller Bearing's sails a fan, in its labels.
+
+### Removed
+- The Field Guide's old sky base example, whose engines sat in pods outside the envelope; the new hauling blimp replaces it.
+
+## 0.6.61
+
+### Added
+- Create Galore Fishing 0.3.29.
+
+### Fixed
+- **A server crash after a fish broke the line on a Reel Drive.** With autocast on, the drive cast the rod again with no line on it, and when a fish took the hook the strike stopped the whole server. A drive now never casts a rod that can't be cast (no line, no reel, or bait with no hook): its window's status says **Can't cast** and its goggles name the missing part. A poor rig is still cast, a bare hook with no bait or float too, so an empty bait slot no longer stops a drive. A line that is already out is let go as soon as the rod holding it can't be cast any more (another rod switched into the hand, or a part taken off), the same as letting go of the rod.
+
+### Removed
+- Nothing.
+
+## 0.6.60
+
+### Added
+- Create Galore Fishing 0.3.28.
+- **Rod Holders and Reel Drives show line out of the total.** Engineer's Goggles on a rod machine read "Line out: 40 / 120 m", the line out against all the line the rod holds, so a long run shows at a glance how close it is to the spool. The figure turns gold from 85% of the line. With the line in it reads "Line in: 0 / 120 m".
+
+### Fixed
+- Nothing.
+
+### Removed
+- Nothing.
+
+## 0.6.59
+
+### Added
+- Create Galore Bridge 1.171.0.
+- **An Alloy Forge page in JEI.** The Alloy Forge makes Alloyed's steel tools, armor and horse armor from any steel, including TFMG's, but JEI never listed its recipes (Alloyed only shows them in EMI), so steel armor looked like it could only come from a Mechanical Crafter, and the horse armor looked like it had no recipe at all. JEI now has an Alloy Forge page with the grid, the fuel and the time each recipe takes, and the Field Guide's Alloyed entry has a page on steel tools and armor.
+- A recipe reach check for test servers: the Data Check tool (1.1.0) also writes every loaded recipe and loot table item, and `tools/reachability.py` lists items no one can make any more because the pack turned off the only recipes for them or for one of their ingredients.
+
+### Fixed
+- **Productive Bees productivity upgrades can be made again.** All four Productivity Upgrades, the Inactive Dragon Egg and the Heated Centrifuge need Draconic Chunks, and the only source of Draconic Dust, the Draconic comb, had been switched off along with the combs that skip progression. The Draconic comb gives Draconic Dust again. Draconic Bees still only live on the End's main island.
+- **Aquaculture's fish mounts can be made again.** They needed Aquaculture's iron hook, which went away when the pack's fishing mod took over hooks. Six buttons of one wood around a Medium Hook make a mount now.
+
+### Removed
+- Nothing.
+
+## 0.6.58
+
+### Added
+- Create Galore Bridge 1.170.0.
+- **The Farm Magnifying Glass shows why a sick animal got sick.** The moment a tamed animal falls ill, the reasons it could have are kept with it, and the glass shows them until it is well again: a sick animal nearby, crowding (how many animals within 4 blocks, and which kinds), happiness under 50, days unfed, or darkness. It also says how long ago it happened, and when it happened as an unloaded farm ran again after some days away (a farm that isn't loaded rolls once for all the days it missed, the moment it runs again).
+
+### Fixed
+- **Barns lit by daylight no longer count as dark at night.** Animal Husbandry checks each tamed animal's care once a day, at the time of day it was tamed (a skipped night moves it). It read the light at that moment, so an animal in a roofed barn lit only through its open sides counted as kept dark when its check fell at night: a chance to fall sick and 5 happiness lost every day, only for some animals in the barn. The check now reads the sky as it is by day, so a barn counts as dark only when it is dim by day too. A torch-lit barn stays fine.
+- The Field Guide's animal pages say that a sick animal passes it on to those within 4 blocks, that sick animals sometimes recover by themselves, and what the glass shows for a sick one.
+
+### Removed
+- Nothing.
+
+## 0.6.57
+
+### Added
+- Create Galore Fishing 0.3.27.
+- **Cats and ocelots eat any raw fish.** Every raw fish in the pack now tames, heals and breeds cats and ocelots: Tide's fish (the lava and End ones too), Hybrid Aquatic's, Alex's Caves', Better End's, Cataclysm's lionfish and tropical fish, along with the fish that already worked. The raw fillets, fish steaks and fish meat a Cleaning Table or Fish Cleaner cuts count as well, as do Farmer's Delight's raw slices. A fish of 3 kg or more is too big for them, just as it is too big to cook whole: clean it and feed them the cuts. Pufferfish, blowfish and cooked fish are still refused. The Field Guide's What Fish Are For entry has a page on it.
+
+### Fixed
+- Nothing.
+
+### Removed
+- Nothing.
+
+## 0.6.56
+
+### Added
+- Create Galore Bridge 1.169.0.
+- **Engineer's Goggles read Filter Frames.** Look at a Filter Frame with goggles on to see the pressure under its stack: green **Normal** (open air below, or a sealed room the filters keep up with), yellow **Pressure** (a sealed room at least a quarter full of smog, or the stack filtering flat out) and red **Overpressure** (a sealed room 60% full, or smog under a stack whose top is closed). Red is the warning that a smoky machine in that room can run out of room for its smog and blow. The readout also shows how full of smog the room is, whether it is filling up or clearing, and how many units a second the stack filters out of its total; sneak to see the room's size. The Field Guide's Pressure and Sealed Casings entry has two new pages on it.
+
+### Fixed
+- Nothing.
+
+### Removed
+- Nothing.
+
+## 0.6.55
+
+### Added
+- Create Galore Fishing 0.3.26.
+
+### Fixed
+- **Fish labels under Photon.** 0.6.39 fixed the Cleaning Table and trophy mount labels under Complementary, but under Photon the dark backing still covered the letters. The labels are now drawn with the on-screen display, pinned over their block at the same size, so no shader pack changes them: the fish's name and the cleaning progress (or the trophy's size, weight and length) read the same with any shaders or none. They hide with the rest of the display (F1).
+
+### Removed
+- Nothing.
+
+## 0.6.54
+
+### Added
+- Create Galore Bridge 1.168.0.
+
+### Fixed
+- **Mods no longer tell you to update them.** Every mod in the pack stays on the version the pack was tested with, and a mod updated on its own can break the others, so none of them may offer an update in game any more. Gone: the "Version x is available, get it on CurseForge" chat line from Create - Xaero's Map, the update screen Create: Deep Seas opened over the title menu, Create Dupe Fix's join message, Iris's chat line and shader screen notice, the "update available" text Euphoria Patches wrote into the shader pack, Distant Horizons' offer to replace its own jar, the outdated flags in Xaero's Minimap and World Map, and the update star on the Mods button. The pack's own updater still brings new pack versions as before.
+
+### Removed
+- Nothing.
+
+## 0.6.53
+
+### Added
+- Create Galore Bridge 1.167.0.
+- **More groundwork for future shader packs: see-through pixels in block faces.** The copy of the blocks around you now also says which pixels of a block's cut-out faces are clear: a trapdoor's windows, a grate's slots, a ladder's gaps. A shader pack that traces light through the copy can let light shine through them. Shader packs that don't ask for it, Photon and the others, are not affected.
+
+### Fixed
+- **Groundwork for future shader packs: block numbers after switching shader packs.** After switching from one shader pack to another without restarting the game, the copy of the blocks around you kept the first pack's block numbers, so the new pack could take its lights for other blocks and light them in the wrong colour (a placed torch white instead of orange, a soul lantern dim teal instead of blue). The copy now takes the new pack's numbers as soon as it switches.
+
+### Removed
+- Nothing.
+
+## 0.6.52
+
+### Added
+- Create Galore Bridge 1.166.0.
+
+### Fixed
+- **Groundwork for future shader packs: particles drawn where the pack asks.** A shader pack can say in its settings whether the world's particles are drawn before its lighting, after it, or split by kind. Iris on NeoForge read that setting but never acted on it, so flames, lava drips and sparks were always drawn with the solid world, before the lighting and before your hand. A pack that lights particles after its lighting pass then showed fire over your hand. The pack's own choice is now followed. Shader packs that don't name an order (Photon) or name the split one (Complementary, Solas, Rethinking Voxels, Bliss) are not affected.
+
+### Removed
+- Nothing.
+
 ## 0.6.51
 
 ### Added

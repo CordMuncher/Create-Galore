@@ -1,0 +1,37 @@
+{
+  "kind": "land",
+  "title": "Monster truck",
+  "about": "One seat high above four monstrous tires, four-wheel steering.",
+  "front": "south",
+  "size": "7 wide, 8 high, 16 long",
+  "facts": [
+    "10.6 blocks/s",
+    "turning radius 9",
+    "stops in 6",
+    "weight 104",
+    "4 Stirling Engines at 64 RPM",
+    "all wheels steer",
+    "climbs steps and 1-in-2 hills",
+    "keep it at 64 RPM: at 128 it noses over at the foot of a hill"
+  ],
+  "use": [
+    "Print it on flat ground with room ahead: glue, link signals, tires, suspension and lever positions come with the schematic. Right-click the Physics Assembler (on the outside of the frame, right side), then fuel it. It stands still until the throttle moves, because the lever prints at its brake end.",
+    "Fuel: any furnace fuel in every Solid Burner, right-clicked from outside through the wheel openings; one Coal burns about 160 seconds and a burner holds a stack. The engines start by themselves.",
+    "Get in: climb the ladder on either side, click the door panel to flip it up, right-click the seat.",
+    "Drive: hold right-click on the Throttle Lever and move the mouse. One end is brakes on, the other full speed, and the brakes hold again when it goes back. The Steering Wheel works the same way and stays where it is left, so turn it back to go straight. The small lever beside the throttle is reverse: stop first."
+  ],
+  "colors": {
+    "main": [
+      "minecraft:purple_concrete"
+    ],
+    "trim": [
+      "minecraft:black_concrete"
+    ],
+    "accent": [
+      "minecraft:lime_concrete"
+    ]
+  },
+  "seats": 1,
+  "tested": "printed with its glue, put together by the Physics Assembler and driven on a test server (flat, one-block step, 12-block hill, rough ground, full braking); no person has driven it",
+  "default": true
+}

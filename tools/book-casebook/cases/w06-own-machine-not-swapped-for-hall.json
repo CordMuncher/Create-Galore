@@ -1,0 +1,142 @@
+{
+ "title": "A player's own machine being improved can't be swapped for a laid-out hall unless they asked for a new design",
+ "from": "machine workshop 2026-12-26: same rule as w04, for the new hall layouts",
+ "roots": [
+  "R4",
+  "R6"
+ ],
+ "kind": "world",
+ "ticks": 5,
+ "setup": [
+  "setblock ~-3 ~0 ~0 minecraft:dark_oak_planks",
+  "setblock ~-2 ~0 ~0 minecraft:dark_oak_planks",
+  "setblock ~-1 ~0 ~0 minecraft:dark_oak_planks",
+  "setblock ~0 ~0 ~0 minecraft:dark_oak_planks",
+  "setblock ~1 ~0 ~0 minecraft:dark_oak_planks",
+  "setblock ~2 ~0 ~0 minecraft:dark_oak_planks",
+  "setblock ~3 ~0 ~0 minecraft:dark_oak_planks",
+  "setblock ~-3 ~1 ~0 minecraft:barrel[facing=up]",
+  "setblock ~-2 ~1 ~0 create:andesite_casing",
+  "setblock ~3 ~1 ~0 minecraft:barrel[facing=up]",
+  "setblock ~0 ~1 ~0 create:mechanical_press[facing=north]"
+ ],
+ "box": [
+  -4,
+  0,
+  -1,
+  4,
+  2,
+  1
+ ],
+ "models": [
+  {
+   "size_x": 0,
+   "size_y": 0,
+   "size_z": 0,
+   "from_world": [
+    {
+     "x1": "{x-4}",
+     "y1": "{y}",
+     "z1": "{z-1}",
+     "x2": "{x+4}",
+     "y2": "{y+2}",
+     "z2": "{z+1}"
+    }
+   ],
+   "from_draft": 0,
+   "move": [],
+   "palette": [],
+   "layers": [],
+   "blocks": [],
+   "labels": [],
+   "caption": "",
+   "draft": true,
+   "goal": "",
+   "shows_a_fault": false,
+   "for_later": false,
+   "moving": [],
+   "speeds": [],
+   "links": [],
+   "airship": [],
+   "open_by_request": false,
+   "part_of_vehicle": false,
+   "new_by_request": false,
+   "title": "Their machine as it is"
+  },
+  {
+   "size_x": 0,
+   "size_y": 0,
+   "size_z": 0,
+   "from_world": [],
+   "from_draft": 0,
+   "move": [],
+   "palette": [],
+   "layers": [],
+   "blocks": [],
+   "labels": [],
+   "caption": "",
+   "draft": true,
+   "goal": "",
+   "shows_a_fault": false,
+   "for_later": false,
+   "moving": [],
+   "speeds": [],
+   "links": [],
+   "airship": [],
+   "open_by_request": false,
+   "part_of_vehicle": false,
+   "new_by_request": false,
+   "title": "A better one",
+   "hall": [
+    {
+     "design": "press_works",
+     "style": "",
+     "drive": "engine",
+     "stations": []
+    }
+   ]
+  },
+  {
+   "size_x": 0,
+   "size_y": 0,
+   "size_z": 0,
+   "from_world": [],
+   "from_draft": 0,
+   "move": [],
+   "palette": [],
+   "layers": [],
+   "blocks": [],
+   "labels": [],
+   "caption": "",
+   "draft": true,
+   "goal": "",
+   "shows_a_fault": false,
+   "for_later": false,
+   "moving": [],
+   "speeds": [],
+   "links": [],
+   "airship": [],
+   "open_by_request": false,
+   "part_of_vehicle": false,
+   "new_by_request": true,
+   "title": "A better one",
+   "hall": [
+    {
+     "design": "press_works",
+     "style": "",
+     "drive": "engine",
+     "stations": []
+    }
+   ]
+  }
+ ],
+ "expect": {
+  "built": true,
+  "has": [
+   "this page is about the player's own build",
+   "hall would swap it",
+   "Laid out by the server"
+  ],
+  "lacks": []
+ }
+}

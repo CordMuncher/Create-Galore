@@ -1,0 +1,35 @@
+{
+  "kind": "boat",
+  "title": "Paddle steamer",
+  "about": "A white river steamer: two galleried decks with cabins and kitchen, a pilothouse, twin tall funnels and a turning stern wheel (a hidden screw pushes it).",
+  "size": "9 wide, 17 high, 30 long",
+  "front": "north",
+  "facts": ["8.2 blocks/s", "turns 14 degrees/s", "mass 692", "sits 3.2 deep", "the bow lifts 5 degrees at full speed"],
+  "use": [
+    "Print it over open water 5 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Right-click the Physics Assembler and it settles in and floats by itself.",
+    "Right-click the Swivel Bearing over the rudder once after assembling, or the wheel turns nothing.",
+    "Fuel the two Portable Engines in the hold (down the ladder under the trapdoor), and the one aft to turn the paddle wheel. The Throttle Lever in the pilothouse is printed at stop."
+  ],
+  "colors": {
+    "house": ["minecraft:smooth_quartz", "minecraft:smooth_quartz_stairs"],
+    "hull": ["mangrove"],
+    "floors": ["spruce"],
+    "beds": ["red"]
+  },
+  "versions": {"white": "", "warped": "house=birch_planks, hull=warped, floors=oak"},
+  "paint": "versions warped; groups house (smooth_quartz), hull (mangrove), floors (spruce), beds (red).",
+  "tested": "printed with a Schematicannon, assembled with its own Physics Assembler and driven on a test server; no person has steered it yet",
+  "default": true,
+  "cells": {
+    "port screw engine": "2 2 11",
+    "Physics Assembler": "3 11 12",
+    "rudder's Swivel Bearing": "4 3 25",
+    "Steering Wheel": "4 11 12",
+    "chest": "5 8 13",
+    "Throttle Lever": "5 11 12",
+    "starboard screw engine": "6 2 11",
+    "hatch": "6 3 9",
+    "barrel": "6 4 14",
+    "paddle wheel engine": "6 4 25"
+  }
+}

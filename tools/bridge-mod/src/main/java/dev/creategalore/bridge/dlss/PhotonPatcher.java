@@ -2,15 +2,19 @@ package dev.creategalore.bridge.dlss;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -73,12 +77,16 @@ import org.slf4j.LoggerFactory;
 public final class PhotonPatcher {
     private static final Logger LOG = LoggerFactory.getLogger("create_galore_bridge");
     /** Bumped when the patch changes, so existing copies are made again. */
-    private static final int PATCH_VERSION = 22; // 16 to 18 and 20 were test builds' own
+    private static final int PATCH_VERSION = 23; // 16 to 18 and 20 were test builds' own
     private static final String BASE_ZIP = "photon_v1.3a.zip";
     /** Colorwheel Patcher's copy of {@link #BASE_ZIP}; an outdated one gets a prefix and no longer matches. */
     private static final Pattern COLORWHEEL_ZIP = Pattern.compile("photon_v1\\.3a \\+ Clrwl_(\\d+)\\.(\\d+)\\.(\\d+)\\.zip");
     static final String PATCHED_NAME = "Photon v1.3a + DLAA";
     private static final String MARKER = "create_galore_dlaa.txt";
+    /** Photon is a few MB in a few hundred files; anything far bigger is not a shader pack to unpack. */
+    private static final long MAX_ZIP_BYTES = 256L << 20;
+    private static final long MAX_UNPACKED_BYTES = 256L << 20;
+    private static final int MAX_ENTRIES = 20_000;
 
     private static boolean prepared;
 
@@ -116,6 +124,10 @@ public final class PhotonPatcher {
         String sourceName = source.getFileName().toString();
         Path target = shaderpacks.resolve(PATCHED_NAME);
         try {
+            if (Files.size(source) > MAX_ZIP_BYTES) {
+                LOG.warn("DLAA: shaderpacks/{} is over {} MB, so no Photon + DLAA copy", sourceName, MAX_ZIP_BYTES >> 20);
+                return false;
+            }
             String stamp = "patch " + PATCH_VERSION + " of " + sourceName + " sha256 " + sha256(Files.readAllBytes(source));
             Path marker = target.resolve(MARKER);
             if (Files.isRegularFile(marker) && Files.readString(marker).trim().equals(stamp)) {
@@ -342,11 +354,14 @@ public final class PhotonPatcher {
                                 + "uniform sampler2D colortex1;\n"
                                 + "uniform sampler2D colortex2;\n"
                                 + "uniform float cg_dlss_active;\n"
+                                + "uniform vec2 view_res;\n"
                                 + "vec3 min_color;\n"
                                 + "vec3 max_color;\n"},
                 {"void main() {\n    ivec2 texel = ivec2(gl_FragCoord.xy);\n",
                         "void main() {\n    ivec2 texel = ivec2(gl_FragCoord.xy);\n\n"
                                 + "    if (cg_dlss_active > 0.5) {\n"
+                                + "        // (The frame fills only the lower left corner; nothing reads these beyond it.)\n"
+                                + "        if (any(greaterThanEqual(vec2(texel), view_res * taau_render_scale))) discard;\n"
                                 + "        cg_out_1 = texelFetch(colortex1, texel, 0);\n"
                                 + "        cg_out_2 = texelFetch(colortex2, texel, 0);\n"
                                 + "        return;\n"
@@ -389,6 +404,7 @@ public final class PhotonPatcher {
                 {"#include \"/include/global.glsl\"\n", "#include \"/include/global.glsl\"\n#include \"/include/cg_reactive.glsl\"\n"},
                 {"#include \"/include/utility/space_conversion.glsl\"\n",
                         "#include \"/include/utility/space_conversion.glsl\"\n#include \"/include/cg_rr.glsl\"\n"},
+                {"    // Get light colors\n", HIDDEN_DISCARD + "    // Get light colors\n"},
                 {"    // Refraction data\n", """
                         #if defined CG_RR_GUIDES && defined PROGRAM_GBUFFERS_WATER
                             // Create Galore Ray Reconstruction: a translucent block in front of the solid surface gives its own
@@ -767,6 +783,21 @@ public final class PhotonPatcher {
             #endif
             """;
 
+    /**
+     * A program with image stores runs its whole fragment shader for fragments hidden behind solid blocks too (OpenGL
+     * tests the depth after it, as the stores have to happen either way), so with this patch's masks and guides Photon
+     * lit every water surface behind a hill, reflections included. Nothing of a hidden fragment is used, so it stops
+     * before that. The margin is wider than the depth buffer's rounding (24 bits), so a fragment on the solid surface's
+     * own depth is left to the depth test. Only water and particles: text seen through walls draws without that test.
+     */
+    private static final String HIDDEN_DISCARD = """
+            #if defined CG_REACTIVE_MASK && (defined PROGRAM_GBUFFERS_WATER || defined PROGRAM_GBUFFERS_PARTICLES_TRANSLUCENT)
+                // Create Galore DLAA: behind the solid surface, which the depth test finds out only after all of the below.
+                if (gl_FragCoord.z > texelFetch(depthtex1, ivec2(gl_FragCoord.xy), 0).x + 1e-6) discard;
+            #endif
+
+            """;
+
     private static final String REACTIVE_INCLUDE_FILE = "shaders/include/cg_reactive.glsl";
 
     /**
@@ -789,11 +820,12 @@ public final class PhotonPatcher {
             #define CG_REACTIVE_PORTAL 0.6
 
             layout(r32ui) uniform uimage2D cg_reactive_img;
+            uniform float cg_mask_active; // 1 while something takes the masks: FSR 3 (DLSS has no use for them)
 
             // Marks value (0..1) here if this fragment is in front of the solid surface (solid_depth, from depthtex1): the
             // fragment shader can run for hidden fragments too, as these programs discard.
             void cg_mark_reactive(float value, float solid_depth) {
-                if (value > 0.0 && gl_FragCoord.z <= solid_depth) {
+                if (cg_mask_active > 0.5 && value > 0.0 && gl_FragCoord.z <= solid_depth) {
                     imageAtomicMax(cg_reactive_img, ivec2(gl_FragCoord.xy), uint(clamp(value, 0.0, 1.0) * 255.0 + 0.5));
                 }
             }
@@ -909,6 +941,7 @@ public final class PhotonPatcher {
             // solid materials whose textures animate: lava (39), fire and magma (40), soul fire (43).
             layout(r32ui) readonly uniform uimage2D cg_reactive_img;
             layout(rg16f) writeonly uniform image2D cg_mask_img;
+            uniform float cg_mask_active; // 1 while something takes the masks (FSR 3; DLSS doesn't)
             #define CG_COMPOSITION_ANIMATED 0.8
             #ifdef CG_MOTION_GBUFFER
             #ifndef TAAU
@@ -953,12 +986,14 @@ public final class PhotonPatcher {
                 float clip_w = (gbufferProjection * vec4(view_pos, 1.0)).w;
                 float dlss_depth = sky ? 0.0 : clamp(near / max(clip_w, near), 0.0, 1.0);
 
-                float composition = 0.0;
-                if (!is_lod && texelFetch(depthtex1, texel, 0).x < 1.0) { // a solid surface drew here: its material
-                    uint material = uint(round(texelFetch(colortex1, texel, 0).y * 65535.0)) >> 8u;
-                    if (material == 39u || material == 40u || material == 43u) composition = CG_COMPOSITION_ANIMATED;
+                if (cg_mask_active > 0.5) {
+                    float composition = 0.0;
+                    if (!is_lod && texelFetch(depthtex1, texel, 0).x < 1.0) { // a solid surface drew here: its material
+                        uint material = uint(round(texelFetch(colortex1, texel, 0).y * 65535.0)) >> 8u;
+                        if (material == 39u || material == 40u || material == 43u) composition = CG_COMPOSITION_ANIMATED;
+                    }
+                    imageStore(cg_mask_img, texel, vec4(float(imageLoad(cg_reactive_img, texel).x) * (1.0 / 255.0), composition, 0.0, 0.0));
                 }
-                imageStore(cg_mask_img, texel, vec4(float(imageLoad(cg_reactive_img, texel).x) * (1.0 / 255.0), composition, 0.0, 0.0));
 
                 imageStore(cg_motion_img, texel, vec4(motion, 0.0, 0.0));
                 imageStore(cg_depth_img, texel, vec4(dlss_depth));
@@ -1018,30 +1053,86 @@ public final class PhotonPatcher {
             rrGuideImages=cg_rr_albedo_img,cg_rr_specular_img,cg_rr_normal_img,cg_rr_hitdist_img
             """;
 
-    private static void copyTree(Path from, Path to) throws IOException {
+    /**
+     * Unpacks the zip's files into {@code to}. A shader pack zip is only data, so every entry has to land inside {@code to}:
+     * a name with a backslash, a colon or a leading slash, or one that resolves outside, stops the copy. (The zip file system
+     * splits names on "/" only, but a Windows path also splits on "\", so "..\..\mods\x.jar" would otherwise climb out of
+     * the shader pack folder.) The size and file count are capped, so a zip bomb stops here too.
+     */
+    static void copyTree(Path from, Path to) throws IOException {
+        Path root = to.toAbsolutePath().normalize();
+        long total = 0;
+        int entries = 0;
+        byte[] buf = new byte[1 << 16];
         try (Stream<Path> paths = Files.walk(from)) {
             for (Path path : (Iterable<Path>) paths::iterator) {
-                Path dest = to.resolve(from.relativize(path).toString());
+                String rel = from.relativize(path).toString();
+                if (rel.isEmpty()) {
+                    continue;
+                }
+                if (++entries > MAX_ENTRIES) {
+                    throw new IOException("the zip has more than " + MAX_ENTRIES + " files");
+                }
+                Path dest = rel.indexOf('\\') >= 0 || rel.indexOf(':') >= 0 || rel.startsWith("/") ? null : root.resolve(rel).normalize();
+                if (dest == null || !dest.startsWith(root) || dest.equals(root)) {
+                    throw new IOException("unsafe file name in the zip: " + rel);
+                }
                 if (Files.isDirectory(path)) {
                     Files.createDirectories(dest);
-                } else {
-                    try (InputStream in = Files.newInputStream(path)) {
-                        Files.copy(in, dest, StandardCopyOption.REPLACE_EXISTING);
+                    continue;
+                }
+                Files.createDirectories(dest.getParent());
+                try (InputStream in = Files.newInputStream(path); OutputStream out = Files.newOutputStream(dest)) {
+                    for (int n; (n = in.read(buf)) > 0; ) {
+                        total += n;
+                        if (total > MAX_UNPACKED_BYTES) {
+                            throw new IOException("the zip unpacks to more than " + (MAX_UNPACKED_BYTES >> 20) + " MB");
+                        }
+                        out.write(buf, 0, n);
                     }
                 }
             }
         }
     }
 
-    private static void deleteTree(Path root) throws IOException {
-        if (!Files.exists(root)) {
+    /**
+     * Deletes a folder tree without following links: a symbolic link or a Windows junction (at the top or inside) is
+     * removed itself, never what it points to.
+     */
+    static void deleteTree(Path root) throws IOException {
+        if (!Files.exists(root, LinkOption.NOFOLLOW_LINKS)) {
             return;
         }
-        try (Stream<Path> paths = Files.walk(root)) {
-            for (Path path : (Iterable<Path>) paths.sorted(Comparator.reverseOrder())::iterator) {
-                Files.delete(path);
-            }
+        BasicFileAttributes top = Files.readAttributes(root, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        if (!top.isDirectory() || top.isSymbolicLink() || top.isOther()) {
+            Files.delete(root);
+            return;
         }
+        Files.walkFileTree(root, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
+                if (attrs.isOther() || attrs.isSymbolicLink()) {
+                    Files.delete(dir);
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                Files.delete(file);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult postVisitDirectory(Path dir, IOException e) throws IOException {
+                if (e != null) {
+                    throw e;
+                }
+                Files.delete(dir);
+                return FileVisitResult.CONTINUE;
+            }
+        });
     }
 
     private static String sha256(byte[] bytes) {

@@ -1,0 +1,15 @@
+{
+  "kind": "submarine",
+  "title": "Twin propeller drive",
+  "about": "An engine, Analog Transmission and 3x3 propeller each side; the wheel slows one side to turn (17 to 27 degrees/s), 4 to 5 blocks/s at 500 to 760 mass.",
+  "size": "9 wide, 4 high, 7 long",
+  "front": "north",
+  "joins": "x y z is the port engine's cell; the starboard one stands 6 cells east, the propellers 6 south, outside the hull, level with the middle of everything under water. Goes with submarine/helm.",
+  "origin": [
+    1,
+    1,
+    0
+  ],
+  "tested": "driven on a test server as part of a finished craft",
+  "default": true
+}

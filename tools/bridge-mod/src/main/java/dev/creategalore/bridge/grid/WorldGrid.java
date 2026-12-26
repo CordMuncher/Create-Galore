@@ -41,7 +41,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * A copy of the blocks around the camera for a shader pack that asks for one: a pack that makes custom images named
- * cg_world_img (3D, r32ui, its size is the copy's) and cg_palette_img (2D, r32ui, 4096 x 256) gets them filled here,
+ * cg_world_img (3D, r32ui, its size is the copy's) and cg_palette_img (2D, r32ui, 4096 x 256, or taller for the holes in
+ * cut-out faces, {@link BlockHoles}, and then the faces' textures, {@link BlockFaces}) gets them filled here,
  * at the start of each frame before any of its passes run. Packs without them never see this.
  *
  * The copy is fixed to the world: a block keeps its slot (its position modulo the copy's size) while it stays in the
@@ -121,15 +122,31 @@ public final class WorldGrid {
                     return; // sizes it doesn't take (start warned once)
                 }
             }
+            if (atlasChanged()) {
+                // Resources were reloaded (a resource pack switched, F3+T): the block atlas was stitched anew, so the
+                // entries' colours and their faces' places in it are stale. Start over; the box refills in a few frames.
+                start(worldTex, paletteTex, mc.level);
+                if (worldTex == 0) {
+                    return;
+                }
+            }
             Camera camera = mc.gameRenderer.getMainCamera();
             BlockPos at = camera.getBlockPosition();
             // The low corner on a multiple of 8 blocks, as the pack works it out (lib/voxel.glsl, vox_box_world_lo),
             // so the box's 8-block tiles are fixed to the world.
             moveBox(Math.floorDiv(at.getX() - sx / 2, 8) * 8, Math.floorDiv(at.getY() - sy / 2, 8) * 8,
                     Math.floorDiv(at.getZ() - sz / 2, 8) * 8);
+            if (palette.idsStale()) {
+                // A pack's block numbers arrive during its first frame, after this point (see BlockPalette.irisIds):
+                // until then the entries carry the last pack's, and its lights, leaves and plants would be read as
+                // something else. The pack reads the palette afresh each frame, so new numbers are all it takes.
+                palette.refreshIds();
+            }
             fill();
             uploadCells();
             uploadPalette();
+            uploadHoles();
+            uploadFaces();
         } catch (RuntimeException e) {
             if (!warned) {
                 warned = true;
@@ -178,15 +195,21 @@ public final class WorldGrid {
         tilesZ = sz / 8;
         dirtyTiles = new boolean[tilesX * tilesY * tilesZ];
         palette = new BlockPalette();
+        holesFit = (long) ph * BlockPalette.ROW >= (long) BlockPalette.ENTRIES * BlockPalette.WORDS + BlockHoles.WORDS;
+        palette.holes.markAllDirty(); // the image's rows start as whatever GL left there
+        facesFit = holesFit && ph >= BlockPalette.ENTRIES * BlockPalette.WORDS / BlockPalette.ROW + BlockHoles.ROWS + BlockFaces.ROWS;
+        palette.faces.markAllDirty();
+        atlasMark = atlasMark();
         palette.idOf(net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         // Air's last word (unused by any entry) tells the pack the grid is the Bridge's: without it, the pack falls back
         // to Minecraft's own light.
         palette.words()[BlockPalette.WORDS - 1] = GRID_MARK;
-        upload = MemoryUtil.memAllocInt(Math.max(512, BlockPalette.ROW));
+        upload = MemoryUtil.memAllocInt(Math.max(512 * UPLOAD_TILES, BlockPalette.ROW));
         // Whatever the texture held is another place's: clear it all on the first upload.
         java.util.Arrays.fill(dirtyTiles, true);
         anyDirty = true;
-        LOG.info("Block grid for the shader pack: {} x {} x {} blocks", sx, sy, sz);
+        LOG.info("Block grid for the shader pack: {} x {} x {} blocks{}{}", sx, sy, sz, holesFit ? ", with holes in cut-out faces" : "",
+                facesFit ? ", with block textures" : "");
     }
 
     /** Moves the box to a new low corner; what it brings in is queued to read. */
@@ -320,36 +343,63 @@ public final class WorldGrid {
                     int bx0 = Math.max(x0, scx << 4), bx1 = Math.min(x1, (scx + 1) << 4);
                     int by0 = Math.max(y0, scy << 4), by1 = Math.min(y1, (scy + 1) << 4);
                     int bz0 = Math.max(z0, scz << 4), bz1 = Math.min(z1, (scz + 1) << 4);
-                    boolean air = section == null || section.hasOnlyAir();
-                    for (int z = bz0; z < bz1; z++) {
-                        for (int y = by0; y < by1; y++) {
-                            for (int x = bx0; x < bx1; x++) {
-                                int id = 0;
-                                if (!air) {
-                                    BlockState state = section.getBlockState(x & 15, y & 15, z & 15);
-                                    id = state.isAir() ? 0 : palette.idOf(state);
-                                }
-                                int light = skyData != null ? skyData.get(x & 15, y & 15, z & 15) : skyDefault;
-                                store(x, y, z, chunk == null ? 0 : id | (light << 16) | tag(x, y, z) | (1 << 31));
-                            }
-                        }
-                    }
+                    readSection(chunk != null, section == null || section.hasOnlyAir() ? null : section, skyData, skyDefault,
+                            bx0, by0, bz0, bx1, by1, bz1);
                 }
             }
         }
     }
 
-    private static int tag(int x, int y, int z) {
-        return ((Math.floorDiv(x, sx) & 7) << 20) | ((Math.floorDiv(z, sz) & 7) << 23) | ((Math.floorDiv(y, sy) & 3) << 26);
-    }
+    /** Per x of a section: its slot, and its part of the word besides the block. */
+    private static final int[] SLOT_X = new int[16];
+    private static final int[] TAG_X = new int[16];
 
-    private static void store(int x, int y, int z, int word) {
-        int px = Math.floorMod(x, sx), py = Math.floorMod(y, sy), pz = Math.floorMod(z, sz);
-        int i = px + sx * (py + sy * pz);
-        if (cells[i] != word) {
-            cells[i] = word;
-            dirtyTiles[(px >> 3) + tilesX * ((py >> 3) + tilesY * (pz >> 3))] = true;
-            anyDirty = true;
+    /**
+     * Reads part of one section (world blocks, low inclusive, high exclusive) into its slots. section: null for air;
+     * loaded: false for a chunk that isn't there (its slots go back to 0). A box step reads a slab of about a hundred
+     * thousand blocks in one frame, so what is the same along a row is worked out once for the row, and a run of the
+     * same block looks its entry up once.
+     */
+    private static void readSection(boolean loaded, LevelChunkSection section, DataLayer skyData, int skyDefault,
+                                    int bx0, int by0, int bz0, int bx1, int by1, int bz1) {
+        int[] cells = WorldGrid.cells;
+        for (int x = bx0; x < bx1; x++) {
+            SLOT_X[x & 15] = Math.floorMod(x, sx);
+            TAG_X[x & 15] = ((Math.floorDiv(x, sx) & 7) << 20) | (1 << 31);
+        }
+        BlockState last = null;
+        int lastId = 0;
+        for (int z = bz0; z < bz1; z++) {
+            int pz = Math.floorMod(z, sz);
+            int tagZ = (Math.floorDiv(z, sz) & 7) << 23;
+            for (int y = by0; y < by1; y++) {
+                int py = Math.floorMod(y, sy);
+                int tagYZ = tagZ | ((Math.floorDiv(y, sy) & 3) << 26);
+                int row = sx * (py + sy * pz);
+                int tileRow = tilesX * ((py >> 3) + tilesY * (pz >> 3));
+                for (int x = bx0; x < bx1; x++) {
+                    int word = 0;
+                    if (loaded) {
+                        int id = 0;
+                        if (section != null) {
+                            BlockState state = section.getBlockState(x & 15, y & 15, z & 15);
+                            if (state != last) {
+                                last = state;
+                                lastId = state.isAir() ? 0 : palette.idOf(state);
+                            }
+                            id = lastId;
+                        }
+                        int light = skyData != null ? skyData.get(x & 15, y & 15, z & 15) : skyDefault;
+                        word = id | (light << 16) | tagYZ | TAG_X[x & 15];
+                    }
+                    int px = SLOT_X[x & 15];
+                    if (cells[row + px] != word) {
+                        cells[row + px] = word;
+                        dirtyTiles[(px >> 3) + tileRow] = true;
+                        anyDirty = true;
+                    }
+                }
+            }
         }
     }
 
@@ -371,23 +421,149 @@ public final class WorldGrid {
             for (int tz = 0; tz < tilesZ; tz++) {
                 for (int ty = 0; ty < tilesY; ty++) {
                     for (int tx = 0; tx < tilesX; tx++) {
-                        int t = tx + tilesX * (ty + tilesY * tz);
-                        if (!dirtyTiles[t]) {
-                            continue;
+                        if (dirtyTiles[tx + tilesX * (ty + tilesY * tz)]) {
+                            uploadTiles(tx, ty, tz);
                         }
-                        dirtyTiles[t] = false;
-                        upload.clear();
-                        for (int z = 0; z < 8; z++) {
-                            for (int y = 0; y < 8; y++) {
-                                int base = tx * 8 + sx * ((ty * 8 + y) + sy * (tz * 8 + z));
-                                upload.put(cells, base, 8);
-                            }
-                        }
-                        upload.flip();
-                        glTextureSubImage3D(worldTex, 0, tx * 8, ty * 8, tz * 8, 8, 8, 8, GL_RED_INTEGER, GL_UNSIGNED_INT, upload);
                     }
                 }
             }
+        } finally {
+            restoreUnpack(saved);
+            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+        }
+    }
+
+    /** Tiles one upload takes at most (half a megabyte). */
+    private static final int UPLOAD_TILES = 256;
+
+    /**
+     * Uploads the block of changed tiles that starts at this one, as far as it goes along x, then y, then z (a box
+     * step's slab in one or a few calls rather than one for each of its two hundred tiles), and marks them clean.
+     */
+    private static void uploadTiles(int tx, int ty, int tz) {
+        int nx = 1, ny = 1, nz = 1;
+        while (tx + nx < tilesX && nx < UPLOAD_TILES && allDirty(tx + nx, ty, tz, 1, 1)) {
+            nx++;
+        }
+        while (ty + ny < tilesY && nx * (ny + 1) <= UPLOAD_TILES && allDirty(tx, ty + ny, tz, nx, 1)) {
+            ny++;
+        }
+        while (tz + nz < tilesZ && nx * ny * (nz + 1) <= UPLOAD_TILES && allDirty(tx, ty, tz + nz, nx, ny)) {
+            nz++;
+        }
+        for (int z = tz; z < tz + nz; z++) {
+            for (int y = ty; y < ty + ny; y++) {
+                int first = tx + tilesX * (y + tilesY * z);
+                java.util.Arrays.fill(dirtyTiles, first, first + nx, false);
+            }
+        }
+        upload.clear();
+        for (int z = tz * 8; z < (tz + nz) * 8; z++) {
+            for (int y = ty * 8; y < (ty + ny) * 8; y++) {
+                upload.put(cells, tx * 8 + sx * (y + sy * z), nx * 8);
+            }
+        }
+        upload.flip();
+        glTextureSubImage3D(worldTex, 0, tx * 8, ty * 8, tz * 8, nx * 8, ny * 8, nz * 8, GL_RED_INTEGER, GL_UNSIGNED_INT, upload);
+    }
+
+    /** Whether nx by ny tiles from this one on (in one layer) all changed. */
+    private static boolean allDirty(int tx, int ty, int tz, int nx, int ny) {
+        for (int y = ty; y < ty + ny; y++) {
+            for (int x = tx; x < tx + nx; x++) {
+                if (!dirtyTiles[x + tilesX * (y + tilesY * tz)]) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Whether the pack's palette image has the rows for the holes in cut-out faces (see {@link BlockHoles}). */
+    private static boolean holesFit;
+
+    private static void uploadHoles() {
+        if (!holesFit) {
+            return;
+        }
+        BlockHoles holes = palette.holes;
+        int first = BlockPalette.ENTRIES * BlockPalette.WORDS / BlockPalette.ROW;
+        int unpackBuffer = -1;
+        int[] saved = null;
+        try {
+            for (int row = 0; row < BlockHoles.ROWS; row++) {
+                if (!holes.takeDirty(row)) {
+                    continue;
+                }
+                if (saved == null) {
+                    unpackBuffer = glGetInteger(GL_PIXEL_UNPACK_BUFFER_BINDING);
+                    saved = saveUnpack();
+                    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+                    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+                    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+                    glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+                    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+                }
+                upload.clear();
+                upload.put(holes.words(), row * BlockPalette.ROW, BlockPalette.ROW);
+                upload.flip();
+                glTextureSubImage2D(paletteTex, 0, 0, first + row, BlockPalette.ROW, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, upload);
+            }
+        } finally {
+            if (saved != null) {
+                restoreUnpack(saved);
+                glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+            }
+        }
+    }
+
+    /**
+     * Whether the pack's palette image has the rows for the faces' textures (see {@link BlockFaces}), after the holes'.
+     */
+    private static boolean facesFit;
+    /** The block atlas's missing-texture sprite when the palette was started: a new one after every stitch. */
+    private static Object atlasMark;
+
+    private static Object atlasMark() {
+        try {
+            return Minecraft.getInstance().getModelManager().getAtlas(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS)
+                    .getSprite(net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getLocation());
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static boolean atlasChanged() {
+        Object now = atlasMark();
+        return now != null && now != atlasMark;
+    }
+
+    private static void uploadFaces() {
+        if (!facesFit) {
+            return;
+        }
+        BlockFaces faces = palette.faces;
+        int from = faces.dirtyRowFrom();
+        int to = faces.dirtyRowTo();
+        if (from >= to) {
+            return;
+        }
+        int first = BlockPalette.ENTRIES * BlockPalette.WORDS / BlockPalette.ROW + BlockHoles.ROWS;
+        int unpackBuffer = glGetInteger(GL_PIXEL_UNPACK_BUFFER_BINDING);
+        int[] saved = saveUnpack();
+        try {
+            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+            glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+            glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            for (int row = from; row < to; row++) {
+                upload.clear();
+                upload.put(faces.words(), row * BlockPalette.ROW, BlockPalette.ROW);
+                upload.flip();
+                glTextureSubImage2D(paletteTex, 0, 0, first + row, BlockPalette.ROW, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, upload);
+            }
+            faces.markUploaded();
         } finally {
             restoreUnpack(saved);
             glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);

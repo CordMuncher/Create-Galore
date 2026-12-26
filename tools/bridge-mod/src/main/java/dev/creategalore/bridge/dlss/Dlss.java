@@ -441,6 +441,11 @@ public final class Dlss {
         return active;
     }
 
+    /** True while the pack should hand over FSR's masks (cg_mask_active): with FSR 3 or their debug view, as DLSS takes none. */
+    public static boolean masksWanted() {
+        return active && reactiveMask && (debugView != null ? debugView == DlssPass.View.MASK : fsr3);
+    }
+
     /** True while the pack should write Ray Reconstruction's guides (cg_rr_active). */
     public static boolean rayReconstructionGuides() {
         return active && rrMode;

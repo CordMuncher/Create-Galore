@@ -1,0 +1,47 @@
+{
+ "title": "A line of the book's own stations (blast, sort) gets its loading store, filters and output store and has no PROBLEM",
+ "from": "machine workshop 2026-12-26: ran on a test server with real items",
+ "roots": [
+  "R3"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Hall",
+  "new_by_request": true,
+  "hall": [
+   {
+    "design": "line",
+    "style": "mill gable",
+    "drive": "engine",
+    "stations": [
+     {
+      "does": "blast",
+      "takes": [],
+      "amount": 0
+     },
+     {
+      "does": "sort",
+      "takes": [
+       "minecraft:iron_ingot",
+       "#c:ingots",
+       "minecraft:glass minecraft:stone"
+      ],
+      "amount": 0
+     }
+    ]
+   }
+  ]
+ },
+ "expect": {
+  "built": true,
+  "has": [
+   "load, blast, sort, store",
+   "smeltable !smokable, 16 at a time",
+   "keeps #c:ingots",
+   "Nothing here stops it working"
+  ],
+  "lacks": [
+   "PROBLEM"
+  ]
+ }
+}

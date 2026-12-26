@@ -1,0 +1,42 @@
+{
+  "kind": "airship",
+  "title": "Sky galleon",
+  "about": "Flying ship: wooden hull with a hold, stern cabin and side sails, helm on the open quarterdeck, under a striped balloon. For pirates and showpieces.",
+  "size": "17 wide, 25 high, 34 long",
+  "front": "north",
+  "facts": [
+    "8.6 blocks/s",
+    "turns 13 degrees/s",
+    "stops climbing at y 190",
+    "mass 539",
+    "4 Portable Engines",
+    "open helm, so no higher"
+  ],
+  "use": [
+    "Right-click the Physics Assembler, then fuel the engines (the burner needs no fuel).",
+    "Raise the lift lever beside the wheel and wait 20 to 30 seconds while the balloon fills; its top notch stops at y 190, lower notches lower.",
+    "It stays parked until the Throttle Lever goes up: push it up in two steps, since slamming it dips the nose. The wheel steers: right is right."
+  ],
+  "colors": {"body": ["white"], "ends": ["red"], "stripe": ["yellow"], "wood": ["spruce"], "trim": ["dark_oak"]},
+  "versions": {
+    "royal": "",
+    "corsair": "white=gray, red=black, yellow=red, spruce=dark_oak, birch=dark_oak, dark_oak=crimson",
+    "mermaid": "red=cyan, yellow=light_blue, spruce=birch, birch=warped, dark_oak=warped",
+    "harvest": "white=yellow, red=orange, yellow=brown, spruce=oak, dark_oak=spruce",
+    "blossom": "red=pink, yellow=magenta, spruce=cherry, birch=cherry, dark_oak=birch"
+  },
+  "open": true,
+  "tested": "printed with a Schematicannon, assembled and flown on a test server; no person has flown it yet",
+  "default": true,
+  "cells": {
+    "Steering Wheel": "8 8 20",
+    "Throttle Lever": "7 8 20",
+    "lift lever": "9 8 20",
+    "Physics Assembler": "6 2 18",
+    "first Portable Engine": "6 2 10",
+    "burner": "8 12 8",
+    "burner 2": "8 12 9",
+    "fan on its Swivel Bearing": "8 17 31"
+  },
+  "free": [[6, 8, 21, 10, 8, 22]]
+}

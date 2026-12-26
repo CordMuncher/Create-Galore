@@ -111,12 +111,16 @@ final class WorldTools {
         creatureProps.add("query", prop("string", "A creature's name or id ('naga', 'mowziesmobs:frostmaw'), words for how "
                 + "it looks or acts ('green flies', 'hostile swims', 'boss'), a mod's name, 'nearby' for the creatures around "
                 + "the player now, or 'all' for every creature by mod."));
-        tools.add(tool("find_creatures", "Every creature on this server, from every mod. For a match: its name, id and mod, "
-                + "whether it flies, swims, is hostile or a boss, the main colours of its skin, health, attack, armor, size, "
-                + "the biomes it spawns in by itself and what a player's kill drops. 'nearby' lists the creatures within "
-                + Creatures.AROUND + " blocks of the player right now (how many, how far, how high, in sight or not), even "
-                + "ones that flew off screen. Use it whenever a player asks about a creature, above all one they describe "
-                + "by its looks or one your notes don't describe.", creatureProps));
+        tools.add(tool("find_creatures", "Every creature on this server, every mod. For a match: name, id, mod, "
+                + "whether it flies, swims, is hostile or a boss, skin colours, health, attack, armor, size, whether "
+                + "it can be tamed (items and odds tried here), its spawn biomes and a player's kill drops. "
+                + "'nearby' lists the creatures within " + Creatures.AROUND + " blocks of the player now (how many, how far, "
+                + "how high, in sight or not), even off screen. Use it whenever a player asks about a creature, "
+                + "above all one described by looks or missing from your notes.", creatureProps));
+        JsonObject petProps = new JsonObject();
+        petProps.add("creature", prop("string", "The creature's name or id."));
+        tools.add(tool("check_pet", "A creature tried out as a pet here, any mod: taming, its owner's right-click "
+                + "(empty hand, Shift, items), following, defending, babies, despawning.", petProps));
         tools.add(tool("get_advancements", "The asking player's advancements, a record of things they have done: how many "
                 + "they have in each mod's tree, the most recent ones with their descriptions, every other one by title, and "
                 + "the next steps in each tree. A next step only means the one before it is done, not that they can do it "
@@ -141,6 +145,8 @@ final class WorldTools {
                 + "them, or, given words instead, the entries that contain all of them. The notes in your instructions already "
                 + "hold every fact of the guide; read an entry when its notes are too short on what the player needs, when "
                 + "you want the guide's exact wording, or to search for something you can't place.", guideProps));
+        tools.add(DesignBriefs.definition());
+        tools.add(Cards.definition());
         tools.add(Diagrams.definition());
         tools.add(Models.definition());
         return tools;
@@ -185,9 +191,17 @@ final class WorldTools {
                 case "lookup_recipes" -> recipes(server, GuideText.string(input, "item"), GuideText.string(input, "direction"));
                 case "find_items" -> findItems(GuideText.string(input, "query"));
                 case "find_creatures" -> Creatures.find(player, server, GuideText.string(input, "query"));
+                case "check_pet" -> Pets.check(player, GuideText.string(input, "creature"));
                 case "recipe_tree" -> Reach.tree(player, server, GuideText.string(input, "item"), Math.max(1, Diagrams.intOr(input, "amount", 1)));
                 case "block_drops" -> Reach.drops(player, GuideText.string(input, "block"));
                 case "read_guide" -> GuideText.read(GuideText.string(input, "query"));
+                // The answer's own copy (GuideAi) marks the guide given; here, a lone call, it always comes back whole.
+                case "design_guide" -> DesignBriefs.guide(GuideText.string(input, "kind"), new java.util.HashSet<>());
+                // A lone call (the casebook) only checks the card; GuideAi puts it on the page.
+                case Cards.TOOL -> {
+                    String problem = Cards.check(input);
+                    yield problem == null ? Cards.SHOWN : problem;
+                }
                 case "search_storage" -> {
                     TouchedStorage storage = GuideAi.storage();
                     yield storage == null ? "Storage isn't tracked on this server." : storage.describe(player,

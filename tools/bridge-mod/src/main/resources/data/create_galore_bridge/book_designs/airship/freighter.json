@@ -1,0 +1,28 @@
+{
+  "kind": "airship",
+  "title": "Freighter",
+  "about": "Cargo airship: a closed cabin with an open loading bay behind it, a ramp and 12 barrels.",
+  "size": "11 wide, 20 high, 36 long",
+  "front": "north",
+  "facts": ["8.4 blocks/s", "turns 10 degrees/s", "stops climbing at y 250", "mass 411", "4 Portable Engines"],
+  "use": [
+    "Right-click the Physics Assembler, then fuel the engines (the burner needs no fuel).",
+    "Raise the lift lever beside the wheel and wait 20 to 30 seconds while the balloon fills; its top notch stops at y 250, lower notches lower.",
+    "It stays parked until the Throttle Lever goes up: push it up in two steps, since slamming it dips the nose. The wheel steers: right is right."
+  ],
+  "colors": {"body": ["light_gray"], "ends": ["orange"], "stripe": ["black"], "wood": ["dark_oak"], "posts": ["spruce"]},
+  "versions": {"freight": "", "post": "light_gray=red, orange=white, black=yellow, gray=red, spruce=oak, dark_oak=spruce"},
+  "tested": "printed with a Schematicannon, assembled and flown on a test server; no person has flown it yet",
+  "default": true,
+  "cells": {
+    "Steering Wheel": "5 2 6",
+    "Throttle Lever": "4 2 6",
+    "lift lever": "6 2 6",
+    "Physics Assembler": "7 2 12",
+    "first Portable Engine": "3 2 12",
+    "burner": "5 5 10",
+    "burner 2": "5 5 11",
+    "fan on its Swivel Bearing": "5 11 33"
+  },
+  "free": [[4, 2, 7, 6, 2, 11], [7, 2, 7, 7, 2, 9], [3, 2, 7, 3, 2, 7]]
+}

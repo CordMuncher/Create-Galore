@@ -1,0 +1,42 @@
+{
+  "kind": "land",
+  "title": "Rolling chassis, four-wheel steering",
+  "about": "The rolling chassis whose rear axle steers the other way: about half the turning circle.",
+  "front": "south",
+  "size": "6 wide, 2 high, 17 long",
+  "facts": [
+    "12.6 blocks/s bare",
+    "turns in a radius of about 10",
+    "Large tires on suspension 5",
+    "carries both levers, the wheel, two seats and the Physics Assembler: nothing left to wire"
+  ],
+  "joins": "As rolling-chassis.",
+  "use": [
+    "Print it on flat ground with room ahead: glue, link signals, tires, suspension and lever positions come with the schematic. Right-click the Physics Assembler (on the floor behind the seats), then fuel it. It stands still until the throttle moves, because the lever prints at its brake end.",
+    "Fuel: any furnace fuel in every Solid Burner, right-clicked from outside through the wheel openings; one Coal burns about 160 seconds and a burner holds a stack. The engines start by themselves.",
+    "Get in: click the painted door panel (a Copycat Trapdoor) to flip it up, climb the ladder in the sill, right-click the seat.",
+    "Drive: hold right-click on the Throttle Lever and move the mouse. One end is brakes on, the other full speed, and the brakes hold again when it goes back. The Steering Wheel works the same way and stays where it is left, so turn it back to go straight. The small lever beside the throttle is reverse: stop first."
+  ],
+  "cells": {
+    "driver's seat": "3 1 7",
+    "other seat": "1 1 7",
+    "Steering Wheel": "3 1 8",
+    "Throttle Lever": "2 1 7",
+    "reverse lever": "2 1 6",
+    "middle of the rear axle": "2 0 3",
+    "middle of the front axle": "2 0 14",
+    "right engine": "1 1 13",
+    "left engine": "3 1 13",
+    "steering signal, keep this block": "5 1 8",
+    "steering link, keep it": "5 0 8"
+  },
+  "colors": {
+    "main": [
+      "minecraft:cyan_concrete"
+    ],
+    "trim": [
+      "minecraft:black_concrete"
+    ]
+  },
+  "tested": "driven on a test server as part of a vehicle; no person has driven it"
+}
