@@ -54,6 +54,9 @@ const float sky_saturation = 0.7;
 const float shade_saturation_day = 0.8;
 const vec3 shade_warmth = vec3(1.12, 0.96, 1.08);
 
+// Dusk and dawn: how much of the painted sky's own light (tools/sky_paint.py) lands on the ground under it.
+const float dusk_share = 0.55;
+
 shared vec3 s_up[64];
 shared vec3 s_side[64];
 
@@ -192,6 +195,21 @@ void main() {
     up_lit = mix(up_lit, luminance(up_lit) * overcast, greyed) * mix(1.0, 0.5, rain);
     vec3 side_lit = push_from_grey(side_sky / 64.0, saturation) * sky_tint + 0.6 * night_sky;
     side_lit = mix(side_lit, luminance(side_lit) * overcast, greyed) * mix(1.0, 0.5, rain);
+
+    // While the sun is near the horizon the sky is painted far brighter than the air alone would be, and the land under
+    // it has to glow with it: at least a share of that sky's light, rose from the west and violet from overhead.
+    float dusk = (1.0 - smoothstep(0.08, 0.3, sun.y)) * smoothstep(-0.26, -0.08, sun.y) * dusk_share * (1.0 - 0.7 * grey);
+    if (dusk > 0.0) {
+        vec3 low = vec3(0.0);
+        vec3 mid = vec3(0.0);
+        for (int k = 0; k < 4; k++) {
+            vec2 way = vec2(cos(float(k) * 0.5 * PI + 0.4), sin(float(k) * 0.5 * PI + 0.4));
+            low += 0.25 * sky_air_seen(normalize(vec3(way.x, 0.25, way.y)));
+            mid += 0.25 * sky_air_seen(normalize(vec3(way.x, 1.0, way.y)));
+        }
+        up_lit = max(up_lit, dusk * (0.7 * mid + 0.3 * sky_air_seen(vec3(0.0, 1.0, 0.0))));
+        side_lit = max(side_lit, dusk * 0.6 * (0.6 * low + 0.4 * mid));
+    }
 
     // The ground under the horizon: lit by the sun and the sky, a dull grey-green.
     vec3 ground = vec3(0.12, 0.13, 0.10) * (up_lit + g_light_color.rgb * max(light.y, 0.0));
