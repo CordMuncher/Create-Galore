@@ -53,10 +53,11 @@ for kind in ("solid", "cutout"):
 add("shadow_water", {"vsh": "shadow.vsh", "fsh": "shadow.fsh"}, ["PROGRAM_SHADOW_TERRAIN", "PROGRAM_SHADOW_WATER"])
 add("clrwl_shadow", {"vsh": "clrwl_shadow.vsh", "fsh": "clrwl_shadow.fsh"})
 
-# The voxel copy's distance field, the light per block, the bounce light per block.
-add("shadowcomp", {"csh": "barrier.csh"})
+# The voxel copy's distance field, the light per block (and beside it, at the same time, the lamps with a halo in the
+# air, lib/lamp_air.glsl), the bounce light per block.
 add("shadowcomp1", {"csh": "sdf.csh"})
 add("shadowcomp2", {"csh": "voxel_light.csh"})
+add("shadowcomp2_a", {"csh": "lamps.csh"})
 add("shadowcomp3", {"csh": "gi.csh"})
 
 # The light per pixel and its filter, the caustics under water (once per 2 x 2 pixels, a pass of their own so the cost

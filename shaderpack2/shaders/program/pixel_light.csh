@@ -153,6 +153,9 @@ void main() {
         for (uint j = 0u; j < count && traces < PIXEL_LIGHT_TRACES; j++) {
             float radius;
             Light l = load_record(records + 1u + 3u * j, radius);
+            if (burns(l.kind)) {
+                l.color *= fire_breath(data_load(records + 1u + 3u * j), frameTimeCounter);
+            }
             diffuse += light_from(p, p, s.normal, v, s.smoothness, thin, l.pos, l.color, l.reach, radius, 0.0, spec,
                                   traces, jitter, light_let_go * max3(diffuse), dropped);
         }

@@ -6,6 +6,7 @@
 #include "/program/gbuffers_kind.glsl"
 #include "/lib/motion.glsl"
 #include "/lib/blocks.glsl"
+#include "/lib/far_lights.glsl"
 
 out vec2 v_uv;
 out vec4 v_color;      // Minecraft's vertex colour: the biome tint, and for entities the hurt flash's base
@@ -79,6 +80,10 @@ vec4 previous_clip_position(vec3 scene_pos, vec4 clip) {
 
 void main() {
     vec4 view_pos = gl_ModelViewMatrix * gl_Vertex;
+#if defined PROGRAM_TERRAIN
+    view_pos.xyz += mat3(gbufferModelView) * far_lamp_swell(view_to_scene(view_pos.xyz), at_midBlock.xyz / 64.0,
+                                                            int(mc_Entity.x + 0.5));
+#endif
     vec4 clip = gl_ProjectionMatrix * view_pos;
     vec3 scene_pos = view_to_scene(view_pos.xyz);
 

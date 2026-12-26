@@ -48,6 +48,7 @@ shared float s_reach[tile_list_max];
 shared float s_radius[tile_list_max];
 shared float s_level[tile_list_max];
 shared uint s_group[tile_list_max];
+shared int s_kind[tile_list_max];
 shared uint s_contribution[tile_list_max];
 
 const int own_reach_tiles = 2; // the tiles whose own lights are candidates: up to this many away on each axis
@@ -204,6 +205,7 @@ void main() {
             s_reach[index] = l.reach;
             s_level[index] = l.level;
             s_group[index] = l.group;
+            s_kind[index] = l.kind;
             // Its soft shadows' cone: half a block (three quarters for a patch of lava), less where the light's block
             // sits in a tight spot (its shadows are then sharper). Measured from the block's middle, not the light's
             // place in it, so a light that moves in its block (a portal's) keeps the width of every shadow it casts.
@@ -280,6 +282,7 @@ void main() {
                     l.color = s_color[j];
                     l.level = s_level[j];
                     l.group = s_group[j];
+                    l.kind = s_kind[j];
                     store_record(records + 1u + 3u * r, key, l, s_radius[j]);
                     r++;
                 }
@@ -293,6 +296,7 @@ void main() {
                 l.color = s_color[j];
                 l.level = s_level[j];
                 l.group = s_group[j];
+                l.kind = s_kind[j];
                 store_record(records + 1u + 3u * r, s_key[s_order[j]], l, s_radius[j]);
                 r++;
             }

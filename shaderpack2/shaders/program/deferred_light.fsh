@@ -13,6 +13,7 @@
 #include "/lib/sky.glsl"
 #include "/lib/trace.glsl"
 #include "/lib/hand_light.glsl"
+#include "/lib/far_lights.glsl"
 #if DEBUG_VIEW == 12
 #include "/lib/lights.glsl"
 #endif
@@ -248,6 +249,7 @@ void main() {
     vec3 vanilla_block = vanilla_block_light(s.block);
     LightParts parts;
     parts.block = mix(vanilla_block, block * 4.0, fade * confidence);
+    parts.block *= lit_room(length(scene), vec2(s.block, s.sky), g_night);
     if (s.emission > 0.0) {
         parts.block = max(parts.block, vanilla_block); // a lamp is never darker than Minecraft says on its own face
     }
@@ -285,7 +287,7 @@ void main() {
 #else
     parts.sky = open_sky;
 #endif
-    parts.minimum = minimum_light(s.sky);
+    parts.minimum = minimum_light(s.sky, length(scene));
 
     // The sun (or the moon).
     bool thin = s.material == MAT_PLANT || s.material == MAT_LEAVES;
@@ -342,9 +344,8 @@ void main() {
     parts.shade = ao * side_shade(n);
     parts.glow = s.emission * 4.0;
 
-    vec3 light = mix_light(parts);
     vec3 diffuse_color = burning(s.albedo * (1.0 - 0.7 * s.metal), s.emission);
-    vec3 color = diffuse_color * light;
+    vec3 color = lit_color(diffuse_color, parts);
 #if defined SUNLIGHT
     if (thin) {
         color += g_light_color.rgb * shadow_edge(sun_reach) * leaf_glow(s.albedo, v, l) * mix(1.0, ao, 0.5);
