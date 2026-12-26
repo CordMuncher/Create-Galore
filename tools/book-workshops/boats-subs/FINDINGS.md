@@ -93,7 +93,7 @@ In `schematics/`: `<name>.nbt` (place it), `<name>.model.json` (the build_model 
 | Trawler | 7 x 11 x 21 | 282 | 16.3 | 62 | hold, tackle bench, stove, bunk; bow 11.6 degrees up at full throttle |
 | Narrowboat | 7 x 7 x 27 | 366 | 8.9 | 20 to 33 | live-aboard with kitchen and flowers; flat at speed |
 | Longship | 11 x 14 x 32 | 168 | 3.6 downwind | 5 to 8 | sail only; shields are Valve Handles |
-| Sloop | 7 x 18 x 23 | 201 | 18.1 engine, 4.8 sail | 60 / 10 | bow 10 degrees up under engine |
+| Sloop | 7 x 18 x 23 | 201 | 18.1 engine, 4.8 sail | 60 / 10 | bow 10 degrees up under engine; the sail figures are from its version with a wheel and rudder (`helm='rudder'`), whose own schematic isn't saved |
 | Brigantine | 13 x 28 x 32 | 540 | 6.8 downwind, 4.1 across | 8 to 11 | two masts, level |
 | Paddle steamer | 9 x 17 x 30 | 691 | 8.2 | 14 | screw drives it, wheel is for show, 623 dry cells |
 | Explorer submarine | 9 x 12 x 21 | 522 | 5.1 | 27 | glass nose; 1 degree nose down deep, 9 at the surface |
