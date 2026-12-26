@@ -57,4 +57,14 @@ vec3 leaf_glow(vec3 albedo, vec3 v, vec3 l) {
     return through * reach * 0.6;
 }
 
+// A stand-in for lib/crown.glsl's crown_at where there is no copy of the blocks, and for Distant Horizons' trees: looks
+// about the same on average. The face's own way, turned up towards the light, over soft lumps nine blocks across.
+vec4 crown_far(vec3 scene, vec3 face) {
+    const float turn = TAU / gust_wrap;
+    vec3 at = vec3(gust_place(scene), scene.y + cameraPositionFract.y + float(cameraPositionInt.y));
+    vec3 lump = sin(vec3(at.x * (turn * 227.0) + at.z * 0.5, at.z * 0.9 + at.x * (turn * 113.0),
+                         at.y * (turn * 241.0) - at.z * 0.4)).xyz;
+    return vec4(normalize(face * 0.6 + vec3(0.0, 0.5, 0.0) + lump * 0.4), 0.5 - 0.2 * face.y - 0.2 * lump.y);
+}
+
 #endif
