@@ -5,6 +5,20 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.96
+
+### Added
+- Create Galore Bridge 1.201.0.
+
+### Fixed
+- **A Schematicannon printed Ask the Book's machines without their belts.** Only bare shafts arrived, because a schematic made from blocks alone doesn't say how long each belt is. The cannon now measures the belt from the blocks.
+- **A Linked Throttle Lever kept sending from the spot where a vehicle was built.** Assembling the vehicle left an invisible copy of the lever behind that held its last signal, so some cars never moved. The Linked Analog Lever did the same.
+- **The server could crash when a ship was removed while pieces of it were still coming loose.**
+- **Smog from fan smelting got lost in a narrow flue**, and some smelted items skipped the smog pressure check.
+
+### Removed
+- Nothing.
+
 ## 0.6.95
 
 ### Added

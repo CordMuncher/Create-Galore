@@ -4195,6 +4195,10 @@ file = "config/paxi/datapacks/create-galore-tweaks/data/revamped_shipwrecks/worl
 hash = "3fff74490c710f1918b72bf9375cd4469d6db629db06829abd85c3611fa3c981"
 
 [[files]]
+file = "config/paxi/datapacks/create-galore-tweaks/data/sable/tags/block/silent_assembly_removal.json"
+hash = "a44b00c7335920d464f177a3c3cb2a2ef9b6f09abc181d5fbed78334333baa02"
+
+[[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/sereneseasons/loot_table/blocks/season_sensor.json"
 hash = "9707f452fccbd3bcb3c1a2d39f335a20f4a430750f65e1ec5dae0c169ba48576"
 
@@ -5056,8 +5060,8 @@ hash = "db683b65dc15a03dd6de2d34d5dc6ad0e3490744ced513a8cc584784ee9d3d8b"
 metafile = true
 
 [[files]]
-file = "mods/create-galore-bridge-1.200.0.jar"
-hash = "24708a6e608d140d036ad37de508eaa78ad37fe6230f1294ae154e530d8ff18b"
+file = "mods/create-galore-bridge-1.201.0.jar"
+hash = "34dc3512725dc3dc5e7539a170df9dbcad52c2782d741a431934bebf6460456e"
 
 [[files]]
 file = "mods/create-galore-fishing-0.3.33.jar"
