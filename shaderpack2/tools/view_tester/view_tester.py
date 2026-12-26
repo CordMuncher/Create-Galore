@@ -168,7 +168,8 @@ sky = tex2((256, sky_rows), 4, 'f2')
 globals_tex = tex2((int(re.search(r'image\.cg_globals_img = .* (\d+) 1$', (ROOT / 'shaders.properties').read_text(), re.M).group(1)), 1), 4, 'f4', moderngl.NEAREST)
 data_rows = int(re.search(r'image\.cg_data_img = .* 4096 (\d+)', (ROOT / 'shaders.properties').read_text()).group(1))
 data = tex2((4096, data_rows), 1, 'u4', moderngl.NEAREST)
-cloud = tex2((W, H), 4, 'f2', moderngl.NEAREST)
+cloud_size = re.search(r'image\.cg_cloud_img = .* ([\d.]+) ([\d.]+)$', (ROOT / 'shaders.properties').read_text(), re.M).groups()
+cloud = tex2((round(W * float(cloud_size[0])), round(H * float(cloud_size[1]))), 4, 'f2', moderngl.NEAREST)
 out_img = tex2((W, H), 4, 'f4', moderngl.NEAREST)
 depth = tex2((W, H), 1, 'f4', moderngl.NEAREST)
 blank = tex2((W, H), 4, 'f1', moderngl.NEAREST)
@@ -187,7 +188,8 @@ noise.repeat_x = noise.repeat_y = noise.repeat_z = True
 shape_path = ROOT / 'textures/cloud_shape.dat'
 shape = ctx.texture3d((128,) * 3, 1, shape_path.read_bytes() if shape_path.exists() else bytes(128 ** 3))
 field_path = pathlib.Path(os.environ.get('FIELD', str(ROOT / 'textures/cloud_field.dat')))
-field = ctx.texture3d((512, 24, 512), 1, field_path.read_bytes() if field_path.exists() else bytes(512 * 24 * 512))
+field_bytes = field_path.read_bytes() if field_path.exists() else bytes(512 * 24 * 512)
+field = ctx.texture3d((512, len(field_bytes) // 512 // 512, 512), 1, field_bytes)
 field.filter = (moderngl.LINEAR, moderngl.LINEAR)
 field.repeat_x = field.repeat_y = field.repeat_z = True
 shape.filter = (moderngl.LINEAR, moderngl.LINEAR)
@@ -196,13 +198,17 @@ waves_path = ROOT / 'textures/water_waves.dat'
 waves = ctx.texture((128, 128), 4, waves_path.read_bytes() if waves_path.exists() else bytes(128 * 128 * 4))
 waves.filter = (moderngl.LINEAR, moderngl.LINEAR)
 waves.repeat_x = waves.repeat_y = True
+streaks_path = ROOT / 'textures/cloud_streaks.dat'
+streaks = ctx.texture((1024, 1024), 1, streaks_path.read_bytes() if streaks_path.exists() else bytes(1024 * 1024))
+streaks.filter = (moderngl.LINEAR, moderngl.LINEAR)
+streaks.repeat_x = streaks.repeat_y = True
 moon_im = Image.open(ROOT / 'textures/moon.png').convert('RGBA')
 moon = ctx.texture(moon_im.size, 4, moon_im.tobytes())
 moon.filter = (moderngl.LINEAR, moderngl.LINEAR)
 
 IMAGES = {'cg_sky_img': sky, 'cg_globals_img': globals_tex, 'cg_data_img': data, 'cg_cloud_img': cloud,
           'vt_out': out_img, 'cg_vox_img': vox, 'cg_sdf_img': sdf}
-SAMPLERS = {'cg_water_waves': waves, 'cg_sky_tex': sky, 'cg_globals_tex': globals_tex, 'cg_cloud_noise': noise, 'cg_cloud_shape': shape, 'cg_cloud_field': field, 'cg_moon': moon,
+SAMPLERS = {'cg_water_waves': waves, 'cg_sky_tex': sky, 'cg_globals_tex': globals_tex, 'cg_cloud_noise': noise, 'cg_cloud_shape': shape, 'cg_cloud_field': field, 'cg_moon': moon, 'cg_cloud_streaks': streaks,
             'depthtex0': depth, 'depthtex1': depth, 'colortex0': blank, 'colortex1': blank, 'colortex2': blank,
             'colortex3': blank, 'colortex4': blank, 'cg_world_tex': vox, 'cg_palette_tex': palette, 'cg_sdf_tex': sdf}
 

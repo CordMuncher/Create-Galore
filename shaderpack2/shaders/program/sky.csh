@@ -5,6 +5,7 @@
 
 #if !defined SKY_TRANSMITTANCE
 // The transmittance table the first stage made, for the stages after it.
+#define CG_SKY_TEX
 uniform sampler2D cg_sky_tex;
 
 vec3 transmittance(float r, float mu) {
@@ -113,15 +114,95 @@ void main() {
 
 // Two layers: the sun's sky (rows 0..107) and the moon's (108..215).
 layout(local_size_x = 8, local_size_y = 4) in;
-const ivec3 workGroups = ivec3(24, 54, 1);
+const ivec3 workGroups = ivec3(32, 113, 1);
 
-uniform vec3 cameraPosition;
 uniform vec3 sunPosition;
-uniform mat4 gbufferModelViewInverse;
 layout(rgba16f) writeonly uniform image2D cg_sky_img;
+
+#define CLOUDS_NO_READ_BACK
+#include "/lib/clouds.glsl"
+#include "/lib/sky_paint.glsl"
+
+// Where the sun is among the hours: the hour before (whole) and how far to the next.
+float paint_hour(float sun_y) {
+    for (int i = 1; i < paint_hours; i++) {
+        if (sun_y > paint_sun[i]) {
+            return float(i - 1) + clamp((paint_sun[i - 1] - sun_y) / (paint_sun[i - 1] - paint_sun[i]), 0.0, 1.0);
+        }
+    }
+    return float(paint_hours - 1);
+}
+
+vec3 paint_stop(int hour, int height, float near_sun) {
+    height = clamp(height, 0, paint_heights - 1);
+    return mix(paint_away[hour * paint_heights + height], paint_near[hour * paint_heights + height], near_sun);
+}
+
+// The sky painted for one hour at a height (0 the horizon .. 1 overhead, as paint_height), on the sun's side or not:
+// a smooth curve through the hour's colours (on their square roots, so it never dips under black).
+vec3 paint_hour_sky(int hour, float up, float near_sun) {
+    int k = 0;
+    while (k < paint_heights - 2 && up > paint_height[k + 1]) {
+        k++;
+    }
+    float f = clamp((up - paint_height[k]) / (paint_height[k + 1] - paint_height[k]), 0.0, 1.0);
+    vec3 a = sqrt(paint_stop(hour, k - 1, near_sun));
+    vec3 b = sqrt(paint_stop(hour, k, near_sun));
+    vec3 c = sqrt(paint_stop(hour, k + 1, near_sun));
+    vec3 d = sqrt(paint_stop(hour, k + 2, near_sun));
+    vec3 v = b + 0.5 * f * (c - a + f * (2.0 * a - 5.0 * b + 4.0 * c - d + f * (3.0 * (b - c) + d - a)));
+    v = clamp(v, min(b, c) * 0.92, max(b, c) * 1.08);
+    return v * v;
+}
+
+void paint(ivec2 texel, vec3 sun) {
+    float at = paint_hour(sun.y);
+    int hour = int(at);
+    int next = min(hour + 1, paint_hours - 1);
+    float f = at - float(hour);
+    float phase = abs(float(moonPhase) - 4.0) / 4.0;
+    // A new moon's night is darker.
+    float night = smoothstep(-0.1, -0.3, sun.y);
+    float scale = mix(1.0, NIGHT_BRIGHTNESS * (0.6 + 0.4 * phase), night);
+    if (texel.x == paint_size.x) {
+        vec3 c = texel.y == 0 ? mix(paint_lit[hour], paint_lit[next], f) : mix(paint_shade[hour], paint_shade[next], f);
+        imageStore(cg_sky_img, paint_origin + texel, vec4(c * scale, 1.0));
+        return;
+    }
+    if (texel.x > paint_size.x) {
+        return;
+    }
+    vec2 uv = vec2(texel) / vec2(paint_size - 1);
+    float around = uv.x * PI;
+    float elevation = uv.y * uv.y * 0.5 * PI;
+    float near_sun = pow(0.5 + 0.5 * cos(around), mix(2.0, 1.2, uv.y));
+    vec3 c = mix(paint_hour_sky(hour, uv.y, near_sun), paint_hour_sky(next, uv.y, near_sun), f);
+    // The air round the sun is brighter, in its own colour.
+    float cos_sun = cos(elevation) * cos(around) * sqrt(max(1.0 - sun.y * sun.y, 0.0)) + sin(elevation) * sun.y;
+    float angle = acos(clamp(cos_sun, -1.0, 1.0));
+    vec3 lit = mix(paint_lit[hour], paint_lit[next], f);
+    c += lit * (0.22 * exp(-angle / 0.16) + 0.09 * exp(-angle / 0.5)) * smoothstep(-0.2, -0.02, sun.y);
+    imageStore(cg_sky_img, paint_origin + texel, vec4(c * scale, 1.0));
+}
 
 void main() {
     ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    if (texel.y >= 2 * skyview_size.y + cloud_map_size.y) {
+        paint(texel - ivec2(0, 2 * skyview_size.y + cloud_map_size.y), normalize(mat3(gbufferModelViewInverse) * sunPosition));
+        return;
+    }
+    if (texel.y >= 2 * skyview_size.y) {
+        ivec2 at = texel - ivec2(0, 2 * skyview_size.y);
+#if defined SUNLIGHT
+        cloud_begin();
+        CloudMap m = cloud_weather(cloud_map_point(ivec2(at.x & 127, at.y)));
+        imageStore(cg_sky_img, cloud_map_origin + at, at.x < 128 ? vec4(m.level, m.size, m.base, m.deck) : vec4(m.tall, m.shade, m.rift, 0.0));
+#endif
+        return;
+    }
+    if (texel.x >= skyview_size.x) {
+        return;
+    }
     bool moon = texel.y >= skyview_size.y;
     ivec2 local = ivec2(texel.x, texel.y - (moon ? skyview_size.y : 0));
     vec3 sun = normalize(mat3(gbufferModelViewInverse) * sunPosition);
