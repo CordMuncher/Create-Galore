@@ -1,0 +1,42 @@
+{
+  "kind": "submarine",
+  "title": "Whale",
+  "about": "A submarine built as a blue whale, with flippers, tail and eyes: you look out through its open mouth; two beds and a kitchen inside.",
+  "size": "17 wide, 10 high, 27 long",
+  "front": "north",
+  "facts": ["4.3 blocks/s", "turns 17 degrees/s", "mass 719", "level within 6 degrees, leans 9 in a hard turn", "dry in every test"],
+  "use": [
+    "Print it over open water 12 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Right-click the Physics Assembler and it settles in and floats by itself.",
+    "Fuel the four Portable Engines from inside; it stays put, because the Throttle Lever is printed at stop.",
+    "Put a Shaft in the Electrolyzer's module slot and switch it on in its screen. After about 20 seconds the air is on: wait for her to settle and shut the hatch before you dive or open the throttle.",
+    "Set a depth on the Onboard Computer: the first dive starts about 30 seconds later, then it holds that depth; set 0 to come up.",
+    "The Throttle Lever sets the speed; the Steering Wheel slows one propeller to turn."
+  ],
+  "colors": {
+    "skin": ["create:cut_asurine", "create:cut_asurine_stairs", "create:cut_asurine_slab"],
+    "fins": ["create:polished_cut_asurine", "create:polished_cut_asurine_slab"],
+    "belly": ["tfmg:white_rebar_concrete", "tfmg:white_rebar_concrete_stairs", "tfmg:white_rebar_concrete_slab"],
+    "inside": ["birch"],
+    "cloth": ["light_blue"]
+  },
+  "versions": {"blue": "", "orca": "skin=tfmg:black_rebar_concrete, fins=tfmg:black_rebar_concrete, cloth=white"},
+  "paint": "versions orca; groups skin (create:cut_asurine), fins (create:polished_cut_asurine), belly (tfmg:white_rebar_concrete), inside (birch), cloth (light_blue).",
+  "tested": "printed with a Schematicannon, assembled with its own Physics Assembler and dived and driven on a test server; no person has taken it yet",
+  "default": true,
+  "cells": {
+    "ballast engine": "5 5 10",
+    "port propeller engine": "6 3 10",
+    "Onboard Computer": "7 3 4",
+    "air engine": "7 3 10",
+    "Electrolyzer": "7 3 11",
+    "Oxygen Diffuser": "7 3 13",
+    "Pump Controller": "7 5 12",
+    "Steering Wheel": "8 3 3",
+    "hatch": "8 9 8",
+    "Throttle Lever": "9 3 4",
+    "Physics Assembler": "10 3 8",
+    "starboard propeller engine": "10 3 10",
+    "barrel": "11 3 6",
+    "chest": "11 3 8"
+  }
+}

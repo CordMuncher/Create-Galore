@@ -1,0 +1,56 @@
+{
+ "title": "A finished steamer turned and in other woods: its screw drives it, its paddle wheel turns with it, its rudder answers the wheel, no PROBLEM",
+ "from": "2026-12-26 Book workshops: finished boats and submarines, printed, assembled and driven on a test server, take the place of the submarine the server laid out",
+ "roots": [
+  "R3",
+  "R4"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Warped river steamer",
+  "size_x": 0,
+  "size_y": 0,
+  "size_z": 0,
+  "from_world": [],
+  "from_draft": 0,
+  "move": [],
+  "palette": [],
+  "layers": [],
+  "blocks": [],
+  "labels": [],
+  "caption": "",
+  "draft": false,
+  "goal": "",
+  "shows_a_fault": false,
+  "for_later": false,
+  "speeds": [],
+  "links": [],
+  "prefabs": [
+   {
+    "name": "boat/steamer",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "turn": 180,
+    "paint": "warped"
+   }
+  ],
+  "plane": [],
+  "helicopter": [],
+  "open_by_request": false,
+  "new_by_request": true,
+  "part_of_vehicle": false
+ },
+ "expect": {
+  "built": true,
+  "has": [
+   "Prefab boat/steamer",
+   "Nothing here stops it working"
+  ],
+  "lacks": [
+   "PROBLEM",
+   "rotation never reaches",
+   "isn't turning"
+  ]
+ }
+}

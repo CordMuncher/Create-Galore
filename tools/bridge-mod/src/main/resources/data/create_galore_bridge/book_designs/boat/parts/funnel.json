@@ -1,0 +1,15 @@
+{
+  "kind": "boat",
+  "title": "Tall funnel",
+  "about": "A smoking brass-capped funnel, 6 high.",
+  "size": "3 wide, 7 high, 3 long",
+  "front": "north",
+  "joins": "x y z is its lowest block, on any full block; only that one smokes, so shorten it from the top.",
+  "origin": [
+    1,
+    1,
+    1
+  ],
+  "tested": "driven on a test server as part of a finished craft",
+  "default": true
+}

@@ -1,0 +1,25 @@
+{
+  "kind": "boat",
+  "title": "Narrowboat",
+  "about": "A long, slim canal boat to live on: bedroom, kitchen with cooking pot and smoker, bow seat under an awning, flowers on the roof.",
+  "size": "7 wide, 7 high, 27 long",
+  "front": "north",
+  "facts": ["8.9 blocks/s", "turns 16 to 29 degrees/s", "mass 366", "sits 2 deep", "level at every speed"],
+  "use": [
+    "Print it over open water 4 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Right-click the Physics Assembler and it settles in and floats by itself.",
+    "Put any furnace fuel in the Boat Engine at the stern, stand at its tiller and hold on: it is throttle and rudder in one."
+  ],
+  "colors": {
+    "hull": ["tfmg:green_rebar_concrete", "tfmg:green_rebar_concrete_stairs"],
+    "bottom": ["minecraft:black_concrete"],
+    "roof": ["mangrove"],
+    "trim": ["birch"],
+    "wood": ["dark_oak"],
+    "cloth": ["red"]
+  },
+  "versions": {"green": "", "blue": "hull=blue, roof=spruce, cloth=blue", "red": "hull=red, cloth=green"},
+  "paint": "versions blue, red; groups hull (tfmg:green_rebar_concrete), bottom (black_concrete), roof (mangrove), trim (birch), wood (dark_oak), cloth (red).",
+  "tested": "printed with a Schematicannon, assembled with its own Physics Assembler and driven on a test server; no person has steered it yet",
+  "default": true,
+  "cells": {"barrel": "1 1 12", "chest": "1 1 16", "Physics Assembler": "1 3 21", "Boat Engine": "3 3 26"}
+}

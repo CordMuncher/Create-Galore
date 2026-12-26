@@ -1,0 +1,47 @@
+{
+  "kind": "submarine",
+  "title": "Explorer",
+  "about": "A round yellow research submarine with a big glass nose, bed, stove and a hatch tower; the first submarine to offer.",
+  "size": "9 wide, 12 high, 21 long",
+  "front": "north",
+  "facts": ["5.1 blocks/s", "turns 27 degrees/s", "mass 522", "level within 4 degrees", "dry in every test"],
+  "use": [
+    "Print it over open water 12 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Right-click the Physics Assembler and it settles in and floats by itself.",
+    "Fuel the four Portable Engines from inside; it stays put, because the Throttle Lever is printed at stop.",
+    "Put a Shaft in the Electrolyzer's module slot and switch it on in its screen. After about 20 seconds the air is on: wait for her to settle and shut the hatch before you dive or open the throttle.",
+    "Set a depth on the Onboard Computer: the first dive starts about 30 seconds later, then it holds that depth; set 0 to come up.",
+    "The Throttle Lever sets the speed; the Steering Wheel slows one propeller to turn."
+  ],
+  "colors": {
+    "hull": ["tfmg:yellow_rebar_concrete", "tfmg:yellow_rebar_concrete_stairs", "tfmg:yellow_rebar_concrete_slab"],
+    "trim": ["tfmg:orange_rebar_concrete", "tfmg:orange_rebar_concrete_stairs", "tfmg:orange_rebar_concrete_slab"],
+    "belly": ["tfmg:white_rebar_concrete", "tfmg:white_rebar_concrete_slab"],
+    "cloth": ["light_blue"],
+    "inside": ["spruce"]
+  },
+  "versions": {
+    "yellow": "",
+    "red": "hull=red, trim=white, cloth=red",
+    "navy": "hull=blue, trim=light_blue, inside=dark_oak",
+    "copper": "hull=waxed_cut_copper, trim=waxed_oxidized_cut_copper, belly=waxed_exposed_cut_copper"
+  },
+  "paint": "versions red, navy, copper; groups hull (tfmg:yellow_rebar_concrete), trim (tfmg:orange_rebar_concrete), belly (tfmg:white_rebar_concrete), cloth (light_blue), inside (spruce).",
+  "tested": "printed with a Schematicannon, assembled with its own Physics Assembler and dived and driven on a test server; no person has taken it yet",
+  "default": true,
+  "cells": {
+    "port propeller engine": "1 3 10",
+    "ballast engine": "1 5 10",
+    "Physics Assembler": "2 3 8",
+    "Onboard Computer": "3 3 4",
+    "air engine": "3 3 10",
+    "Electrolyzer": "3 3 11",
+    "Oxygen Diffuser": "3 3 13",
+    "Pump Controller": "3 5 12",
+    "Steering Wheel": "4 3 3",
+    "hatch": "4 11 7",
+    "Throttle Lever": "5 3 4",
+    "barrel": "7 3 6",
+    "chest": "7 3 8",
+    "starboard propeller engine": "7 3 10"
+  }
+}

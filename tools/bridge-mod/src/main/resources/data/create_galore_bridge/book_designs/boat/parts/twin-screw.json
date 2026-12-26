@@ -1,0 +1,15 @@
+{
+  "kind": "boat",
+  "title": "Twin-engine screw",
+  "about": "Two Portable Engines on one 3x3 screw at 64 RPM, for ships too heavy for a Boat Engine: 8.2 blocks/s at 692 mass.",
+  "size": "7 wide, 3 high, 7 long",
+  "front": "north",
+  "joins": "x y z is the shaft's cell in the stern wall, one block ahead of the screw, on the centre line; the room ahead is 7 wide, 2 high and 5 long, and the screw stays wholly under water. Goes with boat/throttle.",
+  "origin": [
+    3,
+    1,
+    5
+  ],
+  "tested": "driven on a test server as part of a finished craft",
+  "default": true
+}

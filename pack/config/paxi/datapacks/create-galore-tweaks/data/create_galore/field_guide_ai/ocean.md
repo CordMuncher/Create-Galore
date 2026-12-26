@@ -1,4 +1,4 @@
-<!-- sources sha256:93e5eed5d431c49e2a7c18984f7c8086531b35332fe415d3a0b7219d99eb8cc9 -->
+<!-- sources sha256:7a417a11aeba98ef8216892e0b8646970cc2e810f699c0b34f687ac84723905a -->
 # The Ocean (ocean)
 Create Deep Seas (submarines, High Seas surface ships), Aquatic Ambitions, sea life mods, Aquamirae, diving, structures.
 
@@ -20,7 +20,7 @@ Create Deep Seas (submarines, High Seas surface ships), Aquatic Ambitions, sea l
 - A sub that works: it counts as a submarine only while its Oxygen Diffuser runs (lever beside it, oxygen piped from an Electrolyzer with a Shaft in its module slot, own engine, switched on in its screen, sea water pumped in from a Ballast Vent). Without air it is a boat: tilts, cabin floods under water. Nothing may sit on top of an Electrolyzer or Diffuser (they break).
 - Ballast Tanks go in the roof: surfaced, a sub floats with its tanks at the waterline, so roof tanks keep hull and propellers under. Pump Controller on its own engine, piped to tanks and a floor Ballast Vent: at 32 RPM about 310 mB/s on the Computer's fast setting; ten tanks start down ~45 s after a depth is set.
 - Drive: a 3x3 Submarine Propeller square each side of the stern, each on its own Portable Engine through an Analog Transmission: ~5 blocks/s at 32 RPM (a 2x2 pair ~2). Squares level with the middle of the sub's weight: under it they tip the bow up and drive it to the surface; over it they push the bow down.
-- Steer: a comparator each side of the Steering Wheel linked to that side's transmission; full turn stops one square and swings the sub ~25 deg/s. A Throttle Lever linked to both sets speed. A Winds & Weather Rudder spins and tips a sub at the surface: boats only. Board through an iron trapdoor in the roof with a ladder down; full blocks, machines and shut trapdoors seal; slabs, stairs and panes leak.
+- Steer: a comparator each side of the Steering Wheel linked to that side's transmission; full turn stops one square and swings the sub ~25 deg/s. A Throttle Lever linked to both sets speed. No Winds & Weather Rudder on a sub or ship: spins and tips it at the surface. Board through an iron trapdoor in the roof with a ladder down; full blocks, machines and shut trapdoors seal; slabs, stairs and panes leak.
 - Water Thruster [create_submarine:water_thruster]: uses water and rotation for thrust; more pressure and speed = faster.
 - Hull strength, oxygen, airlocks: Hulls and Pressure (see ocean/hulls_and_pressure). Surface ships and sails: Sailing (see ocean/sailing). Where to dive: Underwater Places (see ocean/underwater_places).
 - Deep Seas also holds an unfinished Create Abyss dimension; it only switches on in development builds, so it is not in this pack.
@@ -49,7 +49,7 @@ Create Deep Seas (submarines, High Seas surface ships), Aquatic Ambitions, sea l
 - Sail [create_high_seas:white_sail]: all 16 dyes. Ship needs enough canvas for its size; big ships need more sails to get going.
 - Wind Vane [create_high_seas:wind_vane]: shows wind direction; steer along the arrow for top speed. Goggles (see create_basics/tools_wrench) show alignment as a percent.
 - Wind: baseline, gusts, extra strength in rain and thunderstorms. Terrain upwind can block it. Sailing straight into the wind keeps only part of your speed.
-- Rudder at the stern tells sails which way is forward; mount it on a Swivel Bearing (see flight/ship_building) to steer.
+- Rudder [create_high_seas:rudder] at the stern tells sails which way is forward; to steer, glue it under a Swivel Bearing (see flight/ship_building) turned by the Steering Wheel; right-click the bearing once after assembling.
 - Boat Engine [create_high_seas:boat_engine]: compact fuel-burning propeller; mount at the stern with the propeller in the water, facing into the boat: the helmsman stands two blocks in front of it (on the side it faces), so keep deck under that spot. Burns fuel (open fuel screen to see what it takes).
   - Right-click: take the tiller; sneak: let go. Sneak-click: fuel screen. Hold use at the helm and move the mouse to set a speed limit 0 to 15.
   - The tiller needs fuel in the engine; right-click the engine with fuel in hand to load it.

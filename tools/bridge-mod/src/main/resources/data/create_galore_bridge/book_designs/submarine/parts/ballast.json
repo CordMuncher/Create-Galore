@@ -1,0 +1,15 @@
+{
+  "kind": "submarine",
+  "title": "Ballast plant",
+  "about": "Engine, gearing and Pump Controller at 128 RPM under nine Ballast Tanks, with a Ballast Vent touching the tanks: the first dive starts about 30 seconds after a depth is set.",
+  "size": "7 wide, 4 high, 4 long",
+  "front": "north",
+  "joins": "x y z is the engine's cell, against the port side of the hold; needs 7 wide, 3 high, 4 long inside and the second Ballast Vent open to the sea through the hull (its cell is a hull cell). Tanks: one for every 75 mass, so add or drop tanks in one connected block over the centre of mass; surfaced, the sea comes to their middle.",
+  "origin": [
+    0,
+    1,
+    0
+  ],
+  "tested": "driven on a test server as part of a finished craft",
+  "default": true
+}

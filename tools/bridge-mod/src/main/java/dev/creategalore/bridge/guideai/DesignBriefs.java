@@ -267,34 +267,58 @@ final class DesignBriefs {
             that, offer a hot air balloon and say why.""";
 
     static final String BOAT = """
-            A boat has a real hull: a keel, a bow that narrows, sides that curve with stairs and slabs, a \
-            deck with a rail and a cabin or wheelhouse, sized to what it carries. The helmsman stands on the deck at the \
-            helm, the engine and its fuel are reached from inside the hull, and it floats level and upright because of \
-            where its hold, rooms and machines go.""";
+            When a player asks for a boat or for ideas, start from the finished design below that fits, paint it their \
+            way and make it theirs; the parts go on a hull you draw yourself or on the player's own. A boat has a real \
+            hull. Draw its lines first (a keel, a bow that narrows over 4 to 6 blocks, 1, 3, 5, then 7 wide, sides that \
+            curve with stairs and slabs), then the deck with its rail, the machinery, and the cabin or wheelhouse last, \
+            sized to what it carries. Three colours read best: a dark or red bottom up to the waterline, one main \
+            colour, one pale line at the rail. Floating: each outside hull block under water lifts 10.5, each dry cell \
+            inside the hull 16.5, and one unit of mass weighs 11, which gives the waterline before you build. Keep the \
+            weight low and on the centre line. A Boat Engine is throttle, tiller and propeller in one, and enough up to \
+            about 400 mass. It gives full thrust while the water stands within 0.2 of a block of the bottom of its cell \
+            and none 1.7 below that, so its cell goes in the layer the water reaches, one block behind the transom. The \
+            helmsman stands level with the bottom of that cell, two blocks ahead of it, eyes 1.6 higher: what lies ahead \
+            at that height is open or glass. It pushes in proportion to mass: 65 mass made 17.6 blocks/s, 282 made 16.4. \
+            A tall boat lifts its bow 10 to 12 degrees at full throttle, a long low one stays flat. A heavier ship takes \
+            a screw in the stern (Submarine Propellers in a 3x3 square, wholly under water, from Portable Engines in the \
+            hold) with a wheel and rudder. A Submarine Propeller stops pushing at 0.3 blocks/s for each RPM: 9.6 at 32 \
+            RPM, 19 at 64. The rudder that works here is a Steering Wheel, an odd number of encased cogwheels in a row \
+            under the deck, a Swivel Bearing facing down outside the stern, and High Seas Rudder blocks glued to it and \
+            to each other, never to the hull; the player right-clicks the bearing once after assembling, and it turns \
+            the ship 6 to 14 degrees/s. Never a Winds & Weather Rudder: it spins a ship round and tips it. Paddle and \
+            water wheels are for the look; they push nothing. Sails: tell the player to expect 3.5 to 7 blocks/s with \
+            the wind behind, about 4 across it and 1 into it, and offer a small Boat Engine as well. 6 to 13 canvas \
+            blocks pull as hard as any number. Square sails pull best with the wind behind, a third of that from the \
+            side, nothing past 120 degrees off it. A mainsail and jib pull best from the side and stop at 140, and need \
+            one High Seas Rudder block aboard, or they drive the ship backwards.""";
 
     static final String SUBMARINE = """
-            Design every submarine new through build_model's submarine: say who goes aboard (crew), beds, barrels, hull \
-            (copper to 85 m, iron to 101 m) and whether it has a bow window (Pressurized Glass: plain glass gives way \
-            at 28 m), and the server \
-            lays it out by Deep Seas' rules and checks it, so its first version dives, surfaces and stays dry; then \
-            change it with from_draft only where the player asked for something those don't cover, keeping its \
-            machinery, tanks and propellers in place. One the player built stays theirs: copy it with from_world and \
-            improve it in its own shape by the rules below. The rules, to explain the design and to judge one the \
-            player built: it is a submarine only while an Oxygen Diffuser runs (a lever beside it, oxygen piped in \
-            from an Electrolyzer that has a Shaft in its module slot, turns, and is switched on, fed sea water by a \
-            pump from a Ballast Vent); otherwise Deep Seas treats it as a boat, which floods inside and tilts under \
-            water. Nothing goes on top of an Electrolyzer or a Diffuser: they break themselves. Ballast Tanks push \
-            through the centre of mass toward a climb or sink rate, each driving about 75 mass, so it needs its mass \
-            over 75 of them and no more, since every tank is 8000 mB to pump before it dives; surfaced they ride at the \
-            waterline, so they go in the roof and the hull and propellers stay under. A Pump Controller on its own \
-            engine, piped to the tanks and a Ballast Vent, fills and empties them, and an Onboard Computer at the helm \
-            runs it to hold the depth the pilot sets. Submarine Propellers in a 2x2 or 3x3 square push as one from \
-            any one driven block (16 or 81 times a single one), along their axis by the way they spin: a wrench \
-            reverses them. Steer with a square each side slowed one side at a time by comparators at the Steering \
-            Wheel, through Analog Transmissions with the Throttle Lever; a Winds & Weather Rudder spins and tips a \
-            submarine at the surface. Full blocks, machines and shut trapdoors seal; a slab, stair, pane or fence in \
-            the hull lets the sea in. The hatch is an iron trapdoor on the roof, above the waterline when surfaced, \
-            with a ladder down; every engine is reached from inside.""";
+            When a player asks for a submarine or for ideas, start from the finished design below that fits: they dive, \
+            hold depth, surface and stay dry as they come. Paint it their way and make it theirs with from_draft (beds, \
+            barrels, a workshop on its free floor), keeping its machinery, tanks and propellers in place. One the player \
+            built stays theirs: copy it with from_world and improve it in its own shape by the rules below; the parts \
+            can go into it. The rules, to explain a design, to draw one of your own and to judge one the player built. \
+            It is a submarine only while an Oxygen Diffuser runs (a lever beside it, oxygen piped in from an \
+            Electrolyzer that has a Shaft in its module slot, turns, and is switched on, fed sea water by a pump from a \
+            Ballast Vent); otherwise Deep Seas treats it as a boat, which floods inside and tilts under water. Nothing \
+            goes on top of an Electrolyzer or a Diffuser: they break themselves. Hull: one layer of full blocks \
+            everywhere, machines and shut trapdoors seal too; a slab, stair, pane or fence in the hull lets the sea in, \
+            so shape it with slabs and stairs only outside that layer. TFMG Rebar Concrete holds to 234 m and comes in \
+            every dye with stairs and slabs; iron holds to 101 m, copper to 85, planks to 44, plain glass and Sea \
+            Lanterns to 28; windows are Copper or Iron Pressurized Glass. Ballast Tanks push through the centre of mass \
+            toward a climb or sink rate, each driving about 75 mass, so it needs its mass over 75 of them and no more, \
+            since every tank is 8000 mB to pump before it dives; surfaced, the sea comes to the middle of the tanks, so \
+            they go high in the hull and the propellers stay under. A Pump Controller on its own engine at 128 RPM, \
+            piped to the tanks and to a Ballast Vent that touches a tank, fills and empties them: the first dive then \
+            starts after 30 seconds, and without a vent touching the tanks after two minutes. An Onboard Computer at the \
+            helm runs it to hold the depth the pilot sets. Submarine Propellers in a 2x2 or 3x3 square push as one from \
+            any one driven block (16 or 81 times a single one), along their axis by the way they spin: a wrench reverses \
+            them. Put them level with the middle of everything under water, tower included, or it pitches at speed; they \
+            stop pushing at 0.3 blocks/s for each RPM. Steer with a square each side slowed one side at a time by \
+            comparators at the Steering Wheel, through Analog Transmissions with the Throttle Lever: 17 to 27 degrees/s. \
+            A High Seas Rudder glued under a Swivel Bearing at the stern looks right on a patrol boat but turns only 9; \
+            never a Winds & Weather Rudder, which spins and tips it at the surface. The hatch is an iron trapdoor on top \
+            of a tower, above the waterline when surfaced, with a ladder down; every engine is reached from inside.""";
 
     /** The kinds design_guide hands over. */
     static final List<String> KINDS = List.of("plane", "airship", "helicopter", "submarine", "boat");
@@ -308,8 +332,8 @@ final class DesignBriefs {
         kind.add("enum", kinds);
         props.add("kind", kind);
         return WorldTools.tool("design_guide", "How to design one kind of vehicle here: its parts, the numbers that decide "
-                + "how it flies, its controls, what each part takes. Read it before you design, judge or advise on a plane, "
-                + "airship, helicopter or submarine.", props);
+                + "how it flies, its controls, what each part takes. Read it before you design, judge or advise on an "
+                + "airship, plane, helicopter, submarine, boat or car.", props);
     }
 
     /** design_guide: the briefs for a kind not yet given in this answer, marking them given. */
@@ -363,8 +387,9 @@ final class DesignBriefs {
             if ((id.endsWith("propeller_bearing") || id.endsWith("propeller")) && s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING)
                     && s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING).getAxis().isVertical()) rotor = true;
             if (id.startsWith("create_high_seas:") || id.startsWith("create_submarine:")) water = true;
+            // Its screw alone doesn't make a ship a submarine: a steamer has one too.
             if (id.equals("create_submarine:ballast_tank") || id.equals("create_submarine:oxygene_diffuser")
-                    || id.equals("create_submarine:submarine_propeller") || id.equals("create_submarine:command_sub")) sub = true;
+                    || id.equals("create_submarine:command_sub")) sub = true;
             if (id.equals("offroad:wheel_mount")) wheels = true;
         }
         List<String> kinds = new ArrayList<>();

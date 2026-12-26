@@ -1,0 +1,19 @@
+{
+  "kind": "boat",
+  "title": "Outboard stern",
+  "about": "The Boat Engine with its tiller, the transom it hangs on and room for the helmsman: drives and steers any boat up to about 400 mass.",
+  "size": "5 wide, 3 high, 6 long",
+  "front": "north",
+  "joins": "x y z is the engine's cell: one block behind the hull, in the layer whose bottom the water reaches (within 0.2 of a block for full thrust, none left 1.7 lower). The deck ahead lies one layer under it, open or glass from there forward at head height.",
+  "origin": [
+    2,
+    1,
+    5
+  ],
+  "colors": {
+    "hull": ["spruce"]
+  },
+  "paint": "groups hull (spruce).",
+  "tested": "driven on a test server as part of a finished craft",
+  "default": true
+}

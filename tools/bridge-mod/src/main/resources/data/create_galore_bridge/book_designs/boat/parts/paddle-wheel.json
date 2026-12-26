@@ -1,0 +1,15 @@
+{
+  "kind": "boat",
+  "title": "Stern paddle wheel",
+  "about": "Five large water wheels side by side between two arms of cogwheels, for the look: it turns but pushes nothing.",
+  "size": "7 wide, 3 high, 6 long",
+  "front": "north",
+  "joins": "x y z is the first cogwheel of the port arm, against the after deck; drive either arm there from an engine of its own, the way that turns the top of the wheel aft.",
+  "origin": [
+    0,
+    1,
+    0
+  ],
+  "tested": "driven on a test server as part of a finished craft",
+  "default": true
+}

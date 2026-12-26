@@ -1,0 +1,21 @@
+{
+  "kind": "boat",
+  "title": "Cabin deck",
+  "about": "One storey of a river steamer: a windowed cabin with a door at each end and a railed gallery on its roof.",
+  "size": "7 wide, 6 high, 11 long",
+  "front": "north",
+  "joins": "x y z is the port bow corner of the deck it stands on. Another tier can stand on its roof, one block narrower each side; keep all tiers under a third of the ship's mass.",
+  "origin": [
+    0,
+    1,
+    0
+  ],
+  "colors": {
+    "house": ["minecraft:smooth_quartz"],
+    "trim": ["mangrove"],
+    "roof": ["spruce"]
+  },
+  "paint": "groups house (smooth_quartz), trim (mangrove), roof (spruce).",
+  "tested": "driven on a test server as part of a finished craft",
+  "default": true
+}
