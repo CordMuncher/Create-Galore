@@ -405,6 +405,7 @@ uniform sampler2D colortex5;
 #if defined PROGRAM_WATER
 #include "/lib/trace.glsl"
 #include "/lib/shore.glsl"
+#include "/lib/water_wash.glsl"
 
 // Whether a block is water (past the copy's edge counts as open water).
 float open_water(ivec3 cell) {
@@ -501,6 +502,16 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
             float rapids;
             w.slope += stream_ripples(local, face.xz, footprint, rapids);
             foam = max(foam, rapids);
+            // And what a propeller over it does (lib/water_wash.glsl).
+            WaterWash blown = wash_on_water(v_scene_pos);
+            if (blown.press > 0.0) {
+                float kept = 1.0 - 0.75 * blown.press;
+                w.slope = w.slope * kept + blown.slope * (1.0 - smoothstep(0.15, 0.5, footprint));
+                w.seen *= kept * kept;
+                w.crest *= kept;
+                w.rough += 0.02 * blown.press;
+                foam = max(foam, blown.spray);
+            }
         }
 #endif
         // Foam (lib/foam.glsl); from under the water it is only in the way of the light, and left out.
@@ -517,6 +528,7 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
         none.rough = 0.0;
         none.swell = vec2(0.0);
         none.crest = 0.0;
+        none.shape = 0.0;
         waves = none;
         surface = water_finish(none, vec3(0.0, 1.0, 0.0), to_eye, inside);
         surface.n = face;

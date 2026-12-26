@@ -73,6 +73,7 @@ void main() {
     w.rough = 0.0;
     w.swell = vec2(0.0);
     w.crest = 0.0;
+    w.shape = 0.0;
     bool level = abs(face.y) > 0.5;
     float footprint = 0.0;
     vec3 road = vec3(0.0); // the sun's or the moon's light on the waves

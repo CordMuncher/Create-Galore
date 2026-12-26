@@ -61,10 +61,14 @@ Waves water_waves_seen(vec3 scene_pos, vec3 to_eye, float open, float swell, flo
     footprint = length(scene_pos) * pixel_angle() * pow(max(grazing, 0.01), -0.8);
     float strength = WATER_WAVES * mix(0.3, 1.0, open) * water_chop(scene_pos);
     vec2 local = water_local(scene_pos);
+    // Close by the water is clear and calm, and you look into it: its small even waves are all it needs. The strong
+    // shapes (sharp crests, relief, light and dark in the water itself) come in where you no longer see the bed and it
+    // would otherwise be one flat colour out to the horizon.
+    float shape = smoothstep(18.0, 64.0, length(scene_pos));
     // The surface is drawn flat, but the long waves have height: a look at a crest meets it sooner than the flat
     // water, one into a trough later, so the near sides of the waves show wide and their backs narrow or not at all.
     // Followed in two steps (steep enough looks only; far off no pixel could tell).
-    float relief = 0.6 * (1.0 - smoothstep(80.0, 260.0, length(scene_pos))) * smoothstep(0.03, 0.12, grazing);
+    float relief = shape * (1.0 - smoothstep(80.0, 260.0, length(scene_pos))) * smoothstep(0.03, 0.12, grazing);
     if (relief > 0.0 && swell > 0.1 && to_eye.y > 0.0) {
         vec2 lean = to_eye.xz / max(grazing, 0.12) * relief;
         vec2 flat_spot = local;
@@ -74,9 +78,10 @@ Waves water_waves_seen(vec3 scene_pos, vec3 to_eye, float open, float swell, flo
     }
     // Close by, every stretch keeps its ripples; the gusts' calm patches show from a way off.
     float gust = water_gust(scene_pos, footprint);
-    gust = mix(clamp(gust, 0.9, 1.15), gust, smoothstep(16.0, 96.0, length(scene_pos)));
-    Waves w = water_waves(local, strength, swell, rain, footprint, mix(1.0, gust, open), wave_bands_all);
-    caps = wave_caps(w.swell, strength, swell, footprint, local);
+    gust = mix(clamp(gust, 0.8, 1.05), gust, smoothstep(16.0, 96.0, length(scene_pos)));
+    Waves w = water_waves(local, strength, swell, rain, footprint, mix(1.0, gust, open), 0.45 * shape, wave_bands_all);
+    w.shape = shape;
+    caps = wave_caps(w.swell, strength * gust, swell, footprint, local);
     float flatter = mix(0.5, 1.0, smoothstep(0.0, 0.25, grazing));
     w.slope *= flatter;
     w.rough += w.seen * (1.0 - flatter * flatter);
@@ -90,9 +95,9 @@ WaterSurface water_finish(Waves w, vec3 face, vec3 to_eye, bool inside) {
     vec2 towards = normalize(to_eye.xz + vec2(1e-5, 0.0));
     s.facing = max(dot(w.slope, towards), 0.0) + 0.5 * sqrt(w.rough);
     if (face.y > 0.0 && !inside) {
-        // At dusk and dawn the unseen waves tilt it only part of the way, so the sea mirrors the low sky, where the
-        // evening's gold and rose are, and not the blue over them.
-        w.slope += facing_tilt(w.rough, to_eye) * (1.0 - 0.7 * water_dusk());
+        // The unseen waves tilt it only part of the way, so the sea takes the low sky's pale tone at a low angle, and at
+        // dusk and dawn the evening's gold and rose, not the deep blue over them.
+        w.slope += facing_tilt(w.rough, to_eye) * mix(0.65, 0.3, water_dusk());
     }
     vec3 wave = wave_normal(w);
     s.n = face.y > 0.0 ? wave : -wave;
@@ -100,8 +105,8 @@ WaterSurface water_finish(Waves w, vec3 face, vec3 to_eye, bool inside) {
     // bluer; and the side of a wave towards the sun takes more of it in than the one away from it. Without this the
     // body of the sea is one flat colour however rough it is.
     float lit_side = -dot(w.slope, g_light_dir.xz) / max(g_light_dir.y, 0.3);
-    float up = clamp(2.0 * w.crest + 0.6 * lit_side, -0.7, 0.9);
-    s.form = 0.92 * exp2(up * vec3(0.85, 0.9, 0.7));
+    float up = clamp(2.4 * w.crest + 0.7 * lit_side, -0.7, 0.9) * w.shape;
+    s.form = exp2(up * vec3(0.85, 0.9, 0.7));
     // A wave's far side is hidden behind its crest: no normal turns away from the look.
     float turned = dot(s.n, to_eye);
     if (turned < 0.02) {
@@ -190,6 +195,8 @@ vec3 water_road(Waves w, vec3 to_eye, float footprint, vec2 local, float reach) 
     float stroke = mix(0.6 * face, smoothstep(0.25, 0.6, face), drawn);
     // (Off the road a facet now and then is steep enough to flash. On its own it is a scrap of white: left out.)
     stroke *= smoothstep(0.02, 0.3, band);
+    // (And close by, the gleam of a high sun would only veil the bed.)
+    stroke *= 1.0 - high * (1.0 - w.shape);
     float light = stroke + 0.12 * band * (1.0 - high);
     float core = stroke;
 #else
