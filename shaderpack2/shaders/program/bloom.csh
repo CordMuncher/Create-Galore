@@ -103,7 +103,7 @@ const float hot_bloom = 2.0;
 const float hot_bloom = 1.0;
 #endif
 // How much more a far lamp blooms at night.
-const float far_glow = 20.0;
+const float far_glow = 14.0;
 // How bright the sky can be in the bloom: the sun's disc blooms as a tight glow instead of searing a wide patch.
 const float sky_bloom_cap = 4.0;
 #endif
@@ -145,7 +145,8 @@ void main() {
         // have their halo in the air (lib/lamp_air.glsl), which hands over to this as you walk away.
         if (g_night > 0.0 && distance > 30.0 && lum > 0.3 && (distance < far || on_far_land(at))) {
             float warm = smoothstep(0.2, 0.6, 1.0 - c.b / max(c.r, 1e-4));
-            c *= 1.0 + far_glow * g_night * smoothstep(30.0, 80.0, distance) * smoothstep(0.3, 0.9, lum) * warm;
+            c += c / max(lum, 1.0) * far_glow * g_night * warm * smoothstep(30.0, 80.0, distance)
+                    * smoothstep(0.3, 0.9, lum);
         }
 #else
         vec3 c = bloom_down_at(level - 1, at);
