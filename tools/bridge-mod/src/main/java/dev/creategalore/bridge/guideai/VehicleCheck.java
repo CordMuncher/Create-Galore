@@ -2682,6 +2682,10 @@ final class VehicleCheck {
                 reverse ? String.format(Locale.ROOT, "with its propellers reversed (Gearshift lever on; %.0f with them just idle)", idle)
                 : brakes ? String.format(Locale.ROOT, "on full wheel brakes (redstone into the mounts' tops; %.0f rolling free)", idle)
                 : "rolling on its own friction with the propellers idle"));
+        // Measured with the stick pulled at once, after 1 s and after 1.6 s: 13, 18 and 30 blocks on two wheels (12 worked
+        // out), 22, 29 and 41 on four (11 worked out), which must first turn the nose up from level.
+        if (wheels > 0) out.append(String.format(Locale.ROOT, "- That run is for a pilot who pulls back at once. One who eases back a second or "
+                + "two later needs up to about %.0f blocks: give the player that longer figure for their field.\n", x * (wheels > 2 ? 3.7 : 2.5)));
         FIGURES.get().put("run", x);
         FIGURES.get().put("stop", land);
         FIGURES.get().put("liftoff", takeoff);
