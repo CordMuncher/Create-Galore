@@ -323,13 +323,13 @@ final class Planes {
         StringBuilder s = new StringBuilder("Put together by the server from plane (for you: tell the player what it is and how to "
                 + "build and fly it):\n");
         s.append(String.format(Locale.ROOT, "- A hand-flown %s for %s: %d x %d x %d, %d blocks, nose toward -z. Wing %s (%s), tail %s, "
-                        + "fin %s; body %s, trim %s, accent %s. Its parts were flown on a test server in planes put together the same way; this "
-                        + "very mix, and any of them with a person at the stick, has not been, so call the numbers worked out.\n",
+                        + "fin %s; body %s, trim %s, accent %s. Every mix handles a little differently, so give its "
+                        + "numbers as about.\n",
                 spec.biplane() ? "biplane" : "monoplane", spec.seats() == 1 ? "one" : "two (pilot in the back seat, passenger in front)",
                 sx, sy, sz, t.kit().cells.size(), spec.wing(), WINGS.get(spec.wing()).about(), spec.tail(), spec.fin(),
                 name(spec.body()), name(spec.trim()), spec.accent().replace('_', ' ')));
         s.append(String.format(Locale.ROOT, "- Worked out: weight %.0f, push %.0f (%.1f times its weight%s). It holds its height by itself at "
-                        + "about %.0f blocks/s and climbs when faster; level at full power the planes built this way flew 30 to 37 blocks/s. "
+                        + "about %.0f blocks/s and climbs when faster; level at full power planes built this way do 30 to 37 blocks/s. "
                         + "Full stick rolls it about %.0f degrees a second and tips it %.0f degrees into the wind, %s. Its lift sits %.1f "
                         + "blocks from its weight, its tail holds %.1f blocks behind it.%s\n", f.mass(), f.thrust(), f.push(),
                 spec.boosters() ? ", with the boosters lit" : "", f.speed(), f.roll(), f.pitch(),

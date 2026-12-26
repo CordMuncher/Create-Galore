@@ -351,6 +351,22 @@ final class ModelView {
         return x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz ? null : cells[index(x, y, z)];
     }
 
+    /** Whether this is a craft the player assembles and drives, sails or flies: every one has a Physics Assembler. */
+    private boolean vehicle() {
+        if (vehicle == null) {
+            vehicle = false;
+            for (BlockState s : cells) {
+                if (s != null && BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString().equals("simulated:physics_assembler")) {
+                    vehicle = true;
+                    break;
+                }
+            }
+        }
+        return vehicle;
+    }
+
+    private Boolean vehicle;
+
     // ---------- on the page ----------
 
     /** Height of the box the model turns in, for a page this wide. */
@@ -384,6 +400,8 @@ final class ModelView {
         box[3] = bh;
         draw(g, font, bx, by, bw, bh, yaw, pitch, zoom, panX, panY);
         glueShown = hint != null;
+        // The buttons and the hint stand above the note.
+        if (hint != null && vehicle()) bh -= vehicleNote(g, font, bx, by, bw, bh);
         int buttonW = schematicButton(g, font, bx, by, bw, bh, hint != null);
         buttonW += moveButton(g, font, bx + buttonW + (buttonW > 0 ? 4 : 0), by, bw - buttonW, bh, hint != null);
         if (hint != null) {
@@ -398,13 +416,26 @@ final class ModelView {
             for (int i = 0; i < lines.size(); i++) g.drawString(font, lines.get(i), bx + bw - hw + 1, by + bh - hh - 1 + i * 10, FADED, false);
             g.pose().popPose();
         }
-        y = by + bh + 4;
+        y = by + box[3] + 4;
         if (!caption.isEmpty()) {
             for (FormattedCharSequence s : font.split(Component.literal(caption), width)) {
                 g.drawString(font, s, left + (width - font.width(s)) / 2, y, FADED, false);
                 y += font.lineHeight;
             }
         }
+    }
+
+    /** Along the bottom left of a vehicle's box while the mouse is over it: its numbers are estimates. Returns its height. */
+    private static int vehicleNote(GuiGraphics g, Font font, int bx, int by, int bw, int bh) {
+        List<FormattedCharSequence> lines = font.split(Component.literal("Numbers are estimates. Try it in your world."), bw - 10);
+        int w = 0, h = lines.size() * 10 + 1, y = by + bh - h - 2;
+        for (FormattedCharSequence l : lines) w = Math.max(w, font.width(l));
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        g.fill(bx + 2, y, bx + w + 8, y + h, PAPER);
+        for (int i = 0; i < lines.size(); i++) g.drawString(font, lines.get(i), bx + 5, y + 1 + i * 10, FADED, false);
+        g.pose().popPose();
+        return h + 1;
     }
 
     // ---------- saving as a Create schematic ----------

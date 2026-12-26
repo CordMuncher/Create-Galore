@@ -47,7 +47,8 @@ import org.slf4j.LoggerFactory;
  * "origin": [x, y, z], "cells": {"power comes out": "2 3 1"}, "free": [[x1, y1, z1, x2, y2, z2]], "labels": []}</pre>
  *
  * <p>A colour group is a list of dyes, woods and block ids, under any name; a version is a line of paint, after {@code @file}
- * when it has a schematic of its own ({@code "@balloon_rainbow"}). {@code origin} is the file's own cell that lands
+ * when it has a schematic of its own ({@code "@balloon_rainbow"}). {@code tested} is a note for whoever works on the file; the
+ * book is never told it, so it stays in character. {@code origin} is the file's own cell that lands
  * on the x, y, z the book writes (its lowest corner if left out), so parts that share a frame go in with the same numbers.
  *
  * <p>build_model's {@code prefabs} drops them into a model, turned and repainted, and the book changes the result with
@@ -164,7 +165,7 @@ final class Designs {
         }
         if (samePaint) parts.append("\nPaint, the same for every part: ").append(partPaints.get(0).substring("Paint: ".length()));
         if (designs.isEmpty() && parts.isEmpty()) return "";
-        String out = "Finished designs and parts for build_model's prefabs. They were printed, assembled and tried on a test server.";
+        String out = "Finished designs and parts for build_model's prefabs. They work as they come.";
         if (!designs.isEmpty()) out += " Start from one when the player asks for this kind of build or for ideas, pick what fits their "
                 + "words, paint it their way and make it theirs with from_draft; never swap a build of theirs for one.\nDesigns:" + designs;
         if (!parts.isEmpty()) out += "\nParts, for a design of your own or for the player's build:" + parts;
@@ -438,8 +439,7 @@ final class Designs {
                 List<String> facts = e.lines("facts"), use = e.lines("use");
                 if (!listed) s.append(": ").append(e.text("about"));
                 else s.append(".");
-                if (!facts.isEmpty()) s.append(" Measured in game as it comes: ").append(String.join(", ", facts)).append(".");
-                if (!e.text("tested").isEmpty()) s.append(" Tested: ").append(e.text("tested")).append(".");
+                if (!facts.isEmpty()) s.append(" As it comes: ").append(String.join(", ", facts)).append(".");
                 if (!listed && !e.text("joins").isEmpty()) s.append(" Joins: ").append(e.text("joins"));
                 s.append(p.where());
                 if (!use.isEmpty()) s.append(" Tell the player: ").append(String.join(" ", use));

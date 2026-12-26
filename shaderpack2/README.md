@@ -74,7 +74,7 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   ones grow from small puffs between them, and a sky that closes fills in with a grey sheet. Rain closes it into one
   deck. **With the Winds & Weather mod the
   weather is the mod's** (option Follow Winds & Weather, on by default; the Bridge 1.194.0, pack 0.6.89, or later).
-  (The Bridge 1.206.0 or later also holds the clouds' shapes steady in an old world, where the mod's own weather map
+  (The Bridge 1.207.0 or later also holds the clouds' shapes steady in an old world, where the mod's own weather map
   drifts faster the longer the world has been played, until every cloud changes shape several times a second.)
   The mod makes the world's weather in patches a few kilometres across that sweep over the land at 5 to 12 blocks a
   second, and draws its own clouds for them in place of Minecraft's, which this pack switches off. So the Bridge
@@ -131,7 +131,7 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
     fields, both fixed to the world so a wake stays where it was made: a fine one for the 64 blocks round you, for
     swimmers' and mobs' ripples, and a wide one over 256 blocks (half a block fine) for the ships' waves and the
     foam. Nothing is worked out once nothing has moved in the water for 45 seconds. The Bridge 1.176.0 (pack 0.6.66)
-    or later lists what moves through the water and how big and heavy a ship is, and 1.206.0 or later lists ships
+    or later lists what moves through the water and how big and heavy a ship is, and 1.207.0 or later lists ships
     up to 120 blocks off; with an older one than 1.175.0 there are no wakes.
   - **Foam**: a hull under way throws white water off its bow and along its sides and leaves a track of it that
     thins into threads and holes and is gone after about twenty seconds; the heavier the ship, the thicker. The steepest
