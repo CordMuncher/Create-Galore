@@ -57,13 +57,14 @@ void main() {
     return;
 #endif
     vec3 bloom = bloom_up_at(1, uv) / float(bloom_levels);
-    c = mix(c, bloom, clamp(0.12 * BLOOM_STRENGTH, 0.0, 1.0));
+    // The glow round bright things, a touch warmer than they are: light that goes through the eye's own warm edges.
+    c = mix(c, bloom * vec3(1.08, 1.0, 0.9), clamp(0.08 * BLOOM_STRENGTH, 0.0, 1.0));
 
     c = grade(tone_curve(c * exposure_scale()));
 
     // A soft round vignette.
     vec2 centred = uv - 0.5;
-    c *= 1.0 - 0.18 * smoothstep(0.25, 0.75, dot(centred, centred) * 2.0);
+    c *= 1.0 - 0.08 * smoothstep(0.25, 0.75, dot(centred, centred) * 2.0);
 
     vec3 srgb = linear_to_srgb(c);
     srgb += (hash33(uvec3(uvec2(window_pixel), uint(frameCounter))).x - 0.5) / 255.0;
