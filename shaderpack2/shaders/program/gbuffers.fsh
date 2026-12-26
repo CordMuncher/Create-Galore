@@ -311,13 +311,10 @@ void main() {
 #if defined PROGRAM_TERRAIN
     far_lamp_look(v_block, length(v_scene_pos), albedo, glow);
     if (v_block == BLOCK_LIGHT + KIND_LAVA) {
-        // Lava keeps its deep orange; its brightest flecks burn towards yellow-white, and all of it glows a little more.
-        float heat = smoothstep(0.3, 0.75, luminance(srgb_to_linear(albedo)));
-        albedo = mix(albedo, vec3(1.0, 0.9, 0.6), 0.7 * heat);
-        glow = min(glow * 1.3 + 0.1, 1.0);
-        if (n.y > 0.5) {
-            lava_crust(v_scene_pos, frameTimeCounter, albedo, glow);
-        }
+        // Lava goes from deep orange to gold with its texture close by, and with its crust further off.
+        float heat = mix(0.2, 1.0, smoothstep(0.15, 0.34, luminance(srgb_to_linear(albedo))));
+        albedo = lava_color(n.y > 0.5 ? lava_crust(v_scene_pos, frameTimeCounter, heat) : heat);
+        glow = lava_glow;
     }
 #endif
 #if defined PROGRAM_BLOCK
