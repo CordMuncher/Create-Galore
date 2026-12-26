@@ -21,7 +21,7 @@
 
 // How a group of blocks takes light. The numbers are smoothness (0..1, as the highlights take it).
 struct SurfaceKind {
-    float relief;  // how deep its texture's light and dark are taken to be (1: stone)
+    float relief;  // how deep its texture's light and dark are taken to be
     float gloss;  // how smooth it is
     float worn;    // how much smoother its light texels are than its dark ones
     float metal;   // 1 metal, 0 not, -1 the texel's colour says
@@ -31,19 +31,19 @@ struct SurfaceKind {
 
 SurfaceKind surface_kind(int block) {
     switch (block) {
-        case BLOCK_METAL: return SurfaceKind(0.6, 0.6, 0.3, 1.0, 0.0, 0.3);
+        case BLOCK_METAL: return SurfaceKind(0.6, 0.58, 0.18, 1.0, 0.0, 0.3);
         case BLOCK_MACHINE: return SurfaceKind(0.7, 0.32, 0.2, -1.0, 0.25, 0.3);
-        case BLOCK_POLISHED: return SurfaceKind(0.3, 0.7, 0.2, 0.0, 0.2, 0.8);
-        case BLOCK_WOOD: return SurfaceKind(0.8, 0.36, 0.3, 0.0, 0.5, 0.4);
+        case BLOCK_POLISHED: return SurfaceKind(0.3, 0.8, 0.12, 0.0, 0.2, 0.9);
+        case BLOCK_WOOD: return SurfaceKind(0.65, 0.36, 0.3, 0.0, 0.5, 0.6);
         case BLOCK_CERAMIC: return SurfaceKind(0.5, 0.5, 0.2, 0.0, 0.3, 0.6);
-        case BLOCK_GLAZED: return SurfaceKind(0.0, 0.82, 0.0, 0.0, 0.0, 0.6);
-        case BLOCK_CLOTH: return SurfaceKind(0.7, 0.05, 0.0, 0.0, 0.6, 0.0);
-        case BLOCK_ICE: return SurfaceKind(0.25, 0.86, 0.1, 0.0, 0.0, 0.0);
-        case BLOCK_SNOW: return SurfaceKind(0.4, 0.3, 0.0, 0.0, 0.0, 0.0);
+        case BLOCK_GLAZED: return SurfaceKind(0.0, 0.88, 0.0, 0.0, 0.0, 0.6);
+        case BLOCK_CLOTH: return SurfaceKind(0.5, 0.05, 0.0, 0.0, 0.6, 0.0);
+        case BLOCK_ICE: return SurfaceKind(0.2, 0.9, 0.05, 0.0, 0.0, 0.0);
+        case BLOCK_SNOW: return SurfaceKind(0.15, 0.3, 0.0, 0.0, 0.0, 0.0);
         case BLOCK_SAND: return SurfaceKind(0.5, 0.15, 0.0, 0.0, 0.8, 0.3);
-        case BLOCK_GROUND: return SurfaceKind(0.6, 0.1, 0.05, 0.0, 0.8, 1.0);
+        case BLOCK_GROUND: return SurfaceKind(0.5, 0.1, 0.05, 0.0, 0.8, 0.8);
         case BLOCK_FLAT: return SurfaceKind(0.0, 0.25, 0.0, 0.0, 0.3, 0.3);
-        default: return SurfaceKind(1.0, 0.2, 0.15, 0.0, 0.6, 0.7); // stone, bricks, ores and whatever else there is
+        default: return SurfaceKind(0.8, 0.2, 0.15, 0.0, 0.6, 0.9); // stone, bricks, ores and whatever else there is
     }
 }
 
@@ -166,7 +166,7 @@ float rain_reach(float sky, vec3 face) {
 float puddle_at(vec2 world, float wet, float corner, float low, float pools) {
     float hollow = 0.62 * ground_noise(world / 5.3) + 0.38 * ground_noise(world / 1.9 + 31.7);
     hollow += 0.35 * (1.0 - corner) + 0.12 * low;
-    float edge = mix(1.05, 0.56, wet * pools);
+    float edge = mix(1.05, 0.54, wet * pools);
     return smoothstep(edge, edge + 0.07, hollow);
 }
 

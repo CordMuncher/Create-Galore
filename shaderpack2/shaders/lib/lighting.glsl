@@ -81,8 +81,9 @@ float sun_facing(vec3 n, vec3 light_dir) {
     return clamp((d + 0.15) / 1.15, 0.0, 1.0);
 }
 
-// GGX highlight (per unit of light reaching a surface), for a light from l, seen from v.
-float ggx_specular(vec3 n, vec3 v, vec3 l, float smoothness, float f0) {
+// GGX highlight (per unit of light reaching a surface), for a light from l, seen from v. f0, f90: how much it mirrors
+// straight on, and at a slant.
+float ggx_specular(vec3 n, vec3 v, vec3 l, float smoothness, float f0, float f90) {
     float roughness = max(sqr(1.0 - smoothness), 0.02);
     float a2 = roughness * roughness;
     vec3 h = normalize(l + v);
@@ -93,8 +94,12 @@ float ggx_specular(vec3 n, vec3 v, vec3 l, float smoothness, float f0) {
     float d = a2 / (PI * sqr(nh * nh * (a2 - 1.0) + 1.0));
     float k = roughness * 0.5;
     float g = nl / (nl * (1.0 - k) + k) / (nv * (1.0 - k) + k);
-    float f = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
+    float f = f0 + max(f90 - f0, 0.0) * pow(1.0 - vh, 5.0);
     return d * g * f * 0.25 * PI;
+}
+
+float ggx_specular(vec3 n, vec3 v, vec3 l, float smoothness, float f0) {
+    return ggx_specular(n, v, l, smoothness, f0, 1.0);
 }
 
 #endif

@@ -13,6 +13,7 @@
 //            and how far away (rgb, a)
 // colortex9  the light shafts under water (program/water_shafts.csh, written as colorimg9): at half the render size,
 //            last frame's and this frame's taking turns in the top right and bottom left quarters
+// colortex10 what shiny surfaces mirror (program/surface_reflect.csh, written as colorimg10), ready to add on
 /*
 const int colortex0Format = RGBA16F;
 const int colortex1Format = RGBA8;
@@ -24,6 +25,7 @@ const int colortex6Format = RGBA16;
 const int colortex7Format = RGBA16F;
 const int colortex8Format = RGBA16F;
 const int colortex9Format = RGBA16F;
+const int colortex10Format = R11F_G11F_B10F;
 const bool colortex0Clear = true;
 const bool colortex1Clear = true;
 const bool colortex2Clear = true;
@@ -34,6 +36,7 @@ const bool colortex6Clear = true;
 const bool colortex7Clear = true;
 const bool colortex8Clear = false;
 const bool colortex9Clear = false;
+const bool colortex10Clear = false;
 const vec4 colortex0ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const vec4 colortex1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const vec4 colortex6ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
