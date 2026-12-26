@@ -19,6 +19,9 @@
 //   1, a jet: the way it blows (3 numbers), its radius | its speed, how far it gets before it hits something | how far it
 //      reaches, how far its rings have turned (radians) | how much of what it hits is ground, the kind;
 //   2, a craft: its heading (x, z) | half its length, half its width | half its height, - | its speed (x, z) | -, the kind;
+//   4, a ship's screw, in the water: as a jet, but how deep under the surface it turns instead of the ground,
+//      and how far its stream has run (blocks, 0..8) instead of the rings
+//      (lib/water_wash.glsl shows it; the air doesn't feel it);
 //   3, a body (its place is its feet): its radius, its height | how far it counts (0..1), - | its speed (x, z) | - | -, the
 //      kind.
 // The Bridge's AirWash marks the columns by the same reaches as below: a change here needs one there.
@@ -53,6 +56,11 @@ uint wash_mask(vec3 scene_pos) {
     }
     ivec2 column = ((cameraPositionInt.xz + ivec2(floor(cameraPositionFract.xz + scene_pos.xz))) >> 2) & 63;
     return texelFetch(cg_palette_tex, ivec2(column.y * 64 + column.x, wash_row + 1), 0).r;
+}
+
+// The columns end 124 blocks out: what the air does is gone by then, so nothing is cut off there.
+float wash_near(vec3 scene_pos) {
+    return 1.0 - smoothstep(92.0, 118.0, max(abs(scene_pos.x), abs(scene_pos.z)));
 }
 
 // A propeller's jet at q (blocks from the propeller's middle).
@@ -161,13 +169,13 @@ vec3 wash_sum(vec3 scene_pos, uint sort, int first) {
         int e = first + findLSB(left) * 8;
         left &= left - 1u;
         float kind = unpackHalf2x16(wash_word(e + 7)).y;
-        if (kind < 0.5) {
-            continue; // an empty place
+        if (kind < 0.5 || kind > 3.5) {
+            continue; // an empty place, or a screw under water
         }
         vec3 q = at - uintBitsToFloat(uvec3(wash_word(e), wash_word(e + 1), wash_word(e + 2)));
         sum += kind < 1.5 ? wash_jet(q, e) : kind < 2.5 ? wash_craft(q, e) : wash_body(q, e);
     }
-    return sum;
+    return sum * wash_near(scene_pos);
 }
 
 vec3 wash_at(vec3 scene_pos) {

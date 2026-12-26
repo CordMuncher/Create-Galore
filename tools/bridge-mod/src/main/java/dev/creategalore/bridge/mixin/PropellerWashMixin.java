@@ -28,7 +28,8 @@ public abstract class PropellerWashMixin {
     @Inject(method = "tick()V", at = @At("TAIL"))
     private void create_galore_bridge$wash(CallbackInfo ci) {
         Level level = propeller.getLevel();
-        if (level == null || !level.isClientSide || thrustDirection == null || propellerLayers.isEmpty() || !propeller.isActive()) {
+        if (level == null || !level.isClientSide || thrustDirection == null || propellerLayers.isEmpty() || !propeller.isActive()
+                || propeller.getThrust() == 0.0) { // one of a big screw's blocks: the one in its middle speaks for all
             return;
         }
         double airflow = propeller.getAirflow();

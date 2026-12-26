@@ -2,6 +2,9 @@ modLoader = "javafml"
 loaderVersion = "[4,)"
 license = "All rights reserved"
 
+[[mixins]]
+config = "create_galore_rigctl.mixins.json"
+
 [[mods]]
 modId = "create_galore_rigctl"
 version = "1.0.0"

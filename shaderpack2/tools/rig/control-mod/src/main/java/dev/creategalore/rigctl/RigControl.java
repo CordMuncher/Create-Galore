@@ -21,6 +21,8 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
+import org.joml.Vector3d;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -36,11 +38,15 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * <pre>
  * cmd COMMAND          run as the player, with every permission, and wait for it; its feedback goes to out.txt
- * use X Y Z            right-click that block with an empty hand (a bearing puts its contraption together); not as a spectator
+ * use X Y Z            right-click the block there (a ship's too) with an empty hand (a bearing puts its contraption together); not as a spectator
  * view X Y Z YAW PITCH put the camera there (feet, as tp does)
  * frames N             let N frames go by
  * chunks N             wait until the land around is loaded and built (at most N frames)
+ * clock N              from now on every frame is 1/N of a second to the game, however long it takes (0: real time again)
  * shot FILE            save the frame just drawn
+ * heights              how many of the Bridge's far heights (FarHeights) are known by now
+ * wash FILE            add a line to FILE with what the Bridge's AirWash gave the pack for this frame: the clock
+ *                      (nanoseconds), the row of entries, then the row of columns (see lib/wash.glsl)
  * reload               reload the shader pack
  * pack NAME            load another shader pack (a folder in shaderpacks), or none: pack off
  * hud on|off           the HUD and the hand
@@ -77,6 +83,7 @@ public final class RigControl {
     }
 
     private void frame() {
+        RigClock.frame();
         try {
             if (Files.exists(in)) {
                 List<String> lines = Files.readAllLines(in);
@@ -147,6 +154,29 @@ public final class RigControl {
                 }
                 say("shot " + rest);
             }
+            case "clock" -> RigClock.set(Integer.parseInt(rest));
+            case "wash" -> {
+                Class<?> wash = Class.forName("dev.creategalore.bridge.grid.AirWash");
+                StringBuilder line = new StringBuilder().append(RigClock.nanos());
+                for (String row : new String[] {"head", "columns"}) {
+                    java.lang.reflect.Field field = wash.getDeclaredField(row);
+                    field.setAccessible(true);
+                    for (int value : (int[]) field.get(null)) {
+                        line.append(' ').append(value);
+                    }
+                }
+                Files.writeString(Path.of(rest), line.append('\n'), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            }
+            case "heights" -> {
+                java.lang.reflect.Field field = Class.forName("dev.creategalore.bridge.grid.FarHeights").getDeclaredField("words");
+                field.setAccessible(true);
+                int[] words = (int[]) field.get(null);
+                int known = 0;
+                for (int value : words) {
+                    known += value != 0 ? 1 : 0;
+                }
+                say("heights " + known + " of " + words.length + " known");
+            }
             case "reload" -> {
                 Class.forName("net.irisshaders.iris.Iris").getMethod("reload").invoke(null);
                 wait = 2;
@@ -176,16 +206,33 @@ public final class RigControl {
         server.execute(() -> {
             try {
                 ServerPlayer player = server.getPlayerList().getPlayer(mc.player.getUUID());
-                BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
                 ServerLevel level = player.serverLevel();
-                ItemInteractionResult with = level.getBlockState(pos).useItemOn(ItemStack.EMPTY, level, player, InteractionHand.MAIN_HAND, hit);
-                say("use " + (with.consumesAction() ? with : level.getBlockState(pos).useWithoutItem(level, player, hit)));
+                BlockPos at = level.getBlockState(pos).isAir() ? onShip(level, pos) : pos;
+                BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false);
+                ItemInteractionResult with = level.getBlockState(at).useItemOn(ItemStack.EMPTY, level, player, InteractionHand.MAIN_HAND, hit);
+                say("use " + level.getBlockState(at).getBlock().getName().getString() + ": "
+                        + (with.consumesAction() ? with : level.getBlockState(at).useWithoutItem(level, player, hit)));
             } catch (Throwable t) {
                 say("error in use: " + t);
             } finally {
                 commands.decrementAndGet();
             }
         });
+    }
+
+    /** The block of a ship (Sable's) that is at a place in the world, or the place itself. */
+    private static BlockPos onShip(ServerLevel level, BlockPos pos) throws ReflectiveOperationException {
+        Object ships = Class.forName("dev.ryanhcode.sable.api.sublevel.SubLevelContainer").getMethod("getContainer", ServerLevel.class).invoke(null, level);
+        for (Object ship : (Iterable<?>) ships.getClass().getMethod("getAllSubLevels").invoke(ships)) {
+            Object pose = ship.getClass().getMethod("logicalPose").invoke(ship);
+            Vector3d at = new Vector3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+            Class.forName("dev.ryanhcode.sable.companion.math.Pose3dc").getMethod("transformPositionInverse", Vector3d.class).invoke(pose, at);
+            BlockPos there = BlockPos.containing(at.x, at.y, at.z);
+            if (!level.getBlockState(there).isAir()) {
+                return there;
+            }
+        }
+        return pos;
     }
 
     private void command(Minecraft mc, String command) {
