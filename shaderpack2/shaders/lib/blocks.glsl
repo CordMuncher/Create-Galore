@@ -12,8 +12,17 @@
 #define BLOCK_LEAVES 3
 #define BLOCK_METAL 5
 #define BLOCK_POLISHED 6
+// Plants that the wind moves (lib/plants.glsl); BLOCK_PLANT stands still.
+#define BLOCK_GRASS 20       // grass, ferns, crops: soft
+#define BLOCK_FLOWER 21      // flowers, saplings: stiffer
+#define BLOCK_TALL_LOWER 22  // the lower half of a tall plant
+#define BLOCK_TALL_UPPER 23
+#define BLOCK_VINE 24        // on a wall
+#define BLOCK_WATER_PLANT 25
+#define BLOCK_CANE 26        // stalks that stand on their own kind
+#define BLOCK_TURF 27        // a grass block
 #define BLOCK_LIGHT 100 // and up: the kind of light (number - 100), see light_kind
-#define LIGHT_KINDS 38
+#define LIGHT_KINDS 40
 
 // entity.properties
 #define ENTITY_PLAYER 1 // you (not other players)
@@ -26,6 +35,13 @@
 #define KIND_SOUL_CAMPFIRE 19
 #define KIND_MAGMA 23
 #define KIND_END_PORTAL 34
+#define KIND_HANGING_LANTERN 38
+#define KIND_HANGING_SOUL_LANTERN 39
+
+// A plant light goes through and nothing stands on: any of the numbers above.
+bool is_plant(int block) {
+    return block == BLOCK_PLANT || (block >= BLOCK_GRASS && block <= BLOCK_CANE);
+}
 
 // A kind of light's colour (rgb, 0..1, at full strength) and level (a, 0..31: how far it reaches and how bright it
 // is). The colours lean towards strong, clear hues: a torch and a lantern a warm orange, a soul lantern a strong blue
@@ -71,6 +87,8 @@ vec4 light_kind(int kind) {
         case 35: return vec4(0.9, 0.4, 0.1, 14.0);    // brewing stand
         case 36: return vec4(0.8, 0.4, 0.1, 4.0);     // enchanting table
         case 37: return vec4(1.0, 0.65, 1.0, 18.0);   // chorus flower
+        case 38: return vec4(1.0, 0.5, 0.2, 23.0);    // lantern on a hook, as 1
+        case 39: return vec4(0.04, 0.72, 1.0, 23.0);  // soul lantern on a hook, as 3
         default: return vec4(-1.0, 0.0, 0.0, 0.0);
     }
 }

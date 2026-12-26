@@ -154,7 +154,7 @@ uint classify(ivec3 world, uint grid) {
     if (fluid) {
         word |= (p0 & PAL_WATER) != 0u ? VOX_WATER : 0u; // a waterlogged slab or fence: its shape still counts
     }
-    if ((p0 & PAL_HAS_SHAPE) == 0u || id == BLOCK_PLANT || walk_through || flat_layer(entry)) {
+    if ((p0 & PAL_HAS_SHAPE) == 0u || is_plant(id) || walk_through || flat_layer(entry)) {
         return word;
     }
     bool clear = (p0 & PAL_MOSTLY_CLEAR) != 0u;

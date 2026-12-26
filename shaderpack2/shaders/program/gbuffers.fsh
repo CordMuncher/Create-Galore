@@ -26,6 +26,9 @@ in vec2 v_light;
 in float v_ao;
 flat in int v_block;
 flat in float v_emission;
+#if defined PROGRAM_TERRAIN
+in vec4 v_plant; // plants and leaves: the way they are lit from, and how deep in the plant this is (see gbuffers.vsh)
+#endif
 
 #ifdef COLORWHEEL
 vec2 g_clrwl_light = vec2(0.0); // Flywheel's block and sky light at this fragment, 0..1
@@ -147,12 +150,12 @@ void main() {
     float metal = 0.0;
     float subsurface = 0.0;
 #if defined PROGRAM_TERRAIN
-    if (v_block == BLOCK_PLANT) {
-        material = MAT_PLANT;
-        subsurface = 0.6;
-    } else if (v_block == BLOCK_LEAVES) {
-        material = MAT_LEAVES;
-        subsurface = 0.5;
+    bool plant = is_plant(v_block);
+    bool leaves = v_block == BLOCK_LEAVES;
+    if (plant || leaves) {
+        // subsurface: how much of the sun behind it comes through (none at a grass's root or deep in a crown).
+        material = leaves ? MAT_LEAVES : MAT_PLANT;
+        subsurface = sqr(1.0 - clamp(v_plant.w, 0.0, 1.0));
     } else if (v_block == BLOCK_METAL) {
         smoothness = 0.55;
         metal = 1.0;
@@ -173,6 +176,24 @@ void main() {
         n = -n;
     }
     vec3 albedo = color.rgb;
+    vec3 lit_from = n;
+    float shade = clamp(v_ao, 0.0, 1.0);
+#if defined PROGRAM_TERRAIN
+    if (plant || leaves) {
+        // Lit as the mass it is part of, and its texture quietens down towards its middle colour in the plant's own
+        // shade and far off, where a crown is a shape and not a heap of twigs.
+        lit_from = normalize(v_plant.xyz);
+        float deep = clamp(v_plant.w, 0.0, 1.0);
+        float away = smoothstep(16.0, 96.0, length(v_scene_pos));
+        if (leaves) {
+            vec3 middle = textureLod(gtexture, v_uv, 4.0).rgb * v_color.rgb;
+            albedo = mix(albedo, middle, 0.25 + 0.35 * deep + 0.3 * away);
+            shade *= mix(1.0, 0.55, deep);
+        } else {
+            shade *= mix(1.0, 0.6, deep * deep);
+        }
+    }
+#endif
     float glow = glow_of(srgb_to_linear(albedo), v_block, v_emission);
 #if defined PROGRAM_TERRAIN
     if (v_block == BLOCK_LIGHT + KIND_LAVA) {
@@ -191,9 +212,8 @@ void main() {
 #endif
 
     out_albedo = vec4(albedo, float(material) / 255.0);
-    vec2 e = encode_normal(n);
-    out_normal = vec4(e, e);
-    out_light = vec4(light_levels(), clamp(v_ao, 0.0, 1.0), glow);
+    out_normal = vec4(encode_normal(lit_from), encode_normal(n));
+    out_light = vec4(light_levels(), shade, glow);
     out_material = vec4(smoothness, metal, subsurface, 1.0);
     out_motion = motion_out();
 }

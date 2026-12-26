@@ -155,8 +155,9 @@ void main() {
         }
     }
     ivec3 slot = vox_slot(cell, 0);
-    vec4 made = vec4(float(d & 255u), float(d >> 8u), floor(part_gap * 255.0), 0.0) / 255.0;
-    if (packUnorm4x8(imageLoad(cg_sdf_img, slot)) != packUnorm4x8(made) || !vox_was_in_box(cell, 0)) {
+    vec4 was = imageLoad(cg_sdf_img, slot);
+    vec4 made = vec4(vec3(float(d & 255u), float(d >> 8u), floor(part_gap * 255.0)) / 255.0, was.a); // (alpha: program/crown.csh's)
+    if (packUnorm4x8(was) != packUnorm4x8(made) || !vox_was_in_box(cell, 0)) {
         imageStore(cg_sdf_img, slot, made);
         atomicOr(s_changed, 1u);
     }
