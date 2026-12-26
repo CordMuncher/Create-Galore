@@ -1,5 +1,5 @@
 // Far land painted as slopes. A hillside in the distance is a staircase of blocks, each step's front lit by the sun or
-// not, and too small for a pixel: a lace of gold and blue dots that crawls as you fly. From about ten chunks on, the
+// not, and too small for a pixel: a lace of gold and blue dots that crawls as you fly. From six chunks on, and all of it from thirteen, the
 // light sees the slope the steps make up, from the far heights (lib/far_shadow.glsl): broad quiet planes of light and
 // shade, and nothing in them smaller than a pixel. Cliffs keep their light, since there the slope is the cliff.
 // Trees and houses keep their own faces (their heights stand out of the land's).
@@ -16,8 +16,8 @@
 uniform usampler2D cg_palette_tex;
 #endif
 
-const float far_slope_from = 144.0; // blocks from the eye: from here ...
-const float far_slope_full = 320.0; // ... to here the slope takes over
+const float far_slope_from = 96.0;  // blocks from the eye: from here ...
+const float far_slope_full = 208.0; // ... to here the slope takes over
 
 // The far heights' cell: its ground's top, or below -4000 where nothing is known (the word: program/far_shadow.csh).
 float slope_cell(ivec2 cell) {
@@ -38,6 +38,14 @@ vec3 far_slope(vec3 scene_pos, vec3 n) {
     ivec2 base = ivec2(floor(at));
     vec2 f = at - vec2(base);
     base += cameraPositionInt.xz >> 2;
+    // The heights end some 1000 blocks off (their window: lib/far_shadow.glsl): the slope sinks back into the steps over
+    // its last 128 blocks, or the hills would change their light on a line there, and the line would jump as you fly.
+    vec2 inside = vec2(base - (((cameraPositionInt.xz >> 2) - 256 >> 4) << 4)) + f;
+    inside = min(inside, 511.0 - inside);
+    w *= smoothstep(2.0, 32.0, min(inside.x, inside.y));
+    if (w <= 0.0) {
+        return n;
+    }
     // The plane that lies closest to the heights of the 4 x 4 cells round it, the nearer ones counting more and the
     // furthest not at all, so it turns smoothly from place to place.
     float count = 0.0;
@@ -67,7 +75,7 @@ vec3 far_slope(vec3 scene_pos, vec3 n) {
     // or a tower over it.
     float off = abs(height - dot(lean, middle) - (scene_pos.y + cameraPosition.y));
     w *= 1.0 - smoothstep(3.0, 7.0, off - length(lean));
-    return normalize(mix(n, normalize(vec3(-lean.x, 4.0, -lean.y)), 0.9 * w));
+    return normalize(mix(n, normalize(vec3(-lean.x, 4.0, -lean.y)), 0.97 * w));
 #else
     return n;
 #endif
