@@ -5,6 +5,19 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.93
+
+### Added
+- Create Galore Bridge 1.198.0.
+- **Less work each frame with shaders on.** Ship hulls' shade under water is worked out once a frame instead of once for every terrain pass of the sun's shadows, and wakes only for shader packs that draw them. The picture stays exactly the same.
+- **Groundwork for future shader packs:** the copy of the blocks around the player is read about twice as fast while you move and goes to the graphics card in far fewer pieces, with the same blocks in it.
+
+### Fixed
+- **The sea could shade a ship's deck again after switching or reloading shaders.** The Bridge could use settings it remembered for a shader program that was already gone.
+
+### Removed
+- Nothing.
+
 ## 0.6.92
 
 A security pass over the updater and the Create Galore Bridge.
