@@ -696,6 +696,12 @@ void main() {
     color.a *= mix(1.0, 0.5, ink);
 #endif
 #if defined PROGRAM_PARTICLES
+    // Its splashes and drops of water are the same ink: they show the light round them too (a soul flame's blue has as
+    // much green in it, a portal's violet more red than green).
+    float ink = smoothstep(0.12, 0.35, color.b - color.r) * smoothstep(0.08, 0.25, color.b - color.g)
+            * smoothstep(-0.02, 0.06, color.g - color.r);
+    albedo = mix(albedo, vec3(0.62, 0.68, 0.74), ink);
+    color.a *= mix(1.0, 0.7, ink);
     // Flames, lava drips, sparks, portal and glow particles come from Minecraft at full brightness: they glow (about
     // as a hot texel does, so they bloom), instead of taking the dim light around them.
     if (light_levels().x > 0.99) {
