@@ -88,7 +88,7 @@ Waves water_waves_seen(vec3 scene_pos, vec3 to_eye, float open, float swell, flo
     // Close by, every stretch keeps its ripples; the gusts' calm patches show from a way off.
     float gust = water_gust(scene_pos, footprint);
     gust = mix(clamp(gust, 0.8, 1.05), gust, smoothstep(16.0, 96.0, length(scene_pos)));
-    Waves w = water_waves(local, strength, swell, rain, footprint, mix(1.0, gust, open), 0.45 * shape, wave_bands_all);
+    Waves w = water_waves(local, strength, swell, rain, footprint, mix(1.0, gust, open), 0.45 * shape);
     w.shape = shape;
     caps = wave_caps(w.swell, strength * gust, swell, footprint, local);
     float flatter = mix(0.5, 1.0, smoothstep(0.0, 0.25, grazing));
