@@ -106,11 +106,11 @@ void main() {
     g_light_dir = vec4(0.0, 1.0, 0.0, 0.0);
     g_light_color = vec4(0.0);
     // The light in the Nether's air, on every surface the bounce light finds open (see lib/lighting.glsl): from above
-    // and the sides the light in the smoke, ash with a cool cast and half of its biome's hue (so a teal valley's still
+    // and the sides the light in the smoke, ash with a cool cast and a little of its biome's hue (so a teal valley's still
     // shows brown soul sand), the shade the embers stand out from; from below the embers, the lava sea's glow. So
     // floors lie in ash, and ceilings, ledges and the undersides of things have a lit edge.
     vec3 hue = mix(vec3(luminance(haze)), haze, 0.5) / max(luminance(haze), 1e-4);
-    vec3 smoke = mix(hue, vec3(0.95, 0.94, 1.3), 0.45) * 0.17 * NIGHT_BRIGHTNESS;
+    vec3 smoke = mix(hue, vec3(1.0, 0.96, 1.12), 0.6) * 0.17 * NIGHT_BRIGHTNESS;
     vec3 embers = mix(hue, vec3(2.6, 0.85, 0.2), 0.65) * 0.24 * NIGHT_BRIGHTNESS;
     g_sky_up = vec4(smoke, 0.0);
     g_sky_side = vec4(mix(smoke, embers, 0.3), 0.0);
@@ -192,6 +192,9 @@ void main() {
     float night = 1.0 - smoothstep(-0.2, -0.02, sun.y);
     // (Without a moon it is darker by a third, no more: a night is always one you can walk in.)
     vec3 night_sky = night_fill * NIGHT_BRIGHTNESS * (0.65 + 0.35 * g_moon_dir.w) * night;
+    // A low moon only grazes the ground, which would make the first and the last hour of a night its darkest: what it
+    // can't give then comes from the sky all round.
+    night_sky += 0.6 * moon_now * night * (1.0 - smoothstep(0.1, 0.65, moon.y));
     float greyed = mix(0.7, 0.25, night) * grey; // a closed sky by night is still blue
     vec3 up_lit = push_from_grey(up, saturation) * sky_tint + night_sky;
     up_lit = mix(up_lit, luminance(up_lit) * overcast, greyed) * mix(1.0, 0.5, rain);
@@ -210,8 +213,12 @@ void main() {
             low += 0.25 * sky_air_seen(normalize(vec3(way.x, 0.25, way.y)));
             mid += 0.25 * sky_air_seen(normalize(vec3(way.x, 1.0, way.y)));
         }
-        up_lit = max(up_lit, dusk * (0.7 * mid + 0.3 * sky_air_seen(vec3(0.0, 1.0, 0.0))));
-        side_lit = max(side_lit, dusk * 0.6 * (0.6 * low + 0.4 * mid));
+        // The greater of the two by day. Once the sun is down they run together softly: the glow goes as the night's own
+        // light comes, and the greater of them alone would leave a dark minute between the two.
+        vec3 join = vec3(mix(2.0, 8.0, smoothstep(0.0, 0.1, sun.y)));
+        up_lit = pow(pow(max(up_lit, 0.0), join)
+                + pow(max(dusk * (0.7 * mid + 0.3 * sky_air_seen(vec3(0.0, 1.0, 0.0))), 0.0), join), 1.0 / join);
+        side_lit = pow(pow(max(side_lit, 0.0), join) + pow(max(dusk * 0.6 * (0.6 * low + 0.4 * mid), 0.0), join), 1.0 / join);
     }
 
     // The ground under the horizon: lit by the sun and the sky, a dull grey-green.

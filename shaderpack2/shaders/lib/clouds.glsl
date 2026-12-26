@@ -342,6 +342,10 @@ vec4 cirrus(vec3 dir, vec3 from) {
     }
     float cos_theta = dot(dir, g_cloud_light.w > 0.5 ? g_sun_dir.xyz : g_moon_dir.xyz);
     vec3 light = g_cloud_light.rgb * (0.62 + 0.12 * cloud_phase(cos_theta, 0.6)) + cloud_sky_light() * 0.8;
+    // By day the palest thing in the sky, silver where it is thickest. A thin veil of plain white over the deep blue comes
+    // out lilac on the screen, so its thin places hold back their red; from a low sun it takes the hour's own colours.
+    float day = smoothstep(0.12, 0.4, g_sun_dir.y);
+    light *= mix(vec3(1.0), mix(vec3(0.9, 1.05, 1.12), vec3(1.14), smoothstep(0.05, 0.4, alpha)), day);
     return vec4(light * alpha, 1.0 - alpha);
 }
 

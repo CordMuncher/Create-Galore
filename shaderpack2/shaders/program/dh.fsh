@@ -172,7 +172,13 @@ void main() {
     vec3 color = v_color.rgb;
 #ifdef PROGRAM_DH_TERRAIN
     // The meadows' and woods' patches of colour go on where Minecraft's own chunks end (program/gbuffers.vsh).
-    if (v_material == DH_BLOCK_GRASS && v_normal.y > 0.5) {
+    if (v_material == DH_BLOCK_GRASS) {
+        // The sides of its grass blocks are the brown of earth, and so far out a side is a line a pixel thin: every step
+        // of a hill would be drawn in brown on green. They take a green as light as their brown instead.
+        if (v_normal.y < 0.5) {
+            vec3 green = vec3(0.74, 1.0, 0.6);
+            color = mix(color, green * (luminance(color) / luminance(green)), 0.75);
+        }
         color = meadow_green(color, gust_place(v_scene_pos));
     } else if (v_material == DH_BLOCK_LEAVES) {
         color = leaf_green(color, gust_place(v_scene_pos));

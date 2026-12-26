@@ -170,6 +170,9 @@ public final class FarHeights {
                 started = true;
                 FarHeightsDh.start();
             }
+            if (started) {
+                FarHeightsDh.watch();
+            }
             uploadRows();
         } catch (RuntimeException | LinkageError e) {
             if (!warned) {

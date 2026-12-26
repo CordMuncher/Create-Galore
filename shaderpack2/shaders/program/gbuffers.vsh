@@ -121,8 +121,11 @@ void sway_and_shade(int number, inout vec4 view_pos, inout vec3 scene_pos, out v
     if (number == BLOCK_LEAVES) {
         vec3 face = mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal);
         v_plant = crown_at(rest, face);
-        vec3 block = floor(vec3(place.x, rest.y + to_middle.y + cameraPositionFract.y + float(cameraPositionInt.y), place.y));
-        vec3 ruffle = leaf_ruffle(to_middle, face, hash33(uvec3(ivec3(block) + 512)), length(rest));
+        ivec3 block = ivec3(floor(vec3(place.x, rest.y + to_middle.y + cameraPositionFract.y + float(cameraPositionInt.y), place.y)));
+        block.xz &= 2047; // gust_place's own repeat, else every leaf turns at once where you cross it
+        // (A ship's leaves would turn with every block it moves, so there they all lie alike.)
+        vec3 dice = cg_object_motion[3][3] != 0.0 ? vec3(0.5) : hash33(uvec3(block + 512));
+        vec3 ruffle = leaf_ruffle(to_middle, face, dice, length(rest));
         scene_pos += ruffle;
         scene_was += ruffle;
         view_pos.xyz += mat3(gbufferModelView) * ruffle;

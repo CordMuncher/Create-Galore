@@ -26,9 +26,11 @@ vec3 realm_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
     // Past the blocks close by it thickens faster than by the block, so the far plane is there however far the world
     // is drawn (Distant Horizons).
     float thick = d * (0.95 * nether_thickness() + 0.03 * under_ceiling) + sqr(d / 170.0);
-    vec3 hue = nether_haze() / max(luminance(nether_haze()), 1e-5); // the biome's, brightness 1
-    vec3 smoke = mix(vec3(1.0, 0.95, 1.2), hue, 0.5) * 0.0145 * NIGHT_BRIGHTNESS;
-    vec3 glow = (hue * 0.04 + vec3(1.0, 0.26, 0.04) * 0.6 * over_lava) * NIGHT_BRIGHTNESS;
+    // The biome's hue at brightness 1, held back to a cast: its fog colour is nearly pure red in most of the Nether, and
+    // air of that colour swallows every other one. The smoke is ash first.
+    vec3 hue = mix(vec3(1.0), nether_haze() / max(luminance(nether_haze()), 1e-5), 0.4);
+    vec3 smoke = mix(vec3(1.0, 0.97, 1.02), hue, 0.6) * 0.0145 * NIGHT_BRIGHTNESS;
+    vec3 glow = (hue * vec3(1.0, 0.95, 0.75) * 0.04 + vec3(1.0, 0.26, 0.04) * 0.6 * over_lava) * NIGHT_BRIGHTNESS;
     float gone = max(1.0 - exp(-thick), smoothstep(far_end * 0.75, far_end, dist));
     // The far glow builds up behind the smoke, so the middle distance stays the darkest.
     vec3 air = mix(smoke, glow, gone * gone);

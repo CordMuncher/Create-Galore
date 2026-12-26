@@ -57,14 +57,14 @@ def main():
                 fx, fy = x - x0, y - y0
                 for dx, dy, w in ((0, 0, (1 - fx) * (1 - fy)), (1, 0, fx * (1 - fy)), (0, 1, (1 - fx) * fy), (1, 1, fx * fy)):
                     np.add.at(sheet, ((y0 + dy).astype(int) % N, (x0 + dx).astype(int) % N), on * w)
-    # Softened a little, and a wide soft veil under the bristles.
+    # The bristles stay as fine as the sheet holds them, over a thin soft veil: softer, a stroke reads as a smear.
     k = np.fft.fftfreq(N)[:, None] ** 2 + np.fft.rfftfreq(N)[None, :] ** 2
     f = np.fft.rfft2(sheet)
 
     def blur(sigma):
         return np.maximum(np.fft.irfft2(f * np.exp(-2.0 * (np.pi * sigma) ** 2 * k), s=(N, N)), 0.0)
 
-    ink = 0.45 * blur(1.6) + 0.75 * blur(9.0)
+    ink = 0.85 * blur(0.7) + 0.3 * blur(7.0)
     ink = 1.0 - np.exp(-ink * 0.8)
     data = np.round(np.clip(ink, 0.0, 1.0) * 255.0).astype(np.uint8)
     OUT.write_bytes(data.tobytes())
