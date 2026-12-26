@@ -243,6 +243,11 @@ final class FlowCheck {
         Direction facing = FunnelBlock.getFunnelFacing(s);
         BlockPos behind = p.relative(facing.getOpposite());
         boolean takes = s.getValue(FunnelBlock.EXTRACTING);
+        if (beltAt.containsKey(behind)) { // a belt's blocks hold items too
+            notes.add(what(p) + (takes ? " takes items (those its filter lets through) off the belt at " + xyz(behind) + " and drops them in front of it"
+                    : " puts items that lie or fall in front of it onto the belt at " + xyz(behind)));
+            return;
+        }
         if (!OutputCheck.holdsItems(world, behind)) {
             faults.add(what(p) + " has " + what(behind) + " behind it (on its " + side(facing.getOpposite()) + " side), which holds no items: "
                     + "a funnel's back has to touch the chest or machine it works for, and it faces away from it");
@@ -814,9 +819,19 @@ final class FlowCheck {
                 BlockPos q = p.above().relative(d);
                 String id = id(world.getBlockState(q));
                 if ((id.contains("chest") || id.contains("barrel") || id.endsWith("item_vault")) && OutputCheck.holdsItems(world, q)
-                        && !gets.contains(store(q)) && (full || !gives.contains(store(q)))) return q;
+                        && !gets.contains(store(q)) && (full || !gives.contains(store(q))) && !joined(b, store(q))) return q;
             }
         return null;
+    }
+
+    /** Whether a funnel standing on this belt already has its back to that store: then its own fault is told, not a missing one. */
+    private boolean joined(Belt b, BlockPos store) {
+        for (BlockPos p : b.segments()) {
+            BlockState f = world.getBlockState(p.above());
+            if (f.getBlock() instanceof BeltFunnelBlock && store(p.above().relative(f.getValue(BeltFunnelBlock.HORIZONTAL_FACING).getOpposite())).equals(store))
+                return true;
+        }
+        return false;
     }
 
     private void stores() {

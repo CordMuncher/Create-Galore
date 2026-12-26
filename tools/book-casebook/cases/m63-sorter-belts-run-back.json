@@ -1,0 +1,667 @@
+{
+ "title": "A smelt-and-cook sorter whose belts run back past the output and whose fans suck never fills its output chest",
+ "from": "machine workshop 2026-12-26: a stand-in answer that passed every check and moved nothing on a test server",
+ "roots": [
+  "R3"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Sorting blaster and smoker",
+  "size_x": 15,
+  "size_y": 4,
+  "size_z": 5,
+  "from_world": [],
+  "from_draft": 0,
+  "move": [],
+  "palette": [],
+  "layers": [],
+  "blocks": [
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=start,casing=false]",
+    "x": 1,
+    "y": 0,
+    "z": 1,
+    "x2": 1,
+    "y2": 0,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 2,
+    "y": 0,
+    "z": 1,
+    "x2": 2,
+    "y2": 0,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 3,
+    "y": 0,
+    "z": 1,
+    "x2": 3,
+    "y2": 0,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 4,
+    "y": 0,
+    "z": 1,
+    "x2": 4,
+    "y2": 0,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 5,
+    "y": 0,
+    "z": 1,
+    "x2": 5,
+    "y2": 0,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 6,
+    "y": 0,
+    "z": 1,
+    "x2": 6,
+    "y2": 0,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 7,
+    "y": 0,
+    "z": 1,
+    "x2": 7,
+    "y2": 0,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 8,
+    "y": 0,
+    "z": 1,
+    "x2": 8,
+    "y2": 0,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 9,
+    "y": 0,
+    "z": 1,
+    "x2": 9,
+    "y2": 0,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=pulley,casing=false]",
+    "x": 10,
+    "y": 0,
+    "z": 1,
+    "x2": 10,
+    "y2": 0,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 11,
+    "y": 0,
+    "z": 1,
+    "x2": 11,
+    "y2": 0,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 12,
+    "y": 0,
+    "z": 1,
+    "x2": 12,
+    "y2": 0,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=end,casing=false]",
+    "x": 13,
+    "y": 0,
+    "z": 1,
+    "x2": 13,
+    "y2": 0,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=start,casing=false]",
+    "x": 1,
+    "y": 0,
+    "z": 3,
+    "x2": 1,
+    "y2": 0,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 2,
+    "y": 0,
+    "z": 3,
+    "x2": 2,
+    "y2": 0,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 3,
+    "y": 0,
+    "z": 3,
+    "x2": 3,
+    "y2": 0,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 4,
+    "y": 0,
+    "z": 3,
+    "x2": 4,
+    "y2": 0,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 5,
+    "y": 0,
+    "z": 3,
+    "x2": 5,
+    "y2": 0,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 6,
+    "y": 0,
+    "z": 3,
+    "x2": 6,
+    "y2": 0,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 7,
+    "y": 0,
+    "z": 3,
+    "x2": 7,
+    "y2": 0,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 8,
+    "y": 0,
+    "z": 3,
+    "x2": 8,
+    "y2": 0,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 9,
+    "y": 0,
+    "z": 3,
+    "x2": 9,
+    "y2": 0,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=pulley,casing=false]",
+    "x": 10,
+    "y": 0,
+    "z": 3,
+    "x2": 10,
+    "y2": 0,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 11,
+    "y": 0,
+    "z": 3,
+    "x2": 11,
+    "y2": 0,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=middle,casing=false]",
+    "x": 12,
+    "y": 0,
+    "z": 3,
+    "x2": 12,
+    "y2": 0,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:belt[facing=east,slope=horizontal,part=end,casing=false]",
+    "x": 13,
+    "y": 0,
+    "z": 3,
+    "x2": 13,
+    "y2": 0,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:andesite_casing",
+    "x": 0,
+    "y": 0,
+    "z": 2,
+    "x2": 9,
+    "y2": 0,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "create:andesite_casing",
+    "x": 11,
+    "y": 0,
+    "z": 2,
+    "x2": 14,
+    "y2": 0,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "create:shaft[axis=z]",
+    "x": 10,
+    "y": 0,
+    "z": 2,
+    "x2": 10,
+    "y2": 0,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:chest[facing=south,type=right]",
+    "x": 1,
+    "y": 1,
+    "z": 2,
+    "x2": 1,
+    "y2": 1,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:chest[facing=south,type=left]",
+    "x": 0,
+    "y": 1,
+    "z": 2,
+    "x2": 0,
+    "y2": 1,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:chest[facing=south,type=right]",
+    "x": 14,
+    "y": 1,
+    "z": 2,
+    "x2": 14,
+    "y2": 1,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:chest[facing=south,type=left]",
+    "x": 13,
+    "y": 1,
+    "z": 2,
+    "x2": 13,
+    "y2": 1,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "create:brass_belt_funnel[facing=north,shape=pulling]",
+    "x": 1,
+    "y": 1,
+    "z": 1,
+    "x2": 1,
+    "y2": 1,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:brass_belt_funnel[facing=north,shape=pushing]",
+    "x": 13,
+    "y": 1,
+    "z": 1,
+    "x2": 13,
+    "y2": 1,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:cogwheel[axis=x]",
+    "x": 4,
+    "y": 1,
+    "z": 1,
+    "x2": 4,
+    "y2": 1,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:encased_fan[facing=east]",
+    "x": 5,
+    "y": 1,
+    "z": 1,
+    "x2": 5,
+    "y2": 1,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "create:brass_belt_funnel[facing=south,shape=pulling]",
+    "x": 1,
+    "y": 1,
+    "z": 3,
+    "x2": 1,
+    "y2": 1,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:brass_belt_funnel[facing=south,shape=pushing]",
+    "x": 13,
+    "y": 1,
+    "z": 3,
+    "x2": 13,
+    "y2": 1,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:cogwheel[axis=x]",
+    "x": 4,
+    "y": 1,
+    "z": 3,
+    "x2": 4,
+    "y2": 1,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:encased_fan[facing=east]",
+    "x": 5,
+    "y": 1,
+    "z": 3,
+    "x2": 5,
+    "y2": 1,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:lava[level=0]",
+    "x": 6,
+    "y": 1,
+    "z": 1,
+    "x2": 6,
+    "y2": 1,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:campfire[lit=true,facing=south]",
+    "x": 6,
+    "y": 1,
+    "z": 3,
+    "x2": 6,
+    "y2": 1,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:iron_bars[north=true,south=true]",
+    "x": 7,
+    "y": 1,
+    "z": 1,
+    "x2": 7,
+    "y2": 1,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:glass",
+    "x": 6,
+    "y": 1,
+    "z": 0,
+    "x2": 6,
+    "y2": 1,
+    "z2": 0,
+    "shape": "box"
+   },
+   {
+    "block": "create:andesite_casing",
+    "x": 6,
+    "y": 1,
+    "z": 2,
+    "x2": 6,
+    "y2": 1,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:glass",
+    "x": 6,
+    "y": 2,
+    "z": 1,
+    "x2": 6,
+    "y2": 2,
+    "z2": 1,
+    "shape": "box"
+   },
+   {
+    "block": "simulated:red_portable_engine[facing=east]",
+    "x": 2,
+    "y": 2,
+    "z": 2,
+    "x2": 2,
+    "y2": 2,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "create:andesite_casing",
+    "x": 2,
+    "y": 1,
+    "z": 2,
+    "x2": 3,
+    "y2": 1,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "create:gearshift[axis=x]",
+    "x": 3,
+    "y": 2,
+    "z": 2,
+    "x2": 3,
+    "y2": 2,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:lever[face=floor,facing=east,powered=false]",
+    "x": 3,
+    "y": 3,
+    "z": 2,
+    "x2": 3,
+    "y2": 3,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "create:large_cogwheel[axis=x]",
+    "x": 4,
+    "y": 2,
+    "z": 2,
+    "x2": 4,
+    "y2": 2,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "create:shaft[axis=x]",
+    "x": 5,
+    "y": 2,
+    "z": 2,
+    "x2": 9,
+    "y2": 2,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "create:rotation_speed_controller[axis=x]",
+    "x": 10,
+    "y": 2,
+    "z": 2,
+    "x2": 10,
+    "y2": 2,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "create:andesite_casing",
+    "x": 10,
+    "y": 1,
+    "z": 2,
+    "x2": 10,
+    "y2": 1,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "create:large_cogwheel[axis=z]",
+    "x": 10,
+    "y": 3,
+    "z": 2,
+    "x2": 10,
+    "y2": 3,
+    "z2": 2,
+    "shape": "box"
+   },
+   {
+    "block": "create:shaft[axis=z]",
+    "x": 10,
+    "y": 3,
+    "z": 3,
+    "x2": 10,
+    "y2": 3,
+    "z2": 3,
+    "shape": "box"
+   },
+   {
+    "block": "create:cogwheel[axis=z]",
+    "x": 10,
+    "y": 0,
+    "z": 4,
+    "x2": 10,
+    "y2": 3,
+    "z2": 4,
+    "shape": "box"
+   }
+  ],
+  "labels": [
+   {
+    "text": "Input chest",
+    "x": 0,
+    "y": 1,
+    "z": 2
+   },
+   {
+    "text": "Output chest",
+    "x": 14,
+    "y": 1,
+    "z": 2
+   },
+   {
+    "text": "Lava, held by iron bars",
+    "x": 6,
+    "y": 1,
+    "z": 1
+   },
+   {
+    "text": "Campfire",
+    "x": 6,
+    "y": 1,
+    "z": 3
+   },
+   {
+    "text": "Speed controller: 4 RPM",
+    "x": 10,
+    "y": 2,
+    "z": 2
+   },
+   {
+    "text": "Gearshift lever: flips the fans",
+    "x": 3,
+    "y": 3,
+    "z": 2
+   }
+  ],
+  "caption": "One chest in, one chest out: lava lane at the back, campfire lane in front",
+  "draft": false,
+  "goal": "",
+  "shows_a_fault": false,
+  "for_later": false,
+  "moving": [],
+  "speeds": [
+   {
+    "x": 10,
+    "y": 2,
+    "z": 2,
+    "rpm": 4
+   }
+  ],
+  "links": [],
+  "airship": [],
+  "plane": [],
+  "submarine": [],
+  "helicopter": [],
+  "open_by_request": false,
+  "new_by_request": false,
+  "part_of_vehicle": false
+ },
+ "expect": {
+  "built": false,
+  "has": [
+   "upwind"
+  ]
+ }
+}
