@@ -256,7 +256,7 @@ final class Envelopes {
         }
         // Chains that held it up.
         if (had) for (BlockPos p : List.copyOf(cells.keySet()))
-            if (p.getY() == belly - 1) for (BlockPos q = p; id(cells.get(q)).equals("minecraft:chain"); q = q.below()) gone.add(q);
+            if (p.getY() == belly - 1 || p.getY() == belly) for (BlockPos q = p; id(cells.get(q)).equals("minecraft:chain"); q = q.below()) gone.add(q);
         gone.forEach(cells::remove);
         if (asked > 0) return asked;
         if (had) return belly;

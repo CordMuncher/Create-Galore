@@ -820,12 +820,18 @@ public final class Models {
             motion.riding().forEach(fixed::remove);
         }
         // One pipeline, three lenses: does it do its job, can a player use it, can this player build it now.
-        BuildCheck.Report works = machines(fixed, cells, level);
+        // They read the settings its schematic carries, and the glue a finished design brings.
+        Map<BlockPos, net.minecraft.nbt.CompoundTag> data = Wiring.dataAt(wiringAll, cells);
+        List<net.minecraft.world.level.levelgen.structure.BoundingBox> held = glue.stream().map(b ->
+                new net.minecraft.world.level.levelgen.structure.BoundingBox(b[0], b[1], b[2], b[3], b[4], b[5])).toList();
+        Map<BlockPos, BlockState> still = fixed;
+        boolean outside = open;
+        BuildCheck.Report works = BlockData.with(data, held, () -> machines(still, cells, level));
         net.minecraft.world.item.Item goal = GoalCheck.goal(input);
         if (goal != null && level != null) works = join(works, GoalCheck.check(cells, goal, GuideText.string(input, "goal"), level));
         if (motion != null) works = join(works, motion.report());
-        works = join(works, vehicle(cells, level, flag(input, "part_of_vehicle"), open));
-        BuildCheck.Report usable = PlayerCheck.posts(cells);
+        works = join(works, BlockData.with(data, held, () -> vehicle(cells, level, flag(input, "part_of_vehicle"), outside)));
+        BuildCheck.Report usable = BlockData.with(data, held, () -> PlayerCheck.posts(cells));
         BuildCheck.Report makeable = null;
         boolean forLater = input.has("for_later") && input.get("for_later").isJsonPrimitive() && input.get("for_later").getAsBoolean();
         if (level != null && !forLater) {

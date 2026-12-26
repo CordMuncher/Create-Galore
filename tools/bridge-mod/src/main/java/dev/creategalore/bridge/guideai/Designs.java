@@ -379,6 +379,11 @@ final class Designs {
             wiring.add(Wiring.flight(at, state, tag));
             return;
         }
+        BlockState worn = block.contains("copycat") && dev.creategalore.bridge.CopycatSkins.only(tag) ? dev.creategalore.bridge.CopycatSkins.skin(tag) : null;
+        if (worn != null) {
+            wiring.add(Wiring.skin(at, paint(worn, rules).rotate(rotation)));
+            return;
+        }
         if (tag.contains("Material", Tag.TAG_COMPOUND)) {
             BlockState skin = paint(NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), tag.getCompound("Material")), rules).rotate(rotation);
             if (block.contains("copycat")) {
@@ -521,6 +526,9 @@ final class Designs {
             return shaped == null ? null : new Rule(from, shaped);
         }
         String dye = dyeOf(path(from)), wood = woodOf(path(from));
+        // A full block with no colour of its own (clay) takes a dye as that colour of concrete, glass as stained glass.
+        if (dye == null && wood == null && toDye != null && full(from))
+            return new Rule(from, "minecraft:" + toDye + (path(from).equals("glass") ? "_stained_glass" : "_concrete"));
         String id = dye != null && toDye != null ? swapped(from, dye, toDye) : wood != null && toWood != null ? swapped(from, wood, toWood) : null;
         return id == null ? null : new Rule(from, id);
     }
