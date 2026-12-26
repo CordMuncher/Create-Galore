@@ -11,13 +11,22 @@
   "size": "7 x 4 x 12, weight 30",
   "colors": {
     "main": [
-      "railways:white_flat_riveted_locometal"
+      "railways:white_flat_riveted_locometal",
+      "white"
     ],
     "trim": [
-      "railways:red_flat_riveted_locometal"
+      "railways:red_flat_riveted_locometal",
+      "red"
     ],
     "accent": [
-      "railways:black_flat_riveted_locometal"
+      "railways:black_flat_riveted_locometal",
+      "black"
+    ],
+    "windows": [
+      "minecraft:light_blue_stained_glass"
+    ],
+    "tips": [
+      "yellow"
     ]
   },
   "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server"

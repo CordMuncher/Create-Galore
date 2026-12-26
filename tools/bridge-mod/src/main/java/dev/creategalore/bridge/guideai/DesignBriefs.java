@@ -267,7 +267,8 @@ final class DesignBriefs {
             the player built stays theirs: copy it with from_world and improve it in its own shape by the rules below, \
             never by swapping in a design.
             Parts: all helicopter parts share one zero, the cabin floor under the mast, nose toward -z. Give every part \
-            the same x, y and z and they meet; x 7, y 1, z 11 in a model 15 x 10 x 29 fits them all. Each needs one \
+            the same x, y and z and they meet; x 7, y 1, z 11 in a model 15 x 10 x 29 fits them all. One paint \
+            line suits every part too (main=blue, trim=white). Each helicopter needs one \
             cockpit, a body, engine-deck, height-hold, rotor-28, a boom, tail and something to stand on, written in that \
             order (a later part covers an earlier one). Four sets that flew: cabin (cabin-section at z - 4, z + 1 and z, \
             cockpit-glazed, tail-cone, cowl, engine-deck, height-hold, rotor-28, boom-round, tail, skids: 17 blocks/s, \
@@ -283,7 +284,8 @@ final class DesignBriefs {
             rotors push against each other all the time and A or D stops one, which turns it. The Throttle Lever asks for a \
             height, 8 blocks a notch from y 80 to y 200; an Altitude Sensor takes the present height off that and the rest \
             is the lift, so it climbs there and stays. It sinks about 28 blocks while it picks up speed and climbs back: \
-            tell the player to leave that much room under them.
+            tell the player to leave that much room under them. All of them stay within 3 degrees of \
+            level and turn 11 to 22 degrees a second, slowest at full speed.
             When you change one or judge one:
             Weight: about 155 climbs 8 blocks/s, 200 climbs 4.5, 230 climbs 2 and does 10 instead of 18, 282 never leaves \
             the ground. A dressed Copycat Block or Copycat Slab weighs 0.01 whatever it wears, a slope layer 0.125 for each \

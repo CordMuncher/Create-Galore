@@ -11,19 +11,22 @@
   "size": "5 x 6 x 8, weight 50",
   "colors": {
     "main": [
-      "minecraft:green_terracotta"
+      "railways:white_flat_riveted_locometal",
+      "white"
     ],
     "trim": [
-      "railways:gray_flat_riveted_locometal",
-      "railways:gray_sliding_locometal_door"
+      "railways:red_flat_riveted_locometal",
+      "red"
     ],
     "accent": [
       "railways:black_flat_riveted_locometal",
-      "railways:black_locometal_trapdoor",
-      "create:black_seat"
+      "black"
     ],
-    "glass": [
-      "minecraft:gray_stained_glass"
+    "windows": [
+      "minecraft:light_blue_stained_glass"
+    ],
+    "tips": [
+      "yellow"
     ]
   },
   "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server"

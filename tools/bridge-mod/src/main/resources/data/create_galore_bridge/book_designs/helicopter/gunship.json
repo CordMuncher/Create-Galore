@@ -5,14 +5,10 @@
   "front": "north",
   "facts": [
     "18.1 blocks/s forward, 8.8 back",
-    "climbs up to 4.4 blocks/s low down",
-    "highest hover y 137",
-    "sinks about 28 blocks while it picks up speed, then climbs back to its height",
-    "turns 14 to 22 degrees/s, slowest at full speed",
-    "stays within 2.3 degrees of level",
+    "climbs 4.4",
+    "hovers up to y 137",
     "weight 199",
-    "480 blocks",
-    "takes about 1130 items"
+    "about 1130 items"
   ],
   "use": [
     "Print it on open, flat ground with room for the 15-block rotor. The schematic carries its Super Glue, every Redstone Link signal, the stick's keys and all settings.",
@@ -34,16 +30,13 @@
     ],
     "accent": [
       "railways:black_flat_riveted_locometal",
-      "railways:black_locometal_boiler",
-      "railways:black_locometal_trapdoor",
-      "create:black_sail",
-      "create:black_seat"
+      "black"
     ],
-    "glass": [
+    "windows": [
       "minecraft:gray_stained_glass"
     ],
     "tips": [
-      "create:yellow_sail"
+      "yellow"
     ]
   },
   "seats": 2,
