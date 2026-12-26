@@ -97,6 +97,12 @@ const float air_map_cell = 16.0; // blocks
 const ivec2 air_heights_at = ivec2(0, 972);  // in colortex13: each place's own mean and lowest height
 const ivec2 air_map_at = ivec2(136, 972);    // and the map: where mist lies
 
+// Which place a slot's heights are of (its number divided by 128, small enough to keep exactly). Never 0: that is what an
+// image holds that nothing was written to yet.
+vec2 place_mark(ivec2 place) {
+    return vec2(((place >> 7) & 1023) + 1);
+}
+
 // --- The sum ---------------------------------------------------------------------------------------------------------
 
 const ivec2 air_looks = ivec2(192, 108);

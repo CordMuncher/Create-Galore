@@ -241,11 +241,12 @@ two share only the DLSS hand-off and the mods' plumbing (Colorwheel, Distant Hor
 - **Far hills are slopes, not stairs** (`lib/far_slope.glsl`): from six chunks out the light sees the lean of the land,
   worked out from the Bridge's far heights, so a hillside in the distance is a broad plane of light and shade instead of a
   net of bright and dark steps. Cliffs, woods and buildings keep their own faces.
-- **The Nether**: embers and smoke in three planes. Near by its things keep their own colours, lit dimly from above in
-  its biome's hue and twice as strongly from below by the embers' glow, so ledges and ceilings have a lit edge; the
-  middle distance sinks into dark smoke, as thick as the biome's fog says (basalt deltas' ash and the soul sand
-  valley's the thickest, the warped forest the clearest) and thicker under the ceiling; behind it the far air glows,
-  orange over the lava sea, and what stands in between is a dark shape before it.
+- **The Nether**: three colours that never mix. The rock near by is a dark plum brown in cool ash light, with a warm edge
+  from below, where the embers' glow is stronger. The air is dark smoke, as thick as the biome's fog says (basalt deltas'
+  ash and the soul sand valley's the thickest, the warped forest the clearest) and thicker under the ceiling, with a
+  burnt orange glow far behind it and embers low over the lava; biomes that aren't red keep their own hue in it. And the
+  lava is orange to gold at any distance, since what glows shines through the smoke: from a few steps away a crust of
+  dark plates, with cracks that open and close as the heat wanders under them.
 - **The End**: pale lilac light on dark violet. A violet sky with a slow drifting nebula of purple and pink clouds with
   green wisps, stars that twinkle, and a small pink-white sun whose light draws the islands' tops and casts their
   shadows; dark violet air between, and a pale lilac mist low round the islands and far out, before which the far
