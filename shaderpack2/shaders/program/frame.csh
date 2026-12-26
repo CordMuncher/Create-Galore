@@ -38,15 +38,15 @@ uniform float frameTime;
 uniform int biome_precipitation; // the biome you are in: 0 none, 1 rain, 2 snow
 layout(rgba32f) uniform image2D cg_globals_img;
 
-const vec3 sun_high = vec3(2.65, 2.08, 1.62);
-const vec3 sun_low = vec3(9.0, 4.6, 2.4);
+const vec3 sun_high = vec3(2.95, 2.12, 1.52);
+const vec3 sun_low = vec3(11.0, 4.5, 1.8);
 // The night on the land (ART.md, the eighth rule): the full moon draws it in cool blue, about one and a half times as
 // bright as what the night sky fills its shadows with, so roofs, paths and tree tops stand out and the shade under them
 // stays a place you can see into. A lamp's pool is some five to ten times as bright as either.
 const vec3 moon_light = vec3(0.115, 0.185, 0.36);
 const vec3 night_fill = vec3(0.050, 0.100, 0.265);
 const vec3 moon_on_clouds = vec3(0.051, 0.05, 0.083);
-const float sky_high = 2.7;
+const float sky_high = 3.1;
 const float sky_low = 6.0;
 const float sky_night = 1.8;
 const vec3 sky_low_tint = vec3(1.25, 0.9, 1.0);
