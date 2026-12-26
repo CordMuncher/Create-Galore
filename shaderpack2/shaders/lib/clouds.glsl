@@ -30,7 +30,7 @@
 //   daylight cycle stopped they stop too), at about CLOUD_SPEED blocks a second, the wind's direction wandering over
 //   days; the small bubbles slowly turn over and rise as they go.
 // - Reach: 6000 blocks, thinning out past 4200.
-// They are drawn for every render pixel, every frame, each from scratch (cg_cloud_img): their light (rgb,
+// They are drawn at the render size, every frame from scratch (cg_cloud_img): their light (rgb,
 // premultiplied) and what still gets through (a), and over that how far away most of the cloud is, for DLSS and for
 // what stands between. Their shadows on the land are a map in the sky's tables (cloud_shadow in lib/sky.glsl), and what
 // water mirrors of them another (the sky mirror, lib/sky_mirror.glsl).

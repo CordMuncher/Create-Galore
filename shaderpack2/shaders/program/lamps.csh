@@ -28,8 +28,8 @@ shared vec3 s_pos[halo_lamps];
 shared vec3 s_light[halo_lamps];
 shared uint s_seen[halo_lamps];
 
-// The tiles looked through: the camera's and five either way, three up and down.
-const ivec3 span = ivec3(11, 7, 11);
+// The tiles looked through: the camera's and seven either way, three up and down.
+const ivec3 span = ivec3(15, 7, 15);
 
 void main() {
     int me = int(gl_LocalInvocationIndex);

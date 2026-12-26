@@ -4,9 +4,9 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="$(mkdir -p "${1:-$HERE/dist}" && cd "${1:-$HERE/dist}" && pwd)"
-VERSION=alpha-0.8.3
+VERSION=painted-daylight-1
 ZIP="$OUT/vector-$VERSION.zip"
 python3 "$HERE/programs.py" --check
 rm -f "$ZIP"
-(cd "$HERE" && zip -qr -X "$ZIP" shaders README.md)
+(cd "$HERE" && zip -qr -X "$ZIP" shaders README.md ART.md)
 echo "built $ZIP"

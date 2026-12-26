@@ -5,8 +5,8 @@
 // - wash_at: the push of the air in blocks a second. It adds to the wind (lib/gust.glsl). A propeller blows a jet that
 //   widens and slows as it goes; where it meets the ground (or the water) it turns and runs out flat on all sides, in
 //   rings that travel outwards. A craft drags air along with it, shoves it aside at its nose and trails some behind.
-// - crowd_at: how people and animals part the plants. x and z: which way, as long as 1 right at a body and 0 past an
-//   arm's length; y: how far it is trodden down, 0..1.
+// - crowd_at: how people and animals part the plants. x and z: which way, as long as 1 right at a body and 0 a good
+//   block from it; y: how far it is trodden down, 0..1.
 // - wash_before and crowd_before: the same place (given in this frame's scene space) a frame ago, for motion vectors.
 //
 // The list is two rows of cg_palette_tex after the weather's (the pack declares the image 883 rows tall for them):
@@ -121,7 +121,7 @@ vec3 wash_craft(vec3 q, int e) {
     vec2 dir = speed / max(fast, 1e-3);
     float behind = max(-dot(past_flat, dir), 0.0);
     float trail = min(0.8 * fast, 20.0);
-    float band = 2.5 + 0.5 * min(half_size.y, 4.0);
+    float band = 3.0 + 0.5 * min(min(half_size.x, half_size.y), 8.0) + 0.08 * min(fast, 30.0);
     past_flat += dir * behind * (1.0 - band / (band + trail));
     float d2 = dot(past_flat, past_flat) + sqr(past.y);
     if (d2 <= 0.0) {
@@ -142,7 +142,7 @@ vec3 wash_body(vec3 q, int e) {
     float high = smoothstep(-1.2, -0.4, q.y) * (1.0 - smoothstep(0.0, 0.6, q.y - size.y));
     float d = length(q.xz);
     // Walking draws the plants along a little, so they lean out of the way and on.
-    float part = counts * high * (1.0 - smoothstep(0.6 * size.x, size.x + 0.9, d));
+    float part = counts * high * (1.0 - smoothstep(size.x + 0.1, size.x + 1.2, d));
     vec2 dir = q.xz / max(d, 0.1) + 0.12 * speed / max(0.12 * length(speed), 1.0);
     dir /= max(length(dir), 1.0);
     return vec3(dir.x * part, counts * high * (1.0 - smoothstep(0.5 * size.x, size.x + 0.35, d)), dir.y * part);

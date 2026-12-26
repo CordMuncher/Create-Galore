@@ -6,9 +6,12 @@ name is for its motion vectors: not only the camera's, but how each moving thing
 contraptions, ships, mobs, the hand), which is what lets DLSS and FSR keep them sharp. The Bridge's Upscaling &
 Display screen picks the upscaler and the render resolution; the pack has no settings of its own for them.
 
-**Work in progress: alpha 0.8.3.** It lives on its own branch and is not in the modpack yet. The first Create Galore
-pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand-off and the mods' plumbing
-(Colorwheel, Distant Horizons), not their lighting.
+**Work in progress: "painted daylight", version 1.** A fork of alpha 0.8.3 with a look of its own: the light of a landscape
+painted out of doors. [ART.md](ART.md) is that look in eight rules, with the colours to aim for and a list of what never to
+do; everything below serves it. It lives on its own branch and is not in the modpack yet; 0.8.3 stays as it is. Grass that
+gives way to propellers, vehicles and animals (the air wash) and smog need the Create Galore Bridge built from this branch.
+With an older Bridge the pack runs without them. The first Create Galore pack (`shaderpack/`) stays as a research build; the
+two share only the DLSS hand-off and the mods' plumbing (Colorwheel, Distant Horizons), not their lighting.
 
 ## What it does
 
@@ -329,6 +332,11 @@ instructions), without a card.
   `deferred1`); the caustics (`deferred2`); the clouds (`deferred3`, the Overworld only); what shiny surfaces mirror (`deferred4_a`); the lighting (`deferred4`); water, glass and particles lit as they are drawn; the water's
   reflection and the sun's shafts in it (`composite_a`, `composite_b`); the light in the air (`composite1`); the DLSS
   point (`composite2`); the bloom (`composite3` to `13`); the final pass.
+- **Nothing is worked out twice.** What hangs on the blocks alone is kept and only done again where a block changed:
+  the copy of the world (a block that is what it was keeps its word), the distance field, the light per block, and which
+  lamps each block can't see at all or sees whole, so the light per pixel only traces the edges of shadows. The bounce
+  light takes a turn a frame while something settles and one in four after that. The sun's shadow map reaches 96
+  blocks; past it the ground's heights shade the land.
 - The pack keeps all its data in images, no storage buffers: Iris takes those only at bindings 0 to 8, and Flywheel
   (Create's machines through Colorwheel) binds its own at 0 to 9 every frame. Iris allows 16 custom images; the pack
   uses all 16 (two of them the Bridge's block grid and palette), several of them holding more than one table side by side

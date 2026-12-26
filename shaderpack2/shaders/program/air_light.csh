@@ -1,6 +1,6 @@
 // How much sun gets to each place in the air, and how open to the sky it is (lib/air.glsl): eight grids round the
-// camera, fixed to the world. Each frame an eighth of the cells are worked out again (and all those a move has just
-// brought in), each from eight points spread evenly in it: always the same eight, so a cell that nothing changes keeps
+// camera, fixed to the world. Each frame an eighth of the cells are worked out again, in the four coarse grids, whose
+// cells are 8 blocks wide and more, a sixteenth (and all those a move has just brought in), each from eight points spread evenly in it: always the same eight, so a cell that nothing changes keeps
 // its value to the last digit. The rest of the way to a new value goes in a few steps, so a door that opens lets the
 // beam in within a fraction of a second.
 // This keeps light in the world, as the bounce light does; it filters nothing on the screen.
@@ -73,7 +73,7 @@ void main() {
     ivec3 then = cell - cam_was + air_side / 2;
     bool entered = any(lessThan(then, ivec3(0))) || any(greaterThanEqual(then, ivec3(air_side)));
     uint turn = gl_WorkGroupID.x + gl_WorkGroupID.y * 3u + gl_WorkGroupID.z * 5u + uint(frameCounter);
-    if ((turn & 7u) != 0u && !entered) {
+    if ((turn & (level < 4 ? 7u : 15u)) != 0u && !entered) {
         return;
     }
 
@@ -105,7 +105,7 @@ void main() {
 
     ivec2 at = air_origin(level, slot.y) + slot.xz;
     if (!entered) {
-        now = mix(imageLoad(colorimg12, at), now, 0.4);
+        now = mix(imageLoad(colorimg12, at), now, level < 4 ? 0.4 : 0.64); // (as fast either way)
     }
     imageStore(colorimg12, at, now);
     if (slot.x == 0) {
