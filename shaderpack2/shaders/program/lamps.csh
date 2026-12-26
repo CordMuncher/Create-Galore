@@ -135,7 +135,7 @@ void main() {
             atomicMax(s_first_out, floatBitsToUint(score));
         }
         if (rank < halo_lamps) {
-            // Its place is the middle of the group's, its light theirs together, a little less than the sum.
+            // Its place is the middle of the group's, its light a little more than one of theirs (glowstone hangs in heaps).
             vec3 middle = vec3(0.0);
             vec3 color = vec3(0.0);
             float count = 0.0;
@@ -148,7 +148,7 @@ void main() {
                 }
             }
             s_pos[rank] = vec4(middle / count, count > 1.0 ? 0.9 : 0.0);
-            s_light[rank] = color / sqrt(count);
+            s_light[rank] = color / max(sqrt(count), count / 1.6);
             s_seen[rank] = floatBitsToUint(score); // for a moment: the next step takes it out
         }
     }
