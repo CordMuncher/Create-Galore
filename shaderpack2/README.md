@@ -142,8 +142,9 @@ two share only the DLSS hand-off and the mods' plumbing (Colorwheel, Distant Hor
     (`program/crown.csh`, `lib/crown.glsl`), so a crown has a lit side, a cool heart with quiet texture and a rim that
     glows against the sun, and its outline is frayed with leaves (each leaf face reaches a little past its block and
     tilts its own way; no corner is added).
-  - **Greens** come in slow patches of warmer and cooler grass, and trees differ (`lib/foliage.glsl`), Distant
-    Horizons' land included.
+  - **Greens** are drawn toward one family, so a cold hill or a late spring isn't teal and a warm plain in midsummer
+    isn't mustard; autumn and savannas keep their gold. A field has slow patches of warmer and cooler grass, and trees
+    differ (`lib/foliage.glsl`), Distant Horizons' land included.
 - **Water** (its own options screen):
   - **Waves**: a wind sea in nine sizes, from a long swell with crests some 50 blocks apart down to ripples a fifth
     of a block apart, each half the size of the one before. Every size is the same baked pattern of real wind waves
