@@ -65,8 +65,9 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
 - **The sky**: painted hour by hour. Seven hours of the day (noon, afternoon, gold, sunset, dusk, the blue hour,
   night) each have the sky's colours from the horizon up, on the sun's side and across from it, written down as they
   should look on the finished screen (`tools/sky_paint.py`, which works out the light that gets them there): a deep
-  blue noon, a long gold, dusk in bands of gold, rose, lilac and blue, a blue hour, a night that is blue and never
-  black. The light the sky gives the land still comes from a physically based atmosphere. Under the
+  blue noon over a pale warm horizon, a long gold, dusk in bands of gold, rose, lilac and blue, a blue hour, a night
+  that is blue and never black. The morning has colours of its own: gold by the sun, a clear cool blue away from it,
+  and a narrow band of rose between the two. The light the sky gives the land still comes from a physically based atmosphere. Under the
   horizon, past the edge of the land that is drawn, the sky goes on in the horizon's own colour, so no dark band shows
   there. Stars by the thousand in their own colours, steady (no twinkle) and at least a pixel and a half wide so the
   upscaler keeps them: the brightest come out first at dusk, and a bright moon hides the faint ones and the Milky Way,
@@ -105,7 +106,8 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   are modelled, not grown out of noise: about ninety of them, each a tower of bubbles with lower shoulders, that carry
   smaller bubbles, built once and stored as how far every point of a sky 4096 blocks across is from the nearest cloud
   (`tools/cloud_field.py`). So a look through the sky crosses clear air in long strides, lands on a cloud's surface
-  exactly, and finds the same cloud there in every frame. The bubbles of a few blocks are added while drawing, and only
+  exactly (it goes back for a closer look where a stride came down too deep), and finds the same cloud there in every
+  frame. The bubbles of a few blocks are added while drawing, and only
   near by. What colour a cloud has in the sun and in the shade is the hour's (`tools/sky_paint.py` again), its shape
   says which of the two shows: cream where the sun strikes it, warmer where it turns away, lilac deep inside, lighter
   where it is open to the sky. They fade into the sky's colour far off and reach 6000 blocks. Seen from above, they
@@ -117,8 +119,8 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   stopped they stop too) at about a block a second (option Cloud Speed), the wind's direction wandering over days.
   Every pixel is worked out every frame from scratch, at the full render size, with no noise in it and nothing kept
   from the frame before, so nothing crawls, trails or has to settle; DLSS gets their own motion. Option Cloud Quality
-  says how finely a look steps through them. Their shadows cross the land and the sea (option Cloud Shadows) and
-  hold still while you climb or drop. Option Realistic Clouds off gives Minecraft's clouds, lit orange and pink at
+  says how finely a look steps through them. Their shadows cross the land and the sea with soft edges some 50
+  blocks wide (option Cloud Shadows), and hold still while you climb or drop. Option Realistic Clouds off gives Minecraft's clouds, lit orange and pink at
   dusk and dawn.
 - **One wind** (`lib/gust.glsl`) moves everything out of doors: gusts come over the land as long bent fronts some 75
   blocks apart, one every eight or nine seconds, each with strong and weak stretches of its own, along the way the

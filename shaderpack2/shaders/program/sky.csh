@@ -138,8 +138,9 @@ float paint_hour(float sun_y) {
 }
 
 vec3 paint_stop(int hour, int height, float near_sun) {
-    height = clamp(height, 0, paint_heights - 1);
-    return mix(paint_away[hour * paint_heights + height], paint_near[hour * paint_heights + height], near_sun);
+    int k = hour * paint_heights + clamp(height, 0, paint_heights - 1);
+    float band = exp(-sqr((near_sun - paint_band_at) / 0.17));
+    return max(mix(paint_away[k], paint_near[k], near_sun) + band * paint_band[k], vec3(0.0));
 }
 
 // The sky painted for one hour at a height (0 the horizon .. 1 overhead, as paint_height), on the sun's side or not:
@@ -166,6 +167,12 @@ void paint(ivec2 texel, vec3 sun) {
     int hour = int(at);
     int next = min(hour + 1, paint_hours - 1);
     float f = at - float(hour);
+    // Mornings have colours of their own. (At noon and in the night, where one takes over from the other, they are the
+    // same.)
+    if (sun.x > 0.0) {
+        hour += paint_hours;
+        next += paint_hours;
+    }
     float phase = abs(float(moonPhase) - 4.0) / 4.0;
     // A new moon's night is darker.
     float night = smoothstep(-0.1, -0.3, sun.y);
