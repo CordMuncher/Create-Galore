@@ -40,6 +40,7 @@ layout(rgba32f) uniform image2D cg_globals_img;
 
 const vec3 sun_high = vec3(2.9, 2.32, 1.56);
 const vec3 sun_low = vec3(10.2, 5.2, 1.95);
+const vec3 sun_dawn = vec3(9.2, 6.0, 2.9); // mornings are pale gold: the evening's rose turns their grass pink
 // The night on the land (ART.md, the eighth rule): the full moon draws it in cool blue, about one and a half times as
 // bright as what the night sky fills its shadows with, so roofs, paths and tree tops stand out and the shade under them
 // stays a place you can see into. A lamp's pool is some five to ten times as bright as either.
@@ -150,7 +151,7 @@ void main() {
     float noon = sqrt(max(sun.y, 0.0));
     float moon_share = NIGHT_BRIGHTNESS * (0.35 + 0.65 * g_moon_dir.w); // a new moon gives a third
     vec3 moon_now = moon_light * moon_share;
-    vec3 light_color = through * (by_sun ? mix(sun_low, sun_high, noon) : moon_now);
+    vec3 light_color = through * (by_sun ? mix(sun.x > 0.0 ? sun_dawn : sun_low, sun_high, noon) : moon_now);
     float rain = rainStrength;
     // How far the Winds & Weather mod's weather closes the sky over you (lib/weather.glsl; 0 without its map), eased
     // over ten seconds, and only while you are under the clouds: the sun is the cloud shadows' business, the sky's

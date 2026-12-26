@@ -125,7 +125,9 @@ CloudMap cloud_weather(vec2 rel) {
 #endif
     cover = clamp(cover + (mid.g - 0.5) * 0.25 * smoothstep(0.0, 0.2, cover) * (1.0 - closed), 0.0, 1.0);
     float fill = weather_sky(cover);
-    m.level = fill <= 0.004 ? -4.0 : 1.7 * sqrt(min(fill, 0.6)) - 0.25;
+    // At nothing the last wisps have gone too, but by a slope: a step here cut the clouds off as with a knife where one of
+    // the mod's clear regions begins.
+    m.level = 1.7 * sqrt(min(fill, 0.6)) - 0.25 - 0.75 * (1.0 - smoothstep(0.0, 0.03, fill));
     m.deck = max(smoothstep(0.55, 0.9, fill), closed);
     m.size = mix(0.72, 1.0, grown);
     float base = 16.0 * (mid.r - 0.5) + mix(-4.0, 4.0, grown);
@@ -310,7 +312,7 @@ vec3 cloud_key(float tau, float cos_theta) {
 // The clouds' shade in the hour's colour (tools/sky_paint.py); in rain and under a closed sheet the grey of the sky.
 vec3 cloud_sky_light() {
     vec3 c = texelFetch(cg_sky_tex, paint_origin + ivec2(paint_size.x, 1), 0).rgb;
-    return mix(c, g_sky_up.rgb * 0.9, max(rainStrength, 0.35 * g_water.z));
+    return mix(c, overcast_light() * 0.9, max(rainStrength, 0.35 * g_water.z));
 }
 
 // The high layer along a look (only up): its light (rgb, premultiplied) and what gets through it (a). Brush strokes

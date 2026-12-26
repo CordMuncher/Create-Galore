@@ -63,8 +63,9 @@ void main() {
     int y = surface_in(column, y_lo, y_hi);
     float dist = 6.0;
     float fall = 6.3;
-    uint open = 0u; // how open the water is (0..3: three when half the square round it is water), and how much land is
-                    // in the square (four times 0..3: three from a sixth of it)
+    float open = 0.0; // how open the water is: all there is when half the square round it is water
+    float land = 0.0; // and how much land is in the square: all there is from a sixth of it
+    float room = 1.0; // how much of 3 to 18 blocks up-wind is open water
     if (y != -1000) {
         // Water: the nearest solid block at its own height, and the nearest column of water that stands higher (a fall).
         int wet = 0;
@@ -87,8 +88,17 @@ void main() {
         // (The column under a fall itself has its surface up where the fall begins: it is the ones round it that see it.)
         dist = max(dist, 0.0);
         const float all = float((2 * look + 1) * (2 * look + 1));
-        open = uint(clamp(float(wet) / all * 2.0, 0.0, 1.0) * 3.0 + 0.5)
-                | (uint(clamp(float(dry) / all * 6.0, 0.0, 1.0) * 3.0 + 0.5) << 2u);
+        open = float(wet) / all * 2.0;
+        land = float(dry) / all * 6.0;
+        // The swell needs open water up-wind, so a pond or a river stays calm while a lake or the sea rolls. (Past the
+        // copy's edge counts as open.)
+        vec2 up_wind = -normalize(vec2(wind_way));
+        const float reach[4] = float[](3.0, 7.0, 12.0, 18.0);
+        room = 0.0;
+        for (int k = 0; k < 4; k++) {
+            ivec3 c = ivec3(column.x, y, column.y) + ivec3(round(vec3(up_wind.x, 0.0, up_wind.y) * reach[k]));
+            room += !vox_in_box(c, 0) || (vox_word(c) & VOX_WATER) != 0u ? 0.25 : 0.0;
+        }
     } else {
         // Land: the nearest water among the columns' own words (at most a map's age old).
         float best = 6.0;
@@ -101,7 +111,8 @@ void main() {
                     if (d < best) {
                         best = d;
                         best_y = int(w & 511u) - 64 - cameraPositionInt.y;
-                        open = (w >> 24u) & 15u;
+                        open = float((w >> 24u) & 3u) / 3.0;
+                        land = float((w >> 26u) & 3u) / 3.0;
                     }
                 }
             }
@@ -113,8 +124,5 @@ void main() {
         data_store(index, tag | shore_none);
         return;
     }
-    uint at = uint(clamp(y + cameraPositionInt.y + 64, 0, 510));
-    uint d = uint(clamp((dist + 6.0) / 12.0, 0.0, 1.0) * 255.0 + 0.5);
-    uint f = uint(clamp(fall * 10.0, 0.0, 63.0) + 0.5);
-    data_store(index, at | (dist >= 0.0 ? 512u : 0u) | (d << 10u) | (min(f, 63u) << 18u) | (open << 24u) | tag);
+    data_store(index, tag | shore_pack(y + cameraPositionInt.y, dist >= 0.0, dist, fall, room, open, land));
 }

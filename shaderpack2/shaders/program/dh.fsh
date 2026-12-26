@@ -93,8 +93,11 @@ void main() {
     vec3 n = surface.n;
     float cos_v = surface.cos_v;
     float fresnel = surface.fresnel * (1.0 - white.x); // foam is no mirror
-    vec3 light_here = forward_light(vec3(0.0, 1.0, 0.0), v_scene_pos, v_light, 1.0, 0.0);
-    vec3 r = reflect(-to_eye, n);
+    // How much of the sun or the moon gets there past the clouds and Minecraft's sky light (looked up once).
+    float gate = forward_sky_gate(v_light.y);
+    float clouds = cloud_shadow(v_scene_pos);
+    vec3 light_here = forward_light(vec3(0.0, 1.0, 0.0), v_scene_pos, v_light, 1.0, vec3(gate * clouds));
+    vec3 r = water_look(to_eye, n);
     vec3 crests = vec3(0.0);
 #if defined SUNLIGHT
     r.y = inside ? -abs(r.y) : abs(r.y);
@@ -104,9 +107,8 @@ void main() {
     vec3 reflected = inside ? light_here * 0.05
                             : mix(light_here * 0.05, reflect_sky(r, v_scene_pos, surface.soft), open_sky);
     if (!inside) {
-        float gate = smoothstep(0.05, 0.3, v_light.y);
-        road = level ? water_road(w, to_eye, gate * road_reach(v_scene_pos, 1.0)) * (1.0 - white.x) : vec3(0.0);
-        crests = water_crest_glow(surface, to_eye, g_light_color.rgb * gate * cloud_shadow(v_scene_pos));
+        road = level ? water_road(w, to_eye, gate * road_reach(1.0, clouds)) * (1.0 - white.x) : vec3(0.0);
+        crests = water_crest_glow(surface, to_eye, g_light_color.rgb * gate * clouds);
     }
 #else
     vec3 reflected = light_here * 0.05;
@@ -145,6 +147,7 @@ void main() {
 #else
 
 #include "/lib/far_lights.glsl"
+#include "/lib/far_slope.glsl"
 #include "/lib/globals.glsl"
 
 /* RENDERTARGETS: 1,2,3,4 */
@@ -196,6 +199,12 @@ void main() {
     out_albedo = vec4(color, float(MAT_LOD) / 255.0);
     vec2 e = encode_normal(v_normal);
     out_normal = vec4(e, e);
+#ifdef PROGRAM_DH_TERRAIN
+    // Hillsides as slopes, not as stairs (lib/far_slope.glsl).
+    if (v_material != DH_BLOCK_LEAVES && v_material != DH_BLOCK_WOOD && v_material != DH_BLOCK_METAL && glow <= 0.0) {
+        out_normal.xy = encode_normal(far_slope(v_scene_pos, normalize(v_normal)));
+    }
+#endif
     out_light = vec4(light, 1.0, glow);
     out_material = vec4(v_material == DH_BLOCK_WATER ? 0.9 : 0.1, 0.0, 0.0, drawing_code(1.0));
 }

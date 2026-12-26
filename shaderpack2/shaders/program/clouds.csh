@@ -58,7 +58,7 @@ void shadow_texel(ivec2 cell) {
             float up = (float(q * looks + i) + 0.5) * dy;
             nearest = min(nearest, cloud_distance_like(rel + shift * up, bottom + up, map, true));
         }
-        through[q] = 1.0 - (1.0 - mix(0.1, 0.01, map.deck)) * smoothstep(26.0, -24.0, nearest);
+        through[q] = 1.0 - (1.0 - mix(0.1, 0.01, map.deck)) * (1.0 - smoothstep(-24.0, 26.0, nearest));
     }
 #endif
     imageStore(cg_sky_img, cloud_shadow_slot(cell), through);
@@ -155,7 +155,7 @@ vec3 light_at(Look k, float t, float d, CloudMap map, vec2 far) {
     // the creases between the heaps are deeper and their crowns lighter, in the sun and out of it.
     brushed *= 1.0 - 0.3 * crease;
     // Seen from above, a closed sheet has valleys: they lie in the shade of what stands round them.
-    float crest = mix(1.0, smoothstep(-55.0, 25.0, z - map.tall) * 0.7 + 0.35, map.deck);
+    float crest = mix(1.0, smoothstep(-38.0, 26.0, z - map.tall) * 0.68 + 0.38, map.deck);
     float facing = smoothstep(-0.2, 1.25, mix(0.55, 0.7, near) * (d1 - d) / arm + mix(0.45, 0.3, near) * (d2 - d) / 26.0) * (1.0 - 0.35 * max(crease, 0.0));
     vec3 c = k.sun * cloud_key(tau, k.cos_theta) * mix(0.42, 1.0, facing) * crest + k.shade * (mix(0.62, 1.18, open) * brushed)
             + k.below * (1.0 - 0.75 * map.deck) * exp(-max(z, 0.0) * 0.02);
@@ -249,9 +249,8 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
         float reach = (cloud_bumps + cloud_heaps + cloud_fine) * quiet * (1.0 - smoothstep(12.0, 40.0, cover * 2.0));
         if (d < reach && d > -cloud_edge - reach) {
             d += cloud_worn(rel, y, y - map.base, cover * 2.0, quiet);
-        } else if (d >= reach) {
-            d -= 0.7 * reach;
         }
+        float free = d >= reach ? d - 0.7 * reach : d; // how far it can go without missing a heap
         float a = t_was;
         float b = t;
         float thick = 0.0;
@@ -260,16 +259,16 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
                 t_was = t;
                 d_was = d;
                 // The stored clouds know nothing of a closed sheet that starts further on.
-                if (d > 60.0 && (cloud_sheet_at(rel + dir.xz * d) || cloud_sheet_at(rel + dir.xz * 0.5 * d))) {
-                    d = 60.0;
+                if (free > 60.0 && (cloud_sheet_at(rel + dir.xz * free) || cloud_sheet_at(rel + dir.xz * 0.5 * free))) {
+                    free = 60.0;
                 }
                 // Where a sheet thins out it can be nearer than it looks.
-                float sure = map.deck > 0.0 && map.deck < 1.0 ? 0.6 : d > 12.0 ? 1.0 : 0.7;
+                float sure = map.deck > 0.0 && map.deck < 1.0 ? 0.6 : free > 12.0 ? 1.0 : 0.7;
                 // A look that skims along a cloud for long lengthens its stride, so it gets to its end.
-                skims = d > 40.0 ? 0 : skims + 1;
-                back = back && d < 12.0;
-                t += back ? max(d * sure, 0.9 * fine)
-                        : max(d * sure, max(2.5, 0.006 * t)) * (1.0 + 0.06 * float(max(skims - CLOUD_STEPS / 2, 0)));
+                skims = free > 40.0 ? 0 : skims + 1;
+                back = back && free < 12.0;
+                t += back ? max(free * sure, 0.9 * fine)
+                        : max(free * sure, max(2.5, 0.006 * t)) * (1.0 + 0.06 * float(max(skims - CLOUD_STEPS / 2, 0)));
                 continue;
             }
             // Out the far side: up to where the surface was crossed.
@@ -280,8 +279,9 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
                 // In: from where the surface was crossed.
                 a = d_was > 0.0 ? a + (t - a) * d_was / (d_was - d) : t;
                 // A long stride may have come down well under the surface: back to about there, for a closer look. Two
-                // pixels side by side would find it at different depths otherwise, and the cloud break up into dots.
-                if (t - a > fine) {
+                // pixels side by side would find it at different depths otherwise, and the cloud break up into dots. (Close
+                // by always once, or the light on its walls shows where the strides fell.)
+                if (t - a > (t < 600.0 && !back ? 0.8 : fine)) {
                     t = a;
                     skims = 0;
                     back = true;
@@ -301,7 +301,9 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
                     far = light_far(k, middle, map);
                     far_at = middle;
                 }
-                seen = light_at(k, a + min(1.5, 0.5 * (b - a)), min(d_was, 0.0) - 1.0, map, far);
+                // Just inside where the stretch begins, so what shows is the surface, whatever the stretch's length.
+                float in_by = min(1.5, 0.5 * (b - a));
+                seen = light_at(k, a + in_by, mix(min(d_was, 0.0), min(d, 0.0), in_by / (b - a)), map, far);
             }
             // Fading out at the end of their reach as a whole, not getting thinner: a look still ends at their surface.
             float shown = taken * (1.0 - smoothstep(0.7 * cloud_reach, cloud_reach, middle * flat_len));

@@ -43,7 +43,7 @@ float haze_share(float y0, float y1) {
 
 // How thick the dry air is at sea level (per block): far thicker in rain, which closes the distance in, and a little
 // thicker under a dry closed sky of the mod's weather (g_water.z, lib/weather.glsl).
-const float HAZE_DOWN = 0.35;
+const float HAZE_DOWN = 0.6;
 const vec3 haze_takes = vec3(0.7, 0.8, 0.95); // how fast the air takes a colour's light
 const vec3 haze_gives = vec3(0.62, 0.95, 1.45); // and how fast its own comes in
 
@@ -52,8 +52,8 @@ float haze_thickness() {
 }
 
 // How much air there is up to dist blocks off along dir, in blocks of it: none at your feet, all of it from 96 blocks on,
-// so what is near stays crisp and the air starts behind it (the first of the three planes). Looking down from a height a
-// third of the first 400 blocks' is left out: the land below you keeps its darks and lies under the air, not in it.
+// so what is near stays crisp and the air starts behind it (the first of the three planes). Looking down from a height more
+// than half of the first 400 blocks' is left out: the land below you keeps its darks and lies under the air, not in it.
 float haze_run_level(float dist) {
     float x = min(dist / 96.0, 1.0);
     return 96.0 * x * x * x * (1.0 - 0.5 * x) + max(dist - 96.0, 0.0);

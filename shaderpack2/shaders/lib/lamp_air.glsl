@@ -6,7 +6,7 @@
 // frame's values after the ones of lib/globals.glsl, two texels each:
 // - the lamp's place (scene space) and how wide its halo's bright heart is (blocks; 0 ends the list);
 // - its light in the air: its colour times how much of the lamp you can see.
-// Lamps further off than halo_far glow through the bloom alone (program/bloom.csh).
+// Lamps past the edge of the block copy glow through the bloom alone (program/bloom.csh).
 
 #if !defined LIB_LAMP_AIR
 #define LIB_LAMP_AIR
@@ -14,12 +14,11 @@
 #include "/lib/globals.glsl"
 
 const int halo_lamps = 16;
-const float halo_far = 60.0;
 
 // How wide the bright heart of a halo is (blocks), for a lamp dist blocks off: wider further off, so a lamp down the
 // street still has one you can see.
 float halo_core(float dist) {
-    return 0.8 + 0.03 * dist;
+    return 0.8 + 0.018 * dist;
 }
 
 #if !defined WRITE_HALOS && !defined WRITE_GLOBALS
@@ -66,12 +65,16 @@ vec3 lamp_paths(vec3 scene, vec3 to_eye, vec3 n, float rough, float fresnel) {
         vec2 off = h.xz / max(h.y, 1e-3) - slope;
         float share = exp(-dot(off, off) / spread) / (PI * spread);
         float light = 30.0 / (d2 + 30.0) * share / (4.0 * max(dot(n, to_eye), 0.05) * sqr(sqr(max(h.y, 0.1))));
-        // Never brighter than the lamp's own mirror image; in a deeper version of its colour, which the water's blue
-        // round it would else turn to pink.
+        // Never brighter than the lamp's own mirror image. In a deeper, yellower version of its colour: the water's
+        // blue is under it, which would else turn amber to pink.
         vec3 color = GLOBAL(GLOBALS_FRAME + 2 * i + 1).rgb;
-        sum += color * color / max(max3(color), 1e-4) * (1.0 - exp(-light));
+        color *= color / max(max3(color), 1e-4) * vec3(1.0, 1.35, 0.4);
+        sum += color * (1.0 - exp(-light));
     }
-    return sum * (2.0 * fresnel);
+    // From afar, where water mirrors the most and a whole row of lamps falls into one spot, it stays under their own
+    // brightness.
+    sum *= 2.0 * fresnel;
+    return sum / (1.0 + 1.2 * max3(sum));
 }
 #endif
 

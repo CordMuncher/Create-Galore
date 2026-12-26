@@ -74,11 +74,17 @@ vec4 mirror_clouds_at(vec3 r, vec3 from, float spread) {
 
 // The sky and its clouds along r, as a point (scene space) mirrors them. spread: how far (radians) the waves too fine
 // to see spread the reflection: the clouds go soft with it. (The sky itself is smooth enough as it is.)
+// A mirrored cloud brighter than the sky round it stands out from it less than the cloud itself: at its full white, broken
+// up by the waves, it reads as foam, and the water pulls the eye from what stands in it. A dark one stays as dark as it is.
+const float mirror_cloud_share = 0.68;
+
 vec3 reflect_sky(vec3 r, vec3 from, float spread) {
     vec3 c = sky(r, false);
 #if defined VOLUME_CLOUDS && defined SUNLIGHT
     vec4 clouds = mirror_clouds_at(r, from, spread);
-    c = c * clouds.a + clouds.rgb;
+    vec3 all_of = c * clouds.a + clouds.rgb;
+    float over = clamp(luminance(all_of) / max(luminance(c), 1e-5) - 1.0, 0.0, 1.0);
+    c = mix(c, all_of, mix(1.0, mirror_cloud_share, over));
 #endif
     return c;
 }

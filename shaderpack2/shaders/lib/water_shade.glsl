@@ -3,10 +3,12 @@
 // - the waves a look can see there and what the rest does as roughness (lib/waves.glsl);
 // - how much the surface reflects (Fresnel, exact for water) and how far it spreads what it reflects;
 // - the water's own colour: the light it scatters back from its depth, a clear blue in the sun (the body of a sea or
-//   a lake, where no floor shows through);
+//   a lake, where no floor shows through), lighter up on a crest and deeper in a trough;
 // - the sun through the crests: with a low sun in front of you, the faces of the waves turned your way glow
-//   blue-green with the light that came in through their backs.
-// What lies under the water, the sky and the world it mirrors and the sun's glint are each pass's own.
+//   blue-green with the light that came in through their backs;
+// - the road of light a low sun or the moon lays on it, and foam.
+// Close by it is clear and calm, for looking into; its strong shapes come in from some 18 blocks on.
+// What lies under the water and the sky and the world it mirrors are each pass's own.
 
 #if !defined LIB_WATER_SHADE
 #define LIB_WATER_SHADE
@@ -31,15 +33,15 @@ bool road_by_sun() {
     return g_sun_dir.y > -0.05;
 }
 
-// How much of that light gets to a point of the water (scene space). shadow: what the land lets through of the light that
-// casts the shadows. A light on the horizon is behind some cloud from nearly everywhere, and still you see it and its
-// road from the shore: then the clouds hold back only a part.
-float road_reach(vec3 scene_pos, float shadow) {
+// How much of that light gets to a point of the water. shadow, clouds: what the land and the clouds let through of the
+// light that casts the shadows. A light on the horizon is behind some cloud from nearly everywhere, and still you see it
+// and its road from the shore: then the clouds hold back only a part.
+float road_reach(float shadow, float clouds) {
 #if defined SUNLIGHT
     if (road_by_sun() && g_light_dir.w < 0.5) {
         return 1.0; // the shadows are the moon's already
     }
-    return shadow * mix(cloud_shadow(scene_pos), 1.0, 0.75 * water_dusk());
+    return shadow * mix(clouds, 1.0, 0.75 * water_dusk());
 #else
     return 1.0;
 #endif
@@ -76,19 +78,15 @@ Waves water_waves_seen(vec3 scene_pos, vec3 to_eye, float open, float swell, flo
     float shape = smoothstep(18.0, 64.0, length(scene_pos));
     // The surface is drawn flat, but the long waves have height: a look at a crest meets it sooner than the flat
     // water, one into a trough later, so the near sides of the waves show wide and their backs narrow or not at all.
-    // Followed in two steps (steep enough looks only; far off no pixel could tell).
+    // (Steep enough looks only; far off no pixel could tell.)
     float relief = shape * (1.0 - smoothstep(80.0, 260.0, length(scene_pos))) * smoothstep(0.03, 0.12, grazing);
     if (relief > 0.0 && swell > 0.1 && to_eye.y > 0.0) {
-        vec2 lean = to_eye.xz / max(grazing, 0.12) * relief;
-        vec2 flat_spot = local;
-        for (int i = 0; i < 2; i++) {
-            local = flat_spot + lean * wave_height(local, strength, swell);
-        }
+        local += to_eye.xz / max(grazing, 0.12) * relief * wave_height(local, strength, swell);
     }
     // Close by, every stretch keeps its ripples; the gusts' calm patches show from a way off.
     float gust = water_gust(scene_pos, footprint);
     gust = mix(clamp(gust, 0.8, 1.05), gust, smoothstep(16.0, 96.0, length(scene_pos)));
-    Waves w = water_waves(local, strength, swell, rain, footprint, mix(1.0, gust, open), 0.45 * shape, wave_bands_all);
+    Waves w = water_waves(local, strength, swell, rain, footprint, mix(1.0, gust, open), 0.45 * shape);
     w.shape = shape;
     caps = wave_caps(w.swell, strength * gust, swell, footprint, local);
     float flatter = mix(0.5, 1.0, smoothstep(0.0, 0.25, grazing));
@@ -136,9 +134,9 @@ void water_foam(vec2 foam, vec3 form, vec3 light_here, inout vec3 glow, inout ve
     vec3 airy = light_here * vec3(0.1, 0.25, 0.3);
     glow = mix(glow, airy * form, 0.6 * foam.y);
     through *= 1.0 - 0.6 * foam.y;
-    vec3 snow = 0.52 * mix(vec3(0.96, 1.0, 1.05) * luminance(light_here), light_here, 0.4);
+    vec3 snow = 0.36 * mix(vec3(0.96, 1.0, 1.05) * luminance(light_here), light_here, 0.4);
     // Flat water catches little of a sun near the horizon, but foam stands up into its light.
-    snow *= mix(vec3(1.0), vec3(1.9, 1.25, 1.1), water_dusk() * smoothstep(-0.05, 0.03, g_sun_dir.y));
+    snow *= mix(vec3(1.0), vec3(2.7, 1.8, 1.6), water_dusk() * smoothstep(-0.05, 0.03, g_sun_dir.y));
     glow = mix(glow, snow * mix(vec3(1.0), form, 0.35), foam.x);
     through *= 1.0 - foam.x;
 }

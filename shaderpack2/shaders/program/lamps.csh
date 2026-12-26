@@ -1,7 +1,7 @@
 // Which lamps have a halo in the air this frame (lib/lamp_air.glsl), out of those the block copy holds round you: the
 // ones that look brightest from here, by their light over the square of their distance, at most halo_lamps of them. A
 // lamp grows into the list from nothing (its halo is weighed by how far it stands above the first one left out, and
-// fades with distance), so none pops in or out as you walk. How much of each you can see comes from four soft looks at
+// fades towards the edge of the block copy), so none pops in or out as you walk. How much of each you can see comes from four soft looks at
 // points round it, so a halo dims as the lamp goes behind a corner and doesn't show through walls.
 //
 // One small work group, beside the light per block (shadowcomp2_a: Iris runs the two together), so nothing waits for it.
@@ -19,17 +19,40 @@ const ivec3 workGroups = ivec3(1, 1, 1);
 layout(rgba32f) writeonly uniform image2D cg_globals_img;
 uniform float frameTimeCounter;
 
-const int found_max = 256;
+const int found_max = 384;
 shared uint s_found;
 shared uint s_keys[found_max];
 shared float s_scores[found_max];
+shared vec3 s_where[found_max];
+shared uint s_speaks[found_max]; // 1: for all the lamps that hang together with it
+shared float s_looks[found_max]; // how bright what it speaks for looks from here
 shared uint s_first_out; // the best score left out, as bits
-shared vec3 s_pos[halo_lamps];
+shared vec4 s_pos[halo_lamps]; // the halo's middle, and how far its lamps stand out from there
 shared vec3 s_light[halo_lamps];
 shared uint s_seen[halo_lamps];
 
-// The tiles looked through: the camera's and seven either way, three up and down.
-const ivec3 span = ivec3(15, 7, 15);
+// The tiles looked through: all of the block copy's, by where they stand round the camera's.
+const ivec3 span = ivec3(17, 13, 17);
+
+// A lamp's halo runs out towards the edge of the block copy, past which nothing is known of it but its pixels (they glow
+// in the bloom, program/bloom.csh).
+float halo_fade(vec3 p) {
+    return 1.0 - smoothstep(0.72, 0.94, max3(abs(p - vox_box_middle()) / vec3(vox_half)));
+}
+
+// How bright a lamp looks from here (lava has its own glow, in the bloom).
+float halo_score(Light l) {
+    if (!l.valid || l.kind == KIND_LAVA || l.kind == KIND_MAGMA) {
+        return 0.0;
+    }
+    vec3 to = l.pos - cameraPositionFract;
+    return max3(l.color) * halo_fade(l.pos) / (dot(to, to) + 9.0);
+}
+
+bool together(int a, int b) {
+    vec3 between = s_where[a] - s_where[b];
+    return dot(between, between) < 4.0;
+}
 
 void main() {
     int me = int(gl_LocalInvocationIndex);
@@ -38,7 +61,7 @@ void main() {
         s_first_out = 0u;
     }
     if (me < halo_lamps) {
-        s_pos[me] = vec3(0.0);
+        s_pos[me] = vec4(0.0);
         s_light[me] = vec3(0.0);
         s_seen[me] = 0u;
     }
@@ -58,9 +81,15 @@ void main() {
             uint base = own_list_index(tile);
             uint count = min(data_load(base), own_list_max);
             for (uint j = 0u; j < count; j++) {
-                uint at = atomicAdd(s_found, 1u);
-                if (at < uint(found_max)) {
-                    s_keys[at] = data_load(base + 1u + j);
+                uint key = data_load(base + 1u + j);
+                float score = halo_score(light_from_key(key));
+                if (score > 0.0) {
+                    uint at = atomicAdd(s_found, 1u);
+                    if (at < uint(found_max)) {
+                        s_keys[at] = key;
+                        s_scores[at] = score;
+                        s_where[at] = light_from_key(key).pos;
+                    }
                 }
             }
         }
@@ -68,35 +97,58 @@ void main() {
     barrier();
     int found = int(min(s_found, uint(found_max)));
 
-    // How bright each looks from here (lava has its own glow, in the bloom).
+    // Lamps that hang together (four torches round a post) share one halo: the one with the smallest key speaks for all
+    // within two blocks of it, whatever the view, so it never changes hands as you walk. In a longer row some have no
+    // such neighbour left: they speak for themselves.
     for (int i = me; i < found; i += 64) {
-        Light l = light_from_key(s_keys[i]);
-        if (l.valid && l.kind != KIND_LAVA && l.kind != KIND_MAGMA) {
-            float d = distance(l.pos, cameraPositionFract);
-            s_scores[i] = max3(l.color) * (1.0 - smoothstep(0.6 * halo_far, halo_far, d)) / (d * d + 9.0);
+        bool first = true;
+        for (int k = 0; k < found; k++) {
+            first = first && (s_keys[k] >= s_keys[i] || !together(i, k));
         }
+        s_speaks[i] = first ? 1u : 0u;
+    }
+    barrier();
+    for (int i = me; i < found; i += 64) {
+        float looks = 0.0;
+        bool spoken_for = false;
+        for (int k = 0; k < found; k++) {
+            if (together(i, k)) {
+                looks += s_scores[k];
+                spoken_for = spoken_for || s_speaks[k] == 1u;
+            }
+        }
+        s_looks[i] = s_speaks[i] == 1u ? looks : spoken_for ? 0.0 : s_scores[i];
     }
     barrier();
 
     // Each one's place in the order of brightness.
     for (int i = me; i < found; i += 64) {
-        float score = s_scores[i];
+        float score = s_looks[i];
         if (score <= 0.0) {
             continue;
         }
         int rank = 0;
         for (int k = 0; k < found && rank <= halo_lamps; k++) {
-            rank += s_scores[k] > score || (s_scores[k] == score && k < i) ? 1 : 0;
+            rank += s_looks[k] > score || (s_looks[k] == score && s_keys[k] < s_keys[i]) ? 1 : 0;
         }
         if (rank == halo_lamps) {
             atomicMax(s_first_out, floatBitsToUint(score));
         }
         if (rank < halo_lamps) {
-            Light l = light_from_key(s_keys[i]);
-            float d = distance(l.pos, cameraPositionFract);
-            s_pos[rank] = l.pos;
-            s_light[rank] = l.color * (1.0 - smoothstep(0.6 * halo_far, halo_far, d))
-                    * (burns(l.kind) ? fire_breath(s_keys[i], frameTimeCounter) : 1.0);
+            // Its place is the middle of the group's, its light theirs together, a little less than the sum.
+            vec3 middle = vec3(0.0);
+            vec3 color = vec3(0.0);
+            float count = 0.0;
+            for (int k = 0; k < found; k++) {
+                if (k == i || (s_speaks[i] == 1u && together(i, k))) {
+                    Light l = light_from_key(s_keys[k]);
+                    middle += l.pos;
+                    color += l.color * halo_fade(l.pos) * (burns(l.kind) ? fire_breath(s_keys[k], frameTimeCounter) : 1.0);
+                    count += 1.0;
+                }
+            }
+            s_pos[rank] = vec4(middle / count, count > 1.0 ? 0.9 : 0.0);
+            s_light[rank] = color / sqrt(count);
             s_seen[rank] = floatBitsToUint(score); // for a moment: the next step takes it out
         }
     }
@@ -112,20 +164,20 @@ void main() {
     // How much of each can be seen: four looks round it.
     int lamp = me / 4;
     if (max3(s_light[lamp]) > 0.0) {
-        vec3 to = s_pos[lamp] - cameraPositionFract;
+        vec3 to = s_pos[lamp].xyz - cameraPositionFract;
         vec3 t, b;
         basis(normalize(to), t, b);
         float a = TAU * (float(me % 4) + 0.5) / 4.0;
         to += (t * cos(a) + b * sin(a)) * 0.55;
-        float d = length(to);
-        float seen = d < 1.0 ? 1.0 : cone_visibility(cameraPositionFract, to / d, d, 0.02, 0.45, 0.6, 48);
+        float d = length(to) - s_pos[lamp].w; // (up to the near side of the post the lamps hang on)
+        float seen = d < 1.0 ? 1.0 : cone_visibility(cameraPositionFract, normalize(to), d, 0.02, 0.45, 0.6, 48);
         atomicAdd(s_seen[lamp], uint(seen * 1000.0));
     }
     barrier();
     if (me < halo_lamps) {
         vec3 light = s_light[me] * float(s_seen[me]) / 4000.0;
         bool live = max3(s_light[me]) > 0.0; // (one that can't be seen keeps its place in the list)
-        vec3 to = s_pos[me] - cameraPositionFract;
+        vec3 to = s_pos[me].xyz - cameraPositionFract;
         imageStore(cg_globals_img, ivec2(GLOBALS_FRAME + 2 * me, 0), vec4(to, live ? halo_core(length(to)) : 0.0));
         imageStore(cg_globals_img, ivec2(GLOBALS_FRAME + 2 * me + 1, 0), vec4(light, 0.0));
     }

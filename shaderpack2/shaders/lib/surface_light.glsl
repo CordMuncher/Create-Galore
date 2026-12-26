@@ -37,10 +37,11 @@ vec3 mirror_share(Surface s, vec3 v) {
     return min(share * mix(seen, 1.0, s.metal), vec3(1.0));
 }
 
-// The part of its colour a surface keeps as plain paint, next to what it mirrors.
-float paint_share(Surface s) {
+// The part of its colour a surface keeps as plain paint, next to what it mirrors: light that a polished floor mirrors
+// never reaches its paint, so a dark wall shows in it as well as a bright window.
+float paint_share(Surface s, vec3 v) {
 #ifdef SURFACE_REFLECTIONS
-    return 1.0 - 0.55 * s.metal;
+    return 1.0 - mix(max3(mirror_share(s, v)), 0.55, s.metal);
 #else
     return 1.0 - 0.25 * s.metal;
 #endif

@@ -14,9 +14,8 @@
 #endif
 
 // The light on a surface at scene_pos facing n. light: Minecraft's block and sky light (0..1); ao: its corner
-// shading; sun_shadow_radius: the shadow filter's width in texels (0: no shadow look-up, the sky light decides);
-// solid_only: only what light can't pass shades it (the water's surface, see shadow_solid).
-vec3 forward_light(vec3 n, vec3 scene_pos, vec2 light, float ao, float sun_shadow_radius, bool solid_only) {
+// shading; reach: how much of the sun's or the moon's light gets there past everything in its way.
+vec3 forward_light(vec3 n, vec3 scene_pos, vec2 light, float ao, vec3 reach) {
 #ifdef PROGRAM_HAND_WATER
     // What you hold (glass, ice, a bucket's water): as the rest of the hand, with nothing cast on it.
     return hand_light(n, light, 0.0);
@@ -34,31 +33,38 @@ vec3 forward_light(vec3 n, vec3 scene_pos, vec2 light, float ao, float sun_shado
     parts.minimum = minimum_light(light.y);
     parts.shade = ao;
     parts.glow = 0.0;
-
-    float facing = sun_facing(n, g_light_dir.xyz);
-    vec3 sun = vec3(0.0);
 #if defined SUNLIGHT || defined WORLD_END
-#if defined SUNLIGHT
-    float sky_gate = smoothstep(0.05, 0.3, light.y);
+    parts.sun = g_light_color.rgb * sun_facing(n, g_light_dir.xyz) * reach;
 #else
-    float sky_gate = 1.0;
+    parts.sun = vec3(0.0);
 #endif
-    if (facing > 0.0 && sky_gate > 0.0) {
-        vec3 lit_point = shadow_offset_point(scene_pos, n, g_light_dir.xyz);
-        vec3 reach = vec3(1.0);
-        if (sun_shadow_radius > 0.0) {
-            reach = solid_only ? vec3(shadow_solid(lit_point, sun_shadow_radius, sun_beyond_map(light.y)))
-                               : shadow_light(lit_point, sun_shadow_radius, 0.0, sun_beyond_map(light.y));
-        }
-        sun = g_light_color.rgb * facing * reach * sky_gate * cloud_shadow(scene_pos);
-    }
-#endif
-    parts.sun = sun;
     return mix_light(parts);
 }
 
+// How far in under a roof Minecraft's sky light lets the sun come.
+float forward_sky_gate(float sky) {
+#if defined SUNLIGHT
+    return smoothstep(0.05, 0.3, sky);
+#else
+    return 1.0;
+#endif
+}
+
+// The same, with the light's way there looked up here. sun_shadow_radius: the shadow filter's width in texels (0: no
+// shadow look-up, the sky light decides).
 vec3 forward_light(vec3 n, vec3 scene_pos, vec2 light, float ao, float sun_shadow_radius) {
-    return forward_light(n, scene_pos, light, ao, sun_shadow_radius, false);
+    vec3 reach = vec3(0.0);
+#if (defined SUNLIGHT || defined WORLD_END) && !defined PROGRAM_HAND_WATER
+    float gate = forward_sky_gate(light.y);
+    if (gate > 0.0 && sun_facing(n, g_light_dir.xyz) > 0.0) {
+        reach = vec3(gate * cloud_shadow(scene_pos));
+        if (sun_shadow_radius > 0.0) {
+            reach *= shadow_light(shadow_offset_point(scene_pos, n, g_light_dir.xyz), sun_shadow_radius, 0.0,
+                                  sun_beyond_map(light.y));
+        }
+    }
+#endif
+    return forward_light(n, scene_pos, light, ao, reach);
 }
 
 #endif
