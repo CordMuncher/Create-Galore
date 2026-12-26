@@ -56,7 +56,7 @@ const float shade_saturation_day = 0.8;
 const vec3 shade_warmth = vec3(1.03, 1.0, 1.05);
 
 // Dusk and dawn: how much of the painted sky's own light (tools/sky_paint.py) lands on the ground under it.
-const float dusk_share = 0.55;
+const float dusk_share = 1.5;
 
 shared vec3 s_up[64];
 shared vec3 s_side[64];
