@@ -1,0 +1,129 @@
+{
+  "title": "An answer cut off right after a waiting web lookup is asked again without leaving that lookup open",
+  "from": "0.6.95: moving the book to Opus 5.6, which calls its own tools and the web in one go more often",
+  "roots": [
+    "R5",
+    "R6"
+  ],
+  "kind": "loop",
+  "question": "how do I heat a steam engine to its top level",
+  "turns": [
+    {
+      "stop_reason": "tool_use",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "(working it out)",
+          "signature": "casebook"
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_m",
+          "name": "build_model",
+          "input": {
+            "title": "Railing on slabs",
+            "size_x": 3,
+            "size_y": 2,
+            "size_z": 1,
+            "blocks": [
+              {
+                "block": "minecraft:oak_slab[type=bottom]",
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "x2": 2,
+                "y2": 0,
+                "z2": 0
+              },
+              {
+                "block": "minecraft:oak_fence",
+                "x": 0,
+                "y": 1,
+                "z": 0,
+                "x2": 2,
+                "y2": 1,
+                "z2": 0
+              }
+            ]
+          }
+        }
+      ],
+      "usage": {
+        "output_tokens": 500
+      }
+    },
+    {
+      "stop_reason": "tool_use",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "(working it out)",
+          "signature": "casebook"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_a",
+          "name": "web_search",
+          "input": {
+            "query": "steam engine heat levels"
+          },
+          "caller": {
+            "type": "direct"
+          }
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_r",
+          "name": "search_items",
+          "input": {
+            "query": "steam engine"
+          }
+        }
+      ],
+      "usage": {
+        "output_tokens": 500
+      }
+    },
+    {
+      "stop_reason": "max_tokens",
+      "content": [
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_a",
+          "content": []
+        },
+        {
+          "type": "thinking",
+          "thinking": "(working it out)",
+          "signature": "casebook"
+        }
+      ],
+      "usage": {
+        "output_tokens": 64000
+      }
+    },
+    {
+      "stop_reason": "end_turn",
+      "content": [
+        {
+          "type": "text",
+          "text": "Eight blaze burners take it to the top level."
+        }
+      ],
+      "usage": {
+        "output_tokens": 500
+      }
+    }
+  ],
+  "expect": {
+    "has": [
+      "ANSWER: Eight blaze burners take it to the top level.",
+      "KEPT: true",
+      "4 tools open, effort low, ends user:tool_result,text"
+    ],
+    "lacks": [
+      "REFUSED",
+      "ANSWER: (none)"
+    ]
+  }
+}

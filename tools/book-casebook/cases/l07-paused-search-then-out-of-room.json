@@ -1,0 +1,78 @@
+{
+  "title": "An answer cut off after a paused web search is asked again from the player's question",
+  "from": "0.6.95: moving the book to Opus 5.6, which calls its own tools and the web in one go more often",
+  "roots": [
+    "R5",
+    "R6"
+  ],
+  "kind": "loop",
+  "question": "how do I heat a steam engine to its top level",
+  "turns": [
+    {
+      "stop_reason": "pause_turn",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "(working it out)",
+          "signature": "casebook"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_a",
+          "name": "web_search",
+          "input": {
+            "query": "steam engine heat levels"
+          },
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ],
+      "usage": {
+        "output_tokens": 500
+      }
+    },
+    {
+      "stop_reason": "max_tokens",
+      "content": [
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_a",
+          "content": []
+        },
+        {
+          "type": "thinking",
+          "thinking": "(working it out)",
+          "signature": "casebook"
+        }
+      ],
+      "usage": {
+        "output_tokens": 64000
+      }
+    },
+    {
+      "stop_reason": "end_turn",
+      "content": [
+        {
+          "type": "text",
+          "text": "Eight blaze burners take it to the top level."
+        }
+      ],
+      "usage": {
+        "output_tokens": 500
+      }
+    }
+  ],
+  "expect": {
+    "has": [
+      "ANSWER: Eight blaze burners take it to the top level.",
+      "KEPT: true",
+      "2 tools open, effort medium, ends assistant:thinking,server_tool_use",
+      "3 tools open, effort low, ends user:text,text"
+    ],
+    "lacks": [
+      "REFUSED",
+      "ANSWER: (none)"
+    ]
+  }
+}
