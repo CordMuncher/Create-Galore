@@ -100,7 +100,9 @@ void main() {
             room += !vox_in_box(c, 0) || (vox_word(c) & VOX_WATER) != 0u ? 0.25 : 0.0;
         }
     } else {
-        // Land: the nearest water among the columns' own words (at most a map's age old).
+        // Land: the nearest water among the columns' own words (at most a map's age old) that has solid ground here at its
+        // own height. Only that makes it land: after a jump a column whose blocks haven't come yet has no water either, and
+        // taken for land it lay on an open lake as a disc of foam until its next turn.
         float best = 6.0;
         int best_y = -1000;
         for (int z = -look; z <= look; z++) {
@@ -108,9 +110,10 @@ void main() {
                 uint w = data_load(shore_word_index(world + ivec2(x, z)));
                 if ((w & 512u) != 0u && (w & 511u) != shore_none && (w >> 28u) == shore_tag(world + ivec2(x, z))) {
                     float d = to_box(ivec2(x, z));
-                    if (d < best) {
+                    int level = int(w & 511u) - 64 - cameraPositionInt.y;
+                    if (d < best && (word_at(ivec3(column.x, level, column.y)) & VOX_SOLID) != 0u) {
                         best = d;
-                        best_y = int(w & 511u) - 64 - cameraPositionInt.y;
+                        best_y = level;
                         open = float((w >> 24u) & 3u) / 3.0;
                         land = float((w >> 26u) & 3u) / 3.0;
                     }
