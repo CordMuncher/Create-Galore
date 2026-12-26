@@ -1028,7 +1028,7 @@ hash = "cdb011f795454467f4ecc940bbf093ae913c0aba8c6e5dc95a283e1a5cc3ae5f"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/field_guide_ai/flight.md"
-hash = "ccb4e219517b371ec203a80e7380a46a1b65651acfa51437e5616f9a91b57f90"
+hash = "681548da9eccf224ef52d7e5d0a382bd5387112c5f93cdcfd54a463de8beb21d"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/field_guide_ai/food.md"
@@ -1064,7 +1064,7 @@ hash = "5930680aa592130a2306ae7e452b88a1f52f4eb013f3331bd1fb6a5605e64b50"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/field_guide_ai/start_here.md"
-hash = "4f180259d1c62cd1440a39dae258ae596096cdbe7b40d37183c0be3983127027"
+hash = "7f009338fcfee1b60321218b283af1a75760e1378fa4f377cb0209475b6b87f6"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/field_guide_ai/survival.md"
@@ -1432,7 +1432,7 @@ hash = "6cf3835455a0bae13eb25abbd0115ade57310c5c4ab49ac620f43d1d68a47a9d"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/flight/aircraft_design.json"
-hash = "6c259ac9ba4bf83d6afa33db28ed9abb78725d13964aa92faec02973c35f3ed6"
+hash = "a2e2d22dcc0352dc12bd6627623326ddb7c0439acf2a81d33f3aa9273853eafb"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/flight/airships.json"
@@ -1460,11 +1460,11 @@ hash = "0de6c0cce594ce6dec3bac87625718f0ed727d13e2947a8db8bc9b32d71e0128"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/flight/helicopters.json"
-hash = "42d4f69b99246df54d3f38f997954634fd791c59ba8fdcd850a51c869f678014"
+hash = "b17f77bfca8093417c2264ed13a042e54d285a3c9c561fb36b48d9c055931144"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/flight/propellers.json"
-hash = "f1c94b9e79154585c4ab512ceecafc6ffffb4b524b58c7c66c1261bc8b5290c0"
+hash = "ea4706777297adc32bd4d6bc78bad20897cdb0575567abd793562c4a8ee9e01e"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/flight/propulsion.json"
@@ -1964,7 +1964,7 @@ hash = "7ce7fbaeb8ff9acfbcd1bab45ceab92557c498f37dc0f87c5bfcb2f0fd2b234d"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/start_here/welcome.json"
-hash = "92622f1b2be8601540324d7be0c649ab6cb336a28fa9af8c9b60a1d4232d4f7f"
+hash = "3158e48dcde71607719734a05be3def65028116bcf4e0a678261fede054d7927"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/start_here/where_to_begin.json"
@@ -5060,8 +5060,8 @@ hash = "db683b65dc15a03dd6de2d34d5dc6ad0e3490744ced513a8cc584784ee9d3d8b"
 metafile = true
 
 [[files]]
-file = "mods/create-galore-bridge-1.203.0.jar"
-hash = "9a06eefe0737420ce9b7ef9b2f8218a59f2ed7fbc872ead904aefcb13c1b6a4a"
+file = "mods/create-galore-bridge-1.204.0.jar"
+hash = "46be848b33a066cdc70bff84285cd415a15c6cafa625439528713f0af8629971"
 
 [[files]]
 file = "mods/create-galore-fishing-0.3.33.jar"
