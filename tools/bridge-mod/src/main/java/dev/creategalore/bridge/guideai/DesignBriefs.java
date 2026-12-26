@@ -313,7 +313,8 @@ final class DesignBriefs {
 
     static final String BOAT = """
             When a player asks for a boat or for ideas, start from the finished design below that fits, paint it their \
-            way and make it theirs; the parts go on a hull you draw yourself or on the player's own. A boat has a real \
+            way and make it theirs; the parts go on a hull you draw yourself or on the player's own: send the hull \
+            first, then put the parts in with from_draft, where each replaces the hull cells it stands in. A boat has a real \
             hull. Draw its lines first (a keel, a bow that narrows over 4 to 6 blocks, 1, 3, 5, then 7 wide, sides that \
             curve with stairs and slabs), then the deck with its rail, the machinery, and the cabin or wheelhouse last, \
             sized to what it carries. Three colours read best: a dark or red bottom up to the waterline, one main \
@@ -330,7 +331,7 @@ final class DesignBriefs {
             RPM, 19 at 64. The rudder that works here is a Steering Wheel, an odd number of encased cogwheels in a row \
             under the deck, a Swivel Bearing facing down outside the stern, and High Seas Rudder blocks glued to it and \
             to each other, never to the hull; the player right-clicks the bearing once after assembling, and it turns \
-            the ship 6 to 14 degrees/s. Never a Winds & Weather Rudder: it spins a ship round and tips it. Paddle and \
+            the ship 4 to 14 degrees/s. Never a Winds & Weather Rudder: it spins a ship round and tips it. Paddle and \
             water wheels are for the look; they push nothing. Sails: tell the player to expect 3.5 to 7 blocks/s with \
             the wind behind, about 4 across it and 1 into it, and offer a small Boat Engine as well. 6 to 13 canvas \
             blocks pull as hard as any number. Square sails pull best with the wind behind, a third of that from the \
@@ -342,7 +343,7 @@ final class DesignBriefs {
             hold depth, surface and stay dry as they come. Paint it their way and make it theirs with from_draft (beds, \
             barrels, a workshop on its free floor), keeping its machinery, tanks and propellers in place. One the player \
             built stays theirs: copy it with from_world and improve it in its own shape by the rules below; the parts \
-            can go into it. The rules, to explain a design, to draw one of your own and to judge one the player built. \
+            can go into it, or into a hull you draw first, with from_draft. The rules, to explain a design, to draw one of your own and to judge one the player built. \
             It is a submarine only while an Oxygen Diffuser runs (a lever beside it, oxygen piped in from an \
             Electrolyzer that has a Shaft in its module slot, turns, and is switched on, fed sea water by a pump from a \
             Ballast Vent); otherwise Deep Seas treats it as a boat, which floods inside and tilts under water. Nothing \
