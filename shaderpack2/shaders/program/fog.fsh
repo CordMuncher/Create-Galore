@@ -140,7 +140,7 @@ void main() {
             }
         } else {
             vec4 air = air_before_sky(uv);
-            color = color * air.a + air.rgb;
+            color = max(color * air.a + air.rgb, 0.0);
         }
     }
     // The clouds carry their own haze.
