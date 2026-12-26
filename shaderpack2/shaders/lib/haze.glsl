@@ -26,7 +26,7 @@ float layer_average(float y0, float y1, float base, float scale) {
 #include "/lib/sky.glsl"
 
 // The haze's thickness along a look between heights y0 and y1, against its thickness at sea level: the same up to
-// Y 63, thinning out above it (by e every 60 blocks). So a look down from high up goes through the thin air up there
+// Y 63, thinning out above it (by e every 130 blocks). So a look down from high up goes through the thin air up there
 // as well as the thick air at the bottom.
 float haze_share(float y0, float y1) {
     float lo = min(y0, y1);
@@ -35,10 +35,10 @@ float haze_share(float y0, float y1) {
         return 1.0;
     }
     if (lo >= 63.0) {
-        return layer_average(lo, hi, 63.0, -60.0);
+        return layer_average(lo, hi, 63.0, -130.0);
     }
     float below = (63.0 - lo) / (hi - lo);
-    return below + (1.0 - below) * layer_average(63.0, hi, 63.0, -60.0);
+    return below + (1.0 - below) * layer_average(63.0, hi, 63.0, -130.0);
 }
 
 // How thick the dry air is at sea level (per block): far thicker in rain, which closes the distance in, and a little
@@ -47,7 +47,7 @@ const vec3 haze_takes = vec3(0.7, 0.8, 0.95); // how fast the air takes a colour
 const vec3 haze_gives = vec3(0.62, 0.95, 1.45); // and how fast its own comes in
 
 float haze_thickness() {
-    return 0.0011 * (1.0 + max(4.0 * rainStrength, 1.5 * g_water.z));
+    return 0.0018 * (1.0 + max(4.0 * rainStrength, 1.5 * g_water.z));
 }
 
 // How much air there is up to dist blocks off, in blocks of it: none at your feet, all of it from 96 blocks on, so what

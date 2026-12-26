@@ -1,8 +1,8 @@
 // Where mist can lie (lib/air.glsl): the land's low ground round the camera, from the heights the Create Galore Bridge
 // hands over. Two steps, an eighth of each map a frame: first each place's own ground, 16 x 16 blocks of it (its mean
 // and its lowest); then, over the 9 x 9 places round it, where the low ground there lies (mist runs downhill and
-// gathers there, so a hill's top is far over its valley's floor) and how much the land rises over it (how much of a
-// valley it is). Kept in colortex13 above the air's sum, fixed to the world, each place in its slot (its number modulo
+// gathers there, so a hill's top is far over its valley's floor), how much the land rises over it (how much of a
+// valley it is), and the low ground right there, for the thin sheet over a meadow. Kept in colortex13 above the air's sum, fixed to the world, each place in its slot (its number modulo
 // 128). Places nothing is known of (no Bridge, no Distant Horizons, not read yet) say so.
 
 #include "/lib/settings.glsl"
@@ -85,6 +85,7 @@ void main() {
     float weight = 0.0;
     float mean = 0.0;
     float mean_weight = 0.0;
+    vec2 here = vec2(0.0);
     vec4 own = imageLoad(colorimg13, air_heights_at + slot);
     float zero = own.y; // the exponents stay small counted from here
     for (int y = -4; y <= 4; y++) {
@@ -99,17 +100,18 @@ void main() {
             weight += near;
             mean += near * h.x;
             mean_weight += near;
+            here += vec2(h.y + min(0.4 * (h.x - h.y), 3.0), 1.0) * exp(-float(x * x + y * y) / 0.7);
         }
     }
-    vec4 result = vec4(63.0, 0.0, 0.0, 0.0);
+    vec4 result = vec4(63.0, 0.0, 0.0, 63.0);
     if (weight > 0.0) {
         float floor_y = zero - 7.0 * log(sum / weight);
-        result = vec4(floor_y, max(mean / mean_weight - floor_y, 0.0), 1.0, 0.0);
+        result = vec4(floor_y, max(mean / mean_weight - floor_y, 0.0), 1.0, here.x / max(here.y, 1e-6));
     }
     if (!entered) {
         vec4 was = imageLoad(colorimg13, air_map_at + slot);
-        if (was.z > 0.5 && result.z > 0.5 && all(lessThan(abs(was.xy), vec2(4096.0)))) {
-            result.xy = mix(was.xy, result.xy, 0.3); // the land far off is read in bit by bit
+        if (was.z > 0.5 && result.z > 0.5 && all(lessThan(abs(was), vec4(4096.0)))) {
+            result.xyw = mix(was.xyw, result.xyw, 0.3); // the land far off is read in bit by bit
         }
     }
     store_map(slot, result);
