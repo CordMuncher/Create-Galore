@@ -1,0 +1,33 @@
+{
+  "kind": "helicopter",
+  "title": "Skids",
+  "about": "Landing skids, a step under each door and a ladder up the left side to the Swivel Bearing.",
+  "joins": "Under a 5-wide cabin with cockpit-glazed or cockpit-bubble. Ladder at (-3,1,-2).",
+  "origin": [
+    3,
+    1,
+    8
+  ],
+  "size": "7 x 4 x 11, weight 19",
+  "colors": {
+    "main": [
+      "railways:white_flat_riveted_locometal",
+      "white"
+    ],
+    "trim": [
+      "railways:red_flat_riveted_locometal",
+      "red"
+    ],
+    "accent": [
+      "railways:black_flat_riveted_locometal",
+      "black"
+    ],
+    "windows": [
+      "minecraft:light_blue_stained_glass"
+    ],
+    "tips": [
+      "yellow"
+    ]
+  },
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server"
+}
