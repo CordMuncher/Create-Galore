@@ -71,10 +71,12 @@ void main() {
     w.seen = 0.0;
     w.rough = 0.0;
     w.swell = vec2(0.0);
+    w.crest = 0.0;
     bool level = abs(face.y) > 0.5;
+    float footprint = 0.0;
+    vec3 road = vec3(0.0); // the sun's or the moon's light on the waves
     float white = 0.0; // the caps of the waves that break
     if (level) {
-        float footprint;
         float caps;
         w = water_waves_seen(v_scene_pos, to_eye, smoothstep(0.5, 0.95, v_light.y), 1.0,
                              g_water.x * smoothstep(0.8, 0.9, v_light.y), footprint, caps);
@@ -99,9 +101,9 @@ void main() {
     float open_sky = smoothstep(0.1, 0.5, v_light.y);
     vec3 reflected = inside ? light_here * 0.05
                             : mix(light_here * 0.05, reflect_sky(r, v_scene_pos, surface.soft), open_sky);
-    if (!inside && g_light_dir.w > 0.5) {
+    if (!inside) {
         float reach = smoothstep(0.05, 0.3, v_light.y) * cloud_shadow(v_scene_pos);
-        reflected += sun_seen(r, surface.spread) * reach;
+        road = level ? water_road(w, to_eye, footprint, water_local(v_scene_pos), reach) * (1.0 - white) : vec3(0.0);
         crests = water_crest_glow(surface, to_eye, g_light_color.rgb * reach);
     }
 #else
@@ -126,15 +128,15 @@ void main() {
     float lit = smoothstep(0.02, 0.4, luminance(light_here));
     float depth = inside ? 0.0 : max(thickness, mix(2.0, 1.0, lit));
     vec3 through;
-    vec3 glow = water_body(light_here, extinction, depth, cos_v, through) + crests;
+    vec3 glow = water_body(surface, light_here, extinction, depth, through) + crests;
     water_foam(white, light_here, glow, through);
 #ifdef DH_WATER_SEES_UNDER
     // Tinted by the water between, as the near water's floor is (not greyed by a single blend).
     vec3 under_light = textureLod(colortex5, gl_FragCoord.xy / window_size(), 0.0).rgb;
-    out_color = vec4((under_light * through + glow) * (1.0 - fresnel) + reflected * fresnel, 1.0);
+    out_color = vec4((under_light * through + glow) * (1.0 - fresnel) + reflected * fresnel + road, 1.0);
 #else
     float kept = dot(through, vec3(0.3, 0.4, 0.3));
-    out_color = vec4(glow * (1.0 - fresnel) + reflected * fresnel, 1.0 - kept * (1.0 - fresnel));
+    out_color = vec4(glow * (1.0 - fresnel) + reflected * fresnel + road, 1.0 - kept * (1.0 - fresnel));
 #endif
 }
 
