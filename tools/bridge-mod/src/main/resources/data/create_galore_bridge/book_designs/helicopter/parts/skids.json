@@ -8,9 +8,7 @@
     1,
     8
   ],
-  "facts": [
-    "7 x 4 x 11, weight 19"
-  ],
+  "size": "7 x 4 x 11, weight 19",
   "colors": {
     "main": [
       "railways:white_flat_riveted_locometal"
@@ -23,6 +21,5 @@
       "railways:black_locometal_trapdoor"
     ]
   },
-  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
-  "default": false
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server"
 }

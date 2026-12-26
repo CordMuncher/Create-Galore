@@ -8,9 +8,7 @@
     0,
     1
   ],
-  "facts": [
-    "13 x 2 x 4, weight 16"
-  ],
+  "size": "13 x 2 x 4, weight 16",
   "colors": {
     "main": [
       "minecraft:green_terracotta"
@@ -20,6 +18,5 @@
       "railways:black_locometal_boiler"
     ]
   },
-  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
-  "default": false
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server"
 }

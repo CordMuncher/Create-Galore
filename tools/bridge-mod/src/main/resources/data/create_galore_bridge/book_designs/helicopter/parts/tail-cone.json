@@ -8,9 +8,7 @@
     0,
     -4
   ],
-  "facts": [
-    "5 x 3 x 3, weight 7"
-  ],
+  "size": "5 x 3 x 3, weight 7",
   "colors": {
     "main": [
       "railways:white_flat_riveted_locometal"
@@ -22,6 +20,5 @@
       "railways:black_flat_riveted_locometal"
     ]
   },
-  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
-  "default": false
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server"
 }

@@ -8,10 +8,7 @@
     -3,
     -6
   ],
-  "facts": [
-    "1 x 2 x 5, weight 5"
-  ],
+  "size": "1 x 2 x 5, weight 5",
   "colors": {},
-  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
-  "default": false
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server"
 }

@@ -10,7 +10,8 @@
     "sinks about 27 blocks while it picks up speed, then climbs back to its height",
     "turns 14 to 22 degrees/s, slowest at full speed",
     "stays within 2.3 degrees of level",
-    "weight 197, 448 blocks, 15 wide, 10 high, 27 long",
+    "weight 197",
+    "448 blocks",
     "takes about 1060 items, 500 of them copycat slope layers"
   ],
   "use": [
@@ -52,6 +53,6 @@
     1,
     9
   ],
-  "tested": "printed by a Schematicannon, assembled and flown on a test server by a script; no person has flown it yet",
-  "default": false
+  "size": "15 x 10 x 27",
+  "tested": "printed by a Schematicannon, assembled and flown on a test server by a script; no person has flown it yet"
 }

@@ -10,7 +10,8 @@
     "sinks about 28 blocks while it picks up speed, then climbs back to its height",
     "turns 11 to 17 degrees/s, slowest at full speed",
     "stays within 2.3 degrees of level",
-    "weight 155, 301 blocks, 15 wide, 10 high, 23 long",
+    "weight 155",
+    "301 blocks",
     "takes about 540 items, half of what the rescue takes"
   ],
   "use": [
@@ -44,6 +45,6 @@
     1,
     7
   ],
-  "tested": "printed by a Schematicannon, assembled and flown on a test server by a script; no person has flown it yet",
-  "default": true
+  "size": "15 x 10 x 23",
+  "tested": "printed by a Schematicannon, assembled and flown on a test server by a script; no person has flown it yet"
 }

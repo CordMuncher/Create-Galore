@@ -8,9 +8,7 @@
     -3,
     -6
   ],
-  "facts": [
-    "1 x 2 x 5, weight 8"
-  ],
+  "size": "1 x 2 x 5, weight 8",
   "colors": {
     "main": [
       "railways:white_locometal_boiler"
@@ -19,6 +17,5 @@
       "railways:red_locometal_boiler"
     ]
   },
-  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server",
-  "default": false
+  "tested": "printed as part of a helicopter put together from these parts, assembled and flown on a test server"
 }
