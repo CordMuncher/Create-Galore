@@ -38,7 +38,7 @@ uniform float frameTime;
 uniform int biome_precipitation; // the biome you are in: 0 none, 1 rain, 2 snow
 layout(rgba32f) uniform image2D cg_globals_img;
 
-const vec3 sun_high = vec3(2.95, 2.12, 1.52);
+const vec3 sun_high = vec3(2.9, 2.32, 1.56);
 const vec3 sun_low = vec3(10.2, 5.2, 1.95);
 // The night on the land (ART.md, the eighth rule): the full moon draws it in cool blue, about one and a half times as
 // bright as what the night sky fills its shadows with, so roofs, paths and tree tops stand out and the shade under them
@@ -52,7 +52,7 @@ const vec3 sky_low_tint = vec3(0.98, 0.98, 1.12);
 const float sky_saturation = 0.7;
 // The shade by day: further towards grey and a touch warm, halfway between our old blue and the look's warmer one.
 const float shade_saturation_day = 0.8;
-const vec3 shade_warmth = vec3(1.12, 0.96, 1.08);
+const vec3 shade_warmth = vec3(1.03, 1.0, 1.05);
 
 // Dusk and dawn: how much of the painted sky's own light (tools/sky_paint.py) lands on the ground under it.
 const float dusk_share = 0.55;
