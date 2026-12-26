@@ -20,7 +20,11 @@ lib/weather.glsl; without it there is none and the clouds keep to the pack's own
 everywhere, each as the pack reads it (amount 0..1: 0.31 fair, 0.46 the mod's middle, 0.6 heavy, 0.7 and over rain
 and storms; dark 0..1; heaped 0.2 a flat sheet .. 1.2 towers); "a,d,h;a,d,h@X" the second from X blocks east of the
 camera on, the first west of it, changing over 640 blocks; "row:FILE" the map's 4096 words as they are), FRAME_TIME
-(seconds a frame, default 1/60: what eases over time, like the light under a closed sky, needs 5 or so to arrive).
+(seconds a frame, default 1/60: what eases over time, like the light under a closed sky, needs 5 or so to arrive), SHIP (the wake of something
+under way, without the thing itself: "speed,seconds,half length,half width,taper,draft,volume,x,z,heading": how fast
+(blocks a second) and for how long, its outline at the water, the blocks of water its hull pushes aside (0: a swimmer
+or a mob), where it is now from the camera and Minecraft's yaw it goes along), SHIP_TURN (degrees a second it turns; WAKES: a file for
+the wide wake field as a picture, north up).
 Needs numpy, Pillow and moderngl with an OpenGL 4.3 context (Mesa's llvmpipe will do; EGL, or an X display)."""
 import math, os, pathlib, re, subprocess, sys, tempfile, time
 import numpy as np, moderngl
@@ -162,7 +166,8 @@ def tex2(size, comps, dtype, filt=moderngl.LINEAR, repeat=False):
 sky_rows = int(re.search(r'image\.cg_sky_img = .* 256 (\d+)', (ROOT / 'shaders.properties').read_text()).group(1))
 sky = tex2((256, sky_rows), 4, 'f2')
 globals_tex = tex2((11, 1), 4, 'f4', moderngl.NEAREST)
-data = tex2((4096, 1889), 1, 'u4', moderngl.NEAREST)
+data_rows = int(re.search(r'image\.cg_data_img = .* 4096 (\d+)', (ROOT / 'shaders.properties').read_text()).group(1))
+data = tex2((4096, data_rows), 1, 'u4', moderngl.NEAREST)
 cloud = tex2((W, H), 4, 'f2', moderngl.NEAREST)
 out_img = tex2((W, H), 4, 'f4', moderngl.NEAREST)
 depth = tex2((W, H), 1, 'f4', moderngl.NEAREST)
@@ -290,13 +295,24 @@ vec3 vt_sea(ivec2 texel, vec3 scene) {
 }
 """.replace('VT_HAZE', 'c = haze_over(c, normalize(scene), length(scene), 1.0, %.1f);'
             % float(os.environ.get('FAR_END', '2048')) if HAS_HAZE else '')
+HAS_WAKES = (ROOT / 'program/wakes.csh').exists()
+WIDE_WAKES = HAS_WAKES and 'wide_wake' in (ROOT / 'lib/wakes.glsl').read_text()
+if HAS_WAKES:
+    INCLUDES = INCLUDES.replace('#include "/lib/water_shade.glsl"', '#include "/lib/water_shade.glsl"\n#include "/lib/wakes.glsl"')
+    INCLUDES = INCLUDES.replace('VT_FOAM_WAKES', '')
 if (ROOT / 'lib/foam.glsl').exists():
     INCLUDES = INCLUDES.replace('VT_WAVES', """float caps;
-    Waves w = water_waves_seen(scene, to_eye, 1.0, 1.0, g_water.x, footprint, caps);""")
+    Waves w = water_waves_seen(scene, to_eye, 1.0, 1.0, g_water.x, footprint, caps);
+    vec3 wide = wide_wake(scene);
+    w.slope += wake_slope(scene) + wide.xy;
+    caps = max(caps, wide.z);""")
     INCLUDES = INCLUDES.replace('VT_FOAM', """float white = foam_white(water_local(scene), caps, footprint);
-    water_foam(white, light_here, glow, through, fresnel);""")
+    water_foam(white, light_here, glow, through);
+    fresnel *= 1.0 - white;""")
 else:
-    INCLUDES = INCLUDES.replace('VT_WAVES', 'Waves w = water_waves_seen(scene, to_eye, 1.0, 1.0, g_water.x, footprint);')
+    INCLUDES = INCLUDES.replace('VT_WAVES', 'Waves w = water_waves_seen(scene, to_eye, 1.0, 1.0, g_water.x, footprint);\n'
+                                'w.slope += wake_slope(scene);' if HAS_WAKES else
+                                'Waves w = water_waves_seen(scene, to_eye, 1.0, 1.0, g_water.x, footprint);')
     INCLUDES = INCLUDES.replace('VT_FOAM', '')
 if HAS_WATER:
     INCLUDES = '#define VT_WATER\n' + INCLUDES
@@ -380,6 +396,55 @@ def weather_row(cam):
     palette.write(words.tobytes(), viewport=(0, 880, 4096, 1))
 
 
+def sail(u, cam):
+    """The wake of something that has been under way for a while (SHIP), as the Bridge's WaterWakes hands it over."""
+    speed, seconds, half_l, half_w, taper, draft, volume, ex, ez, heading = \
+        (float(v) for v in os.environ['SHIP'].split(','))
+    way = np.array([-math.sin(math.radians(heading)), math.cos(math.radians(heading))])
+    dt = 1 / 30.0
+    steps = int(seconds / dt)
+    v = dict(u, frameTime=dt, cg_wake_count=1)
+    turn = math.radians(float(os.environ.get('SHIP_TURN', '0')))  # degrees a second
+    at = np.array([ex, ez])
+    path = []
+    ang = 0.0
+    for i in range(steps):  # back from where it ends
+        c, s = math.cos(ang), math.sin(ang)
+        w = np.array([way[0] * c - way[1] * s, way[0] * s + way[1] * c])
+        path.append((at.copy(), w))
+        at = at - w * speed * dt
+        ang -= turn * dt
+    for i, (p, w) in enumerate(reversed(path)):
+        v['frameCounter'] = i + (steps & 1)
+        m = np.zeros(16)
+        m[0:4] = [p[0], SEA_Y - cam[1], p[1], 1.0]
+        m[4:8] = [w[0] * speed, 0.0, w[1] * speed, draft]
+        m[8:12] = [half_l, half_w, w[0], w[1]]
+        m[12:16] = [1.0 if volume == 0 else 0.5, taper, taper * 0.3, volume]
+        v['cg_wake0'] = tuple(m)
+        v['frameTimeCounter'] = i * dt
+        progs['begin4'].run(v)
+    if os.environ.get('WAKES'):
+        # The wide field as a picture: its slopes as grey relief, its foam over them.
+        t = np.frombuffer(data.read(), np.uint32).reshape(-1, 4096)[1889 + 192:1889 + 256].reshape(512, 512)
+        lo = [(int(math.floor(cam[k])) - 128) * 2 for k in (0, 2)]
+        t = np.roll(t, (-(lo[1] % 512), -(lo[0] % 512)), (0, 1))
+        sx = ((t & 2047) / 2046.0 - 0.5) * 4
+        sz = (((t >> 11) & 2047) / 2046.0 - 0.5) * 4
+        print('steepest slope %.2f, foam up to %.2f' % (np.hypot(sx, sz).max(), (t >> 22).max() / 1023.0))
+        grey = np.clip(0.4 + (sx + sz) * 1.2, 0, 1)
+        f = (t >> 22) / 1023.0
+        Image.fromarray(((grey * (1 - f) + f) * 255).astype(np.uint8)).resize((1024, 1024)).save(os.environ['WAKES'])
+        # And the near one's slopes beside it.
+        t = np.frombuffer(data.read(), np.uint32).reshape(-1, 4096)[1552 + 256:1552 + 320].reshape(512, 512)
+        lo = [(int(math.floor(cam[k])) - 32) * 8 for k in (0, 2)]
+        t = np.roll(np.ascontiguousarray(t), (-(lo[1] % 512), -(lo[0] % 512)), (0, 1))
+        near = np.nan_to_num(t.view(np.float16).reshape(512, 512, 2).astype(np.float32))
+        print('near field: steepest slope %.2f' % np.hypot(near[..., 0], near[..., 1]).max())
+        grey = np.clip(0.4 + near.sum(-1) * 1.2, 0, 1)
+        Image.fromarray((grey * 255).astype(np.uint8)).save(os.path.splitext(os.environ['WAKES'])[0] + '-near.png')
+
+
 def render(spec):
     vals = [float(x) for x in spec.split(',')]
     ticks, yaw, pitch = vals[:3]
@@ -410,6 +475,8 @@ def render(spec):
         'frameTime': float(os.environ.get('FRAME_TIME', 1 / 60.0)), 'near': NEAR, 'far': FAR, 'isEyeInWater': 1 if cam_y < SEA_Y else 0,
         'eyeBrightnessSmooth': (0, 240), 'fogColor': (0.6, 0.7, 1.0),
     }
+    if os.environ.get('SHIP') and HAS_WAKES:
+        sail(u, cam)
     for fr in range(FRAMES):
         u['frameCounter'] = fr + int(os.environ.get('FRAME0', '0'))
         u['frameTimeCounter'] = 10.0 + fr / 60.0
@@ -439,7 +506,9 @@ def render(spec):
 
 progs = {}
 for stage, name in [('setup.csh', 'setup'), ('setup1.csh', 'setup1'), ('begin.csh', 'begin'), ('begin2.csh', 'begin2'),
-                    ('deferred3.csh', 'deferred3'), ('vt_draw', 'draw')]:
+                    ('begin4.csh', 'begin4'), ('deferred3.csh', 'deferred3'), ('vt_draw', 'draw')]:
+    if name == 'begin4' and not (HAS_WAKES and os.environ.get('SHIP')):
+        continue
     progs[name] = Program(stage, name)
 for k, n in DEFS_FOUND.items():
     assert n, 'no option ' + k

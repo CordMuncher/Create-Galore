@@ -88,7 +88,7 @@ void main() {
     }
     vec3 n = surface.n;
     float cos_v = surface.cos_v;
-    float fresnel = surface.fresnel;
+    float fresnel = surface.fresnel * (1.0 - white); // foam is no mirror
     vec3 light_here = forward_light(vec3(0.0, 1.0, 0.0), v_scene_pos, v_light, 1.0, 0.0);
     vec3 r = reflect(-to_eye, n);
     vec3 crests = vec3(0.0);
@@ -127,7 +127,7 @@ void main() {
     float depth = inside ? 0.0 : max(thickness, mix(2.0, 1.0, lit));
     vec3 through;
     vec3 glow = water_body(light_here, extinction, depth, cos_v, through) + crests;
-    water_foam(white, light_here, glow, through, fresnel);
+    water_foam(white, light_here, glow, through);
 #ifdef DH_WATER_SEES_UNDER
     // Tinted by the water between, as the near water's floor is (not greyed by a single blend).
     vec3 under_light = textureLod(colortex5, gl_FragCoord.xy / window_size(), 0.0).rgb;

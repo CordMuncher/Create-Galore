@@ -333,15 +333,23 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
         float open = smoothstep(0.5, 0.95, levels.y);
         float rain = g_water.x * smoothstep(0.8, 0.9, levels.y);
         float footprint;
-        Waves w = water_waves_seen(v_scene_pos, to_eye, open, swell_room(v_scene_pos), rain, footprint);
+        float foam;
+        Waves w = water_waves_seen(v_scene_pos, to_eye, open, swell_room(v_scene_pos), rain, footprint, foam);
 #ifdef RAIN_RINGS
         w.slope += rain_rings(water_local(v_scene_pos), rain * (1.0 - smoothstep(10.0, 35.0, distance_away)),
                               footprint, w.rough);
 #endif
         w.slope += splash_ring(world);
         // The wakes of what moves through the water (lib/wakes.glsl).
-        w.slope += wake_slope(v_scene_pos);
+        if (wake_idle() < wake_rest) {
+            vec3 wide = wide_wake(v_scene_pos);
+            w.slope += wake_slope(v_scene_pos) + wide.xy;
+            foam = max(foam, wide.z);
+        }
+        // Foam (lib/foam.glsl); from under the water it is only in the way of the light, and left out.
+        white = inside ? 0.0 : foam_white(water_local(v_scene_pos), foam, footprint);
         surface = water_finish(w, face, to_eye, inside);
+        surface.fresnel *= 1.0 - white; // foam is no mirror
     } else {
         // The side of a water block (a fall, a stream's edge): flat.
         Waves none;
@@ -447,7 +455,9 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
     float depth = inside ? 0.0 : max(thickness, mix(2.0, 1.0, lit));
     vec3 through;
     vec3 glow = water_body(light_here, extinction, depth, cos_v, through) + crests;
-    if (white > 0.0) {
+    if (!side) {
+        water_foam(white, light_here, glow, through);
+    } else if (white > 0.0) {
         // White water scatters the light on it like foam, and hides that much of what is behind it.
         glow += 0.7 * white_color * light_here * white;
         through *= 1.0 - white;

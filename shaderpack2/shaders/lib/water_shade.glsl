@@ -40,8 +40,10 @@ Waves water_waves_seen(vec3 scene_pos, vec3 to_eye, float open, float swell, flo
     footprint = length(scene_pos) * pixel_angle() * pow(max(grazing, 0.01), -0.8);
     float strength = WATER_WAVES * mix(0.3, 1.0, open) * water_chop(scene_pos);
     vec2 local = water_local(scene_pos);
-    Waves w = water_waves(local, strength, swell, rain, footprint,
-                          mix(1.0, water_gust(scene_pos), open), wave_bands_all);
+    // Close by, every stretch keeps its ripples; the gusts' calm patches show from a way off.
+    float gust = water_gust(scene_pos);
+    gust = mix(max(gust, 0.9), gust, smoothstep(16.0, 96.0, length(scene_pos)));
+    Waves w = water_waves(local, strength, swell, rain, footprint, mix(1.0, gust, open), wave_bands_all);
     caps = wave_caps(w.swell, strength, swell, footprint, local);
     float flatter = mix(0.5, 1.0, smoothstep(0.0, 0.25, grazing));
     w.slope *= flatter;
@@ -73,12 +75,11 @@ WaterSurface water_finish(Waves w, vec3 face, vec3 to_eye, bool inside) {
 }
 
 // Foam on the surface (white 0..1): it scatters the light on it like snow a little less bright, hides that much of what
-// lies under it (through) and of the water's own light, and is no mirror. Whiter than the light on it: next to blue water
+// lies under it (through) and of the water's own light (and is no mirror: take white off the Fresnel as well). Whiter than the light on it: next to blue water
 // the eye takes foam for white.
-void water_foam(float white, vec3 light_here, inout vec3 glow, inout vec3 through, inout float fresnel) {
-    glow = mix(glow, 0.75 * mix(vec3(luminance(light_here)), light_here, 0.4), white);
+void water_foam(float white, vec3 light_here, inout vec3 glow, inout vec3 through) {
+    glow = mix(glow, 0.6 * mix(vec3(0.96, 1.0, 1.05) * luminance(light_here), light_here, 0.15), white);
     through *= 1.0 - white;
-    fresnel *= 1.0 - white;
 }
 
 // The light the water scatters towards you from depth blocks of it along the look, from the light that came in at

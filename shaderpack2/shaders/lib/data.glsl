@@ -1,4 +1,4 @@
-// The pack's tables of words, in one image (cg_data_img: 4096 words a row, 1889 rows), each 8-block tile's in its tile
+// The pack's tables of words, in one image (cg_data_img: 4096 words a row, 2146 rows), each 8-block tile's in its tile
 // slot (the tile's place in the world modulo the box's tiles, see lib/lights.glsl), enough for the biggest box:
 // - rows 0..127: the light hash (lib/voxel.glsl), 65536 slots of eight words;
 // - rows 128..647: each tile's light list (lib/lights.glsl), 129 words each;
@@ -11,6 +11,8 @@
 //   then the frame they were last worked out;
 // - row 1888: which place the box was at last frame, when it last moved and when it last jumped (program/clear.csh);
 //   from word 64 on, which tiles hold something see-through (program/world.csh), a bit each, a word per row along x;
+// - rows 1889..2144: the wide wakes and their foam (lib/wakes.glsl), two copies of their state, the foam, then what the
+//   water reads; row 2145, its first word: how long nothing has moved through the water;
 // - the last word of the tiles' light list rows, past the biggest box's lists: the bad frame record (see
 //   lib/bad_frame.glsl).
 //
