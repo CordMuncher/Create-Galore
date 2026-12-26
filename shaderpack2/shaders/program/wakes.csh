@@ -157,7 +157,7 @@ void wide_step(ivec2 slot, bool still) {
         float draft = min(m[1].w, 6.0);
         float weight = ship_weight(m);
         float band = vessel ? 1.0 + 0.3 * size + 0.35 * draft : 0.6;
-        if (strength <= 0.0 || dot(q, q) > sqr(length(m[2].xy) + band + 2.0)) {
+        if (strength <= 0.0 || dot(q, q) > sqr(length(m[2].xy) + band + 2.0 + min(length(m[1].xz) * frameTime, 64.0))) {
             continue;
         }
         float speed = mover_speed(m);
@@ -171,13 +171,20 @@ void wide_step(ivec2 slot, bool still) {
             held = max(held, strength * clamp(0.5 - now / wide_cell, 0.0, 1.0));
             // White water: all along the hull, thicker and wider at the bow, and under it, so it lies in the track
             // the hull leaves behind.
-            float under_way = smoothstep(0.8, 6.0, speed) * strength;
+            float under_way = smoothstep(0.8, 4.5, speed) * strength;
             float heavy = clamp(0.45 + 0.2 * weight, 0.5, 1.0);
             vec2 way = m[1].xz / max(speed, 1e-3);
             float bow = smoothstep(0.3, 1.0, dot(q, way) / max(m[2].x, 0.5));
             float reach = mix(0.5, 0.8 + 0.4 * weight, bow) * mix(0.6, 1.0, under_way);
             float churn = now < -0.75 ? 0.75 : 1.0; // under the hull a little less than at its sides
             foam = max(foam, under_way * heavy * churn * (1.0 - smoothstep(0.0, reach, now)));
+            // After a frame that took long the ship is a good way on: the stretch it went meanwhile gets its foam too,
+            // or its track would have a gap there. (At a steady frame rate it goes less than this and it costs nothing.)
+            float gone = min(speed * frameTime, 64.0);
+            if (gone > 1.5) {
+                float past = outline_distance(q + way * clamp(-dot(q, way), 0.0, gone), m);
+                foam = max(foam, under_way * heavy * 0.75 * (1.0 - smoothstep(0.0, reach, past)));
+            }
         } else {
             // Swimmers and mobs: a little white water at speed.
             foam = max(foam, 0.5 * strength * smoothstep(3.0, 7.0, speed) * (1.0 - smoothstep(0.0, 0.5, now)));

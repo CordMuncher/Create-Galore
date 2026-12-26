@@ -21,7 +21,7 @@ float foam_white(vec2 local, float amount, float footprint) {
     vec4 wide = textureLod(cg_cloud_noise, vec3(local.x * 67.0 / 1024.0, clock * 40.0, local.y * 67.0 / 1024.0), 0.0);
     amount = clamp(amount * mix(0.55, 1.2, wide.a), 0.0, 1.0);
     float flat_white = amount * amount * (3.0 - 2.0 * amount) * 0.7;
-    float show = 1.0 - smoothstep(0.1, 0.4, footprint);
+    float show = 1.0 - smoothstep(0.4, 1.3, footprint);
     if (show <= 0.0) {
         return flat_white;
     }
@@ -29,9 +29,14 @@ float foam_white(vec2 local, float amount, float footprint) {
     // noise volume's third way is time). Turned so their rows don't follow the blocks.
     vec2 turned = vec2(local.x + local.y * 0.5, local.y - local.x * 0.5) + (wide.rg - 0.5) * 1.5;
     vec4 a = textureLod(cg_cloud_noise, vec3(turned.x * 302.0 / 1024.0, clock * 90.0, turned.y * 302.0 / 1024.0), 0.0);
-    vec2 inner = turned + (a.ra - 0.5) * 0.7;
-    vec4 b = textureLod(cg_cloud_noise, vec3(inner.x * 822.0 / 1024.0, 0.3 + clock * 180.0, inner.y * 822.0 / 1024.0), 0.0);
-    float threads = 1.0 - (0.6 * a.g + 0.4 * b.g); // 1 between the holes, 0 in their middles
+    // (Too small for the pixel, the small ones count as what they are on average.)
+    float small = 0.5;
+    float fine = 1.0 - smoothstep(0.1, 0.4, footprint);
+    if (fine > 0.0) {
+        vec2 inner = turned + (a.ra - 0.5) * 0.7;
+        small = mix(small, textureLod(cg_cloud_noise, vec3(inner.x * 822.0 / 1024.0, 0.3 + clock * 180.0, inner.y * 822.0 / 1024.0), 0.0).g, fine);
+    }
+    float threads = 1.0 - (0.6 * a.g + 0.4 * small); // 1 between the holes, 0 in their middles
     float lace = smoothstep(1.02 - amount * 0.95, 1.35 - amount * 0.85, threads);
     return mix(flat_white, lace * mix(0.65, 0.92, amount), show);
 }

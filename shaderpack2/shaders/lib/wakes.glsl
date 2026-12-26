@@ -86,6 +86,9 @@ uint wide_pack(vec2 slope, float foam) {
 }
 
 vec3 wide_unpack(uint w) {
+    if (w == 0u) {
+        return vec3(0.0); // never written (flat water is not 0)
+    }
     return vec3((vec2(w & 2047u, (w >> 11) & 2047u) / 2046.0 - 0.5) * 4.0, float(w >> 22) / 1023.0);
 }
 
