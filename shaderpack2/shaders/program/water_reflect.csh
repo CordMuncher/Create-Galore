@@ -209,7 +209,7 @@ void main() {
     }
     if (isEyeInWater == 1) {
         // From under the surface the mirror shows the water below, through all that water.
-        color = water_inside(color, dist, water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
+        color = water_inside(color, r, dist, water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
     }
     color = clamp(color, 0.0, 64000.0);
     // A lamp's few texels, met by a ray now and then, would sparkle: its path on the water is worked out on its own

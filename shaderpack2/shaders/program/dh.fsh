@@ -104,9 +104,9 @@ void main() {
     vec3 reflected = inside ? light_here * 0.05
                             : mix(light_here * 0.05, reflect_sky(r, v_scene_pos, surface.soft), open_sky);
     if (!inside) {
-        float reach = smoothstep(0.05, 0.3, v_light.y) * road_through_clouds(v_scene_pos);
-        road = level ? water_road(w, to_eye, footprint, water_local(v_scene_pos), reach) * (1.0 - white.x) : vec3(0.0);
-        crests = water_crest_glow(surface, to_eye, g_light_color.rgb * reach);
+        float gate = smoothstep(0.05, 0.3, v_light.y);
+        road = level ? water_road(w, to_eye, gate * road_reach(v_scene_pos, 1.0)) * (1.0 - white.x) : vec3(0.0);
+        crests = water_crest_glow(surface, to_eye, g_light_color.rgb * gate * cloud_shadow(v_scene_pos));
     }
 #else
     vec3 reflected = light_here * 0.05;

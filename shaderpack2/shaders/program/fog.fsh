@@ -99,7 +99,7 @@ void main() {
 
     // Water or lava around you.
     if (isEyeInWater == 1) {
-        color = water_inside(color, min(dist, 96.0), water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
+        color = water_inside(color, dir, min(dist, 96.0), water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
         // The sun's shafts (program/water_shafts.csh), this frame's, from half the size.
         vec2 half_size = vec2((ivec2(render_size()) + 1) / 2);
         vec2 corner = (frameCounter & 1) == 0 ? vec2(0.0, half_size.y) : vec2(half_size.x, 0.0);
