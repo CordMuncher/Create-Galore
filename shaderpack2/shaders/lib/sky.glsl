@@ -1,9 +1,9 @@
-// The sky as the camera sees it, in our look: brighter colours than the air alone gives, the way the look we follow
-// paints the world. The light the sky gives surfaces is set apart from this (program/frame.csh).
-// - The Overworld: the air's light from the sky view table (see atmosphere.glsl), pushed away from grey (a deep blue
-//   by day, burning orange round the sun as it sets and pink on the far side, a deep blue night), the sun's disc and
-//   its glow, the moon's disc with its phase and its glow, the stars in their colours and the Milky Way. All of it
-//   turns with the sky. The clouds go over it (lib/clouds.glsl).
+// The sky as the camera sees it. The light the sky gives surfaces is set apart from this: that comes from the air's own
+// tables (sky_air, program/frame.csh).
+// - The Overworld: painted hour by hour, not worked out from the air (tools/sky_paint.py has the colours: a deep blue
+//   noon paling to the horizon, a long gold, dusk in bands of gold, rose, lilac and blue, a blue hour, a night that is
+//   blue and never black), then the sun's disc and its glow, the moon's disc with its phase and its glow, the stars in
+//   their colours and the Milky Way. All of it turns with the sky. The clouds go over it (lib/clouds.glsl).
 // - The End: a violet sky brighter towards the horizon, a nebula of slow drifting purple and green clouds, coloured
 //   stars that twinkle, and the End's sun, pink-white, where its light comes from.
 // - The Nether has no sky: the fog's colour (program/fog.fsh).

@@ -94,7 +94,7 @@ const ivec3 vox_tiles = vox_size / 8;
 #define CLOUD_HEIGHT 230 // [215 230 250 280 320]
 // How much of the sky they cover on a fair day (rain closes it up).
 #define CLOUD_AMOUNT 1.0 // [0.5 0.75 1.0 1.25 1.5]
-// The most looks into the clouds along each ray: more keeps the far clouds' detail finer.
+// How finely each look steps through the clouds: more keeps their edges and the far ones crisper.
 #define CLOUD_STEPS 24 // [16 24 32 48]
 // How fast the wind carries the clouds, in blocks a second (0: they stay still).
 #define CLOUD_SPEED 1.0 // [0.0 0.5 1.0 1.5 2.0]

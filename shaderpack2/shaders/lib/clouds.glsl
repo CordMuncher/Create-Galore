@@ -1,35 +1,39 @@
-// The Overworld's clouds: heaped white cumulus standing on flat bases that gather round CLOUD_HEIGHT (Y 230 by
-// default, always above the pollution's smog), drawn as real volumes (program/clouds.csh) instead of Minecraft's flat
-// blocks, and a high thin layer of streaks far above them. What they are, and how the frame reads them back.
-// - Shape: modelled, not grown out of noise. A few hundred clouds, each a cluster of turrets heaped up from round
-//   bubbles carrying smaller bubbles, are built once by tools/cloud_field.py and stored (textures/cloud_field.dat) as
-//   how far every point of a sky 4096 blocks across is from the nearest of them. So a look crosses clear air in long
-//   strides, meets a cloud's surface exactly where it is, and finds the same cloud in the same place every frame:
-//   nothing is missed on one frame and found on the next. The finest bubbles and the frayed bases are added while
-//   drawing, from the noise volume (textures/cloud_noise.dat).
+// The Overworld's clouds: tall heaps of cumulus over flat bases that gather round CLOUD_HEIGHT (Y 230 by default, always
+// above the pollution's smog), few enough to have shapes you remember, with cream heads, lilac-blue undersides and a
+// silver edge towards the sun; and thin brush strokes far above them. What they are, and how the frame reads them back.
+// Program/clouds.csh draws them.
+// - Shape: modelled, not grown out of noise. About ninety clouds, each a tower of bubbles with lower shoulders, are
+//   built once by tools/cloud_field.py and stored (textures/cloud_field.dat) as how far every point of a sky 4096
+//   blocks across is from the nearest of them. So a look crosses clear air in long strides, meets a cloud's surface
+//   exactly where it is, and finds the same cloud in the same place every frame: nothing is missed on one frame and
+//   found on the next, so nothing needs smoothing over frames. The bubbles of a few blocks are added while drawing,
+//   from the noise volume (textures/cloud_noise.dat), and only near by: far clouds are broad, quiet shapes.
 // - The weather: a slow map, kilometres across, says how much of the sky is cloud from place to place and how high the
-//   clouds there grow: small flat fair-weather ones, cumulus, or big towers where the cover is thick. More cover makes
-//   the clouds there swell and the next ones grow from small puffs (each has its own turn in the order), and a sky
-//   that closes fills in between them with a grey sheet; rain closes it into a deck. With the Winds & Weather mod (and
-//   the Bridge's map of it, lib/weather.glsl) how much cloud there is comes from the mod's weather instead; over its
-//   storms the deck is deep and dark.
-// - Light, in linear light like everything else: the sun's (or the moon's), dimmed by the cloud between a point and
-//   the light (five looks towards it) and scattered again and again inside, so a side in the sun is white and the far
-//   side falls into blue-grey shade, while thin edges towards the sun shine silver. The sky lights what stands open
-//   to it and the folds between bubbles stay dark; the ground lights the bases from below. Through dusk and dawn the
-//   low sky's glow. Far off they fade into the air's colour; seen from above in front of the land, the land's own haze
-//   stays behind them (program/fog.fsh).
-// - The high layer: thin streaks (cirrus) on a flat sheet far above, patchy from day to day, catching the light after
-//   the low clouds have lost it.
+//   clouds there grow. More cover makes the clouds there swell and the next ones grow from small puffs (each has its
+//   own turn in the order). A sky that closes fills in between them with a sheet: from below long rolls, dark where
+//   they hang low and lighter in the hollows, with the day coming through where the sheet is thin; from above a sea of
+//   heads and valleys with the tallest heaps standing out of it. Rain closes the whole sky. With the Winds & Weather
+//   mod (and the Bridge's map of it, lib/weather.glsl) how much cloud there is comes from the mod's weather instead;
+//   over its storms the sheet is deep and dark, and its front is a wall you see coming. The map is worked out once a
+//   frame (program/sky.csh), so a look only reads it.
+// - Light: the hour says what colour a cloud is in the sun and in the shade (tools/sky_paint.py, as light in
+//   lib/sky_paint.glsl), the shape says which of the two shows. The sun's (or the moon's) light is dimmed by the cloud
+//   between a point and the light and scattered on inside, the first time cream, further in warmer, deep in lilac, so
+//   a side in the sun is bright, its turn away from the light is warm, and thin edges towards the sun shine. The shade
+//   is lighter where it is open to the sky and laid on unevenly, as with a broad brush. The ground lights the bases a
+//   little. Far off the clouds fade into the sky's colour behind them; seen from above in front of the land, the land's
+//   own haze stays behind them (program/fog.fsh).
+// - What flies through them leaves a lane (lib/cloud_lane.glsl).
+// - The high layer: brush strokes (tools/cloud_streaks.py) on a flat sheet far above, here a few and there none, from
+//   day to day, catching the light after the low clouds have lost it.
 // - Wind and time: the game's clock moves them (so they don't jump and they stay put when you reload; with the
 //   daylight cycle stopped they stop too), at about CLOUD_SPEED blocks a second, the wind's direction wandering over
 //   days; the small bubbles slowly turn over and rise as they go.
-// - Reach: 5000 blocks, thinning out past 2500.
-// They are worked out at half the render size each way and kept over frames (cg_cloud_img): this frame's half and
-// last frame's side by side, each with its light (rgb, premultiplied) and what still gets through (a) above, and the
-// distances (where the cloud starts, where most of it is, how far the look went) below. Their shadows on the land are
-// a map in the sky's tables (cloud_shadow in lib/sky.glsl), and what water mirrors of them another (the sky mirror,
-// lib/sky_mirror.glsl).
+// - Reach: 6000 blocks, thinning out past 4200.
+// They are drawn for every render pixel, every frame, each from scratch (cg_cloud_img): their light (rgb,
+// premultiplied) and what still gets through (a), and over that how far away most of the cloud is, for DLSS and for
+// what stands between. Their shadows on the land are a map in the sky's tables (cloud_shadow in lib/sky.glsl), and what
+// water mirrors of them another (the sky mirror, lib/sky_mirror.glsl).
 
 #if !defined LIB_CLOUDS
 #define LIB_CLOUDS
@@ -91,7 +95,8 @@ struct CloudMap {
     float rift;  // how thin the sheet is here (0..1): the day comes through it
 };
 
-// The weather at a place (blocks from the camera, x and z).
+// The weather at a place (blocks from the camera, x and z), worked out from the noise and the mod's map. For the map
+// below; everything else reads that (cloud_map).
 CloudMap cloud_weather(vec2 rel) {
     vec2 at = rel + g_cloud_anchor;
     float turn = cloud_weather_turn();
@@ -280,7 +285,7 @@ vec3 cloud_key(float tau, float cos_theta) {
             + vec3(0.95, 0.84, 0.92) * 0.13 * exp(-tau * 0.1);
 }
 
-// The clouds' shade in the hour's colour (tools/sky_paint.py); in rain and under a closed deck the grey of the sky.
+// The clouds' shade in the hour's colour (tools/sky_paint.py); in rain and under a closed sheet the grey of the sky.
 vec3 cloud_sky_light() {
     vec3 c = texelFetch(cg_sky_tex, paint_origin + ivec2(paint_size.x, 1), 0).rgb;
     return mix(c, g_sky_up.rgb * 0.9, max(rainStrength, 0.6 * g_water.z));
@@ -305,14 +310,14 @@ vec4 cirrus(vec3 dir, vec3 from) {
     if (amount <= 0.0) {
         return none;
     }
-    // Turned to run with the wind, by whole numbers of the sheet's repeat when a position wraps at 8192.
-    vec2 w = vec2(at.x - 2.0 * at.y, 2.0 * at.x + at.y) / 8192.0;
-    float alpha = textureLod(cg_cloud_streaks, w, 0.0).r * amount * 0.62;
+    // Turned to run about with the wind, by whole numbers of the sheet's repeat when a position wraps at 8192.
+    vec2 w = vec2(at.x - at.y, at.x + at.y) / 8192.0;
+    float alpha = textureLod(cg_cloud_streaks, w, 0.0).r * amount * 0.52;
     if (alpha <= 0.002) {
         return none;
     }
     float cos_theta = dot(dir, g_cloud_light.w > 0.5 ? g_sun_dir.xyz : g_moon_dir.xyz);
-    vec3 light = g_cloud_light.rgb * (0.42 + 0.1 * cloud_phase(cos_theta, 0.6)) + cloud_sky_light() * 0.8;
+    vec3 light = g_cloud_light.rgb * (0.62 + 0.12 * cloud_phase(cos_theta, 0.6)) + cloud_sky_light() * 0.8;
     return vec4(light * alpha, 1.0 - alpha);
 }
 
