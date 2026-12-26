@@ -3,6 +3,7 @@ package dev.creategalore.bridge.guideai;
 import com.simibubi.create.content.kinetics.base.GeneratingKineticBlockEntity;
 import com.simibubi.create.content.kinetics.base.IRotate;
 import com.simibubi.create.content.kinetics.belt.BeltBlock;
+import com.simibubi.create.content.kinetics.belt.BeltPart;
 import com.simibubi.create.content.kinetics.base.HorizontalAxisKineticBlock;
 import com.simibubi.create.content.kinetics.chainDrive.ChainDriveBlock;
 import com.simibubi.create.content.kinetics.chainDrive.ChainGearshiftBlock;
@@ -74,7 +75,9 @@ final class BuildCheck {
         if (kinetic.isEmpty()) return null;
         List<String> faults = new ArrayList<>(), notes = new ArrayList<>();
 
-        // Shaft ends that meet a machine which doesn't take rotation on that face.
+        // Shaft ends that meet a machine which doesn't take rotation on that face. One that gets its turn another way is
+        // fine: a cog beside a belt it isn't meant to drive.
+        Map<Cell, String> dead = new LinkedHashMap<>();
         for (Cell c : kinetic.values()) {
             IRotate def = (IRotate) c.state.getBlock();
             for (Direction d : Direction.values()) {
@@ -83,8 +86,8 @@ final class BuildCheck {
                 if (modifier(world, c, n) != 0) continue;
                 IRotate nd = (IRotate) n.state.getBlock();
                 if (nd.hasShaftTowards(world, n.pos, n.state, d.getOpposite())) continue;
-                faults.add(name(c) + " ends against the " + face(d.getOpposite(), n.state) + " of " + name(n)
-                        + ", which doesn't take rotation there" + takes(world, n));
+                dead.merge(n, name(c) + " ends against the " + face(d.getOpposite(), n.state) + " of " + name(n)
+                        + ", which doesn't take rotation there" + takes(world, n), (a, b) -> a);
             }
         }
 
@@ -149,6 +152,9 @@ final class BuildCheck {
                 }
             }
         }
+        dead.forEach((n, says) -> {
+            if (!speed.containsKey(n.pos)) faults.add(says);
+        });
         for (BlockPos p : conflicts) {
             faults.add(name(kinetic.get(p)) + " is reached at two different speeds or directions, so the network would "
                     + "break (Create pops a block off): gear ratios or a loop of cogs disagree");
@@ -262,11 +268,20 @@ final class BuildCheck {
 
     private static void list(StringBuilder out, Map<BlockPos, Cell> kinetic, BlockPos root, Map<BlockPos, BlockPos> rootOf,
             Map<BlockPos, Float> speed) {
-        int n = 0;
+        // Parts of one kind at one speed go together, and a belt counts once: a long line of them says nothing more.
+        Map<String, List<String>> like = new LinkedHashMap<>();
         for (Map.Entry<BlockPos, BlockPos> e : rootOf.entrySet()) {
             if (!e.getValue().equals(root) || e.getKey().equals(root)) continue;
-            if (n++ > 0) out.append(';');
-            out.append(' ').append(name(kinetic.get(e.getKey()))).append(' ').append(relative(speed.get(e.getKey())));
+            Cell c = kinetic.get(e.getKey());
+            if (c.state.getBlock() instanceof BeltBlock && c.state.getValue(BeltBlock.PART) != BeltPart.START) continue;
+            like.computeIfAbsent(BuiltInRegistries.BLOCK.getKey(c.state.getBlock()) + "|" + relative(speed.get(e.getKey())), k -> new ArrayList<>())
+                    .add(c.pos.getX() + "," + c.pos.getY() + "," + c.pos.getZ());
+        }
+        int n = 0;
+        for (Map.Entry<String, List<String>> e : like.entrySet()) {
+            String[] k = e.getKey().split("\\|");
+            out.append(n++ > 0 ? "; " : " ").append(k[0]).append(k[0].equals("create:belt") ? " starting at " : " at ").append(String.join(" and ", e.getValue()))
+                    .append(' ').append(k[1]);
         }
         out.append(n == 0 ? " nothing.\n" : ".\n");
     }

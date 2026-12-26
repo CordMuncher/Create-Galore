@@ -62,12 +62,12 @@ public final class Exhaust {
     }
 
     /** Air, smog or exhaust: room that gas fills. */
-    static boolean isVolume(BlockState state) {
+    public static boolean isVolume(BlockState state) {
         return state.isAir() || state.getBlock() instanceof AbstractGas || isExhaust(state);
     }
 
     /** Whether gas moving in direction {@code dir} can get through this cell (the same rule smog uses). */
-    static boolean passable(LevelReader level, BlockPos pos, BlockState state, Direction dir) {
+    public static boolean passable(LevelReader level, BlockPos pos, BlockState state, Direction dir) {
         if (isVolume(state)) return true;
         if (!state.getFluidState().isEmpty() || isSealed(state) || isFlue(state)) return false;
         return !state.isFaceSturdy(level, pos, dir) && !state.isFaceSturdy(level, pos, dir.getOpposite());

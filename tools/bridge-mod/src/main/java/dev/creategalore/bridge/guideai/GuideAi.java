@@ -129,6 +129,7 @@ public final class GuideAi {
         if (Boolean.getBoolean("create_galore_bridge.casebook")) NeoForge.EVENT_BUS.addListener(Casebook::onCommands);
         NeoForge.EVENT_BUS.addListener(Casebook::onTick);
         NeoForge.EVENT_BUS.addListener(TestBench::onLevelTick);
+        NeoForge.EVENT_BUS.addListener(TestBench::onBlast);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.LevelEvent.Save e) -> {
             if (!(e.getLevel() instanceof net.minecraft.server.level.ServerLevel level)
                     || level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;

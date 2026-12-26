@@ -120,6 +120,9 @@ final class TestBench {
         long lastChange, sampled = -1;
         boolean overstressed;
         long nanos;
+        /** Smog in and around the machine: the most at once, and how it went, every ten seconds. */
+        int gasMost;
+        final JsonArray gas = new JsonArray(), blasts = new JsonArray();
 
         Run(Job job) {
             this.job = job;
@@ -203,6 +206,7 @@ final class TestBench {
                     feed(level, r);
                     EventHooks.fireLevelTickPre(level, () -> true);
                     level.tick(() -> true);
+                    if (r.job.test().has("random_ticks")) randomTicks(level, r, r.job.test().get("random_ticks").getAsInt());
                     EventHooks.fireLevelTickPost(level, () -> true);
                     if (clock.time - r.sampled >= 20) sample(level, r);
                     if (idleStop && r.feed.isEmpty() && clock.time - r.lastChange > 1200) break;
@@ -215,7 +219,7 @@ final class TestBench {
                 JsonObject out = inspect(level, r);
                 run = null;
                 clear(level, r);
-                chunks(level, r, false);
+                if (QUEUE.isEmpty()) chunks(level, r, false);
                 r.job.done().accept(out);
             }
         }
@@ -225,6 +229,19 @@ final class TestBench {
         ChunkPos a = new ChunkPos(AT.offset(-MARGIN - 16, 0, -MARGIN - 16)),
                 b = new ChunkPos(AT.offset(r.job.size()[0] + MARGIN + 16, 0, r.job.size()[2] + MARGIN + 16));
         for (int x = a.x; x <= b.x; x++) for (int z = a.z; z <= b.z; z++) level.setChunkForced(x, z, on);
+    }
+
+    /** Random ticks (crops growing, smog rising), which a level gives only around players. */
+    private static void randomTicks(ServerLevel level, Run r, int speed) {
+        ChunkPos a = new ChunkPos(AT.offset(-MARGIN, 0, -MARGIN)), b = new ChunkPos(AT.offset(r.job.size()[0] + MARGIN, 0, r.job.size()[2] + MARGIN));
+        for (int x = a.x; x <= b.x; x++) for (int z = a.z; z <= b.z; z++) level.tickChunk(level.getChunk(x, z), speed);
+    }
+
+    /** A blast on the bench: where and when, so a report can say what blew up. */
+    static void onBlast(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate event) {
+        if (run == null || event.getLevel().dimension() != WORKSHOP || clock == null) return;
+        BlockPos at = BlockPos.containing(event.getExplosion().center()).subtract(AT);
+        run.blasts.add(trim((clock.time - run.from) / 20f) + "s at " + xyz(at) + ", " + event.getAffectedBlocks().size() + " blocks");
     }
 
     private static Iterable<BlockPos> space(Run r) {
@@ -238,6 +255,11 @@ final class TestBench {
     }
 
     private static void clear(ServerLevel level, Run r) {
+        // Ticks still waiting from the last machine would hold up the same blocks of the next one.
+        net.minecraft.world.level.levelgen.structure.BoundingBox all = net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(
+                AT.offset(-MARGIN - 16, -60, -MARGIN - 16), AT.offset(r.job.size()[0] + MARGIN + 16, 180, r.job.size()[2] + MARGIN + 16));
+        level.getBlockTicks().clearArea(all);
+        level.getFluidTicks().clearArea(all);
         for (Entity e : level.getEntities((Entity) null, area(r), e -> true)) if (!(e instanceof ServerPlayer)) e.discard();
         for (BlockPos p : space(r)) {
             BlockState to = p.getY() == AT.getY() - 1 ? Blocks.SMOOTH_STONE.defaultBlockState() : Blocks.AIR.defaultBlockState();
@@ -359,7 +381,10 @@ final class TestBench {
     private static void sample(ServerLevel level, Run r) {
         r.sampled = clock.time;
         Set<BlockPos> multi = new HashSet<>();
+        int gas = 0;
         for (BlockPos q : space(r)) {
+            BlockState g = level.getBlockState(q);
+            if (g.getBlock() instanceof com.endertech.minecraft.mods.adpother.blocks.Pollutant<?> smog) gas += smog.getCarriedPollutionAmount(g);
             BlockEntity be = level.getBlockEntity(q);
             if (be == null) continue;
             BlockPos p = q.immutable();
@@ -377,6 +402,8 @@ final class TestBench {
             at[1] = clock.time;
             r.lastChange = clock.time;
         }
+        r.gasMost = Math.max(r.gasMost, gas);
+        if ((clock.time - r.from) / 200 >= r.gas.size()) r.gas.add(gas);
     }
 
     private static JsonObject inspect(ServerLevel level, Run r) {
@@ -448,6 +475,11 @@ final class TestBench {
         out.add("stress", stress);
         out.addProperty("overstressed", r.overstressed);
         if (!others.isEmpty()) out.add("entities", others);
+        if (r.gasMost > 0) {
+            out.addProperty("gas_most", r.gasMost);
+            out.add("gas", r.gas);
+        }
+        if (!r.blasts.isEmpty()) out.add("blasts", r.blasts);
         if (!r.trouble.isEmpty()) {
             JsonArray t = new JsonArray();
             r.trouble.forEach(t::add);

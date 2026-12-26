@@ -5,14 +5,19 @@ import com.simibubi.create.content.kinetics.belt.BeltPart;
 import com.simibubi.create.content.kinetics.belt.BeltSlope;
 import com.simibubi.create.content.kinetics.belt.behaviour.DirectBeltInputBehaviour;
 import com.simibubi.create.content.kinetics.belt.behaviour.TransportedItemStackHandlerBehaviour;
+import com.simibubi.create.content.kinetics.crusher.CrushingWheelBlock;
 import com.simibubi.create.content.kinetics.fan.AirCurrent;
 import com.simibubi.create.content.kinetics.fan.EncasedFanBlock;
+import com.simibubi.create.content.kinetics.fan.processing.AllFanProcessingTypes;
 import com.simibubi.create.content.kinetics.fan.processing.FanProcessingType;
 import com.simibubi.create.content.logistics.chute.AbstractChuteBlock;
 import com.simibubi.create.content.logistics.funnel.BeltFunnelBlock;
 import com.simibubi.create.content.logistics.funnel.FunnelBlock;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.infrastructure.config.AllConfigs;
+import com.endertech.minecraft.mods.adpother.pollution.IFilterFrame;
+import dev.creategalore.bridge.Exhaust;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -34,6 +39,7 @@ import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Follows the items through a model by Create's own rules: which way each belt runs, whether each funnel puts items onto
@@ -72,6 +78,11 @@ final class FlowCheck {
     private static final class Ride {
         final List<String> steps = new ArrayList<>();
         final Set<BlockPos> taken = new LinkedHashSet<>();
+        /** How many items arrive as one batch (0: not known), and what sends them. */
+        int batch;
+        String feeder;
+        /** Whether something other than a store fed the lava air: what it leaves that can't smelt burns. */
+        boolean worked;
         String lost;
         boolean stored;
     }
@@ -86,13 +97,22 @@ final class FlowCheck {
     private final List<String> faults = new ArrayList<>(), notes = new ArrayList<>();
     private final Set<BlockPos> gives = new LinkedHashSet<>(), gets = new LinkedHashSet<>();
 
+    private int top;
+    /** Belt blocks where items can come out done, with the air that does it: their smoke starts there. */
+    private final Map<BlockPos, FanProcessingType> finish = new LinkedHashMap<>();
+    /** The most items a second that come out done at each of them. */
+    private final Map<BlockPos, Float> flow = new HashMap<>();
+
     private FlowCheck(Map<BlockPos, BlockState> cells, ServerLevel level, Map<BlockPos, Float> rpm, int way) {
         this.cells = new TreeMap<>(Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparingInt(BlockPos::getZ).thenComparingInt(BlockPos::getX));
         this.cells.putAll(cells);
         this.rpm = new HashMap<>();
         rpm.forEach((p, v) -> this.rpm.put(p, v * way));
         world = new SchematicLevel(level);
-        cells.forEach((p, s) -> world.setBlock(p, s, 0));
+        cells.forEach((p, s) -> {
+            world.setBlock(p, s, 0);
+            top = Math.max(top, p.getY());
+        });
     }
 
     /** Null when nothing in the model moves items. {@code sure}: the line's way round is known, not the water's or wind's. */
@@ -140,6 +160,7 @@ final class FlowCheck {
             if (s.getBlock() instanceof EncasedFanBlock) fan(p, s);
         });
         rides();
+        smoke();
         idleBelts();
         stores();
         return true;
@@ -298,12 +319,15 @@ final class FlowCheck {
                     if (out != null && beltAt.containsKey(p.relative(out).below())) feeds.add(new Feed(null, p, what(p), p.relative(out).below()));
                 }
                 case "create:crushing_wheel" -> {
-                    // Two wheels with a gap of one between them drop what they crush under the gap.
-                    for (Direction d : new Direction[] {Direction.EAST, Direction.SOUTH})
-                        if (id(world.getBlockState(p.relative(d, 2))).equals(id)) {
-                            BlockPos under = below(p.relative(d));
-                            if (beltAt.containsKey(under)) feeds.add(new Feed(null, p, "the crushing wheels at " + xyz(p) + " and " + xyz(p.relative(d, 2)), under));
-                        }
+                    for (Direction d : new Direction[] {Direction.EAST, Direction.SOUTH, Direction.UP}) {
+                        BlockPos gap = p.relative(d);
+                        if (crush(gap) == null || belts.stream().anyMatch(b -> b.rpm() != 0 && b.beyond().equals(gap))) continue;
+                        // Fed from above, by a hopper, a chute or by hand.
+                        BlockPos out = crushed(gap);
+                        if (beltAt.containsKey(out)) feeds.add(new Feed(null, p, "the crushing wheels at " + xyz(p) + " and " + xyz(p.relative(d, 2)), out));
+                        else notes.add("the crushing wheels at " + xyz(p) + " and " + xyz(p.relative(d, 2)) + " push what they crush out "
+                                + crush(gap).getName() + ", toward " + what(out));
+                    }
                 }
                 case "create:mechanical_saw", "create:mechanical_crafter", "create:mechanical_drill", "create:mechanical_arm" -> {
                     for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1)))
@@ -315,6 +339,37 @@ final class FlowCheck {
                 }
             }
         }
+    }
+
+    /** Which way two crushing wheels with this gap between them push what they crush, or null when they don't. */
+    private Direction crush(BlockPos gap) {
+        for (Direction d : new Direction[] {Direction.EAST, Direction.SOUTH, Direction.UP}) {
+            BlockState low = world.getBlockState(gap.relative(d.getOpposite())), high = world.getBlockState(gap.relative(d));
+            if (!(low.getBlock() instanceof CrushingWheelBlock) || !(high.getBlock() instanceof CrushingWheelBlock)) continue;
+            Direction.Axis axis = low.getValue(CrushingWheelBlock.AXIS);
+            if (axis != high.getValue(CrushingWheelBlock.AXIS) || axis == d.getAxis()) continue;
+            float a = rpm.getOrDefault(gap.relative(d.getOpposite()), 0f), b = rpm.getOrDefault(gap.relative(d), 0f);
+            if (a == 0 || b == 0 || a > 0 == b > 0) return null;
+            // Create's own rule: axle across the line between the wheels, by the way the lower one turns.
+            Vec3 across = Vec3.atLowerCornerOf(Direction.fromAxisAndDirection(axis, Direction.AxisDirection.POSITIVE).getNormal())
+                    .cross(Vec3.atLowerCornerOf(d.getNormal())).scale(Math.signum(a));
+            return Direction.getNearest(across.x, across.y, across.z);
+        }
+        return null;
+    }
+
+    private boolean wheels(BlockPos gap) {
+        for (Direction d : new Direction[] {Direction.EAST, Direction.SOUTH, Direction.UP})
+            if (world.getBlockState(gap.relative(d)).getBlock() instanceof CrushingWheelBlock
+                    && world.getBlockState(gap.relative(d.getOpposite())).getBlock() instanceof CrushingWheelBlock) return true;
+        return false;
+    }
+
+    /** Where crushed items go: down through the gap, or one block on and one lower when the wheels stand on each other. */
+    private BlockPos crushed(BlockPos gap) {
+        Direction way = crush(gap);
+        BlockPos out = way.getAxis().isVertical() ? gap.below() : gap.below().relative(way);
+        return beltAt.containsKey(out) || !world.getBlockState(out).isAir() ? out : below(out);
     }
 
     private final List<BlockPos> arms = new ArrayList<>();
@@ -393,6 +448,8 @@ final class FlowCheck {
         for (Feed f : feeds) {
             if (f.from() != null) gives.add(store(f.from()));
             Ride r = new Ride();
+            r.batch = batch(f.by());
+            r.feeder = f.how();
             follow(f.onto(), f.how(), r);
             String start = (f.from() != null ? "from " + what(f.from()) + ", " + f.how() + " puts items " : f.how() + " puts items ")
                     + (beltAt.containsKey(f.onto()) ? "on the belt at " + xyz(f.onto()) : "into " + what(f.onto()));
@@ -449,6 +506,12 @@ final class FlowCheck {
                     ticks = 0;
                 }
                 ticks += fans * BELT_DIVISOR / Math.abs(b.rpm());
+                if (ticks >= AllConfigs.server().kinetics.fanProcessingTime.get()) {
+                    finish.put(at, t);
+                    // One batch to a block of belt, and a funnel sends one every 8 ticks at most.
+                    int each = r.batch == 0 ? 16 : Math.min(r.batch, 16);
+                    flow.merge(at, Math.min(each * Math.abs(b.rpm()) / 24, each / 0.4f), Float::sum);
+                }
             }
             String machine = over(at);
             if (machine != null) r.steps.add(machine);
@@ -495,6 +558,32 @@ final class FlowCheck {
                 continue;
             }
             done(now, ticks, b, r);
+            now = null;
+            ticks = 0;
+            if (wheels(next)) {
+                Direction way = crush(next);
+                if (way == null) {
+                    r.lost = "they stop at the crushing wheels past " + xyz(at) + ", which don't work: the two have to turn at one speed "
+                            + "in opposite directions";
+                    return;
+                }
+                if (way != Direction.DOWN && way != b.way()) {
+                    r.lost = "they stop at the crushing wheels past " + xyz(at) + ", which push " + way.getName() + " as they turn, against "
+                            + "the belt: turn both wheels the other way round, each still against the other";
+                    return;
+                }
+                BlockPos out = crushed(next);
+                r.steps.add("the crushing wheels past " + xyz(at) + ", which push them " + way.getName());
+                r.worked = true;
+                r.batch = 0;
+                gets.add(next);
+                if (beltAt.containsKey(out)) {
+                    at = out;
+                    continue;
+                }
+                follow(out, by, r);
+                return;
+            }
             end(b, at, next, r);
             return;
         }
@@ -542,19 +631,112 @@ final class FlowCheck {
                 + "(a gearshift, the other side of a cogwheel, or the opposite sign on its speed controller)";
     }
 
-    /** A stretch of one kind of air has ended: was it long enough? */
+    /** A stretch of one kind of air has ended: was it long enough for what comes in one batch? */
     private void done(FanProcessingType type, float ticks, Belt b, Ride r) {
         if (type == null || ticks == 0) return;
         float need = AllConfigs.server().kinetics.fanProcessingTime.get() + 2;
+        if (type == AllFanProcessingTypes.BLASTING && r.worked)
+            notes.add("lava air burns up whatever it can't smelt. Iron, gold and copper nuggets, redstone, flint and gems that came out of the "
+                    + "step before are lost in it: take those off the belt first (a filtered funnel), and send only ores and crushed ores on");
+        r.worked = true;
         String says = type(type) + " for " + String.format(Locale.ROOT, "%.1f", ticks / 20) + " s";
         int batch = (int) Math.floor((ticks - 1) / need) * 16;
         if (batch <= 0) {
             float slow = Math.abs(b.rpm()) * ticks / need;
             faults.add("items ride through the " + type(type) + " at " + trim(Math.abs(b.rpm())) + " RPM in " + String.format(Locale.ROOT, "%.1f", ticks / 20)
                     + " s, and even one item needs " + String.format(Locale.ROOT, "%.1f", need / 20) + " s: run the belt at "
-                    + trim((float) Math.max(1, Math.floor(slow))) + " RPM or slower, or put more fans along it");
+                    + trim((float) Math.max(1, Math.floor(slow))) + " RPM or slower, or let more air reach it (a faster fan along the belt, or more fans)");
             r.steps.add(says + ", too short");
-        } else r.steps.add(says + (batch >= 64 ? ", enough for full stacks" : ", enough for up to " + batch + " at a time (set the funnel that feeds it to " + batch + " or less)"));
+        } else if (r.batch > batch) {
+            r.steps.add(says + ", enough for " + batch + " at a time");
+            notes.add("TELL THE PLAYER: set " + r.feeder + " to " + batch + " at a time (hold use on its filter slot). Left as placed it sends "
+                    + "up to " + r.batch + " at once, and the air has time for only " + batch + ", so they come out raw. An Andesite Funnel there "
+                    + "sends one at a time and needs no setting, but far fewer items a minute");
+        } else r.steps.add(says + (batch >= 64 ? ", enough for full stacks" : ", enough for " + batch + " at a time"));
+    }
+
+    /** How many items a funnel sends at once as placed: brass a stack, andesite one. 0 when it isn't a funnel. */
+    private int batch(BlockPos p) {
+        BlockState s = world.getBlockState(p);
+        return !FunnelBlock.isFunnel(s) ? 0 : id(s).contains("brass") ? 64 : 1;
+    }
+
+    // ---------- smoke ----------
+
+    /**
+     * Bulk blasting and smoking make smog, an item's worth each, and a space it can't leave blows open. A kiln is open to
+     * the sky somewhere (a chimney), or closed with Filter Frames in its ceiling that keep up.
+     */
+    private void smoke() {
+        Set<BlockPos> done = new HashSet<>();
+        Map<BlockPos, FanProcessingType> at = new LinkedHashMap<>(finish);
+        if (feeds.isEmpty()) air.forEach((p, a) -> at.put(p, a.get(0).type()));
+        for (Map.Entry<BlockPos, FanProcessingType> e : at.entrySet()) {
+            FanProcessingType t = e.getValue();
+            boolean blast = t == AllFanProcessingTypes.BLASTING;
+            BlockPos from = e.getKey().above();
+            if (!blast && t != AllFanProcessingTypes.SMOKING || done.contains(from)) continue;
+            Set<BlockPos> seen = new HashSet<>(Set.of(from)), frames = new LinkedHashSet<>();
+            ArrayDeque<BlockPos> todo = new ArrayDeque<>(List.of(from));
+            boolean open = false;
+            int room = 0;
+            while (!todo.isEmpty() && !open) {
+                BlockPos p = todo.poll();
+                if (Exhaust.isVolume(world.getBlockState(p))) room++;
+                if (sky(p) || seen.size() > 2048) open = true;
+                for (Direction d : Direction.values()) {
+                    BlockPos q = p.relative(d);
+                    if (seen.contains(q) || q.getY() < 0) continue;
+                    BlockState s = world.getBlockState(q);
+                    if (s.getBlock() instanceof IFilterFrame) {
+                        if (d == Direction.UP) frames.add(q);
+                        continue;
+                    }
+                    if (Exhaust.passable(world, q, s, d) && seen.add(q)) todo.add(q);
+                }
+            }
+            done.addAll(seen);
+            String kiln = "the " + type(t) + " around " + xyz(from);
+            if (open) {
+                notes.add("the smoke of " + kiln + " gets out to the open sky (" + (blast ? "1.2" : "1") + " smog an item, unfiltered)");
+                continue;
+            }
+            if (frames.isEmpty() && room == 0) {
+                faults.add("items come out done at " + xyz(e.getKey()) + ", under " + what(from) + ", and their smoke can't get out from there: it "
+                        + "blows up after a few batches. Hold lava back with bars (create:andesite_bars or iron bars let air and smoke through; a copper "
+                        + "grate or glass doesn't let smoke through), and keep the space beside it open to the kiln");
+                continue;
+            }
+            if (frames.isEmpty()) {
+                faults.add(kiln + " is shut in: every item done there makes smoke, it has nowhere to go, and after a few batches it blows the "
+                        + "walls open. Leave a way up to the open sky (a hollow chimney over it), or put Filter Frames in its ceiling with open "
+                        + "sky above them");
+                continue;
+            }
+            int rate = 0;
+            for (BlockPos f : frames) {
+                BlockPos q = f;
+                int stack = 0;
+                for (; world.getBlockState(q).getBlock() instanceof IFilterFrame; q = q.above()) stack += id(world.getBlockState(q)).contains("diamond") ? 8 : id(world.getBlockState(q)).contains("gold") ? 4 : 2;
+                rate += Math.min(8, stack);
+                while (Exhaust.isVolume(world.getBlockState(q)) && !sky(q)) q = q.above();
+                if (!sky(q)) faults.add("the Filter Frames at " + xyz(f) + " are closed at the top by " + what(q) + ", so nothing gets out through them");
+            }
+            float each = blast ? 1.2f : 1f, come = flow.getOrDefault(e.getKey(), 0f);
+            String keeps = "its Filter Frames take " + rate + " smog a second, the smoke of " + Math.round(rate / each * 60) + " items a minute";
+            if (come * each > rate) faults.add(kiln + " is sealed and " + keeps + ", but the belt can bring " + Math.round(come * 60)
+                    + ": it fills up and blows open. Stack more frames (iron 2 a second, gold 4, diamond 8, at most 8 for each frame in the "
+                    + "ceiling, so use two side by side), or feed it slower with an Andesite Funnel");
+            else notes.add(kiln + " is sealed; " + keeps + (come > 0 ? ", and the belt brings " + Math.round(come * 60) + " at most" : ""));
+            if (room < 12) faults.add(kiln + " is sealed with only " + room + " blocks of room: a batch of 16 items gives " + (blast ? 19 : 16)
+                    + " smog at once, 3 to a block, so it blows open. Make the space over the belt taller, 12 blocks of room or more");
+        }
+    }
+
+    /** Nothing in the model above this cell. */
+    private boolean sky(BlockPos p) {
+        for (BlockPos q = p.above(); q.getY() <= top; q = q.above()) if (!world.getBlockState(q).isAir()) return false;
+        return true;
     }
 
     /** A machine working on the belt at {@code p} from two blocks up. */
@@ -576,6 +758,7 @@ final class FlowCheck {
             for (Belt b : belts) {
                 BlockPos next = b.beyond();
                 Belt on = beltAt.getOrDefault(next, beltAt.get(next.below()));
+                if (on == null && wheels(next) && crush(next) != null) on = beltAt.get(crushed(next));
                 if (fed.contains(b) && on != null) fed.add(on);
             }
         for (Belt b : belts) {
@@ -585,7 +768,8 @@ final class FlowCheck {
                 BlockState f = world.getBlockState(p.above());
                 if (f.getBlock() instanceof BeltFunnelBlock && !pushes(p.above(), f)) pulls.add(what(p.above()));
             }
-            String belt = "the belt from " + xyz(b.segments().get(0)) + " to " + xyz(b.segments().get(b.segments().size() - 1));
+            String belt = "the belt from " + xyz(b.segments().get(0)) + " to " + xyz(b.segments().get(b.segments().size() - 1))
+                    + (b.rpm() == 0 ? "" : " (it runs " + way(b) + ")");
             if (pulls.size() >= 2) faults.add("nothing puts items on " + belt + ": " + String.join(" and ", pulls) + " both take items off it. "
                     + "The funnel at the store that feeds the belt has to be shape=pushing (a funnel placed normally; shape=pulling is one placed "
                     + "while sneaking)");
