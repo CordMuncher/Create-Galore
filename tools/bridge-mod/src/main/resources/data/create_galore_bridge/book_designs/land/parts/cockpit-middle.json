@@ -1,0 +1,10 @@
+{
+  "kind": "land",
+  "title": "Cockpit, one seat",
+  "about": "The same with the driver in the middle, for narrow or open cars.",
+  "front": "south",
+  "size": "5 wide, 2 high, 3 long",
+  "facts": [],
+  "joins": "x 1, y 0, z = wheel row - 2.",
+  "tested": "driven on a test server as part of a vehicle; no person has driven it"
+}

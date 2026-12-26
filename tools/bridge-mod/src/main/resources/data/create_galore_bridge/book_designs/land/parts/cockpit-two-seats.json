@@ -1,0 +1,18 @@
+{
+  "kind": "land",
+  "title": "Cockpit, two seats",
+  "about": "Wheel, throttle, reverse lever, two seats and the Physics Assembler.",
+  "front": "south",
+  "size": "6 wide, 2 high, 3 long",
+  "facts": [],
+  "joins": "x 1, y 0, z = wheel row - 2; seats on the row behind the wheel. The painted block beside the wheel passes the steering signal on: keep a full block there.",
+  "colors": {
+    "main": [
+      "minecraft:cyan_concrete"
+    ],
+    "trim": [
+      "minecraft:black_concrete"
+    ]
+  },
+  "tested": "driven on a test server as part of a vehicle; no person has driven it"
+}

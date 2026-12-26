@@ -1,0 +1,10 @@
+{
+  "kind": "land",
+  "title": "Rear axle, driven",
+  "about": "Two engines, two burners, reverse and brakes.",
+  "front": "south",
+  "size": "5 wide, 2 high, 5 long",
+  "facts": [],
+  "joins": "x 1, y 0, z = axle row - 2; engines on the row ahead of the axle. Leave the cells outside the burners open.",
+  "tested": "driven on a test server as part of a vehicle; no person has driven it"
+}
