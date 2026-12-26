@@ -25,7 +25,9 @@ const float shore_fade_to = 58.0;
 
 // A cell's word: bits 0..8 the block its water surface is in (Y + 64; 511 none near), 9 whether the column is water there,
 // 10..17 how far it is to the shore (from 0 at -6 blocks on land to 255 at 6 blocks out on the water), 18..23 how far
-// to a fall (tenths of a block; 63 none near), 24..31 which of the world's columns that share the cell it is.
+// to a fall (tenths of a block; 63 none near), 24..25 how open the water is there (0 a ditch .. 3 a lake or the sea),
+// 26..27 how much land there is to it (0 a post .. 3 a beach),
+// 28..31 which of the world's columns that share the cell it is.
 const uint shore_none = 511u;
 
 uint shore_word_index(ivec2 column) {
@@ -34,8 +36,8 @@ uint shore_word_index(ivec2 column) {
 }
 
 uint shore_tag(ivec2 column) {
-    ivec2 t = (column >> 7) & 15;
-    return uint(t.x | (t.y << 4));
+    ivec2 t = (column >> 7) & 3;
+    return uint(t.x | (t.y << 2));
 }
 
 struct Shore {
@@ -43,6 +45,8 @@ struct Shore {
     float fall;  // blocks to the nearest falling water (6 and more: none)
     float level; // the world Y of the water's block
     float share; // how much of it to draw (0 far off, or with no shore near)
+    float open;  // how open the water is (0 a ditch, a well, a farm's channel .. 1 a lake, a wide river, the sea)
+    float land;  // how much of a shore it is (0 a post or a lone rock .. 1 a beach, a bank)
 };
 
 // The shore round a point: world_xz its place as whole blocks and the rest, level the block the water's surface is in
@@ -52,6 +56,8 @@ Shore shore_at(ivec2 block, vec2 within, int level, float distance_away) {
     s.dist = 6.0;
     s.fall = 6.3;
     s.level = -1000.0;
+    s.open = 0.0;
+    s.land = 0.0;
     s.share = 1.0 - smoothstep(shore_fade_from, shore_fade_to, distance_away);
     if (s.share <= 0.0) {
         return s;
@@ -60,18 +66,19 @@ Shore shore_at(ivec2 block, vec2 within, int level, float distance_away) {
     vec2 p = within - 0.5;
     ivec2 base = block + ivec2(floor(p));
     vec2 f = fract(p);
-    vec2 sum = vec2(0.0);
+    vec4 sum = vec4(0.0);
     for (int i = 0; i < 4; i++) {
         ivec2 o = ivec2(i & 1, i >> 1);
         uint w = data_load(shore_word_index(base + o));
         int y = int(w & 511u);
-        vec2 v = vec2(6.0, 6.3);
-        if (y != 511 && (w >> 24u) == shore_tag(base + o)) {
+        vec4 v = vec4(6.0, 6.3, 0.0, 0.0);
+        if (y != 511 && (w >> 28u) == shore_tag(base + o)) {
             if (level == -1000) {
                 level = y - 64;
             }
             if (y - 64 == level) {
-                v = vec2(float((w >> 10u) & 255u) / 255.0 * 12.0 - 6.0, float((w >> 18u) & 63u) * 0.1);
+                v = vec4(float((w >> 10u) & 255u) / 255.0 * 12.0 - 6.0, float((w >> 18u) & 63u) * 0.1,
+                         float((w >> 24u) & 3u) / 3.0, float((w >> 26u) & 3u) / 3.0);
             }
         }
         sum += v * ((o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y));
@@ -79,6 +86,9 @@ Shore shore_at(ivec2 block, vec2 within, int level, float distance_away) {
     s.dist = sum.x;
     s.fall = sum.y;
     s.level = float(level);
+    // Waves need room: they come in only where the water is some four or five blocks wide.
+    s.open = smoothstep(0.25, 0.75, sum.z);
+    s.land = smoothstep(0.2, 0.8, sum.w);
     return s;
 }
 
@@ -104,7 +114,7 @@ float lap_up(float time) {
 // How much of the water is foam from the shore's waves (0..1). s: shore_at; still: how sheltered the water is (0 the
 // open sea .. 1 a pond, which only has a faint edge).
 float shore_foam(vec2 local, Shore s, float still) {
-    if (s.share <= 0.0 || s.dist > 5.4) {
+    if (s.share * s.open <= 0.0 || s.dist > 5.4) {
         return 0.0;
     }
     float time = lap_time(local);
@@ -112,13 +122,14 @@ float shore_foam(vec2 local, Shore s, float still) {
     // The lines on their way in: a sharp front towards the land, thinning out behind it; stronger the nearer.
     float phase = time + d / lap_length;
     float behind = fract(phase);
-    float line = smoothstep(0.0, 0.05, behind) * 1.35 * exp(-behind * 4.5);
+    float line = smoothstep(0.0, 0.05, behind) * 0.8 * exp(-behind * 4.5);
     float along = textureLod(cg_cloud_noise, vec3(local.x * 61.0 / 1024.0, 0.37 * fract(floor(phase) * 0.618), local.y * 61.0 / 1024.0), 0.0).a;
     line *= smoothstep(4.8, 1.0, d) * smoothstep(0.22, 0.5, along);
     // The edge itself, white while the sheet is on its way up and thin as it draws back.
     float up = lap_up(time);
-    float edge = smoothstep(0.22 + 0.6 * up, 0.0, d) * (0.6 + 0.5 * up);
-    return min(max(line * (1.0 - 0.5 * still), edge * (1.0 - 0.4 * still)), 1.0) * s.share;
+    float edge = smoothstep(0.15 + 0.4 * up, 0.0, d) * (0.4 + 0.4 * up);
+    // (Round a post or a lone rock there is only a soft edge.)
+    return min(max(line * (1.0 - 0.5 * still) * s.land, edge * (1.0 - 0.4 * still) * mix(0.5, 1.0, s.land)), 1.0) * s.share * s.open;
 }
 
 // The white water at the foot of a fall: churned right under it, thinner in rings that run out from it.
@@ -148,12 +159,12 @@ vec3 fall_cover(vec3 scene_pos, vec3 face, float footprint) {
     if (length(scene_pos) < shore_fade_to) {
         ivec2 column = cameraPositionInt.xz + cell.xz;
         uint own = data_load(shore_word_index(column));
-        if ((own & 511u) != shore_none && (own & 512u) != 0u && (own >> 24u) == shore_tag(column)) {
+        if ((own & 511u) != shore_none && (own & 512u) != 0u && (own >> 28u) == shore_tag(column)) {
             drop = max(float(int(own & 511u) - 64) + 0.9 - y, 0.0);
         }
         column += ivec2(round(face.xz * 0.9));
         uint next = data_load(shore_word_index(column));
-        if ((next & 511u) != shore_none && (next >> 24u) == shore_tag(column)) {
+        if ((next & 511u) != shore_none && (next >> 28u) == shore_tag(column)) {
             float over = y - (float(int(next & 511u) - 64) + 0.9);
             foot = over > -0.5 ? over : foot;
         }
@@ -208,10 +219,15 @@ void shore_wet(vec3 scene_pos, vec3 face, inout vec3 albedo, inout float smoothn
     uint w = data_load(shore_word_index(column));
     int y = int(w & 511u) - 64;
     float over = float(cameraPositionInt.y) + p.y + face.y * 0.02 - (float(y) + 8.0 / 9.0); // blocks over the water
-    if ((w & 511u) == shore_none || (w >> 24u) != shore_tag(column) || over < -0.05 || over > 1.2) {
+    if ((w & 511u) == shore_none || (w >> 28u) != shore_tag(column) || over < -0.05
+            || over > 0.4) {
         return;
     }
     Shore s = shore_at(column, p.xz - vec2(cell.xz), y, away);
+    s.share *= s.open * s.land;
+    if (s.share <= 0.0) {
+        return;
+    }
     float d = max(-s.dist, 0.0);
     vec2 local = vec2(cameraPositionInt.xz & 1023) + cameraPositionFract.xz + scene_pos.xz;
     float time = lap_time(local);
@@ -221,10 +237,10 @@ void shore_wet(vec3 scene_pos, vec3 face, inout vec3 albedo, inout float smoothn
     float ragged = 0.12 * textureLod(cg_cloud_noise, vec3(local.x * 171.0 / 1024.0, 0.71, local.y * 171.0 / 1024.0), 0.0).a;
     float wet = smoothstep(lap_run + 0.25, lap_run - 0.1, climb + ragged) * s.share;
     float sheet = lap_run * up - climb - ragged; // over 0 where the sheet covers it
-    albedo *= mix(vec3(1.0), vec3(0.52, 0.55, 0.6), wet);
+    albedo *= mix(vec3(1.0), vec3(0.6, 0.63, 0.68), wet);
     smoothness = max(smoothness, wet * mix(0.55, 0.85, smoothstep(0.0, 0.1, sheet)));
     float rim = smoothstep(-0.015, 0.02, sheet) * smoothstep(0.2, 0.03, sheet) * up;
-    albedo = mix(albedo, vec3(0.85, 0.9, 0.92), 0.8 * rim * s.share);
+    albedo = mix(albedo, vec3(0.85, 0.9, 0.92), 0.5 * rim * s.share);
 }
 
 #endif

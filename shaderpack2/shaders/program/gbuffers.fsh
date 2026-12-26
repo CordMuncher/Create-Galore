@@ -284,16 +284,21 @@ void main() {
         lit_from = normalize(v_plant.xyz);
         float deep = clamp(v_plant.w, 0.0, 1.0);
         float away = smoothstep(16.0, 96.0, length(v_scene_pos));
+        float pink = 0.0;
         if (leaves) {
             vec3 middle = textureLod(gtexture, v_uv, 4.0).rgb * v_color.rgb;
             albedo = mix(albedo, middle, 0.25 + 0.35 * deep + 0.3 * away);
             shade *= mix(1.0, 0.55, deep);
+            // Blossom: pink under the blue light of the shade comes out violet, so its own colour is held back, the more
+            // the deeper it sits, and it stays blossom.
+            pink = smoothstep(0.0, 0.08, middle.b - middle.g);
+            albedo = mix(albedo, vec3(luminance(albedo)) * vec3(1.08, 1.0, 0.86), pink * (0.45 + 0.35 * deep));
         } else {
             deep *= deep;
             shade *= mix(1.0, 0.6, deep);
         }
         // What light gets in there came through or off other leaves and out of the sky: cooler, never just darker.
-        albedo *= mix(vec3(1.0), vec3(0.72, 0.9, 1.0), deep);
+        albedo *= mix(vec3(1.0), vec3(0.84, 0.92, 0.98), deep * (1.0 - pink));
     }
 #endif
     float glow = glow_of(srgb_to_linear(albedo), v_block, v_emission);
@@ -400,6 +405,7 @@ uniform sampler2D colortex5;
 #if defined PROGRAM_WATER
 #include "/lib/trace.glsl"
 #include "/lib/shore.glsl"
+#include "/lib/water_wash.glsl"
 
 // Whether a block is water (past the copy's edge counts as open water).
 float open_water(ivec3 cell) {
@@ -496,6 +502,16 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
             float rapids;
             w.slope += stream_ripples(local, face.xz, footprint, rapids);
             foam = max(foam, rapids);
+            // And what a propeller over it does (lib/water_wash.glsl).
+            WaterWash blown = wash_on_water(v_scene_pos);
+            if (blown.press > 0.0) {
+                float kept = 1.0 - 0.75 * blown.press;
+                w.slope = w.slope * kept + blown.slope * (1.0 - smoothstep(0.15, 0.5, footprint));
+                w.seen *= kept * kept;
+                w.crest *= kept;
+                w.rough += 0.02 * blown.press;
+                foam = max(foam, blown.spray);
+            }
         }
 #endif
         // Foam (lib/foam.glsl); from under the water it is only in the way of the light, and left out.
@@ -512,6 +528,7 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
         none.rough = 0.0;
         none.swell = vec2(0.0);
         none.crest = 0.0;
+        none.shape = 0.0;
         waves = none;
         surface = water_finish(none, vec3(0.0, 1.0, 0.0), to_eye, inside);
         surface.n = face;

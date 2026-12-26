@@ -128,13 +128,13 @@ void sway_and_shade(int number, inout vec4 view_pos, inout vec3 scene_pos, out v
         view_pos.xyz += mat3(gbufferModelView) * ruffle;
         if (tinted) {
             // Leaves turn over in a gust too and show their pale backs, so it can be followed on through a wood.
-            v_color.rgb *= leaf_family(gust_place(rest)) * gust_sheen(0.7 * gust_at(gust_place(rest), frameTimeCounter) * open);
+            v_color.rgb = leaf_green(v_color.rgb, gust_place(rest)) * gust_sheen(0.7 * gust_at(gust_place(rest), frameTimeCounter) * open);
         }
         return;
     }
     if (number == BLOCK_TURF) {
         if (tinted) {
-            v_color.rgb *= meadow_family(gust_place(rest)) * gust_sheen(gust_at(gust_place(rest), frameTimeCounter) * open);
+            v_color.rgb = meadow_green(v_color.rgb, gust_place(rest)) * gust_sheen(gust_at(gust_place(rest), frameTimeCounter) * open);
         }
         return;
     }
@@ -145,7 +145,7 @@ void sway_and_shade(int number, inout vec4 view_pos, inout vec3 scene_pos, out v
         // A blade that leans shows its upper side, which looks back up the wind.
         v_plant = vec4(normalize(vec3(0.0, 1.0, 0.0) - vec3(lean.x, 0.0, lean.z) * 0.9), 1.0 - height);
         if (tinted) {
-            v_color.rgb *= meadow_family(place) * gust_sheen(gust_at(place, frameTimeCounter) * open);
+            v_color.rgb = meadow_green(v_color.rgb, place) * gust_sheen(gust_at(place, frameTimeCounter) * open);
         }
     } else {
         v_plant = vec4(0.0, 1.0, 0.0, 0.3);
