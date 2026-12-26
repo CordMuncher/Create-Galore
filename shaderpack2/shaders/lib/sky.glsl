@@ -313,13 +313,19 @@ float twilight() {
     return 1.0 - smoothstep(0.0, 0.25, abs(g_sun_dir.w + 0.02));
 }
 
-// The painted sky (sky_air_seen) in today's weather. Rain closes it into an even grey, a little cool: the light the
-// overcast gives the land, a little brighter overhead than low down (as under any closed deck). Under a dry closed sky
+// The light of a closed sky: as bright as what it gives the land, by day a cool silver grey (by night the night's
+// blue).
+vec3 overcast_light() {
+    return mix(luminance(g_sky_up.rgb) * vec3(0.9, 1.0, 1.17), g_sky_up.rgb, mix(0.2, 1.0, g_sky_up.w));
+}
+
+// The painted sky (sky_air_seen) in today's weather. Rain closes it into that grey, lighter low down where the light
+// comes in under the deck, cooler and darker overhead. Under a dry closed sky
 // of the mod's weather (g_water.z, lib/weather.glsl) it goes a third of the way there: what shows of the sky from under a
 // deck is its far end, and the haze under it.
 vec3 sky_look(vec3 c, vec3 dir) {
     float close = max(rainStrength, 0.35 * g_water.z);
-    return close > 0.0 ? mix(c, g_sky_up.rgb * (0.85 + 0.45 * clamp(dir.y, 0.0, 1.0)), close) : c;
+    return close > 0.0 ? mix(c, overcast_light() * mix(vec3(1.24, 1.2, 1.13), vec3(0.9), smoothstep(0.0, 0.5, dir.y)), close) : c;
 }
 
 // The sun's disc, its edge a little darker (limb darkening), and the glow round it. spread (radians): how far a

@@ -122,9 +122,10 @@ const float under_see = 48.0;
 // And where the surface mirrors less than this share (looking up through it, inside the bright window to the sky),
 // the dim floor in it can't be told from deep water.
 const float under_least = 0.06;
-// From above, water looked at steeply mirrors only some three hundredths of what is over it, and nobody can tell a tree
-// in that from the sky: under this share there is no trace, only the sky and its clouds.
-const float mirror_least = 0.035;
+// From above, looking steeply down, the surface mirrors a fiftieth to a thirtieth: there it is given the sky alone, and
+// what stands round it comes in between these two shares.
+const float down_least = 0.034;
+const float down_all = 0.05;
 
 void main() {
 #if WATER_QUALITY == 3
@@ -175,15 +176,15 @@ void main() {
         screen_look = look;
     }
     vec3 color = vec3(0.0);
+    float round_it = isEyeInWater == 1 ? 1.0 : smoothstep(down_least, down_all, water.z);
     // Far water's looks are long strides: a step there is less than a pixel on the screen for most of its way.
     float far_water = smoothstep(48.0, 96.0, distance_away);
     int screen_look_steps = int(mix(float(screen_steps), 0.6 * float(screen_steps), far_water));
     float longest = mix(4.0, 9.0, far_water);
-    bool traced = isEyeInWater == 1 || water.z > mirror_least;
-    if (look > 1.0) {
+    if (look > 1.0 && round_it > 0.0) {
 #if WATER_QUALITY >= 2
-        color = reflect_world(scene + flat_n * 0.02, r, distance_away * spread, spread, traced ? look : 0.0, steps, dist);
-        if (dist >= look || !traced) {
+        color = reflect_world(scene + flat_n * 0.02, r, distance_away * spread, spread, look, steps, dist);
+        if (dist >= look) {
             dist = reach;
             if (isEyeInWater == 1) {
                 color = vec3(0.0); // under the surface, a look that finds nothing sees deep water
@@ -191,13 +192,13 @@ void main() {
         }
         // What the copy doesn't hold (see screen_only), from the screen where it is nearer: the look along the screen
         // needn't go on past what the trace found.
-        ScreenHit sh = screen_reflect(view, view_dir, traced ? screen_look_steps : 0, longest, min(screen_look, dist + 0.05));
+        ScreenHit sh = screen_reflect(view, view_dir, screen_look_steps, longest, min(screen_look, dist + 0.05));
         if (sh.hit && sh.dist < dist && screen_only(sh)) {
             color = mix(color, sh.color, sh.fade);
             dist = mix(dist, sh.dist, sh.fade);
         }
 #else
-        ScreenHit sh = screen_reflect(view, view_dir, traced ? screen_look_steps : 0, longest, screen_look);
+        ScreenHit sh = screen_reflect(view, view_dir, screen_look_steps, longest, screen_look);
         if (isEyeInWater != 1) {
             color = reflect_sky(r, scene, spread); // under the surface, a look that finds nothing sees deep water
         }
@@ -206,6 +207,9 @@ void main() {
             dist = mix(dist, sh.dist, sh.fade);
         }
 #endif
+    }
+    if (round_it < 1.0) {
+        color = mix(reflect_sky(r, scene, spread), color, round_it);
     }
     if (isEyeInWater == 1) {
         // From under the surface the mirror shows the water below, through all that water.

@@ -4,8 +4,8 @@
 depth buffer (open sea at Y 62.9 under the horizon, sky above it), then draws each view with the pack's own code: the
 sky and the clouds over it as program/deferred_light.fsh lays them, the sea as lib/water_shade.glsl shades it (the
 same function the game's water and Distant Horizons' water call), the haze as lib/haze.glsl, the tone curve as
-lib/post.glsl. No terrain, no shadow map, no bloom, no upscaler. A look in seconds instead of the game's minutes; the
-game (tools/rig) stays the proof.
+lib/post.glsl, the bloom as an even veil. No terrain, no shadow map, no upscaler. A look in seconds instead of the
+game's minutes; the game (tools/rig) stays the proof.
 
 view_tester.py OUT.png [view ...]     view = name:time,yaw,pitch[,height[,rain[,fov[,day]]]]
     time: the game's clock in ticks (6000 noon, 12500 sunset, 18000 midnight); yaw, pitch: Minecraft's (yaw 0 looks
@@ -226,6 +226,7 @@ VT_INCLUDES
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba32f) uniform image2D vt_out;
 uniform int vt_raw;
+uniform vec3 vt_around; // the picture's own mean light, for the bloom
 
 void main() {
     ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
@@ -252,6 +253,8 @@ void main() {
         VT_SURFACE
     }
     if (vt_raw == 0) {
+        // The bloom (program/final.fsh) as one even veil of the light around.
+        c = mix(c, vt_around * vec3(1.08, 1.0, 0.9), 0.08 * BLOOM_STRENGTH);
         c = linear_to_srgb(grade(tone_curve(c * exposure_scale())));
     }
     imageStore(vt_out, ivec2(texel.x, int(render_size().y) - 1 - texel.y), vec4(c, 1.0));
@@ -510,9 +513,15 @@ def render(spec):
             progs[name].run(u)
         for name in ('begin', 'begin2', 'deferred3'):
             progs[name].run(u)
-    u['vt_raw'] = 1 if os.environ.get('RAW') == '1' else 0
+    u['vt_raw'] = 1
     progs['draw'].run(u)
     ctx.finish()
+    if os.environ.get('RAW') != '1':
+        light = np.frombuffer(out_img.read(), np.float32).reshape(H, W, 4)[..., :3]
+        u['vt_around'] = tuple(float(v) for v in np.minimum(light, 4.0).mean((0, 1)))
+        u['vt_raw'] = 0
+        progs['draw'].run(u)
+        ctx.finish()
     if os.environ.get('MIRROR'):
         # The sky mirror's map (lib/sky_mirror.glsl) as a picture: the clouds over a flat blue, the soft copy under it.
         t = np.frombuffer(sky.read(), np.float16).reshape(sky_rows, 256, 4).astype(np.float32)

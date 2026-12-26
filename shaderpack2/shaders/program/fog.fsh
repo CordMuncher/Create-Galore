@@ -140,7 +140,7 @@ void main() {
             }
         } else {
             vec4 air = air_before_sky(uv);
-            color = color * air.a + air.rgb;
+            color = max(color * air.a + air.rgb, 0.0);
         }
     }
     // The clouds carry their own haze.
@@ -160,7 +160,7 @@ void main() {
         float open = float(eyeBrightnessSmooth.y) / 240.0;
         halos *= mix(1.0, 0.12, open * (1.0 - g_night)) * (1.0 + rainStrength);
 #endif
-        color += halos * (isEyeInWater == 1 ? vec3(0.09, 0.2, 0.24) : vec3(0.24));
+        color += halos * (isEyeInWater == 1 ? vec3(0.07, 0.15, 0.18) : vec3(0.18));
     }
 
     out_color = vec4(color, 1.0);

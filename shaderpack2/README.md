@@ -6,9 +6,12 @@ name is for its motion vectors: not only the camera's, but how each moving thing
 contraptions, ships, mobs, the hand), which is what lets DLSS and FSR keep them sharp. The Bridge's Upscaling &
 Display screen picks the upscaler and the render resolution; the pack has no settings of its own for them.
 
-**Work in progress: alpha 0.8.3.** It lives on its own branch and is not in the modpack yet. The first Create Galore
-pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand-off and the mods' plumbing
-(Colorwheel, Distant Horizons), not their lighting.
+**Work in progress: "painted daylight", version 1.** A fork of alpha 0.8.3 with a look of its own: the light of a landscape
+painted out of doors. [ART.md](ART.md) is that look in eight rules, with the colours to aim for and a list of what never to
+do; everything below serves it. It lives on its own branch and is not in the modpack yet; 0.8.3 stays as it is. Grass that
+gives way to propellers, vehicles and animals (the air wash) and smog need the Create Galore Bridge built from this branch.
+With an older Bridge the pack runs without them. The first Create Galore pack (`shaderpack/`) stays as a research build; the
+two share only the DLSS hand-off and the mods' plumbing (Colorwheel, Distant Horizons), not their lighting.
 
 ## What it does
 
@@ -65,8 +68,9 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
 - **The sky**: painted hour by hour. Seven hours of the day (noon, afternoon, gold, sunset, dusk, the blue hour,
   night) each have the sky's colours from the horizon up, on the sun's side and across from it, written down as they
   should look on the finished screen (`tools/sky_paint.py`, which works out the light that gets them there): a deep
-  blue noon, a long gold, dusk in bands of gold, rose, lilac and blue, a blue hour, a night that is blue and never
-  black. The light the sky gives the land still comes from a physically based atmosphere. Under the
+  blue noon over a pale warm horizon, a long gold, dusk in bands of gold, rose, lilac and blue, a blue hour, a night
+  that is blue and never black. The morning has colours of its own: gold by the sun, a clear cool blue away from it,
+  and a narrow band of rose between the two. The light the sky gives the land still comes from a physically based atmosphere. Under the
   horizon, past the edge of the land that is drawn, the sky goes on in the horizon's own colour, so no dark band shows
   there. Stars by the thousand in their own colours, steady (no twinkle) and at least a pixel and a half wide so the
   upscaler keeps them: the brightest come out first at dusk, and a bright moon hides the faint ones and the Milky Way,
@@ -76,7 +80,7 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   as the sun is a warm white), with the Earth's faint light on its dark part and a halo of the moonlight the air
   scatters, half as bright about ten degrees out. The sun and the moon set behind the ground, also where it isn't
   drawn yet. The far haze takes the sky's colour. Sunlight on the land turns warmer at
-  dawn and dusk. Rain closes the sky into an even grey, a little brighter overhead than low down, thickens the far
+  dawn and dusk. Rain closes the sky into a cool silver grey, lighter low down than overhead, thickens the far
   haze, and hides the sun, the moon and the stars.
 - **Clouds**: tall heaps of cumulus drawn as real volumes, their flat bases gathering round Y 230 (option Cloud
   Height), always above the pollution's smog, so they never hide what goes on below them: cream heads, soft
@@ -105,8 +109,10 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   are modelled, not grown out of noise: about ninety of them, each a tower of bubbles with lower shoulders, that carry
   smaller bubbles, built once and stored as how far every point of a sky 4096 blocks across is from the nearest cloud
   (`tools/cloud_field.py`). So a look through the sky crosses clear air in long strides, lands on a cloud's surface
-  exactly, and finds the same cloud there in every frame. The bubbles of a few blocks are added while drawing, and only
-  near by. What colour a cloud has in the sun and in the shade is the hour's (`tools/sky_paint.py` again), its shape
+  exactly (it goes back for a closer look where a stride came down too deep), and finds the same cloud there in every
+  frame. The heaps of a few blocks up to thirty on the big ones are
+  added while drawing, the smaller the nearer they are, each with a lit side and a shade of its own, so a cloud you fly
+  past has a firm, broken surface. Every cloud goes straight down to a flat base. What colour a cloud has in the sun and in the shade is the hour's (`tools/sky_paint.py` again), its shape
   says which of the two shows: cream where the sun strikes it, warmer where it turns away, lilac deep inside, lighter
   where it is open to the sky. They fade into the sky's colour far off and reach 6000 blocks. Seen from above, they
   stay in front of the land's haze, the water and glass. Far above them a few long brush strokes of high cloud
@@ -117,8 +123,8 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   stopped they stop too) at about a block a second (option Cloud Speed), the wind's direction wandering over days.
   Every pixel is worked out every frame from scratch, at the full render size, with no noise in it and nothing kept
   from the frame before, so nothing crawls, trails or has to settle; DLSS gets their own motion. Option Cloud Quality
-  says how finely a look steps through them. Their shadows cross the land and the sea (option Cloud Shadows) and
-  hold still while you climb or drop. Option Realistic Clouds off gives Minecraft's clouds, lit orange and pink at
+  says how finely a look steps through them. Their shadows cross the land and the sea with soft edges some 50
+  blocks wide (option Cloud Shadows), and hold still while you climb or drop. Option Realistic Clouds off gives Minecraft's clouds, lit orange and pink at
   dusk and dawn.
 - **One wind** (`lib/gust.glsl`) moves everything out of doors: gusts come over the land as long bent fronts some 75
   blocks apart, one every eight or nine seconds, each with strong and weak stretches of its own, along the way the
@@ -339,6 +345,11 @@ instructions), without a card.
   `deferred1`); the caustics (`deferred2`); the clouds (`deferred3`, the Overworld only); what shiny surfaces mirror (`deferred4_a`); the lighting (`deferred4`); water, glass and particles lit as they are drawn; the water's
   reflection and the sun's shafts in it (`composite_a`, `composite_b`); the light in the air (`composite1`); the DLSS
   point (`composite2`); the bloom (`composite3` to `13`); the final pass.
+- **Nothing is worked out twice.** What hangs on the blocks alone is kept and only done again where a block changed:
+  the copy of the world (a block that is what it was keeps its word), the distance field, the light per block, and which
+  lamps each block can't see at all or sees whole, so the light per pixel only traces the edges of shadows. The bounce
+  light takes a turn a frame while something settles and one in four after that. The sun's shadow map reaches 96
+  blocks; past it the ground's heights shade the land.
 - The pack keeps all its data in images, no storage buffers: Iris takes those only at bindings 0 to 8, and Flywheel
   (Create's machines through Colorwheel) binds its own at 0 to 9 every frame. Iris allows 16 custom images; the pack
   uses all 16 (two of them the Bridge's block grid and palette), several of them holding more than one table side by side

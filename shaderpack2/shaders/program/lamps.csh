@@ -1,7 +1,7 @@
 // Which lamps have a halo in the air this frame (lib/lamp_air.glsl), out of those the block copy holds round you: the
 // ones that look brightest from here, by their light over the square of their distance, at most halo_lamps of them. A
 // lamp grows into the list from nothing (its halo is weighed by how far it stands above the first one left out, and
-// fades with distance), so none pops in or out as you walk. How much of each you can see comes from four soft looks at
+// fades towards the edge of the block copy), so none pops in or out as you walk. How much of each you can see comes from four soft looks at
 // points round it, so a halo dims as the lamp goes behind a corner and doesn't show through walls.
 //
 // One small work group, beside the light per block (shadowcomp2_a: Iris runs the two together), so nothing waits for it.
@@ -19,7 +19,7 @@ const ivec3 workGroups = ivec3(1, 1, 1);
 layout(rgba32f) writeonly uniform image2D cg_globals_img;
 uniform float frameTimeCounter;
 
-const int found_max = 256;
+const int found_max = 384;
 shared uint s_found;
 shared uint s_keys[found_max];
 shared float s_scores[found_max];
@@ -28,8 +28,23 @@ shared vec3 s_pos[halo_lamps];
 shared vec3 s_light[halo_lamps];
 shared uint s_seen[halo_lamps];
 
-// The tiles looked through: the camera's and five either way, three up and down.
-const ivec3 span = ivec3(11, 7, 11);
+// The tiles looked through: all of the block copy's, by where they stand round the camera's.
+const ivec3 span = ivec3(17, 13, 17);
+
+// A lamp's halo runs out towards the edge of the block copy, past which nothing is known of it but its pixels (they glow
+// in the bloom, program/bloom.csh).
+float halo_fade(vec3 p) {
+    return 1.0 - smoothstep(0.72, 0.94, max3(abs(p - vox_box_middle()) / vec3(vox_half)));
+}
+
+// How bright a lamp looks from here (lava has its own glow, in the bloom).
+float halo_score(Light l) {
+    if (!l.valid || l.kind == KIND_LAVA || l.kind == KIND_MAGMA) {
+        return 0.0;
+    }
+    vec3 to = l.pos - cameraPositionFract;
+    return max3(l.color) * halo_fade(l.pos) / (dot(to, to) + 9.0);
+}
 
 void main() {
     int me = int(gl_LocalInvocationIndex);
@@ -58,25 +73,20 @@ void main() {
             uint base = own_list_index(tile);
             uint count = min(data_load(base), own_list_max);
             for (uint j = 0u; j < count; j++) {
-                uint at = atomicAdd(s_found, 1u);
-                if (at < uint(found_max)) {
-                    s_keys[at] = data_load(base + 1u + j);
+                uint key = data_load(base + 1u + j);
+                float score = halo_score(light_from_key(key));
+                if (score > 0.0) {
+                    uint at = atomicAdd(s_found, 1u);
+                    if (at < uint(found_max)) {
+                        s_keys[at] = key;
+                        s_scores[at] = score;
+                    }
                 }
             }
         }
     }
     barrier();
     int found = int(min(s_found, uint(found_max)));
-
-    // How bright each looks from here (lava has its own glow, in the bloom).
-    for (int i = me; i < found; i += 64) {
-        Light l = light_from_key(s_keys[i]);
-        if (l.valid && l.kind != KIND_LAVA && l.kind != KIND_MAGMA) {
-            float d = distance(l.pos, cameraPositionFract);
-            s_scores[i] = max3(l.color) * (1.0 - smoothstep(0.6 * halo_far, halo_far, d)) / (d * d + 9.0);
-        }
-    }
-    barrier();
 
     // Each one's place in the order of brightness.
     for (int i = me; i < found; i += 64) {
@@ -93,10 +103,8 @@ void main() {
         }
         if (rank < halo_lamps) {
             Light l = light_from_key(s_keys[i]);
-            float d = distance(l.pos, cameraPositionFract);
             s_pos[rank] = l.pos;
-            s_light[rank] = l.color * (1.0 - smoothstep(0.6 * halo_far, halo_far, d))
-                    * (burns(l.kind) ? fire_breath(s_keys[i], frameTimeCounter) : 1.0);
+            s_light[rank] = l.color * halo_fade(l.pos) * (burns(l.kind) ? fire_breath(s_keys[i], frameTimeCounter) : 1.0);
             s_seen[rank] = floatBitsToUint(score); // for a moment: the next step takes it out
         }
     }

@@ -172,9 +172,9 @@ void main() {
 #ifdef PROGRAM_DH_TERRAIN
     // The meadows' and woods' patches of colour go on where Minecraft's own chunks end (program/gbuffers.vsh).
     if (v_material == DH_BLOCK_GRASS && v_normal.y > 0.5) {
-        color *= meadow_family(gust_place(v_scene_pos));
+        color = meadow_green(color, gust_place(v_scene_pos));
     } else if (v_material == DH_BLOCK_LEAVES) {
-        color *= leaf_family(gust_place(v_scene_pos));
+        color = leaf_green(color, gust_place(v_scene_pos));
     }
     // The lights of home (lib/far_lights.glsl): its lamps shine by how bright they are (it calls every block that gives
     // any light a lamp), in a warmer version of their colour, and lamplit walls show windows.
