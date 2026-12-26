@@ -1,0 +1,12 @@
+{
+  "kind": "airship",
+  "title": "Big engine room",
+  "about": "The same with four engines: 20 sails at 176 RPM (at most 204), for ships over mass 450.",
+  "size": "4 wide, 4 high, 3 long",
+  "joins": "as engine-room-3.",
+  "colors": {"engines": ["red"]},
+  "origin": [2, 0, 0],
+  "tested": "flown in game as part of a finished airship",
+  "default": true,
+  "cells": {"speed controller": "2 0 2", "shaft up": "2 4 2"}
+}

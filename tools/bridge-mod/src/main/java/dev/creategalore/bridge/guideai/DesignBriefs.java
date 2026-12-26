@@ -213,42 +213,31 @@ final class DesignBriefs {
             name what to make next.""";
 
     static final String AIRSHIP = """
-            Start every airship or blimp you design new from build_model's airship: say what the player wants (closed cabin or \
-            open deck, beds, chests, speed, ceiling, wood, colour, style) and the server lays it out by these rules and \
-            balances it, so its first version works; then change it with from_draft only where the player asked for \
-            something the wishes don't cover, and keep its heavy parts in place. One the player built stays theirs: \
-            copy it with from_world and improve it in its own shape and look, by the rules below; when a draft of it has \
-            faults, fix them on their copy (a smaller change if one broke their drive), never with a laid-out airship \
-            ("my build but better" is still theirs). An open deck is only \
-            for a player who asked for one; above y 192 they need Windproof Lining on their armour. Pick the style from how the \
-            player describes it: sleek is long and slim with long fins (more cloth, so it drags more for its engines \
-            and turns slower), classic the all-rounder, cargo fat with a boxy cabin for big loads; each gets a trim \
-            colour on its fins, a stripe along its top and its propeller blades. When a style can't do what was asked \
-            the layout says so: offer another style. The rules, to explain the \
-            design and to judge one the player built: an airship is an envelope with a small gondola under it. The \
-            envelope is a streamlined body, not a box or a ball: round in every cross-section, blunt at the nose, \
-            fullest about two fifths back, tapering to a point at the tail, about two to three times as long as it \
-            is wide. Size it to the load with room to climb, since every envelope block drags as much as several \
-            blocks of weight: a fatter envelope holds more air per block of skin. The gondola hangs under the belly, \
-            compact, with the helm at the bow and the engine room behind it. Every engine sits inside that \
-            engine room, where the crew walks to refuel it; shafts carry the power up through the belly and along \
-            the envelope's axis (envelope-encased where they pass the skin), never engines on platforms, pods or \
-            decks outside. Push through the middle of the drag, which the gondola's own drag pulls a shade under a round \
-            envelope's axis (a tenth of a block off pitches a compact airship a degree or two at full speed; the \
-            airship layout runs a ridge of envelope along the top, which drags like the rest, or makes the envelope a \
-            row taller than wide, to put that middle on the shaft): a Propeller Bearing fan on that line ahead of the \
-            nose or behind the tail (or \
-            both), or a pair at the widest point on short shaft arms; never propellers low under the gondola. Big slow fans push most for their engines (each Portable \
-            Engine gives 2048 stress; a fan draws 2 per sail per RPM). Steer with the wheel's shafts swinging a \
-            Swivel Bearing under the tail that carries a powered Wooden Propeller; throttle the drive line. A \
-            balloon hangs with its weight straight under the middle of its air, and on a compact airship that air \
-            sits only a few blocks above its weight, so one heavy part moved a few blocks tips it: the envelope's \
-            thin tail is mostly skin, the fan and swivel weigh on their end, and the gondola sits where it balances \
-            them. It should cruise at about 8 blocks a second or better.
-            A hot air balloon is the simple early aircraft: a round envelope about as wide as it is tall, a basket or \
-            small gondola hung under it on posts from its corners, burners under the open bottom; it climbs, sinks \
-            and drifts. Build one when the player asks for a balloon, or can't make an airship's drive yet, and say \
-            what it can't do (it goes where the wind and a small propeller take it).""";
+            When the player asks for an airship, blimp, flying ship or balloon, or for ideas, start from one of the finished \
+            designs that design_guide lists for airships (build_model's prefabs, one entry with its colours in paint) and make it \
+            theirs with from_draft: their furniture on the free floor it names, their wood, a name, flowers, cargo. Offer another when it fits \
+            their words better. Keep its engine room, helm, tail and burners where they are, and change little weight, or put it on \
+            both sides of the middle: a heavy part a few blocks off tips the ship, and the check says by how much. One the player \
+            built stays theirs: copy it with from_world and improve it in its own shape and look by the rules below; when a draft of \
+            it has faults, fix them on their copy with a smaller change, never by swapping in a finished design ("my build but \
+            better" is still theirs). An open deck is only for a player who asked for one or a design that has it; above y 192 they \
+            need Windproof Lining on their armour. The rules, to explain a design and to judge one the player built. \
+            Hull: rings of Hot Air Envelope 1, 3, 5, 7, 9 wide, a few blocks of each and the longest stretch in the widest, two to \
+            three times as long as wide, with the tail rings swept up so the hull ends high; it drags several times its weight, so \
+            no bigger than the load needs. The gondola hangs close under it, its weight straight under the middle of the air. \
+            Drive: engines, Rotation Speed Controller and an Analog Transmission on the throttle's link stand in a room in the \
+            gondola where the crew refuels them, never on pods outside; the shaft runs up through the belly and aft inside the hull \
+            (envelope-encased where it passes the skin), and down at the tail. One Propeller Bearing with 16 to 20 sails, hung under a \
+            Swivel Bearing below the last ring, pushes and steers by itself: 8 to 9 blocks a second and 9 to 13 degrees a second, \
+            where a small Wooden Propeller on a swivel turns a ship about 1. Limit the Steering Wheel to 4 to 8 degrees on its value \
+            panel; at 20 the nose drops 25. The wheel's shaft must come down into the cog beside the swivel, or right turns left. \
+            Lift: the lift lever beside the wheel and each burner share a link; the burner's highest setting is chosen so the top \
+            notch stops at the wished height and every notch below is a lower one. No shaft straight above a burner; it needs no \
+            fuel, and the balloon fills in 20 to 30 seconds. Keep the Physics Assembler on the deck: under the bottom layer it glues \
+            the ship to the ground. Chains, not Rope, carry a gondola in a printed ship. Flying it: fuel the engines, raise the \
+            lift lever, wait, then push the throttle up in two steps, since slamming it dips the nose. \
+            A hot air balloon is the simple early aircraft: a pear of envelope over a basket with a burner in its mouth; it climbs, \
+            sinks and drifts, and a small motor on the basket gives it a slow push. Say what it can't do.""";
 
     static final String HELICOPTER = """
             Design every helicopter new through build_model's helicopter: say the seats (one to three), wood and colour, \
@@ -332,6 +321,8 @@ final class DesignBriefs {
         kinds.add(k);
         List<String> out = new ArrayList<>();
         for (String one : kinds) if (given.add(one)) out.add(brief(one));
+        String designs = given.add(k + " designs") ? Designs.list(k) : "";
+        if (!designs.isEmpty()) out.add(designs);
         if (out.isEmpty()) return "The " + k + " design guide is already above in this answer.";
         return "Design guide: " + k + " (for you: follow it, and tell the player what matters to them in plain words)\n"
                 + String.join("\n", out);

@@ -1,0 +1,36 @@
+{
+  "title": "A finished closed airship turned a quarter keeps its drive and its warm cabin",
+  "from": "2026-12-26 airship workshop: eight airships printed, assembled and flown on a test server replace the laid-out ones, which never left the ground as drawn",
+  "roots": [
+    "R3"
+  ],
+  "kind": "model",
+  "model": {
+    "size_x": 0,
+    "size_y": 0,
+    "size_z": 0,
+    "title": "Freighter",
+    "prefabs": [
+      {
+        "name": "freighter",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "turn": 90,
+        "paint": "post, black=blue"
+      }
+    ],
+    "draft": true
+  },
+  "expect": {
+    "built": true,
+    "has": [
+      "Prefab airship/freighter (Freighter)",
+      "In this model: Steering Wheel",
+      "Nothing here stops it working"
+    ],
+    "lacks": [
+      "PROBLEM"
+    ]
+  }
+}
