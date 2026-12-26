@@ -304,9 +304,13 @@ if (ROOT / 'lib/foam.glsl').exists():
     vec3 wide = wide_wake(scene);
     w.slope += wake_slope(scene) + wide.xy;
     caps = max(caps, wide.z);""")
-    INCLUDES = INCLUDES.replace('VT_FOAM', """float white = foam_white(water_local(scene), caps, footprint);
-    water_foam(white, light_here, glow, through);
+    INCLUDES = INCLUDES.replace('VT_FOAM', """float white = VT_COVER(water_local(scene), caps, footprint)VT_PART;
+    water_foam(VT_WHITE, light_here, glow, through);
     fresnel *= 1.0 - white;""")
+    COVER = 'vec2 foam_cover(' in (ROOT / 'lib/foam.glsl').read_text()
+    INCLUDES = INCLUDES.replace('float white = VT_COVER', 'vec2 cover = foam_cover' if COVER else 'float white = foam_white')
+    INCLUDES = INCLUDES.replace('VT_PART;', ';\n    float white = cover.x;' if COVER else ';')
+    INCLUDES = INCLUDES.replace('VT_WHITE', 'cover, s.form' if COVER else 'white')
 else:
     INCLUDES = INCLUDES.replace('VT_WAVES', 'Waves w = water_waves_seen(scene, to_eye, 1.0, 1.0, g_water.x, footprint);\n'
                                 'w.slope += wake_slope(scene);' if HAS_WAKES else
@@ -317,7 +321,7 @@ SHADE = (ROOT / 'lib/water_shade.glsl').read_text() if HAS_WATER else ''
 INCLUDES = INCLUDES.replace('VT_BODY', 'water_body(%s through)' % (
     's, light_here, water_view_extinction(vec3(0.247, 0.463, 0.894)), 64.0,' if 'water_body(WaterSurface' in SHADE else
     'light_here, water_view_extinction(vec3(0.247, 0.463, 0.894)), 64.0, s.cos_v,'))
-INCLUDES = INCLUDES.replace('VT_ROAD', 'vec3 road = water_road(w, to_eye, footprint, water_local(scene), shade) * (1.0 - white);'
+INCLUDES = INCLUDES.replace('VT_ROAD', 'vec3 road = water_road(w, to_eye, footprint, water_local(scene), road_through_clouds(scene)) * (1.0 - white);'
                             if 'vec3 water_road(' in SHADE else 'vec3 road = vec3(0.0);\n'
                             '    if (g_light_dir.w > 0.5) {\n        mirrored += sun_seen(r, s.spread) * shade;\n    }')
 if HAS_WATER:
