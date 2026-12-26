@@ -4,7 +4,8 @@
 // colortex1  the surface's colour (sRGB) and what it is (MAT_)
 // colortex2  its normals: the texture's in xy, the face's in zw (octahedral)
 // colortex3  Minecraft's block light (x) and sky light (y), the corner shading (z), how much it glows (w)
-// colortex4  how smooth (x) and how metallic (y) it is, how much light goes through it (z)
+// colortex4  how smooth (x) and how metallic (y) it is, how much light goes through it (z), and how much lighter or
+//            darker the texel is than its texture on average (w, see drawing_code)
 // colortex5  the lit scene before anything see-through is drawn, for the water's refraction (RGBA16F)
 // colortex6  the water's surface, for its reflection: its normal (xy, octahedral), how much it reflects (z), 1 (w)
 // colortex7  motion vectors for DLSS: rg render pixels towards last frame, b what drew it, a whether it takes over
@@ -60,6 +61,7 @@ const vec4 shadowcolor1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 #define MAT_LOD 6      // Distant Horizons
 #define MAT_SELF_LIT 7 // particles and the like: lit by their own program, colortex0 holds the result
 #define MAT_MACHINE 8  // Create's machines through Colorwheel
+#define MAT_SNOW 9
 
 struct Surface {
     vec3 albedo;    // linear
@@ -73,6 +75,16 @@ struct Surface {
     float smoothness;
     float metal;
     float subsurface;
+    float drawing;  // the texel's brightness over its texture's average (linear; 1 where that isn't known)
 };
+
+// That ratio in the G-buffer: its logarithm, from a sixteenth to sixteen times.
+float drawing_code(float ratio) {
+    return clamp(log2(max(ratio, 1e-3)) / 8.0 + 0.5, 0.0, 1.0);
+}
+
+float drawing_ratio(float code) {
+    return exp2((code - 0.5) * 8.0);
+}
 
 #endif

@@ -224,7 +224,10 @@ void main() {
         float surface = float(cameraPositionInt.y + top.y) + 0.89;
         splash = vec4(cameraPosition.x, surface, cameraPosition.z, frameTimeCounter);
     }
-    g_water = vec4(rain_on, wet ? 1.0 : 0.0, closed, 0.0);
+    // How wet the ground is (lib/surface.glsl): soaked after 25 seconds of rain, dry again two minutes after it.
+    float ground_step = frameTime / (rain_target > water_was.w ? 25.0 : 120.0);
+    float ground_wet = clamp(water_was.w + clamp(rain_target - water_was.w, -ground_step, ground_step), 0.0, 1.0);
+    g_water = vec4(rain_on, wet ? 1.0 : 0.0, closed, ground_wet);
     g_splash = splash;
     g_hand_sun = imageLoad(cg_globals_img, ivec2(11, 0)); // the lighting pass's own: carried on
 

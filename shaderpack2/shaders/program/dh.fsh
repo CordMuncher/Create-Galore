@@ -169,7 +169,7 @@ void main() {
     vec2 e = encode_normal(v_normal);
     out_normal = vec4(e, e);
     out_light = vec4(light, 1.0, glow);
-    out_material = vec4(v_material == DH_BLOCK_WATER ? 0.9 : 0.1, 0.0, 0.0, 1.0);
+    out_material = vec4(v_material == DH_BLOCK_WATER ? 0.9 : 0.1, 0.0, 0.0, drawing_code(1.0));
 }
 
 #endif
