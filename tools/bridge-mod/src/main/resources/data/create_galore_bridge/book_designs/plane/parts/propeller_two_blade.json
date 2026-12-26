@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Two-blade propeller",
+  "about": "Two slim blades of six sails and a hub; the pilot sees past it from 5 blocks back. Swings 7 wide: leave 2 clear cells below its middle.",
+  "joins": "The Propeller Bearing goes at 0,2,0 with the shaft from behind.",
+  "front": "north",
+  "origin": [
+    3,
+    -2,
+    2
+  ],
+  "size": "7 x 1 x 3, weight 5",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

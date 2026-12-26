@@ -460,7 +460,11 @@ public final class Models {
         if (speedsIn.isEmpty() && draft0 != null && draft0.speeds() != null) speedsIn = draft0.speeds();
         if (speedsIn.isEmpty() && airshipSpeeds != null) speedsIn = airshipSpeeds;
         // How it is wired up (link frequencies, settings) rides with its blocks too; links written now are where they end up.
-        JsonArray wiringIn = draft0 != null && draft0.wiring() != null ? draft0.wiring() : laidWiring != null ? laidWiring : new JsonArray();
+        // A finished design or laid-out craft works on signals of this build's own, now and in later versions, so two printed near
+        // each other don't answer each other's controls.
+        long signals = draft0 != null ? draft0.signals() : java.util.concurrent.ThreadLocalRandom.current().nextLong();
+        JsonArray wiringIn = draft0 != null && draft0.wiring() != null ? draft0.wiring()
+                : laidWiring != null ? Wiring.freshSignals(laidWiring, signals) : new JsonArray();
         List<int[]> glueIn = new ArrayList<>(draft0 != null ? draft0.glue() : laidGlue);
         java.util.Set<BlockPos> looseIn = draft0 != null ? draft0.loose() : glueIn.isEmpty() ? java.util.Set.of() : GlueBoxes.loose(cells, glueIn);
         JsonArray moves = array(input, "move");
@@ -537,8 +541,7 @@ public final class Models {
             BlockPos at = slide(p, slid);
             if (cells.containsKey(at)) loose.put(at, cells.get(at));
         }
-        // Prefabs go in over it, with their settings on signals of this build's own: one swap for all parts, now and in later versions.
-        long signals = draft0 != null ? draft0.signals() : java.util.concurrent.ThreadLocalRandom.current().nextLong();
+        // Prefabs go in over it, their settings on this build's signals too: one swap for all parts.
         JsonArray brought = new JsonArray();
         for (Designs.Placed p : prefabs) {
             p.cells().keySet().forEach(wired::remove);

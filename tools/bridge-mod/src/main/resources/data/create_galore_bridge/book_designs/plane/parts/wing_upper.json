@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Upper wing",
+  "about": "17 across, fixed, with its struts, for over a lower wing.",
+  "joins": "Struts stand at x 1 (y 4 to 6) and x 4 (y 2 to 6) each side; put it 1.5 rows ahead of the lower wing's middle.",
+  "front": "north",
+  "origin": [
+    8,
+    -2,
+    3
+  ],
+  "size": "17 x 6 x 4, weight 20, lift 30",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

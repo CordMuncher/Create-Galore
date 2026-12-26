@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Long wing",
+  "about": "25 across, for a plane up to weight 145 with a wing engine on each side.",
+  "joins": "Its gearbox goes at 0,1,0 in the belly; wing engines at x 6 each side.",
+  "front": "north",
+  "origin": [
+    12,
+    0,
+    4
+  ],
+  "size": "25 x 2 x 7, weight 37, lift 82",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

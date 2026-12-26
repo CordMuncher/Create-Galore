@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Two main wheels",
+  "about": "Two wheels with a brake link each; needs a skid under the tail.",
+  "joins": "Under the body at y 0, 1 to 2 rows ahead of the centre of weight.",
+  "front": "north",
+  "origin": [
+    2,
+    1,
+    0
+  ],
+  "size": "5 x 3 x 2, weight 5",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}
