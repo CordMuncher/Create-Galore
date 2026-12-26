@@ -310,7 +310,7 @@ vec3 cloud_key(float tau, float cos_theta) {
 // The clouds' shade in the hour's colour (tools/sky_paint.py); in rain and under a closed sheet the grey of the sky.
 vec3 cloud_sky_light() {
     vec3 c = texelFetch(cg_sky_tex, paint_origin + ivec2(paint_size.x, 1), 0).rgb;
-    return mix(c, g_sky_up.rgb * 0.9, max(rainStrength, 0.35 * g_water.z));
+    return mix(c, overcast_light() * 0.9, max(rainStrength, 0.35 * g_water.z));
 }
 
 // The high layer along a look (only up): its light (rgb, premultiplied) and what gets through it (a). Brush strokes
