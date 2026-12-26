@@ -65,8 +65,9 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
 - **The sky**: painted hour by hour. Seven hours of the day (noon, afternoon, gold, sunset, dusk, the blue hour,
   night) each have the sky's colours from the horizon up, on the sun's side and across from it, written down as they
   should look on the finished screen (`tools/sky_paint.py`, which works out the light that gets them there): a deep
-  blue noon, a long gold, dusk in bands of gold, rose, lilac and blue, a blue hour, a night that is blue and never
-  black. The light the sky gives the land still comes from a physically based atmosphere. Under the
+  blue noon over a pale warm horizon, a long gold, dusk in bands of gold, rose, lilac and blue, a blue hour, a night
+  that is blue and never black. The morning has colours of its own: gold by the sun, a clear cool blue away from it,
+  and a narrow band of rose between the two. The light the sky gives the land still comes from a physically based atmosphere. Under the
   horizon, past the edge of the land that is drawn, the sky goes on in the horizon's own colour, so no dark band shows
   there. Stars by the thousand in their own colours, steady (no twinkle) and at least a pixel and a half wide so the
   upscaler keeps them: the brightest come out first at dusk, and a bright moon hides the faint ones and the Milky Way,

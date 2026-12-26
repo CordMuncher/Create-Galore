@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """The sky's paint box: what colour the sky, the clouds' sunlight and the clouds' shade are at each hour, written down as
 they should look on the finished screen (sRGB, as in ART.md), and turned into the light the shaders have to put out so
-that the exposure, the tone curve and the grade (lib/post.glsl) bring it there. Writes shaders/lib/sky_paint.glsl. Run
+that the bloom, the exposure, the tone curve and the grade (lib/post.glsl) bring it there. Writes shaders/lib/sky_paint.glsl. Run
 it again after a change to the colours here or to lib/post.glsl's exposure (read from there), curve or grade (copied
 below: finished).
 
-    python3 shaderpack2/tools/sky_paint.py     # needs numpy, a second"""
+    python3 shaderpack2/tools/sky_paint.py     # needs numpy, ten seconds"""
 
 import re
 from pathlib import Path
@@ -20,12 +20,12 @@ HOURS = [("noon", 50.0), ("afternoon", 28.0), ("gold", 13.0), ("sunset", 0.0), (
          ("night", -18.0)]
 # How high over the horizon (degrees) the sky's colours stand.
 HEIGHTS = [0.0, 6.0, 16.0, 38.0, 90.0]
-# The sky on the sun's side and across from it, from the horizon up.
+# The sky on the sun's side and across from it, from the horizon up. The evening's.
 SKY = {
-    "noon": ([(202, 216, 220), (176, 206, 226), (128, 174, 222), (76, 128, 206), (50, 100, 184)],
-             [(188, 212, 226), (156, 194, 228), (108, 158, 218), (66, 116, 199), (50, 100, 184)]),
-    "afternoon": ([(228, 216, 196), (206, 212, 210), (156, 188, 214), (88, 136, 200), (48, 94, 174)],
-                  [(190, 206, 222), (160, 192, 222), (112, 158, 210), (66, 114, 190), (48, 94, 174)]),
+    "noon": ([(222, 224, 214), (184, 209, 222), (124, 170, 220), (66, 118, 200), (46, 96, 182)],
+             [(208, 219, 219), (164, 199, 226), (104, 155, 216), (56, 107, 192), (46, 96, 182)]),
+    "afternoon": ([(234, 220, 194), (208, 212, 208), (152, 186, 214), (80, 130, 200), (44, 91, 174)],
+                  [(200, 210, 218), (162, 193, 221), (108, 155, 210), (60, 109, 189), (44, 91, 174)]),
     "gold": ([(255, 196, 108), (255, 202, 128), (240, 202, 158), (138, 152, 184), (58, 90, 158)],
              [(198, 184, 202), (190, 186, 212), (144, 164, 208), (82, 116, 184), (52, 86, 158)]),
     "sunset": ([(255, 152, 74), (255, 178, 110), (238, 160, 142), (150, 126, 174), (64, 80, 144)],
@@ -37,11 +37,33 @@ SKY = {
     "night": ([(36, 52, 86), (30, 45, 80), (24, 37, 71), (17, 28, 59), (13, 21, 47)],
               [(36, 52, 86), (30, 45, 80), (24, 37, 71), (17, 28, 59), (13, 21, 47)]),
 }
+# The morning's, where it isn't the same: washed air, so gold by the sun and a clear cool blue away from it. The third
+# row is the rose between the two, a narrow band.
+BAND = 0.4  # where it lies, 0 across from the sun and 1 on its side
+MORNING_SKY = {
+    "afternoon": ([(240, 226, 192), (212, 217, 206), (152, 190, 217), (78, 133, 204), (43, 95, 181)],
+                  [(192, 213, 226), (152, 192, 226), (100, 154, 216), (56, 110, 195), (43, 95, 181)],
+                  [(224, 217, 212), (186, 203, 216), (124, 170, 215), (67, 121, 199), (43, 95, 181)]),
+    "gold": ([(255, 214, 128), (255, 216, 142), (236, 212, 168), (124, 160, 200), (48, 94, 172)],
+             [(170, 196, 222), (146, 183, 222), (108, 154, 212), (62, 112, 190), (46, 90, 170)],
+             [(246, 196, 178), (232, 192, 188), (172, 176, 204), (88, 134, 196), (47, 92, 171)]),
+    "sunset": ([(255, 178, 88), (255, 196, 116), (242, 190, 150), (142, 148, 184), (58, 88, 156)],
+               [(118, 142, 186), (146, 162, 200), (128, 154, 202), (82, 114, 180), (54, 84, 152)],
+               [(238, 158, 138), (232, 162, 152), (184, 158, 182), (104, 124, 180), (56, 86, 154)]),
+    "dusk": ([(242, 142, 78), (228, 154, 118), (152, 130, 154), (74, 90, 144), (34, 54, 110)],
+             [(56, 78, 128), (72, 92, 144), (66, 88, 144), (46, 68, 126), (32, 50, 104)],
+             [(172, 112, 122), (150, 114, 138), (100, 102, 146), (58, 78, 134), (33, 52, 107)]),
+    "blue hour": ([(152, 124, 124), (106, 104, 132), (58, 76, 126), (32, 54, 106), (20, 35, 80)],
+                  [(36, 54, 94), (36, 54, 98), (31, 48, 96), (24, 41, 87), (19, 33, 75)],
+                  [(86, 80, 108), (68, 74, 112), (44, 60, 110), (28, 47, 96), (20, 34, 78)]),
+}
 # The clouds: a side straight in the sun, and the shade. At night the moon's, full.
-LIT = {"noon": (255, 249, 236), "afternoon": (255, 245, 226), "gold": (255, 224, 164), "sunset": (255, 176, 118),
+LIT = {"noon": (255, 250, 238), "afternoon": (255, 245, 226), "gold": (255, 224, 164), "sunset": (255, 176, 118),
        "dusk": (222, 112, 104), "blue hour": (96, 92, 140), "night": (112, 130, 172)}
-SHADE = {"noon": (140, 155, 204), "afternoon": (140, 152, 202), "gold": (146, 144, 190), "sunset": (120, 102, 152),
+SHADE = {"noon": (144, 160, 208), "afternoon": (142, 155, 204), "gold": (146, 144, 190), "sunset": (120, 102, 152),
          "dusk": (70, 66, 112), "blue hour": (34, 44, 84), "night": (28, 39, 68)}
+MORNING_LIT = {"afternoon": (255, 246, 226), "gold": (255, 236, 196), "sunset": (255, 198, 144), "dusk": (218, 130, 112)}
+MORNING_SHADE = {"afternoon": (138, 157, 206), "gold": (134, 150, 198), "sunset": (110, 114, 164), "dusk": (62, 72, 120)}
 
 
 def srgb_to_linear(c):
@@ -65,6 +87,9 @@ EXPOSURE = float(re.search(r"const float base_exposure = ([0-9.]+);",
                            (SHADERS / "lib" / "post.glsl").read_text()).group(1))
 
 
+BLOOM = 0.08  # its share, as in program/final.fsh
+
+
 def tone_channel(x):
     m, l, c = 0.20, 0.32, 1.22
     l0 = (1.0 - m) * l
@@ -77,9 +102,11 @@ def tone_channel(x):
     return toe * w0 + x * (1.0 - w0 - w2) + shoulder * w2
 
 
-def finished(x):
-    """lib/post.glsl's exposure, tone_curve and grade."""
-    x = np.maximum(x, 0.0) * EXPOSURE
+def finished(x, around):
+    """lib/post.glsl's exposure, tone_curve and grade, after program/final.fsh's bloom, which lays a little of the light
+    around over everything."""
+    x = np.maximum(x, 0.0)
+    x = (x + BLOOM * (around * np.array([1.08, 1.0, 0.9]) - x)) * EXPOSURE
     x = x * 0.94 + 0.06 * (x @ LUMA)
     y = tone_channel(x)
     l = x @ LUMA
@@ -103,51 +130,80 @@ def finished(x):
     return np.linalg.inv(M1) @ lms ** 3
 
 
-def light_for(srgb):
+def light_for(srgb, around=np.zeros(3)):
     """The light that ends up as that colour: Gauss-Newton on the cube roots, held to what the curve can reach."""
     want = np.cbrt(np.minimum(srgb_to_linear(np.array(srgb) / 255.0), 0.955))
     x = np.maximum(srgb_to_linear(np.array(srgb) / 255.0), 1e-4)
     best, best_error = x, 1e9
     for _ in range(80):
-        r = np.cbrt(np.maximum(finished(x), 0.0)) - want
+        r = np.cbrt(np.maximum(finished(x, around), 0.0)) - want
         if (r @ r) < best_error:
             best, best_error = x, r @ r
         J = np.empty((3, 3))
         for k in range(3):
             y = x.copy()
             y[k] *= 1.001
-            J[:, k] = (np.cbrt(np.maximum(finished(y), 0.0)) - want - r) / 0.001  # per e-fold
+            J[:, k] = (np.cbrt(np.maximum(finished(y, around), 0.0)) - want - r) / 0.001  # per e-fold
         step = np.linalg.solve(J.T @ J + 1e-4 * np.eye(3), J.T @ r)
         x = np.clip(x * np.exp(-np.clip(step, -0.4, 0.4)), 1e-5, 2.6)
     return best, np.sqrt(best_error)
 
 
+def hour_colours(hour, morning):
+    """An hour's sky (the sun's side, across from it, and the band between the two or None), its clouds' lit side and
+    their shade."""
+    sky = SKY[hour]
+    lit, shade = LIT[hour], SHADE[hour]
+    if morning:
+        sky, lit, shade = MORNING_SKY.get(hour, sky), MORNING_LIT.get(hour, lit), MORNING_SHADE.get(hour, shade)
+    return sky[0], sky[1], sky[2] if len(sky) > 2 else None, lit, shade
+
+
 def main():
+    near, away, band, lit, shade = [], [], [], [], []
+    for morning in (False, True):
+        for hour, _ in HOURS:
+            sky = hour_colours(hour, morning)
+            # What the bloom lays over it: the middle of that hour's sky, most of which is in it.
+            around = np.mean([light_for(c)[0] for side in sky[:2] for c in side[1:4]], axis=0)
+
+            def light(c):
+                v, error = light_for(c, around)
+                if error > 0.02:
+                    print("%s%s %s: off by %.3f" % (hour, " (morning)" if morning else "", c, error))
+                return v
+
+            n, a = [light(c) for c in sky[0]], [light(c) for c in sky[1]]
+            near += n
+            away += a
+            # The band is kept as what it adds to an even mix of the two sides where it lies.
+            band += [light(c) - (BAND * u + (1.0 - BAND) * v) for c, u, v in zip(sky[2], n, a)] if sky[2] else [np.zeros(3)] * len(n)
+            lit.append(light(sky[3]))
+            shade.append(light(sky[4]))
+
     out = ["// The sky's colours by the hour, as light. Written by tools/sky_paint.py from the colours they should have on the",
-           "// finished screen: change them there.", "", "#if !defined LIB_SKY_PAINT", "#define LIB_SKY_PAINT", ""]
+           "// finished screen: change them there. Every table has the evening's hours first, then the morning's.", "",
+           "#if !defined LIB_SKY_PAINT", "#define LIB_SKY_PAINT", ""]
     out.append("const int paint_hours = %d;" % len(HOURS))
     out.append("const int paint_heights = %d;" % len(HEIGHTS))
     out.append("// The sine of the sun's height at each hour: %s." % ", ".join("%s %g" % h for h in HOURS))
     out.append("const float paint_sun[paint_hours] = float[](%s);" % ", ".join("%.5f" % np.sin(np.radians(d)) for _, d in HOURS))
     out.append("// How high in the sky each colour stands (the square root of the share of the way up).")
     out.append("const float paint_height[paint_heights] = float[](%s);" % ", ".join("%.4f" % np.sqrt(h / 90.0) for h in HEIGHTS))
+    out.append("// Where between the far side (0) and the sun's (1) the morning's rose band lies.")
+    out.append("const float paint_band_at = %.2f;" % BAND)
 
-    def table(name, comment, colours, per_line):
+    def table(name, comment, lights):
         out.append("// " + comment)
-        lights = []
-        for c in colours:
-            v, error = light_for(c)
-            if error > 0.02:
-                print("%s %s: off by %.3f" % (name, c, error))
-            lights.append("vec3(%.4f, %.4f, %.4f)" % tuple(v))
-        lines = [", ".join(lights[i:i + per_line]) for i in range(0, len(lights), per_line)]
-        out.append("const vec3 %s[%d] = vec3[](\n    %s);" % (name, len(colours), ",\n    ".join(lines)))
+        lights = ["vec3(%s)" % ", ".join("%.4f" % (x + 0.0) for x in np.round(v, 4)) for v in lights]
+        lines = [", ".join(lights[i:i + 3]) for i in range(0, len(lights), 3)]
+        out.append("const vec3 %s[%d] = vec3[](\n    %s);" % (name, len(lights), ",\n    ".join(lines)))
 
-    table("paint_near", "The sky on the sun's side, hour by hour, from the horizon up.",
-          [c for h, _ in HOURS for c in SKY[h][0]], 3)
-    table("paint_away", "And across from it.", [c for h, _ in HOURS for c in SKY[h][1]], 3)
-    table("paint_lit", "The clouds' lit side.", [LIT[h] for h, _ in HOURS], 3)
-    table("paint_shade", "And their shade.", [SHADE[h] for h, _ in HOURS], 3)
+    table("paint_near", "The sky on the sun's side, hour by hour, from the horizon up.", near)
+    table("paint_away", "Across from it.", away)
+    table("paint_band", "And what the band between the two adds to an even mix of them.", band)
+    table("paint_lit", "The clouds' lit side.", lit)
+    table("paint_shade", "And their shade.", shade)
     out += ["", "#endif", ""]
     OUT.write_text("\n".join(out))
     print("wrote %s" % OUT)
