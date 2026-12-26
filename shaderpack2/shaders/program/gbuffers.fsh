@@ -197,7 +197,7 @@ void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n
         }
         // Soaked, it is darker and deeper in colour, as the water in it swallows light.
         float soaked = wet * kind.soaks;
-        albedo = pow(albedo, vec3(1.0 + 0.45 * soaked)) * (1.0 - 0.12 * soaked - 0.15 * pool);
+        albedo = pow(albedo, vec3(1.0 + 0.45 * soaked)) * (1.0 - 0.12 * soaked) * (1.0 - 0.45 * pool);
         // A film of water over it, smooth where it stands.
         float film = wet * step(1e-3, kind.gloss - 0.05) * mix(0.5, 1.0, face.y * 0.5 + 0.5);
         smoothness = max(smoothness, mix(smoothness, 0.62 + 0.12 * stands, film));
@@ -636,6 +636,20 @@ void main() {
     light = g_light_color.rgb * 0.35 + g_sky_up.rgb * 1.2;
 #endif
     out_color = vec4(albedo * light * color.a, color.a);
+#if defined PROGRAM_WATER && defined SURFACE_REFLECTIONS
+    // Stained glass and ice mirror the sky, the more the flatter you look along them (what stands round them they
+    // don't: that would take a trace for each pane).
+    vec3 to_eye = normalize(-v_scene_pos);
+    vec3 pane = dot(n, to_eye) < 0.0 ? -n : n;
+    float mirrors = fresnel_dielectric(max(dot(pane, to_eye), 0.0), 1.5);
+    vec3 r = reflect(-to_eye, pane);
+    float open = vanilla_sky_share(light_levels().y) * smoothstep(-0.1, 0.15, r.y);
+    vec3 seen = light * 0.15;
+    if (open > 0.0) {
+        seen = mix(seen, reflect_sky(r, v_scene_pos, 0.05), open);
+    }
+    out_color = vec4(mix(out_color.rgb, seen, mirrors), mix(color.a, 1.0, mirrors));
+#endif
     out_motion = motion_out();
 }
 

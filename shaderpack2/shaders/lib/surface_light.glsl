@@ -31,7 +31,10 @@ vec3 mirror_share(Surface s, vec3 v) {
     // At a slant everything turns to a mirror; metal keeps part of its colour there, so brass never goes white.
     vec3 share = mirror_color(s) * fit.x + fit.y * mix(vec3(1.0), sqrt(s.albedo), s.metal);
     float seen = smoothstep(0.05, 0.09, max3(share)) * smoothstep(0.3, 0.55, s.smoothness);
-    return share * max(seen, s.metal);
+    // What is polished or wet mirrors about twice as much as it really would: a floor's shine and a puddle should read
+    // at a glance, also under a dull sky.
+    seen *= 1.0 + 1.3 * smoothstep(0.55, 0.85, s.smoothness);
+    return min(share * mix(seen, 1.0, s.metal), vec3(1.0));
 }
 
 // The part of its colour a surface keeps as plain paint, next to what it mirrors.
