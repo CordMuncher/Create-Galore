@@ -24,6 +24,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.FluidState;
 
 /**
@@ -271,7 +272,7 @@ final class Envelopes {
 
     /** A propeller's hub and the sails joined to it, all in the plane it turns in. */
     private static Set<BlockPos> blades(Map<BlockPos, BlockState> cells, BlockPos bearing) {
-        Direction f = cells.get(bearing).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING);
+        Direction f = cells.get(bearing).getValue(BlockStateProperties.FACING);
         BlockPos hub = bearing.relative(f);
         Set<BlockPos> out = new HashSet<>();
         ArrayDeque<BlockPos> todo = new ArrayDeque<>(List.of(hub));
@@ -525,6 +526,7 @@ final class Envelopes {
         fins(c, h, wish, mid, middle, z0, top, h.wide() == 7 ? new int[] {1, 2} : new int[] {1, 2, 3, 3}, h.wide() == 7 ? new int[] {1, 2} : new int[] {1, 2, 2});
         c.putIfAbsent(new BlockPos(mid, middle, z0 - 1), state("minecraft:lightning_rod[facing=north]"));
         chains(c, g, mid, belly);
+        hangers(c, g);
         return new Built(place, c, burners, links, bearing, Set.of(box, bearing), blades, numbers(c, burners));
     }
 
@@ -591,6 +593,21 @@ final class Envelopes {
             BlockState chain = state("minecraft:chain[axis=y]");
             for (List<BlockPos> pair : List.of(pairs.get(0), pairs.get(pairs.size() - 1))) for (BlockPos p : pair) c.put(p, chain);
             return;
+        }
+    }
+
+    /** What hung from the balloon it had, a lantern over a deck: on chains from the new cloth, or gone where nothing is over it. */
+    private static void hangers(Map<BlockPos, BlockState> c, Gondola g) {
+        BlockState chain = state("minecraft:chain[axis=y]");
+        for (Map.Entry<BlockPos, BlockState> e : g.cells().entrySet()) {
+            BlockState s = e.getValue();
+            if (!s.hasProperty(BlockStateProperties.HANGING) || !s.getValue(BlockStateProperties.HANGING) || c.get(e.getKey()) != s) continue;
+            List<BlockPos> gap = new ArrayList<>();
+            BlockPos up = e.getKey().above();
+            for (; gap.size() < 5 && !c.containsKey(up); up = up.above()) gap.add(up);
+            if (gap.isEmpty()) continue;
+            if (c.containsKey(up)) gap.forEach(p -> c.put(p, chain));
+            else c.remove(e.getKey());
         }
     }
 
@@ -681,6 +698,40 @@ final class Envelopes {
         if (!lever) s.append(" There is no lift lever with a Redstone Link beside it, so the burners' links wait on orange dye and feather.");
         s.append(" After changing the gondola, put this prefab in again: it makes a new balloon for it.");
         return new Fitted(cells, wired, set, glue, shift, s.toString());
+    }
+
+    /**
+     * Keeps a finished airship's ceiling when the book changes it: its burners' settings follow the weight. {@code before} is
+     * the ship they were set for. Returns what the book is told, or null when nothing changed that matters.
+     */
+    static String keepCeiling(Map<BlockPos, BlockState> before, Map<BlockPos, BlockState> cells, Map<BlockPos, JsonObject> wired) {
+        List<BlockPos> burners = new ArrayList<>();
+        for (Map.Entry<BlockPos, BlockState> e : cells.entrySet())
+            if (id(e.getValue()).equals("aeronautics:adjustable_burner") && wired.containsKey(e.getKey()) && wired.get(e.getKey()).has("nbt")
+                    && Wiring.nbt(wired.get(e.getKey()), e.getValue()).contains("ScrollValue")) burners.add(e.getKey());
+        if (burners.isEmpty()) return null;
+        double was = 0, now = 0;
+        for (BlockState s : before.values()) was += mass(s);
+        for (BlockState s : cells.values()) now += mass(s);
+        if (was <= 0 || Math.abs(now / was - 1) < 0.02) return null;
+        burners.sort(Comparator.comparingInt(BlockPos::getZ));
+        int from = 0, to = 0, asked = 0;
+        for (BlockPos p : burners) {
+            CompoundTag t = Wiring.nbt(wired.get(p), cells.get(p));
+            int old = t.getInt("ScrollValue"), want = (int) Math.ceil(old * now / was), set = (int) Math.max(5, Math.min(FILL, want));
+            t.putString("id", "aeronautics:adjustable_burner");
+            t.putInt("ScrollValue", set);
+            wired.put(p, Wiring.data(p, t));
+            from += old;
+            to += set;
+            asked += want;
+        }
+        int air = air(cells, burners.get(0)).size();
+        boolean one = burners.size() == 1;
+        String s = String.format(Locale.ROOT, "The ship went from mass %.0f to %.0f, so its burner%s set to %d%s instead of %d, for the same ceiling.",
+                was, now, one ? " is" : "s are", to, one ? "" : " in all", from);
+        return asked > to || air > 0 && to > air ? s + " It needs more than " + (asked > to ? one ? "one burner gives" : "they give" : "the balloon holds (" + air + " m3)")
+                + ", so it stops lower: take weight off, or put airship/parts/envelope in for a balloon that fits." : s;
     }
 
     private static CompoundTag data(String type, int setting) {
@@ -851,6 +902,10 @@ final class Envelopes {
             if (s == null) throw new IllegalStateException("this server has no " + r);
             return s;
         });
+    }
+
+    static boolean burner(BlockState s) {
+        return id(s).equals("aeronautics:adjustable_burner");
     }
 
     private static String id(BlockState s) {

@@ -89,10 +89,10 @@ final class Designs {
 
     /**
      * A prefab put in place: its cells in the model's frame, the settings its blocks carry ({@link Wiring} entries, with speed
-     * controllers apart), its Super Glue boxes (inclusive cells), its labels, and what the book is told about it.
+     * controllers apart), its Super Glue boxes (inclusive cells), its labels, and which of its cells matter in this model.
      */
     record Placed(Entry entry, Map<BlockPos, BlockState> cells, List<JsonObject> wiring,
-                  Map<BlockPos, Float> speeds, List<int[]> glue, JsonArray labels, String summary) {
+                  Map<BlockPos, Float> speeds, List<int[]> glue, JsonArray labels, String where) {
     }
 
     // ---------- what is on file ----------
@@ -158,6 +158,7 @@ final class Designs {
                 if (!facts.isEmpty()) s.append(" ").append(String.join(", ", facts)).append(".");
             }
             if (!e.text("joins").isEmpty()) s.append(" Joins: ").append(e.text("joins"));
+            origin(e).ifPresent(o -> s.append(" Its x, y, z is its own cell ").append(o[0]).append(",").append(o[1]).append(",").append(o[2]).append("."));
             String paint = paints(e);
             if (!paint.isEmpty() && !(samePaint && e.part())) s.append(" ").append(paint);
         }
@@ -179,8 +180,8 @@ final class Designs {
         if (e.info().has("colors") && e.info().get("colors").isJsonObject()) {
             List<String> groups = new ArrayList<>();
             for (Map.Entry<String, JsonElement> g : e.info().getAsJsonObject("colors").entrySet())
-                groups.add(g.getKey() + " (" + String.join(" ", strings(g.getValue())).replace("minecraft:", "") + ")");
-            if (!groups.isEmpty()) out.add(String.join(", ", groups));
+                groups.add(g.getKey() + " (now " + String.join(" ", strings(g.getValue())).replace("minecraft:", "") + ")");
+            if (!groups.isEmpty()) out.add((out.isEmpty() ? "" : "or ") + "groups, one dye, wood or block id each: " + String.join(", ", groups));
         }
         return out.isEmpty() ? "" : "Paint: " + String.join("; ", out) + ".";
     }
@@ -199,11 +200,11 @@ final class Designs {
         o.addProperty("type", "object");
         JsonObject p = new JsonObject();
         p.add("name", WorldTools.prop("string", "Id."));
-        p.add("x", WorldTools.prop("integer", "Cell for its lowest corner, or its origin."));
+        p.add("x", WorldTools.prop("integer", "Cell for its lowest corner, or for its own cell the guide names."));
         p.add("y", WorldTools.prop("integer", "See x."));
         p.add("z", WorldTools.prop("integer", "See x."));
         p.add("turn", WorldTools.prop("integer", "0, 90, 180, 270 clockwise."));
-        p.add("paint", WorldTools.prop("string", "Empty, a version, or 'main=blue, spruce=cherry'."));
+        p.add("paint", WorldTools.prop("string", "Empty, a version, or 'main=blue, spruce=cherry', one value each."));
         o.add("properties", p);
         JsonArray req = new JsonArray();
         p.keySet().forEach(req::add);
@@ -344,7 +345,17 @@ final class Designs {
                 t.addProperty("z", at.getZ());
                 labels.add(t);
             }
-        return new Placed(entry, cells, wiring, speeds, glue, labels, summary(entry, corner, w, l, turns));
+        StringBuilder worn = new StringBuilder();
+        for (Rule r : rules) if (r.wears()) {
+            if (r.seen()[0] == 0 && !entry.part()) {
+                problems.add("prefab " + entry.id() + ": nothing " + r.from() + " in it can become " + r.to() + ", since sails, engines and "
+                        + "cloth only take a dye. " + paints(entry));
+                return null;
+            }
+            if (r.seen()[1] > 0) worn.append(" ").append(r.seen()[0] > 0 ? path(r.to()) + " went on its plain " + r.from() + " blocks and skins; "
+                    : "Nothing in it wears " + path(r.to()) + ": ").append("its sails, engines and cloth take a dye and stay ").append(r.from()).append(".");
+        }
+        return new Placed(entry, cells, wiring, speeds, glue, labels, where(entry, corner, w, l, turns) + worn);
     }
 
     private static java.util.Optional<int[]> origin(Entry entry) {
@@ -412,12 +423,37 @@ final class Designs {
         if (kept != null) wiring.add(kept);
     }
 
-    private static String summary(Entry e, BlockPos corner, int w, int l, int turns) {
-        StringBuilder s = new StringBuilder("Prefab ").append(e.id()).append(" (").append(e.text("title")).append("): ").append(e.text("about"));
-        List<String> facts = e.lines("facts"), use = e.lines("use");
-        if (!facts.isEmpty()) s.append(" Measured in game as it comes: ").append(String.join(", ", facts)).append(".");
-        if (!e.text("tested").isEmpty()) s.append(" Tested: ").append(e.text("tested")).append(".");
-        if (!e.text("joins").isEmpty()) s.append(" Joins: ").append(e.text("joins"));
+    /**
+     * What the book is told about the prefabs in a model. {@code told} holds what this answer has already heard: a design the
+     * guide described, or an earlier version named, comes back as its name and its cells, so the check isn't buried.
+     */
+    static String tell(List<Placed> placed, Set<String> told) {
+        List<String> out = new ArrayList<>();
+        for (Placed p : placed) {
+            Entry e = p.entry();
+            StringBuilder s = new StringBuilder("Prefab ").append(e.id());
+            if (told.add("prefab " + e.id())) {
+                boolean listed = told.contains(e.kind() + " designs");
+                s.append(" (").append(e.text("title")).append(")");
+                List<String> facts = e.lines("facts"), use = e.lines("use");
+                if (!listed) s.append(": ").append(e.text("about"));
+                else s.append(".");
+                if (!facts.isEmpty()) s.append(" Measured in game as it comes: ").append(String.join(", ", facts)).append(".");
+                if (!e.text("tested").isEmpty()) s.append(" Tested: ").append(e.text("tested")).append(".");
+                if (!listed && !e.text("joins").isEmpty()) s.append(" Joins: ").append(e.text("joins"));
+                s.append(p.where());
+                if (!use.isEmpty()) s.append(" Tell the player: ").append(String.join(" ", use));
+                String paint = listed ? "" : paints(e);
+                if (!paint.isEmpty() && told.add(e.kind() + " " + paint)) s.append(" ").append(paint);
+            } else s.append(p.where().isEmpty() ? " again." : ":" + p.where());
+            out.add(s.toString());
+        }
+        return String.join("\n", out);
+    }
+
+    /** The cells of a placed prefab the book works with: its controls and joints, and the floor left free. */
+    private static String where(Entry e, BlockPos corner, int w, int l, int turns) {
+        StringBuilder s = new StringBuilder();
         if (e.info().has("cells") && e.info().get("cells").isJsonObject()) {
             List<String> at = new ArrayList<>();
             for (Map.Entry<String, JsonElement> c : e.info().getAsJsonObject("cells").entrySet()) {
@@ -437,10 +473,40 @@ final class Designs {
             }
             s.append(" Free floor to furnish (keep a way through): ").append(String.join("; ", at)).append(".");
         }
-        if (!use.isEmpty()) s.append(" Tell the player: ").append(String.join(" ", use));
-        String paint = paints(e);
-        if (!paint.isEmpty()) s.append(" ").append(paint);
         return s.toString();
+    }
+
+    /** A block one prefab put in another's place, or in that of the build it went into. */
+    record Covered(String by, String of, BlockPos at, Block was) {
+    }
+
+    /** What parts took from each other and still lack in the finished model ({@code shift} is how far it moved), or null. */
+    static String covered(List<Covered> all, Map<BlockPos, BlockState> cells, BlockPos shift) {
+        Map<String, Map<Block, List<BlockPos>>> lost = new LinkedHashMap<>();
+        for (Covered c : all) {
+            BlockPos at = c.at().offset(shift);
+            BlockState now = cells.get(at);
+            if (now != null && now.is(c.was())) continue;
+            lost.computeIfAbsent(c.by() + " replaced blocks of " + c.of(), k -> new LinkedHashMap<>())
+                    .computeIfAbsent(c.was(), k -> new ArrayList<>()).add(at);
+        }
+        if (lost.isEmpty()) return null;
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, Map<Block, List<BlockPos>>> e : lost.entrySet()) {
+            List<String> kinds = new ArrayList<>();
+            // The rare blocks first: a door matters more than forty planks.
+            List<Map.Entry<Block, List<BlockPos>>> by = new ArrayList<>(e.getValue().entrySet());
+            by.sort(Comparator.comparingInt(k -> k.getValue().size()));
+            for (Map.Entry<Block, List<BlockPos>> k : by) {
+                BlockPos at = k.getValue().get(0);
+                int n = k.getValue().size();
+                if (kinds.size() < 6) kinds.add(BuiltInRegistries.BLOCK.getKey(k.getKey()).getPath() + (n > 1 ? " x" + n + " from " : " ")
+                        + at.getX() + "," + at.getY() + "," + at.getZ());
+            }
+            out.add(e.getKey() + " (" + String.join("; ", kinds) + (by.size() > 6 ? "; and " + (by.size() - 6) + " kinds more" : "") + ")");
+        }
+        return "Note: " + String.join(". ", out) + ". Later prefabs go over earlier ones; where that wasn't meant, move the part or put "
+                + "the block back with blocks.";
     }
 
     private static String span(String axis, int a, int b) {
@@ -449,9 +515,22 @@ final class Designs {
 
     // ---------- paint ----------
 
-    /** One recolouring: a dye, a wood or a block, and what it becomes. */
-    private record Rule(String from, String to) {
+    /**
+     * One recolouring: a dye, a wood or a block, and what it becomes. A dye that becomes a block (red to spruce planks) goes on
+     * the plain blocks and copycat skins of that dye, while sails, engines and cloth keep it; {@code seen} counts both.
+     */
+    private record Rule(String from, String to, int[] seen) {
+        Rule(String from, String to) {
+            this(from, to, new int[2]);
+        }
+
+        boolean wears() {
+            return to.contains(":") && Airships.COLOURS.contains(from);
+        }
     }
+
+    /** What a colour is on when it is only a surface, by the end of the block's name. */
+    private static final List<String> SURFACES = List.of("_concrete", "_terracotta", "_wool", "_concrete_powder", "_glazed_terracotta");
 
     /** The recolourings a paint line asks for; null (with the reason) when it names something that isn't one. */
     private static List<Rule> rules(Entry entry, String paint, List<String> problems) {
@@ -468,7 +547,8 @@ final class Designs {
             }
             String group = p.substring(0, eq).strip().replace(' ', '_'), from = colors.has(group) ? group : word(group), to = word(p.substring(eq + 1));
             if (!known(to)) {
-                problems.add("prefab " + entry.id() + ": '" + to + "' isn't a dye, a wood or a block id");
+                problems.add("prefab " + entry.id() + ": " + group + " takes one value, a dye, a wood or a block id, and '"
+                        + p.substring(eq + 1).strip() + "' isn't one");
                 return null;
             }
             // One paint line does for all parts of a craft: a group this one doesn't have is passed over.
@@ -477,8 +557,8 @@ final class Designs {
                 // Block for block when both are full, or neither is (a flower for a flower).
                 Rule rule = !known(from) ? null : from.contains(":") && to.contains(":") && full(from) == full(to) ? new Rule(from, to) : rule(from, to);
                 if (rule == null) {
-                    problems.add("prefab " + entry.id() + (known(from) ? ": " + from + " can't become " + to + " (a dye becomes a dye, a wood a "
-                            + "wood, a full block a full block)" : " has no '" + from + "' to paint") + ". " + paints(entry));
+                    problems.add("prefab " + entry.id() + (known(from) ? ": " + from + " can't become " + to + " (a dye becomes a dye or a full block, a "
+                            + "wood a wood, a full block a full block)" : " has no '" + from + "' to paint") + ". " + paints(entry));
                     return null;
                 }
                 set(out, rule);
@@ -520,14 +600,19 @@ final class Designs {
     }
 
     /**
-     * How {@code from} becomes {@code to}, or null if it can't: a dye or wood changes that word in every block's name; a full
+     * How {@code from} becomes {@code to}, or null if it can't: a dye or wood changes that word in every block's name; a dye
+     * asked to become a block or a wood does so on plain blocks and skins; a full
      * block (or a copycat's skin) becomes the full block asked for; a shaped one (a door, a sail, a bed) becomes the same thing
      * in the asked dye or wood.
      */
     private static Rule rule(String from, String to) {
         String toDye = Airships.COLOURS.contains(to) ? to : to.contains(":") ? dyeOf(path(to)) : null;
         String toWood = Airships.WOODS.contains(to) ? to : to.contains(":") ? woodOf(path(to)) : null;
-        if (Airships.COLOURS.contains(from)) return toDye == null ? null : new Rule(from, toDye);
+        if (Airships.COLOURS.contains(from)) {
+            if (toDye != null) return new Rule(from, toDye);
+            String block = to.contains(":") ? to : "minecraft:" + to + "_planks";
+            return known(block) && full(block) ? new Rule(from, block) : null;
+        }
         if (Airships.WOODS.contains(from)) return toWood == null ? null : new Rule(from, toWood);
         if (!from.contains(":") || !known(from)) return null;
         if (to.contains(":") && full(from)) return full(to) ? new Rule(from, to) : null;
@@ -579,7 +664,10 @@ final class Designs {
         String w = s.strip().replace(' ', '_').replace("grey", "gray");
         if (w.contains(":") || Airships.COLOURS.contains(w) || Airships.WOODS.contains(w)) return w;
         ResourceLocation rl = ResourceLocation.tryParse("minecraft:" + w);
-        return rl != null && BuiltInRegistries.BLOCK.containsKey(rl) ? rl.toString() : w;
+        if (rl == null || BuiltInRegistries.BLOCK.containsKey(rl)) return rl == null ? w : rl.toString();
+        // A machine named without its mod: red_portable_engine.
+        List<ResourceLocation> named = BuiltInRegistries.BLOCK.keySet().stream().filter(k -> k.getPath().equals(w)).toList();
+        return named.size() == 1 ? named.get(0).toString() : w;
     }
 
     /** The dye in a block's name (light_blue_wool: light_blue), or null. */
@@ -634,6 +722,11 @@ final class Designs {
         String id = id(state), path = id.substring(id.indexOf(':') + 1);
         for (Rule r : rules) if (r.from().equals(id)) return as(state, r.to());
         String dye = dyeOf(path), wood = woodOf(path), now = id;
+        for (Rule r : rules) if (r.wears() && r.from().equals(dye)) {
+            boolean plain = id.startsWith("minecraft:") && SURFACES.stream().anyMatch(e -> path.equals(dye + e));
+            r.seen()[plain ? 0 : 1]++;
+            return plain ? as(state, r.to()) : state;
+        }
         // Every pair works on the block as it was, so red=white and white=red swap the two.
         for (Rule r : rules) if (r.from().equals(dye)) {
             String t = swapped(now, dye, r.to());

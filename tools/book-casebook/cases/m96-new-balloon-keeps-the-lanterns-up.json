@@ -1,0 +1,44 @@
+{
+  "title": "Lanterns that hung from the old balloon hang on chains from the new one",
+  "from": "2026-12-26 live test: Opus 5.6 at medium answered four airship questions with the finished designs; its cargo ship had two lanterns in mid-air, which the Schematicannon left out",
+  "roots": [
+    "R3"
+  ],
+  "kind": "model",
+  "model": {
+    "size_x": 0,
+    "size_y": 0,
+    "size_z": 0,
+    "title": "Lanterns that hung from the old balloon ",
+    "prefabs": [
+      {
+        "name": "airship/freighter",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "turn": 0,
+        "paint": ""
+      },
+      {
+        "name": "airship/parts/envelope",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "turn": 0,
+        "paint": "ceiling=200"
+      }
+    ],
+    "draft": true
+  },
+  "expect": {
+    "built": true,
+    "has": [
+      "Envelope made to measure",
+      "8 minecraft:lantern",
+      "14 minecraft:chain"
+    ],
+    "lacks": [
+      "PROBLEM"
+    ]
+  }
+}

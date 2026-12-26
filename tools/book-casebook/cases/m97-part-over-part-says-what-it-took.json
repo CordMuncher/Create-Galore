@@ -1,0 +1,57 @@
+{
+  "title": "A part put over another says which blocks it replaced",
+  "from": "2026-12-26 live test of the helicopter parts: a part placed over the cabin took out a door, seen only from a count of blocks",
+  "roots": [
+    "R3"
+  ],
+  "kind": "model",
+  "model": {
+    "size_x": 0,
+    "size_y": 0,
+    "size_z": 0,
+    "title": "A part put over another says which block",
+    "prefabs": [
+      {
+        "name": "airship/parts/cabin",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "turn": 0,
+        "paint": ""
+      },
+      {
+        "name": "airship/parts/helm",
+        "x": 5,
+        "y": 2,
+        "z": 1,
+        "turn": 0,
+        "paint": ""
+      },
+      {
+        "name": "airship/parts/engine-room-3",
+        "x": 5,
+        "y": 2,
+        "z": 7,
+        "turn": 0,
+        "paint": ""
+      },
+      {
+        "name": "airship/parts/helm",
+        "x": 5,
+        "y": 2,
+        "z": 6,
+        "turn": 0,
+        "paint": ""
+      }
+    ],
+    "draft": true
+  },
+  "expect": {
+    "built": true,
+    "has": [
+      "Prefab airship/parts/helm again.",
+      "airship/parts/helm replaced blocks of airship/parts/cabin (smoker 3,2,6; chest 7,2,6;"
+    ],
+    "lacks": []
+  }
+}
