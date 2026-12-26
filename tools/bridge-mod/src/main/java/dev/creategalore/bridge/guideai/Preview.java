@@ -16,8 +16,13 @@ import java.util.Map;
 import javax.imageio.ImageIO;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.MapColor;
@@ -116,6 +121,21 @@ final class Preview {
                 : new Box(cx - h, cy - h, cz - o, cx + h, cy + h, cz + o, HUB, false));
     }
 
+    /**
+     * The dye in a block's name, where the block itself gives maps one colour for every dye: all Symmetric Sails say wood, so a
+     * white wing tip would be drawn brown. Null for a block whose own map colour is right.
+     */
+    private static MapColor dye(BlockState s) {
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(s.getBlock());
+        for (DyeColor d : DyeColor.values()) {
+            if (!id.getPath().startsWith(d.getName() + "_")) continue;
+            String kind = id.getPath().substring(d.getName().length());
+            Block white = BuiltInRegistries.BLOCK.get(id.withPath("white" + kind)), black = BuiltInRegistries.BLOCK.get(id.withPath("black" + kind));
+            return white != Blocks.AIR && black != Blocks.AIR && white.defaultMapColor() == black.defaultMapColor() ? d.getMapColor() : null;
+        }
+        return null;
+    }
+
     private static List<Box> boxes(Map<BlockPos, BlockState> cells, Map<BlockPos, CompoundTag> saved) {
         List<Box> out = new ArrayList<>();
         for (Map.Entry<BlockPos, BlockState> e : cells.entrySet()) {
@@ -126,7 +146,8 @@ final class Preview {
             int rgb;
             boolean glassy = false;
             try {
-                MapColor c = (worn == null ? s : worn).getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+                BlockState seen = worn == null ? s : worn;
+                MapColor dye = dye(seen), c = dye != null ? dye : seen.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
                 rgb = c == null ? 0 : c.col;
             } catch (RuntimeException ex) {
                 rgb = 0;
