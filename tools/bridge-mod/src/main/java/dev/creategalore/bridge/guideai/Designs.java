@@ -361,7 +361,8 @@ final class Designs {
         CompoundTag tag = data.copy();
         RUNNING.forEach(tag::remove);
         if (block.equals("create:rotation_speed_controller")) {
-            speeds.put(at, (float) (tag.contains("ScrollValue") ? tag.getInt("ScrollValue") : 16));
+            speeds.put(at, (float) dev.creategalore.bridge.SpeedControllerSchematics.turned(tag.contains("ScrollValue") ? tag.getInt("ScrollValue") : 16,
+                    state, rotation::rotate));
             return;
         }
         if (block.equals("create:redstone_link")) {
