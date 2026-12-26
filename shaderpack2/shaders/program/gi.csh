@@ -11,10 +11,15 @@
 //   field. A ray that hits takes what lights the spot it hit (the block light there, its own bounce light, the sun
 //   through the real shadow map) times that block's colour; and some sky, the more the further it got. A ray that
 //   gets away brings the sky. The sky is scaled by Minecraft's sky light in and around the cell.
-// The new rays join the old ones, which fade (by about 1% per frame at 60 frames a second), so the light settles
-// over a second or two and holds several bounces (each hit reads the bounce light already there). More than
-// far_tiles blocks from you (and from where you are heading), half the tiles trace each frame (a checkerboard): the
-// light there settles a little slower, where nobody looks closely, and most of the box is that far.
+// The new rays join the old ones, which fade by about 1% each time, so the light settles over a second or two and holds
+// several bounces (each hit reads the bounce light already there).
+//
+// Once a tile's light has settled it hardly moves, so it isn't worked out every frame for ever: a tile is busy for
+// settle_turns turns after something changed near it (a block in the tiles up to three away: program/world.csh's
+// stamps), the box reached it or the time of day jumped, and takes one turn in calm_interval after that, which is enough to follow the sun and
+// the weather. As a calm tile's rays fade by the turn and not by the frame, it holds as many of them as a busy one: the
+// light is as smooth, and it stands steadier. Looking away and back leaves it calm. Tiles more than far_tiles blocks
+// from you (and from where you are heading) take half the turns either way, and most of the box is that far.
 //
 // OWN DENOISER (a world-space store that gathers rays over frames): a light cache rather than a screen filter, so it
 // can likely stay under Ray Reconstruction (see the README's "Own denoisers and Ray Reconstruction").
@@ -29,7 +34,6 @@
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
 const ivec3 workGroups = ivec3(VOX_GROUPS_X, VOX_GROUPS_Y, VOX_GROUPS_X);
 
-uniform float frameTime;
 uniform ivec2 eyeBrightnessSmooth;
 
 layout(rgba16f) readonly uniform image3D cg_blk_img;
@@ -38,12 +42,23 @@ layout(rgba16f) uniform image3D cg_gi_img; // the light, then (the second half a
 const ivec3 gi_count_offset = ivec3(VOX_X, 0, 0);
 
 shared uint s_active;
+shared uint s_turns; // the busy turns this tile has left
+shared uint s_stamp;
+shared uint s_changed;
+shared uint s_fresh; // the box just reached some of it
 shared uint s_trace_count;
 shared uint s_trace[512];
 
 const float gi_reach = 30.0;
 const float gi_memory = 700.0; // rays a cell holds at most
 const float far_tiles = 24.0;
+const uint settle_turns = 200u;
+const float unsettled_memory = 250.0; // of that, what a tile keeps when something near it changes: gone sooner
+const float jumped_memory = 14.0; // and when the time of day jumps: next to nothing of it holds
+const int calm_interval = 4;
+const int changed_reach_tiles = 3;
+const uint no_turn_yet = 0xffffffffu;
+const int long_ago = 1200; // frames out of view after which a tile starts over busy: the sun has moved on
 
 // The sky's light from a direction, on the scale of the light on a surface.
 vec3 sky_from(vec3 dir) {
@@ -141,15 +156,55 @@ void main() {
     if (index == 0u) {
         s_active = in_view(vec3(tile_min) + 4.0, 7.0, 10.0) ? 1u : 0u;
         s_trace_count = 0u;
+        s_changed = 0u;
+        s_fresh = 0u;
+        // The frame it last took a turn, and the busy turns it had left then.
+        s_stamp = data_load(gi_turn_index(tile));
+        s_turns = min(s_stamp >> 20u, settle_turns);
+        bool is_far = vox_tile_distance(vec3(tile_min) + 4.0) >= far_tiles;
+        int interval = (s_turns > 0u ? 1 : calm_interval) * (is_far ? 2 : 1);
+        int offset = int(pcg3d(uvec3(world_tile + 1024)).x & 1023u);
+        // (Iris counts frames modulo 720720, which 8 divides.)
+        if ((frameCounter + offset) % interval != 0) {
+            s_active = 0u;
+        }
     }
     barrier();
-    bool fresh = !vox_was_in_box(cell, 0);
-    if (fresh) {
+    if (!vox_was_in_box(cell, 0)) {
         imageStore(cg_gi_img, slot + gi_count_offset, vec4(0.0));
         imageStore(cg_gi_img, slot, vec4(0.0));
+        atomicOr(s_fresh, 1u);
     }
+    barrier();
+    if (s_fresh != 0u) {
+        if (index == 0u) {
+            data_store(gi_turn_index(tile), no_turn_yet);
+        }
+        s_turns = settle_turns;
+        s_stamp = no_turn_yet;
+    }
+    barrier();
     if (s_active == 0u) {
         return;
+    }
+
+    // Whether anything near changed since its last turn.
+    int turn_ago = frames_since(s_stamp & 0xfffffu, frameCounter);
+    const int changed_span = 2 * changed_reach_tiles + 1;
+    if (index < uint(changed_span * changed_span * changed_span)) {
+        ivec3 t = tile + ivec3(int(index) % changed_span, (int(index) / changed_span) % changed_span,
+                               int(index) / (changed_span * changed_span)) - changed_reach_tiles;
+        if (tile_in_box(t) && frames_since(data_load(changed_stamp_index(t)), frameCounter) <= turn_ago) {
+            atomicOr(s_changed, 1u);
+        }
+    }
+    barrier();
+    bool another_time = turn_ago > long_ago || frames_since(data_load(data_time_jumped_frame), frameCounter) <= turn_ago;
+    bool changed = s_changed != 0u || another_time;
+    float memory = another_time ? jumped_memory : changed && s_turns == 0u ? unsettled_memory : gi_memory;
+    if (index == 0u) {
+        uint left = changed ? settle_turns : s_turns;
+        data_store(gi_turn_index(tile), uint(frameCounter) | (max(left, 1u) - 1u) << 20u);
     }
 
     uint word = vox_word(cell);
@@ -168,7 +223,7 @@ void main() {
         if (sum.a > 0.0) {
             imageStore(cg_gi_img, slot, vec4(sum.rgb / sum.a, 1.0));
         }
-    } else if (vox_tile_distance(vec3(tile_min) + 4.0) < far_tiles || (world_tile.x + world_tile.y + world_tile.z + frameCounter) % 2 == 0) {
+    } else {
         s_trace[atomicAdd(s_trace_count, 1u)] = index;
     }
     barrier();
@@ -180,7 +235,8 @@ void main() {
         ivec3 s = vox_slot(c, 0);
         vec3 fresh_light = trace_cell(c, s);
         vec4 old = imageLoad(cg_gi_img, s);
-        float count = old.a > 0.0 ? imageLoad(cg_gi_img, s + gi_count_offset).r * pow(0.99, frameTime * 60.0) : 0.0;
+        float count = old.a > 0.0 ? imageLoad(cg_gi_img, s + gi_count_offset).r * 0.99 : 0.0;
+        count = min(count, memory);
         vec3 average = (old.rgb * count + fresh_light * float(GI_RAYS)) / (count + float(GI_RAYS));
         imageStore(cg_gi_img, s, vec4(average, 1.0));
         imageStore(cg_gi_img, s + gi_count_offset, vec4(min(count + float(GI_RAYS), gi_memory)));
