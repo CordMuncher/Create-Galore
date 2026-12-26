@@ -243,6 +243,7 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
     vec3 seen = vec3(0.0);  // the light last worked out
     int skims = 0;          // for how many steps it has been skimming along a cloud
     bool back = false;      // whether it went back for a closer look at a surface
+    float calm = cloud_calm();
     for (int i = 0; i < 128 && t < t1 && through > 0.03; i++) {
         vec2 rel = from.xz + dir.xz * t;
         CloudMap map = cloud_map(rel);
@@ -254,6 +255,8 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
         // Far off the clouds are broad, quiet shapes.
         float quiet = 1.0 - smoothstep(700.0, 3000.0, t);
         float reach = (cloud_bumps + cloud_heaps + cloud_fine) * quiet * (1.0 - smoothstep(12.0, 40.0, cover * 2.0));
+        // (Flat undersides hardly have any.)
+        reach *= mix(1.0, 0.35, calm * (1.0 - smoothstep(2.0, 26.0, y - map.base + max(d, 0.0))));
         if (d < reach && d > -cloud_edge - reach) {
             d += cloud_worn(rel, y, y - map.base, cover * 2.0, quiet);
         }
@@ -349,18 +352,23 @@ int look_end(vec3 dir, float limit) {
     return limit >= cloud_far_sky ? END_SKY : limit >= layer_ends(cameraPosition.y, dir).y ? END_BEHIND : END_BEFORE;
 }
 
-// The clouds a render pixel sees, and the brush strokes over them where it goes out to the sky.
+// The clouds a render pixel sees, without the brush strokes high over them.
 March look(ivec2 texel, out int end) {
     float limit = surface_distance(texel);
     vec3 dir = look_dir(texel);
     end = look_end(dir, limit);
-    March m = march(vec3(0.0), dir, limit, pixel_angle());
-    if (end == END_SKY && m.light.a > 0.0) {
-        vec4 high = cirrus(dir, vec3(0.0));
-        m.light.rgb += m.light.a * high.rgb;
-        m.light.a *= high.a;
+    return march(vec3(0.0), dir, limit, pixel_angle());
+}
+
+// Keeps what a render pixel sees, with the brush strokes behind it where it goes out to the sky. They cost two reads, so
+// every pixel looks them up itself: fine as they are, they would else have it march through all the clouds for them.
+void keep(ivec2 texel, vec4 light, int end) {
+    if (end == END_SKY && light.a > 0.0) {
+        vec4 high = cirrus(look_dir(texel), vec3(0.0));
+        light.rgb += light.a * high.rgb;
+        light.a *= high.a;
     }
-    return m;
+    imageStore(cg_cloud_img, texel, light);
 }
 
 // Whether four looks see so nearly the same that what lies between them can be told from them: apart by less than the
@@ -369,7 +377,9 @@ bool alike(vec4 a, vec4 b, vec4 c, vec4 d) {
     vec4 low = min(min(a, b), min(c, d));
     vec4 high = max(max(a, b), max(c, d));
     vec3 apart = sqrt(max(high.rgb, 0.0)) - sqrt(max(low.rgb, 0.0));
-    return max3(apart) < CLOUD_ALIKE * sqrt(max(max3(g_cloud_light.rgb), 0.0)) && high.a - low.a < CLOUD_ALIKE;
+    // (A low sun spreads the same few tones over all of them, as the night does.)
+    float near_enough = CLOUD_ALIKE * (1.0 + max(cloud_calm(), 1.0 - smoothstep(0.12, 0.3, g_sun_dir.y)));
+    return max3(apart) < near_enough * sqrt(max(max3(g_cloud_light.rgb), 0.0)) && high.a - low.a < near_enough;
 }
 
 // Where in its group the first look of a place in the 8 x 8 goes.
@@ -471,7 +481,7 @@ void main() {
         if (all(on)) {
             k += int(f.x) + 8 * int(f.y);
             s_mid[slot] = s_far[k];
-            imageStore(cg_cloud_img, texel, s_light[k]);
+            keep(texel, s_light[k], s_end[k]);
             continue;
         }
         int end = s_end[k];
@@ -479,8 +489,7 @@ void main() {
                 && alike(s_light[k], s_light[k + 1], s_light[k + 8], s_light[k + 9])
                 && look_end(look_dir(texel), surface_distance(texel)) == end) {
             s_mid[slot] = mix(mix(s_far[k], s_far[k + 1], f.x), mix(s_far[k + 8], s_far[k + 9], f.x), f.y);
-            imageStore(cg_cloud_img, texel,
-                       mix(mix(s_light[k], s_light[k + 1], f.x), mix(s_light[k + 8], s_light[k + 9], f.x), f.y));
+            keep(texel, mix(mix(s_light[k], s_light[k + 1], f.x), mix(s_light[k + 8], s_light[k + 9], f.x), f.y), end);
         } else {
             s_left[atomicAdd(s_count, 1u)] = uint(slot);
         }
@@ -492,7 +501,7 @@ void main() {
         int end_here;
         March m = look(texel, end_here);
         s_mid[slot] = m.mid;
-        imageStore(cg_cloud_img, texel, m.light);
+        keep(texel, m.light, end_here);
     }
     barrier();
     int slot = quad.y * 32 + quad.x * 2;
