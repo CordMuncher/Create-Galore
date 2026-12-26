@@ -1,7 +1,0 @@
-{
-  "type": "create_galore_bridge:workshop",
-  "generator": {
-    "type": "minecraft:flat",
-    "settings": { "biome": "minecraft:the_void", "lakes": false, "features": false, "layers": [], "structure_overrides": [] }
-  }
-}

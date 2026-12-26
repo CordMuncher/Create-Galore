@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -19,7 +20,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 /**
  * Lays out Create production halls from a list of stations (load, crush, mix, wash, blast, smoke, press, sort, store) in a
  * building of a style, and a few whole machines: a smelt-and-cook hall, a precision mechanism works and a glasshouse. Every
- * station was run with real items on a test server ({@link TestBench}); what the belts, fans and funnels carry at a time and
+ * station was run with real items on a test server; what the belts, fans and funnels carry at a time and
  * how the smoke gets out is set by those runs.
  *
  * <p>In a line x runs with the items (west to east), z from the front (0) to the back wall (7), y up from the floor (0). The
@@ -51,6 +52,13 @@ final class Halls {
     private static final int WHEEL = 256;
     private static final String STORE = "minecraft:barrel[facing=up]";
     private static final String FRAME = "adpother:iron_filter_frame";
+
+    /** A belt in andesite casing. */
+    private static final CompoundTag CASED = new CompoundTag();
+
+    static {
+        CASED.putString("Casing", "ANDESITE");
+    }
 
     private Halls() {
     }
@@ -116,7 +124,9 @@ final class Halls {
         s.add("does", text);
         takes.add("items", text);
         s.add("takes", takes);
-        s.add("amount", WorldTools.prop("integer", "0 = usual."));
+        JsonObject number = new JsonObject();
+        number.addProperty("type", "integer");
+        s.add("amount", number);
         close(station, s);
         JsonObject stations = new JsonObject();
         stations.addProperty("type", "array");
@@ -124,14 +134,14 @@ final class Halls {
         JsonObject o = new JsonObject();
         o.addProperty("type", "object");
         JsonObject p = new JsonObject();
-        p.add("design", WorldTools.prop("string", "See design_guide."));
-        p.add("style", WorldTools.prop("string", String.join(", ", STYLES) + "."));
-        p.add("drive", WorldTools.prop("string", String.join(", ", DRIVES) + "."));
+        p.add("design", text);
+        p.add("style", text);
+        p.add("drive", text);
         p.add("stations", stations);
         close(o, p);
         JsonObject a = new JsonObject();
         a.addProperty("type", "array");
-        a.addProperty("description", "A machine.");
+        a.addProperty("description", "A machine: design_guide machine.");
         a.add("items", o);
         return a;
     }
@@ -539,7 +549,7 @@ final class Halls {
             String belt = cells.get(p);
             if (belt == null || !belt.contains("belt[")) return;
             cells.put(p, belt.replace("belt[", "belt[casing=true,"));
-            settings.add(Wiring.data(p, "{Casing:\"ANDESITE\"}"));
+            settings.add(Wiring.data(p, CASED));
         }
 
         /** Floor, walls and roof round what stands there, which keeps its place. */
@@ -1031,7 +1041,9 @@ final class Halls {
         }
         h.b(STORE, C + 5, 2, C);
         h.b("portable_storage_interface[facing=east]", C + 6, 2, C);
-        for (int i = -4; i <= 4; i++) h.settings.add(Wiring.data(new BlockPos(C + i, 2, C), "{ScrollValue:3}"));
+        CompoundTag reach = new CompoundTag();
+        reach.putInt("ScrollValue", 3);
+        for (int i = -4; i <= 4; i++) h.settings.add(Wiring.data(new BlockPos(C + i, 2, C), reach));
         // The still interface stands one free block from where the arm's passes, in a small porch.
         h.b("air", C + 7, 2, C);
         h.b(trim, C + 7, 1, C);

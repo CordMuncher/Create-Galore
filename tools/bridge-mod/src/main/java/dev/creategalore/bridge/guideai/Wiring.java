@@ -25,7 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * <p>An entry is {@code {x, y, z, link: [first item, last item]}} or {@code {x, y, z, value: n}}, a mount's with
  * {@code tire: item} too, or {@code {x, y, z, flight: snbt}} with a Flight Control block's whole data (the server writes
  * those for the jets it lays out; the book never does), {@code {x, y, z, takes: [...], amount: n}} for a filter, or
- * {@code {x, y, z, data: snbt}} for a block's plain data a layout needs (a belt's casing, a chassis' reach); the model JSON carries them as {@code wiring}, the client turns
+ * {@code {x, y, z, nbt: snbt}} for a block's plain data a layout needs (a belt's casing, a chassis' reach); the model JSON carries them as {@code wiring}, the client turns
  * each into the block's data in the schematic it saves.
  */
 public final class Wiring {
@@ -106,15 +106,15 @@ public final class Wiring {
         o.add("required", req);
         o.addProperty("additionalProperties", false);
         a.addProperty("type", "array");
-        a.addProperty("description", "Brass Funnel filters (design_guide machine).");
+        a.addProperty("description", "Brass Funnel filters.");
         a.add("items", o);
         return a;
     }
 
     /** A block's plain data, for a layout of the server's own. */
-    static JsonObject data(BlockPos at, String snbt) {
+    static JsonObject data(BlockPos at, CompoundTag tag) {
         JsonObject o = cell(at);
-        o.addProperty("data", snbt);
+        o.addProperty("nbt", tag.toString());
         return o;
     }
 
@@ -218,7 +218,7 @@ public final class Wiring {
 
     private static CompoundTag dataTag(JsonObject o) {
         try {
-            return o.get("data").isJsonPrimitive() ? net.minecraft.nbt.TagParser.parseTag(o.get("data").getAsString()) : null;
+            return o.get("nbt").isJsonPrimitive() ? net.minecraft.nbt.TagParser.parseTag(o.get("nbt").getAsString()) : null;
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | RuntimeException e) {
             return null;
         }
@@ -296,7 +296,7 @@ public final class Wiring {
         }
         if (o.has("takes")) return filters(id) ? filterProblem(takes(o))
                 : "a filter at " + where + ", which holds " + id + " (Brass Funnels and Smart Chutes keep one)";
-        if (o.has("data")) return state != null && dataTag(o) != null ? null : "unreadable data at " + where;
+        if (o.has("nbt")) return state != null && dataTag(o) != null ? null : "unreadable data at " + where;
         if (o.has("tire")) {
             if (!id.equals(WHEEL_MOUNT)) return "a Tire at " + where + ", which holds " + id + ", not a Wheel Mount";
             if (!o.get("tire").isJsonPrimitive() || !dev.creategalore.bridge.WheelMountSchematics.isTire(ResourceLocation.tryParse(id(o.get("tire").getAsString()))))
@@ -335,7 +335,7 @@ public final class Wiring {
      */
     public static CompoundTag nbt(JsonObject o) {
         if (o.has("flight")) return flightTag(o);
-        if (o.has("data")) return dataTag(o);
+        if (o.has("nbt")) return dataTag(o);
         CompoundTag tag = new CompoundTag();
         if (o.has("takes")) {
             CompoundTag item = filterItem(takes(o));

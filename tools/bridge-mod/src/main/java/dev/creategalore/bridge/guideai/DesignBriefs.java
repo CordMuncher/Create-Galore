@@ -357,7 +357,7 @@ final class DesignBriefs {
         props.add("kind", kind);
         return WorldTools.tool("design_guide", "How to design one kind of build here: its parts, the numbers that decide "
                 + "how it works, what each part takes. Read it before you design, judge or advise on a plane, "
-                + "airship, helicopter, submarine or Create machine.", props);
+                + "airship, helicopter, submarine or Create production line.", props);
     }
 
     /** design_guide: the briefs for a kind not yet given in this answer, marking them given. */

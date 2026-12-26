@@ -98,10 +98,6 @@ final class Casebook {
                         .executes(ctx -> start(ctx, null))
                         .then(Commands.argument("case", StringArgumentType.word())
                                 .executes(ctx -> start(ctx, StringArgumentType.getString(ctx, "case"))))))
-                .then(Commands.literal("bench").then(Commands.argument("in", StringArgumentType.string())
-                        .then(Commands.argument("out", StringArgumentType.string())
-                                .executes(ctx -> bench(ctx.getSource(), Path.of(StringArgumentType.getString(ctx, "in")),
-                                        Path.of(StringArgumentType.getString(ctx, "out")))))))
                 .then(Commands.literal("dump").then(Commands.argument("dir", StringArgumentType.string())
                         .executes(ctx -> dump(ctx.getSource(), Path.of(StringArgumentType.getString(ctx, "dir"))))))
                 .then(Commands.literal("as").then(Commands.argument("case", StringArgumentType.string())
@@ -261,7 +257,6 @@ final class Casebook {
                     PlacedBlocks placed = GuideAi.placed();
                     Models.Copier copier = placed == null ? null : (a, b, max) -> Builds.copy(p, placed, GuideAi.view(p.getUUID()), a, b, max);
                     Models.Result r = Models.build(input, server.overworld(), copier, p, s.drafts, s.plain ? null : s.briefs);
-                    if (r.model() != null) dumpModel(r.model(), Path.of(out + ".nbt"));
                     if (r.problem() != null) result = r.problem();
                     else if (r.draft()) {
                         picture = r.picture();
@@ -296,111 +291,6 @@ final class Casebook {
         return 1;
     }
 
-    static void log(String what, Throwable e) {
-        LOG.error(what, e);
-    }
-
-    static String id(net.minecraft.world.level.block.state.BlockState s) {
-        return BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString();
-    }
-
-    static String itemId(ItemStack s) {
-        return BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
-    }
-
-    /**
-     * Runs machines on the test bench: {@code in} is one job or a list, each {models: [build_model inputs, in order]} or
-     * {nbt: a structure file}, with its test (feed, settings, blocks, press, seconds). Results go to {@code out} as a list.
-     */
-    private static int bench(CommandSourceStack src, Path in, Path out) {
-        try {
-            JsonElement read = JsonParser.parseString(Files.readString(in, StandardCharsets.UTF_8));
-            JsonArray jobs = read.isJsonArray() ? read.getAsJsonArray() : new JsonArray();
-            if (!read.isJsonArray()) jobs.add(read);
-            JsonObject[] results = new JsonObject[jobs.size()];
-            int[] left = {jobs.size()};
-            ServerLevel level = src.getServer().overworld();
-            ServerPlayer p = FakePlayerFactory.get(level, TESTER);
-            for (int i = 0; i < jobs.size(); i++) {
-                JsonObject job = jobs.get(i).getAsJsonObject();
-                int n = i;
-                String check = null;
-                net.minecraft.nbt.CompoundTag structure = null;
-                byte[] picture = null;
-                if (job.has("models")) {
-                    List<Models.Draft> drafts = new ArrayList<>();
-                    for (JsonElement e : job.getAsJsonArray("models")) {
-                        JsonObject input = e.getAsJsonObject().deepCopy();
-                        input.addProperty("draft", true);
-                        Models.Result r = Models.build(input, level, null, p, drafts, null);
-                        check = r.problem() != null ? r.problem() : r.check();
-                        if (r.model() != null) structure = structure(r.model());
-                        picture = r.picture();
-                    }
-                } else structure = net.minecraft.nbt.NbtIo.readCompressed(Path.of(job.get("nbt").getAsString()), net.minecraft.nbt.NbtAccounter.unlimitedHeap());
-                String said = check;
-                java.util.function.Consumer<JsonObject> done = o -> {
-                    if (job.has("id")) o.add("id", job.get("id"));
-                    if (said != null) o.addProperty("check", said);
-                    results[n] = o;
-                    if (--left[0] > 0) return;
-                    JsonArray all = new JsonArray();
-                    for (JsonObject r : results) all.add(r);
-                    try {
-                        Path tmp = Path.of(out + ".part");
-                        Files.writeString(tmp, new com.google.gson.GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(all), StandardCharsets.UTF_8);
-                        Files.move(tmp, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                    } catch (IOException x) {
-                        LOG.error("Casebook bench couldn't write", x);
-                    }
-                };
-                if (structure != null && job.has("save")) {
-                    net.minecraft.nbt.NbtIo.writeCompressed(structure, Path.of(job.get("save").getAsString()));
-                    if (picture != null) Files.write(Path.of(job.get("save").getAsString() + ".png"), picture);
-                }
-                if (structure == null || job.has("only_check")) {
-                    done.accept(new JsonObject());
-                    continue;
-                }
-                var size = structure.getList("size", 3);
-                TestBench.submit(new TestBench.Job(structure, new int[] {size.getInt(0), size.getInt(1), size.getInt(2)}, job, 2_000_000_000L, done));
-            }
-            return 1;
-        } catch (IOException | RuntimeException e) {
-            LOG.error("Casebook bench failed", e);
-            src.sendFailure(Component.literal("Casebook bench failed: " + e));
-            return 0;
-        }
-    }
-
-    private static void dumpModel(JsonObject o, Path file) throws IOException {
-        net.minecraft.nbt.NbtIo.writeCompressed(structure(o), file);
-        Files.writeString(Path.of(file + ".json"), o.toString());
-    }
-
-    /** The model as a structure file's tag, with its settings on the blocks, as the client's Save as schematic writes it. */
-    static net.minecraft.nbt.CompoundTag structure(JsonObject o) throws IOException {
-        var pal = new net.minecraft.nbt.ListTag(); var blocks = new net.minecraft.nbt.ListTag();
-        java.util.Map<BlockPos, net.minecraft.nbt.CompoundTag> nbt = new java.util.HashMap<>();
-        for (JsonElement e : array(o, "wiring")) { int[] c = Wiring.cellOf(e.getAsJsonObject()); nbt.put(new BlockPos(c[0], c[1], c[2]), Wiring.nbt(e.getAsJsonObject())); }
-        for (JsonElement e : o.getAsJsonArray("palette")) {
-            try { pal.add(net.minecraft.nbt.NbtUtils.writeBlockState(net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), e.getAsString(), false).blockState())); }
-            catch (com.mojang.brigadier.exceptions.CommandSyntaxException x) { throw new IOException(x); }
-        }
-        java.util.TreeMap<Long, net.minecraft.nbt.CompoundTag> at = new java.util.TreeMap<>();
-        for (JsonElement e : o.getAsJsonArray("blocks")) { JsonArray r = e.getAsJsonArray();
-            for (int x = r.get(1).getAsInt(); x <= r.get(4).getAsInt(); x++) for (int y = r.get(2).getAsInt(); y <= r.get(5).getAsInt(); y++) for (int z = r.get(3).getAsInt(); z <= r.get(6).getAsInt(); z++) {
-                var b = new net.minecraft.nbt.CompoundTag(); b.put("pos", ints(x, y, z)); b.putInt("state", r.get(0).getAsInt());
-                var t = nbt.get(new BlockPos(x, y, z)); if (t != null) b.put("nbt", t);
-                at.put((long) y << 32 | (long) x << 16 | z, b);
-            } }
-        blocks.addAll(at.values());
-        var tag = new net.minecraft.nbt.CompoundTag(); JsonArray s = o.getAsJsonArray("size");
-        tag.put("size", ints(s.get(0).getAsInt(), s.get(1).getAsInt(), s.get(2).getAsInt())); tag.put("palette", pal); tag.put("blocks", blocks); tag.put("entities", new net.minecraft.nbt.ListTag());
-        return net.minecraft.nbt.NbtUtils.addCurrentDataVersion(tag);
-    }
-    private static net.minecraft.nbt.ListTag ints(int... v) { var l = new net.minecraft.nbt.ListTag(); for (int i : v) l.add(net.minecraft.nbt.IntTag.valueOf(i)); return l; }
-
     private static int start(CommandContext<CommandSourceStack> ctx, String only) {
         CommandSourceStack src = ctx.getSource();
         if (running != null) {
@@ -430,7 +320,6 @@ final class Casebook {
     }
 
     static void onTick(ServerTickEvent.Post event) {
-        TestBench.tick(event.getServer());
         Run run = running;
         if (run == null) return;
         try {
@@ -714,7 +603,7 @@ final class Casebook {
         return c.has("open") && c.get("open").getAsBoolean();
     }
 
-    static JsonArray array(JsonObject o, String key) {
+    private static JsonArray array(JsonObject o, String key) {
         return o.has(key) && o.get(key).isJsonArray() ? o.getAsJsonArray(key) : new JsonArray();
     }
 

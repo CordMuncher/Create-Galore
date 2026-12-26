@@ -2,6 +2,7 @@ package dev.creategalore.bridge.guideai;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.mojang.logging.LogUtils;
 import com.simibubi.create.content.kinetics.belt.BeltBlock;
 import com.simibubi.create.content.kinetics.belt.BeltPart;
 import com.simibubi.create.content.kinetics.belt.BeltSlope;
@@ -42,6 +43,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
 
 /**
  * Follows the items through a model by Create's own rules: which way each belt runs, whether each funnel puts items onto
@@ -53,6 +55,7 @@ import net.minecraft.world.phys.Vec3;
  * model is tried both ways round and the way that works is told to the player.
  */
 final class FlowCheck {
+    private static final Logger LOG = LogUtils.getLogger();
     private static final int MAX_RIDE = 256;
     /** Belt items move rpm/480 blocks a tick. */
     private static final float BELT_DIVISOR = 480f;
@@ -144,7 +147,7 @@ final class FlowCheck {
             for (String f : as.faults) out.append("- PROBLEM: ").append(f).append(".\n");
             return new BuildCheck.Report(out.toString().trim(), as.faults);
         } catch (RuntimeException | LinkageError e) {
-            Casebook.log("The item check failed", e);
+            LOG.error("The item check failed", e);
             return new BuildCheck.Report("(The item check couldn't run on this model: " + e.getClass().getSimpleName() + ".)", List.of());
         }
     }
