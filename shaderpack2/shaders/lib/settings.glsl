@@ -75,6 +75,19 @@ const ivec3 vox_tiles = vox_size / 8;
 #define SSAO
 #define AO_STRENGTH 1.0 // [0.0 0.5 0.75 1.0 1.25 1.5]
 
+// --- Surfaces --------------------------------------------------------------------------------------------------------
+
+// How deep the relief read off the textures is (lib/surface.glsl); 0 for flat blocks.
+#define RELIEF_STRENGTH 1.0 // [0.0 0.5 0.75 1.0 1.25 1.5 2.0]
+// Rain wets the ground: it darkens and shines, and puddles stand in its hollows.
+#define WET_GROUND
+#ifdef WET_GROUND
+#endif
+// The sky and the world mirrored in polished floors, metal and wet ground (program/surface_reflect.csh).
+#define SURFACE_REFLECTIONS
+#ifdef SURFACE_REFLECTIONS
+#endif
+
 // --- Look ------------------------------------------------------------------------------------------------------------
 
 // The exposure is fixed: the image never brightens in a cave or dims in the sun by itself. The light levels carry
@@ -95,7 +108,7 @@ const ivec3 vox_tiles = vox_size / 8;
 #define CLOUD_HEIGHT 230 // [215 230 250 280 320]
 // How much of the sky they cover on a fair day (rain closes it up).
 #define CLOUD_AMOUNT 1.0 // [0.5 0.75 1.0 1.25 1.5]
-// The most looks into the clouds along each ray: more keeps the far clouds' detail finer.
+// How finely each look steps through the clouds: more keeps their edges and the far ones crisper.
 #define CLOUD_STEPS 24 // [16 24 32 48]
 // How fast the wind carries the clouds, in blocks a second (0: they stay still).
 #define CLOUD_SPEED 1.0 // [0.0 0.5 1.0 1.5 2.0]

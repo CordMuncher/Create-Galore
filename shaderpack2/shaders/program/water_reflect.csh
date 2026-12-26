@@ -204,6 +204,9 @@ void main() {
         color = water_inside(color, dist, water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
     }
     color = clamp(color, 0.0, 64000.0);
+    // A lamp's few texels, met by a ray now and then, would sparkle: its path on the water is worked out on its own
+    // (lib/lamp_air.glsl), so nothing mirrored is brighter than a lit wall.
+    color /= max(1.0, max3(color) / 1.5);
 
     imageStore(colorimg8, texel, vec4(color, dist));
 }

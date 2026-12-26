@@ -41,10 +41,14 @@ add("begin", {"csh": "sky.csh"}, ["SKY_VIEW"], sky_only=True)
 add("begin1", {"csh": "clear.csh"})
 add("begin2", {"csh": "frame.csh"})
 add("begin3", {"csh": "world.csh"})
+# How leafy it is round each block, for the look of trees (lib/crown.glsl): only where blocks changed.
+add("begin6", {"csh": "crown.csh"})
 # The wakes' ripples, a step a frame (lib/wakes.glsl).
 add("begin4", {"csh": "wakes.csh"})
 # The far sun shadows' heights, a sixteenth of the map a frame (lib/far_shadow.glsl).
 add("begin5", {"csh": "far_shadow.csh"}, sky_only=True)
+# The shore map, a sixteenth of it a frame (lib/shore.glsl).
+add("begin7", {"csh": "shore.csh"}, sky_only=True)
 
 # The shadow pass (the sun's shadow map): mobs and block entities, then the world's blocks.
 add("shadow", {"vsh": "shadow.vsh", "fsh": "shadow.fsh"})
@@ -53,19 +57,27 @@ for kind in ("solid", "cutout"):
 add("shadow_water", {"vsh": "shadow.vsh", "fsh": "shadow.fsh"}, ["PROGRAM_SHADOW_TERRAIN", "PROGRAM_SHADOW_WATER"])
 add("clrwl_shadow", {"vsh": "clrwl_shadow.vsh", "fsh": "clrwl_shadow.fsh"})
 
-# The voxel copy's distance field, the light per block, the bounce light per block.
-add("shadowcomp", {"csh": "barrier.csh"})
+# The voxel copy's distance field, the light per block (and beside it, at the same time, the lamps with a halo in the
+# air, lib/lamp_air.glsl), the bounce light per block.
 add("shadowcomp1", {"csh": "sdf.csh"})
 add("shadowcomp2", {"csh": "voxel_light.csh"})
+add("shadowcomp2_a", {"csh": "lamps.csh"})
 add("shadowcomp3", {"csh": "gi.csh"})
 
 # The light per pixel and its filter, the caustics under water (once per 2 x 2 pixels, a pass of their own so the cost
-# meter tells them apart), the clouds (the Overworld's sky only), then the lighting.
+# meter tells them apart), the clouds (the Overworld's sky only), what shiny surfaces mirror, then the lighting.
 add("deferred", {"csh": "pixel_light.csh"})
 add("deferred1", {"csh": "pixel_light_filter.csh"})
 add("deferred2", {"csh": "caustics.csh"})
 add("deferred3", {"csh": "clouds.csh"}, sky_only=True)
+add("deferred4_a", {"csh": "surface_reflect.csh"})
 add("deferred4", {"vsh": FULLSCREEN, "fsh": "deferred_light.fsh"})
+
+# The Overworld's air (lib/air.glsl): where mist can lie, how much sun gets to each place in it, then the sum along each
+# look.
+add("deferred5", {"csh": "air_ground.csh"}, sky_only=True)
+add("deferred6", {"csh": "air_light.csh"}, sky_only=True)
+add("deferred7", {"csh": "air_volume.csh"}, sky_only=True)
 
 # The water's reflection and shafts (a pass of their own, so the cost meter shows them apart), the air, the DLSS
 # point, the bloom, the final pass.
