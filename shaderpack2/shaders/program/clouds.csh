@@ -44,7 +44,7 @@ void shadow_texel(ivec2 cell) {
         float sum = 0.0;
         for (int i = 0; i < looks; i++) {
             float up = (float(q * looks + i) + 0.5) * dy;
-            sum += clamp(-cloud_distance(rel + shift * up, bottom + up, map) / 20.0, 0.0, 1.0);
+            sum += clamp(-cloud_distance_like(rel + shift * up, bottom + up, map, true) / 20.0, 0.0, 1.0);
         }
         tau[q] = sum * 0.1 * step_len;
     }
@@ -90,14 +90,22 @@ struct Look {
     vec3 air;        // the sky's colour behind it
 };
 
+// Whether a place is in the lower half of a closed sheet, where the sun and the open sky have no way in.
+bool cloud_buried(float z, CloudMap map) {
+    return map.deck > 0.95 && z < 0.45 * map.tall;
+}
+
 // What of a place's light changes slowly: how much cloud there is towards the light from 40 blocks on (x), and how
 // open it is to the sky (y).
 vec2 light_far(Look k, float t, CloudMap map) {
     vec2 rel = k.from.xz + k.dir.xz * t;
     float y = k.y0 + k.dir.y * t;
-    float d3 = cloud_distance(rel + k.l.xz * 60.0, y + k.l.y * 60.0, map);
-    float d4 = cloud_distance(rel + k.l.xz * 130.0, y + k.l.y * 130.0, map);
-    float over = cloud_distance(rel, y + 34.0, map);
+    if (cloud_buried(y - map.base, map)) {
+        return vec2(140.0, 0.2);
+    }
+    float d3 = cloud_distance_like(rel + k.l.xz * 60.0, y + k.l.y * 60.0, map, true);
+    float d4 = cloud_distance_like(rel + k.l.xz * 130.0, y + k.l.y * 130.0, map, true);
+    float over = cloud_distance_like(rel, y + 34.0, map, true);
     return vec2(clamp(-d3 / 25.0, 0.0, 1.0) * 50.0 + clamp(-d4 / 40.0, 0.0, 1.0) * 90.0, clamp(0.5 + 0.5 * over / 34.0, 0.0, 1.0));
 }
 
@@ -108,9 +116,14 @@ vec3 light_at(Look k, float t, float d, CloudMap map, vec2 far) {
     float z = y - map.base;
     vec3 l = k.l;
     float quiet = 1.0 - smoothstep(700.0, 3000.0, t);
-    float d1 = cloud_distance(rel + l.xz * 9.0, y + l.y * 9.0, map)
-            + cloud_worn(rel + l.xz * 9.0, y + l.y * 9.0, z + l.y * 9.0, 7.0, quiet); // the finest bubbles only shape the surface, not its light
-    float d2 = cloud_distance(rel + l.xz * 26.0, y + l.y * 26.0, map);
+    float d1 = d;
+    float d2 = d;
+    if (!cloud_buried(z, map)) {
+        // Without the finest bubbles: they shape the surface, not its light.
+        d1 = cloud_distance(rel + l.xz * 9.0, y + l.y * 9.0, map)
+                + cloud_worn(rel + l.xz * 9.0, y + l.y * 9.0, z + l.y * 9.0, 7.0, quiet);
+        d2 = cloud_distance(rel + l.xz * 26.0, y + l.y * 26.0, map);
+    }
     float tau = cloud_extinction * (cloud_thick(d1) * 18.0 + clamp(-d2 / 12.0, 0.0, 1.0) * 24.0 + far.x);
     // Shade is never one flat tone: it goes a little lighter and darker, as if laid on with a broad brush.
     float brushed = 1.0 + 0.75 * (g_cloud_soft - 0.5);
@@ -217,7 +230,7 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
                 // Where a sheet thins out it can be nearer than it looks.
                 float sure = map.deck > 0.0 && map.deck < 1.0 ? 0.6 : d > 12.0 ? 1.0 : 0.7;
                 // A look that skims along a cloud for long lengthens its stride, so it gets to its end.
-                t += max(d * sure, max(2.5, 0.006 * t)) * (1.0 + 0.04 * float(max(i - CLOUD_STEPS + 4, 0)));
+                t += max(d * sure, max(2.5, 0.01 * t)) * (1.0 + 0.04 * float(max(i - CLOUD_STEPS + 8, 0)));
                 continue;
             }
             // Out the far side: up to where the surface was crossed.
@@ -230,6 +243,14 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
                 a = d_was > 0.0 ? a + (t - a) * d_was / (d_was - d) : t;
                 inside = true;
                 thick_was = 0.0;
+                // A long stride may have come down well under the surface, where it is dark: back to just inside.
+                float first = 84.0 / float(CLOUD_STEPS) + 0.5 * cover;
+                if (t - a > first) {
+                    d *= first / (t - a);
+                    t = a + first;
+                    b = t;
+                    thick = cloud_thick(d);
+                }
             }
         }
         if (b > a) {
