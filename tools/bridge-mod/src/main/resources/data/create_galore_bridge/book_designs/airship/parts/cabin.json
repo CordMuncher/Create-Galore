@@ -1,0 +1,11 @@
+{
+  "kind": "airship",
+  "title": "Closed cabin",
+  "about": "Crew cabin, 5 by 10 and 3 high inside, windows all round, boarding steps, bed, chests, smoker, Physics Assembler. Warm at any height.",
+  "size": "9 wide, 6 high, 13 long",
+  "joins": "the envelope's belly closes its roof: envelope at y 5 (counted from the cabin's own bottom). Helm at 5 2 1 and engine room at 5 2 7 in the part's own cells.",
+  "colors": {"wood": ["dark_oak"], "posts": ["birch"]},
+  "tested": "flown in game as part of a finished airship",
+  "default": true,
+  "cells": {"helm": "5 2 1", "engine room": "5 2 7"}
+}

@@ -294,7 +294,8 @@ final class Casebook {
                     JsonArray speeds = new JsonArray();
                     s.drafts.add(new Models.Draft(l.cells(), l.sx(), l.sy(), l.sz(), new JsonArray(), new JsonArray(), "Loaded", "", speeds, true, null,
                             null, Wiring.freshSignals(l.wiring(), Diagrams.intOr(input, "key", 1)), glue,
-                            glue.isEmpty() || input.has("only") ? java.util.Set.of() : GlueBoxes.loose(l.cells(), glue)));
+                            glue.isEmpty() || input.has("only") ? java.util.Set.of() : GlueBoxes.loose(l.cells(), glue),
+                            Diagrams.intOr(input, "key", 1)));
                     result = "Loaded as model " + s.drafts.size();
                 }
                 case "design_guide" -> result = DesignBriefs.guide(GuideText.string(input, "kind"), s.plain ? new java.util.HashSet<>() : s.briefs);

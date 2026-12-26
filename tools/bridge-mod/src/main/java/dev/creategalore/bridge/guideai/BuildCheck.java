@@ -488,8 +488,8 @@ final class BuildCheck {
     private static float nominalRpm(Cell c) {
         String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(c.state.getBlock()).toString();
         if (id.endsWith("portable_engine")) return 32; // 64 superheated with a Blaze Cake
-        // A Stirling Engine's panel has four speeds, 64 to 256 RPM.
-        if (id.contains("stirling")) return 64 * Math.max(1, Math.min(4, BlockData.at(c.pos).getInt("DualRowValue")));
+        // A Stirling Engine's panel has four speeds, 64 to 256 RPM; one turning the other way saves them below 0.
+        if (id.contains("stirling")) return 64 * Math.max(1, Math.min(4, Math.abs(BlockData.at(c.pos).getInt("DualRowValue"))));
         if (id.equals("create:large_water_wheel")) return 4;
         if (id.equals("create:water_wheel")) return 8;
         if (id.contains("windmill")) return 4;

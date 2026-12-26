@@ -695,7 +695,7 @@ public final class GuideAi {
         List<Models.Draft> drafts = new ArrayList<>();
         // The kinds of build whose design brief this answer already got (build_model hands each over once).
         Set<String> briefs = new HashSet<>();
-        // A page that already copied or read a build of the player's stays about that build (no laid-out airship for it).
+        // A page that already copied or read a build of the player's stays about that build (no finished design in its place).
         if (ownBuildEarlier(messages)) briefs.add(Models.OWN_BUILD);
         Streamer streamer = new Streamer(l, playerId, pageId);
         boolean audited = false;

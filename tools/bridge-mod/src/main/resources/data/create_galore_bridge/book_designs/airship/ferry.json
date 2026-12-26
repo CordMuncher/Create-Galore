@@ -1,0 +1,28 @@
+{
+  "kind": "airship",
+  "title": "Sky ferry",
+  "about": "An open sightseeing boat with seats for passengers, made from the parts below.",
+  "size": "11 wide, 17 high, 24 long",
+  "front": "north",
+  "facts": ["8.8 blocks/s", "turns 9 degrees/s", "stops climbing at y 170", "mass 211", "3 Portable Engines", "open, so no higher"],
+  "use": [
+    "Right-click the Physics Assembler, then fuel the engines (the burner needs no fuel).",
+    "Raise the lift lever beside the wheel and wait 20 to 30 seconds while the balloon fills; its top notch stops at y 170, lower notches lower.",
+    "It stays parked until the Throttle Lever goes up: push it up in two steps, since slamming it dips the nose. The wheel steers: right is right."
+  ],
+  "colors": {"body": ["white"], "ends": ["light_blue"], "wood": ["spruce"], "trim": ["dark_oak"]},
+  "versions": {"sky": "", "red": "white=yellow, light_blue=red"},
+  "open": true,
+  "tested": "printed with a Schematicannon, assembled and flown on a test server; no person has flown it yet",
+  "default": true,
+  "cells": {
+    "Steering Wheel": "5 1 3",
+    "Throttle Lever": "4 1 3",
+    "lift lever": "6 1 3",
+    "Physics Assembler": "4 1 4",
+    "first Portable Engine": "4 1 8",
+    "burner": "5 6 8",
+    "fan on its Swivel Bearing": "5 12 21"
+  },
+  "free": [[6, 1, 4, 6, 1, 5], [5, 1, 4, 5, 1, 4]]
+}
