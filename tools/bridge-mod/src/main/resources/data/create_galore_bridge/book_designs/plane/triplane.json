@@ -1,0 +1,54 @@
+{
+  "kind": "plane",
+  "title": "Triplane",
+  "about": "Three short wings and one seat: a red baron look, off the ground in a few blocks.",
+  "front": "north",
+  "seats": 1,
+  "size": "15 wide, 9 high, 21 long",
+  "facts": [
+    "334 blocks, weight 94",
+    "take-off run 12 blocks",
+    "32 blocks/s level at full power",
+    "a loop in 9.3 s, a roll in 5 to 7 s"
+  ],
+  "use": [
+    "Print it on open flat ground with the nose toward a clear run (40 blocks); every engine cold and the throttle shut.",
+    "Climb the ladder on the left side and use the Physics Assembler on the right wall by the seat, then right-click each Swivel Bearing and the Propeller Bearing with an empty hand so each takes hold of its part.",
+    "Fuel the engines last: any furnace fuel, a stack of coal blocks lasts hours.",
+    "Right-click the Control Stand with an empty hand to fly, Esc lets go: the mouse or WASD is the stick (back is nose up), R opens the throttle, V closes it, Z and C brake the left and right wheel.",
+    "Full throttle, pull back gently at about 20 blocks/s. Bank and hold the stick back to turn; ease off if it climbs by itself. Loops and rolls only above y 100. Land at low power on the main wheels.",
+    "Open cockpit: Windproof Lining on the armour above y 128."
+  ],
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "black"
+    ]
+  },
+  "versions": {
+    "baron": "",
+    "sun": "red=yellow, white=black, create:brown_seat=black"
+  },
+  "open": true,
+  "cells": {
+    "Physics Assembler": "9 3 9",
+    "Control Stand": "7 4 9",
+    "Swivel Bearing 1": "2 2 13",
+    "Swivel Bearing 2": "8 3 18",
+    "Swivel Bearing 3": "12 2 13",
+    "Propeller Bearing": "7 3 2",
+    "Portable Engine 1": "6 1 3",
+    "Portable Engine 2": "6 1 5",
+    "Portable Engine 3": "7 2 10",
+    "Portable Engine 4": "7 3 8",
+    "Portable Engine 5": "8 1 4",
+    "Rotation Speed Controller": "7 1 4"
+  },
+  "tested": "printed, assembled and flown on a test server from its own cockpit; no person has flown it yet",
+  "default": true
+}

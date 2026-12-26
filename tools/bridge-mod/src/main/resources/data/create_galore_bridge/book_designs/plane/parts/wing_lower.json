@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Lower wing",
+  "about": "17 across and thin, for a biplane's lower wing; its tips roll the plane.",
+  "joins": "Its gearbox goes at 0,1,0 in the belly.",
+  "front": "north",
+  "origin": [
+    8,
+    0,
+    2
+  ],
+  "size": "17 x 2 x 6, weight 22, lift 21",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

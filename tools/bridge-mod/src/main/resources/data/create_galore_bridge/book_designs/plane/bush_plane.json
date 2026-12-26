@@ -1,0 +1,54 @@
+{
+  "kind": "plane",
+  "title": "Bush plane",
+  "about": "A closed cabin under one high wing: a pilot, three passengers and three barrels, on big tyres for rough ground.",
+  "front": "north",
+  "seats": 4,
+  "size": "17 wide, 7 high, 21 long",
+  "facts": [
+    "334 blocks, weight 102",
+    "take-off run 20 blocks",
+    "31 blocks/s level at full power",
+    "loops in about 9 s and rolls in about 4 s when it must"
+  ],
+  "use": [
+    "Print it on open flat ground with the nose toward a clear run (50 blocks); every engine cold and the throttle shut.",
+    "Use the Physics Assembler under the belly, behind the wheels, from the ground, then right-click each Swivel Bearing (in the wing and at the tail) and the Propeller Bearing with an empty hand so each takes hold of its part.",
+    "Fuel the engines last: any furnace fuel, a stack of coal blocks lasts hours.",
+    "Get in by the glass doors; the ladder is on the left.",
+    "Right-click the Control Stand with an empty hand to fly, Esc lets go: the mouse or WASD is the stick (back is nose up), R opens the throttle, V closes it, Z and C brake the left and right wheel.",
+    "Full throttle, pull back gently at about 20 blocks/s. Bank and hold the stick back to turn; ease off if it climbs by itself. Loops and rolls only above y 100. Land at low power on the main wheels."
+  ],
+  "colors": {
+    "main": [
+      "white"
+    ],
+    "trim": [
+      "orange"
+    ],
+    "accent": [
+      "brown"
+    ]
+  },
+  "versions": {
+    "orange": "",
+    "forest": "white=green, orange=white, brown=white"
+  },
+  "open": true,
+  "cells": {
+    "Physics Assembler": "8 1 11",
+    "Control Stand": "8 3 7",
+    "Swivel Bearing 1": "3 6 12",
+    "Swivel Bearing 2": "9 2 18",
+    "Swivel Bearing 3": "13 6 12",
+    "Propeller Bearing": "8 3 2",
+    "Portable Engine 1": "7 1 3",
+    "Portable Engine 2": "7 1 5",
+    "Portable Engine 3": "8 2 9",
+    "Portable Engine 4": "8 6 9",
+    "Portable Engine 5": "9 1 4",
+    "Rotation Speed Controller": "8 1 4"
+  },
+  "tested": "printed, assembled and flown on a test server from its own cockpit; no person has flown it yet",
+  "default": true
+}

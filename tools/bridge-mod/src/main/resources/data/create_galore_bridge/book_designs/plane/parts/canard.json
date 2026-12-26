@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Front wing",
+  "about": "A small moving wing for ahead of the pilot, instead of a tail plane; its stick links work the other way round from a tail's.",
+  "joins": "Halves at y 2 either side of the nose, its engine under the pilot at 0,1,5.",
+  "front": "north",
+  "origin": [
+    4,
+    0,
+    0
+  ],
+  "size": "9 x 3 x 6, weight 12",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}

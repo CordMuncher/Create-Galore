@@ -1,0 +1,63 @@
+{
+  "title": "A two-seat plane put together from build_model plane is hand-flown from the back seat, complete from its schematic (cockpit fitted, signals, skins, Tires, glue), with no PROBLEM",
+  "from": "2026-11-06 report (pack 0.6.72): asked for a basic two-seat plane, the book drew a giant 272-sail biplane, could not finish it and left the pilot's view to the player; 2026-12-26: the planes flown in the workshops replaced the laid-out one",
+  "roots": [
+    "R3",
+    "R4"
+  ],
+  "kind": "model",
+  "model": {
+    "title": "Two-seat plane",
+    "size_x": 0,
+    "size_y": 0,
+    "size_z": 0,
+    "from_world": [],
+    "from_draft": 0,
+    "move": [],
+    "palette": [],
+    "layers": [],
+    "blocks": [],
+    "labels": [],
+    "caption": "",
+    "draft": false,
+    "goal": "",
+    "shows_a_fault": false,
+    "for_later": false,
+    "speeds": [],
+    "airship": [],
+    "plane": [
+      {
+        "seats": 2,
+        "wing": "round",
+        "tail": "wide",
+        "fin": "tall",
+        "boosters": false,
+        "body": "white_concrete",
+        "trim": "blue_concrete",
+        "accent": "yellow"
+      }
+    ],
+    "open_by_request": true,
+    "new_by_request": true,
+    "part_of_vehicle": false
+  },
+  "expect": {
+    "built": true,
+    "has": [
+      "Put together by the server from plane",
+      "hand-flown",
+      "Its schematic is complete",
+      "right-click the Control Stand with an empty hand",
+      "Physics Assembler",
+      "Nothing here stops it working",
+      "two (pilot in the back seat, passenger in front)",
+      "two slim blades the pilot sees past"
+    ],
+    "lacks": [
+      "PROBLEM",
+      "Gyroscope at",
+      "Laid out by the server",
+      "has room for"
+    ]
+  }
+}

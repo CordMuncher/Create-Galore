@@ -1,0 +1,26 @@
+{
+  "kind": "plane",
+  "title": "Engine above the belly",
+  "about": "The same power with nothing below the shaft, for a rear propeller or a low nose.",
+  "joins": "Its shaft comes out forward to the bearing at 0,2,0; the throttle links are beside 0,3,1.",
+  "front": "north",
+  "origin": [
+    1,
+    -2,
+    -1
+  ],
+  "size": "3 x 2 x 3, weight 8",
+  "colors": {
+    "main": [
+      "red"
+    ],
+    "trim": [
+      "white"
+    ],
+    "accent": [
+      "yellow"
+    ]
+  },
+  "tested": "flew as a piece of a finished plane that was printed, assembled and flown on a test server; no person has flown it yet",
+  "default": true
+}
