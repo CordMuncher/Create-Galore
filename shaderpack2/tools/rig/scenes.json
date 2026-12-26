@@ -15,7 +15,7 @@
   "underwater":      {"view": "607.5 57 466 200 0", "time": 6000},
   "cave":            {"view": "441.5 31.2 331.5 318 6", "time": 6000},
   "clouds_above":    {"view": "400.5 340 300 300 14", "time": 10500},
-  "rain":            {"view": "424.5 107 279 48 7", "time": 5000, "cmds": ["weather rain 6000"], "after": ["weather clear"], "settle": 40},
+  "rain":            {"view": "424.5 107 279 48 7", "time": 5000, "cmds": ["weather rain 6000"], "after": ["weather clear", "aeroweather clear"], "settle": 40},
   "nether":          {"view": "32 75 32 270 5", "cmds": ["execute in minecraft:the_nether run tp @s 32 75 32"], "after": ["execute in minecraft:overworld run tp @s 400 120 300"]},
   "nether_fortress": {"view": "288 70 288 200 5", "cmds": ["execute in minecraft:the_nether run tp @s 288 70 288"], "after": ["execute in minecraft:overworld run tp @s 400 120 300"]},
   "end":             {"view": "100 75 40 110 5", "cmds": ["execute in minecraft:the_end run tp @s 100 75 40"], "after": ["execute in minecraft:overworld run tp @s 400 120 300"]},

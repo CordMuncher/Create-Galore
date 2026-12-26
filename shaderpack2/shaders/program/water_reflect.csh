@@ -33,11 +33,11 @@ struct ScreenHit {
 };
 
 // What a look from view_start along view_dir finds on the screen: marched in steps that grow by half each time (the
-// first 0.3 blocks, the longest 4), then, at a step that went behind something, halved four times between the last
+// first 0.3 blocks, the longest as long as longest says), then, at a step that went behind something, halved four times between the last
 // two to find where; if there it is still more than a block behind what the screen shows, it passed behind a thing
 // (a pillar, a post) rather than into it, and goes on. (The screen only knows each thing's front: taking everything
 // behind it as solid smears thin things into long dark streaks across the water.) It goes no further than reach.
-ScreenHit screen_reflect(vec3 view_start, vec3 view_dir, int steps, float reach) {
+ScreenHit screen_reflect(vec3 view_start, vec3 view_dir, int steps, float longest, float reach) {
     ScreenHit h;
     h.hit = false;
     h.color = vec3(0.0);
@@ -86,7 +86,7 @@ ScreenHit screen_reflect(vec3 view_start, vec3 view_dir, int steps, float reach)
                 ivec2 bt = clamp(ivec2(buv * size), ivec2(0), ivec2(size) - 1);
                 float bd = texelFetch(depthtex1, bt, 0).r;
                 if (bd >= 1.0 || pixel_to_view(bt, bd).z - b.z > 1.0 + step_len / 16.0) {
-                    step_len = min(step_len * 1.5, 4.0);
+                    step_len = min(step_len * 1.5, longest);
                     continue; // passed behind it
                 }
                 vec2 edge = min(buv, 1.0 - buv);
@@ -99,7 +99,7 @@ ScreenHit screen_reflect(vec3 view_start, vec3 view_dir, int steps, float reach)
                 return h;
             }
         }
-        step_len = min(step_len * 1.5, 4.0);
+        step_len = min(step_len * 1.5, longest);
     }
     return h;
 }
@@ -177,6 +177,10 @@ void main() {
     }
     vec3 color = vec3(0.0);
     float round_it = isEyeInWater == 1 ? 1.0 : smoothstep(down_least, down_all, water.z);
+    // Far water's looks are long strides: a step there is less than a pixel on the screen for most of its way.
+    float far_water = smoothstep(48.0, 96.0, distance_away);
+    int screen_look_steps = int(mix(float(screen_steps), 0.6 * float(screen_steps), far_water));
+    float longest = mix(4.0, 9.0, far_water);
     if (look > 1.0 && round_it > 0.0) {
 #if WATER_QUALITY >= 2
         color = reflect_world(scene + flat_n * 0.02, r, distance_away * spread, spread, look, steps, dist);
@@ -188,13 +192,13 @@ void main() {
         }
         // What the copy doesn't hold (see screen_only), from the screen where it is nearer: the look along the screen
         // needn't go on past what the trace found.
-        ScreenHit sh = screen_reflect(view, view_dir, screen_steps, min(screen_look, dist + 0.05));
+        ScreenHit sh = screen_reflect(view, view_dir, screen_look_steps, longest, min(screen_look, dist + 0.05));
         if (sh.hit && sh.dist < dist && screen_only(sh)) {
             color = mix(color, sh.color, sh.fade);
             dist = mix(dist, sh.dist, sh.fade);
         }
 #else
-        ScreenHit sh = screen_reflect(view, view_dir, screen_steps, screen_look);
+        ScreenHit sh = screen_reflect(view, view_dir, screen_look_steps, longest, screen_look);
         if (isEyeInWater != 1) {
             color = reflect_sky(r, scene, spread); // under the surface, a look that finds nothing sees deep water
         }

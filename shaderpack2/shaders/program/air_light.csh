@@ -40,23 +40,25 @@ vec4 map_light(vec3 p) {
 
 // How open to the sky a block is (Minecraft's sky light, 0..1): from the Bridge's grid, a solid block's from the one
 // over it. Well over the land it is open whatever the grid says (the game keeps no light for the empty air up there),
-// and where the grid doesn't reach, so is all that lies over the land's low ground (the rest is in some cave).
-float open_to_sky(ivec3 world_block) {
+// and where the grid doesn't reach, so is all that lies over the land's low ground (the rest is in some cave). near: 1
+// round the camera, 0 where the grid ends; what it says gives way slowly, or a wood's shade would end at a wall there.
+float open_to_sky(ivec3 world_block, float near) {
     ivec2 place = world_block.xz >> 4;
     vec4 ground = texelFetch(colortex13, air_heights_at + (place & (air_map_side - 1)), 0);
     if (ground.zw != vec2((place >> 7) & 1023)) {
         ground.xy = vec2(63.0, 56.0); // not known
     }
     float y = float(world_block.y);
+    float unknown = y > ground.y - 8.0 ? 1.0 : 0.0;
     uint here = grid_word(world_block);
-    if (here == 0u || y > ground.x + 32.0) {
-        return y > ground.y - 8.0 ? 1.0 : 0.0;
+    if (here == 0u || near <= 0.0 || y > ground.x + 32.0) {
+        return unknown;
     }
     uint sky = (here >> 16u) & 15u;
     if (sky == 0u) {
         sky = (grid_word(world_block + ivec3(0, 1, 0)) >> 16u) & 15u;
     }
-    return float(sky) / 15.0;
+    return mix(unknown, float(sky) / 15.0, near);
 }
 
 void main() {
@@ -101,7 +103,9 @@ void main() {
         }
     }
     ivec3 block = level == 0 ? cell >> 1 : (cell << (level - 1)) + (1 << (level - 1)) / 2;
-    vec4 now = vec4(light, open_to_sky(block));
+    vec3 off = abs(middle) / (0.5 * vec3(VOX_X, VOX_Y, VOX_X));
+    float near = 1.0 - smoothstep(0.4, 0.85, max3(off));
+    vec4 now = vec4(light, open_to_sky(block, near));
 
     ivec2 at = air_origin(level, slot.y) + slot.xz;
     if (!entered) {
