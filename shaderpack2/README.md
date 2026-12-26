@@ -6,9 +6,12 @@ name is for its motion vectors: not only the camera's, but how each moving thing
 contraptions, ships, mobs, the hand), which is what lets DLSS and FSR keep them sharp. The Bridge's Upscaling &
 Display screen picks the upscaler and the render resolution; the pack has no settings of its own for them.
 
-**Work in progress: alpha 0.8.3.** It lives on its own branch and is not in the modpack yet. The first Create Galore
-pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand-off and the mods' plumbing
-(Colorwheel, Distant Horizons), not their lighting.
+**Work in progress: "painted daylight", version 1.** A fork of alpha 0.8.3 with a look of its own: the light of a landscape
+painted out of doors. [ART.md](ART.md) is that look in eight rules, with the colours to aim for and a list of what never to
+do; everything below serves it. It lives on its own branch and is not in the modpack yet; 0.8.3 stays as it is. Grass that
+gives way to propellers, vehicles and animals (the air wash) and smog need the Create Galore Bridge built from this branch.
+With an older Bridge the pack runs without them. The first Create Galore pack (`shaderpack/`) stays as a research build; the
+two share only the DLSS hand-off and the mods' plumbing (Colorwheel, Distant Horizons), not their lighting.
 
 ## What it does
 
@@ -79,7 +82,7 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   as the sun is a warm white), with the Earth's faint light on its dark part and a halo of the moonlight the air
   scatters, half as bright about ten degrees out. The sun and the moon set behind the ground, also where it isn't
   drawn yet. The far haze takes the sky's colour. Sunlight on the land turns warmer at
-  dawn and dusk. Rain closes the sky into an even grey, a little brighter overhead than low down, thickens the far
+  dawn and dusk. Rain closes the sky into a cool silver grey, lighter low down than overhead, thickens the far
   haze, and hides the sun, the moon and the stars.
 - **Clouds**: tall heaps of cumulus drawn as real volumes, their flat bases gathering round Y 230 (option Cloud
   Height), always above the pollution's smog, so they never hide what goes on below them: cream heads, soft
@@ -109,8 +112,9 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   smaller bubbles, built once and stored as how far every point of a sky 4096 blocks across is from the nearest cloud
   (`tools/cloud_field.py`). So a look through the sky crosses clear air in long strides, lands on a cloud's surface
   exactly (it goes back for a closer look where a stride came down too deep), and finds the same cloud there in every
-  frame. The bubbles of a few blocks are added while drawing, and only
-  near by. What colour a cloud has in the sun and in the shade is the hour's (`tools/sky_paint.py` again), its shape
+  frame. The heaps of a few blocks up to thirty on the big ones are
+  added while drawing, the smaller the nearer they are, each with a lit side and a shade of its own, so a cloud you fly
+  past has a firm, broken surface. Every cloud goes straight down to a flat base. What colour a cloud has in the sun and in the shade is the hour's (`tools/sky_paint.py` again), its shape
   says which of the two shows: cream where the sun strikes it, warmer where it turns away, lilac deep inside, lighter
   where it is open to the sky. They fade into the sky's colour far off and reach 6000 blocks. Seen from above, they
   stay in front of the land's haze, the water and glass. Far above them a few long brush strokes of high cloud

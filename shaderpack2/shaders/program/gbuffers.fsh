@@ -412,34 +412,6 @@ uniform sampler2D colortex5;
 #include "/lib/trace.glsl"
 #include "/lib/shore.glsl"
 #include "/lib/water_wash.glsl"
-
-// Whether a block is water (past the copy's edge counts as open water).
-float open_water(ivec3 cell) {
-    return !vox_in_box(cell, 0) || (vox_word(cell) & VOX_WATER) != 0u ? 1.0 : 0.0;
-}
-
-// How much room the swell has to build here: open water 3 to 18 blocks up-wind (the block copy says, blended between
-// the blocks around each look so it never steps at a block's edge), so a pond or a river stays calm while a lake or
-// the sea rolls.
-float swell_room(vec3 scene_pos) {
-    vec3 p = vox_pos(scene_pos) - vec3(0.0, 0.3, 0.0);
-    vec2 up_wind = -normalize(vec2(wind_way));
-    const float reach[4] = float[](3.0, 7.0, 12.0, 18.0);
-    float open = 0.0;
-    for (int k = 0; k < 4; k++) {
-        vec3 q = p + vec3(up_wind.x, 0.0, up_wind.y) * reach[k] - vec3(0.5, 0.0, 0.5);
-        ivec3 c = ivec3(floor(q));
-        vec2 f = fract(q.xz);
-        float a = mix(open_water(c), open_water(c + ivec3(1, 0, 0)), f.x);
-        float b = mix(open_water(c + ivec3(0, 0, 1)), open_water(c + ivec3(1, 0, 1)), f.x);
-        open += mix(a, b, f.y);
-    }
-    return open / 4.0;
-}
-#else
-float swell_room(vec3 scene_pos) {
-    return 1.0;
-}
 #endif
 
 // The ring that spreads from where you went into or out of the water (program/frame.csh): out at 2 blocks a second
@@ -483,7 +455,15 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
         float open = smoothstep(0.5, 0.95, levels.y);
         float rain = g_water.x * smoothstep(0.8, 0.9, levels.y);
         float foam;
-        float room = swell_room(v_scene_pos);
+        float room = 1.0;
+#if defined PROGRAM_WATER && defined SUNLIGHT
+        // How near the shore is, and how much room the swell has here (lib/shore.glsl).
+        vec3 spot = vox_pos(v_scene_pos) - vec3(0.0, 0.05, 0.0);
+        ivec3 cell = ivec3(floor(spot));
+        Shore shore = shore_at(cameraPositionInt.xz + cell.xz, spot.xz - vec2(cell.xz), cameraPositionInt.y + cell.y,
+                               distance_away);
+        room = shore.room;
+#endif
         Waves w = water_waves_seen(v_scene_pos, to_eye, open, room, rain, footprint, foam);
 #ifdef RAIN_RINGS
         w.slope += rain_rings(water_local(v_scene_pos), rain * (1.0 - smoothstep(10.0, 35.0, distance_away)),
@@ -499,10 +479,6 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
 #if defined PROGRAM_WATER && defined SUNLIGHT
         // The shore's waves, and the white water under a fall (lib/shore.glsl).
         if (!inside) {
-            vec3 spot = vox_pos(v_scene_pos) - vec3(0.0, 0.05, 0.0);
-            ivec3 cell = ivec3(floor(spot));
-            Shore shore = shore_at(cameraPositionInt.xz + cell.xz, spot.xz - vec2(cell.xz), cameraPositionInt.y + cell.y,
-                                   distance_away);
             vec2 local = water_local(v_scene_pos);
             foam = max(foam, max(shore_foam(local, shore, 1.0 - room * open), fall_foam(local, shore)));
             float rapids;
@@ -642,9 +618,9 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
 
 #if DEBUG_VIEW == 10
     // The water's own: red your feet are in water, green eighths of the seconds since you last went in or out (to
-    // 8), blue how much room the swell has here.
+    // 8).
     float since = frameTimeCounter - g_splash.w;
-    return vec4(g_water.y, clamp(since / 8.0, 0.0, 1.0), swell_room(v_scene_pos), 1.0);
+    return vec4(g_water.y, clamp(since / 8.0, 0.0, 1.0), 0.0, 1.0);
 #endif
 #ifdef WATER_SEES_UNDER
     vec3 under = textureLod(colortex5, at / window_size(), 0.0).rgb;
@@ -704,6 +680,13 @@ void main() {
     float shadow_radius = 1.0;
 #endif
     vec3 light = forward_light(n, v_scene_pos, light_levels(), 1.0, shadow_radius);
+#if defined PROGRAM_WEATHER
+    // Minecraft's rain is painted ink blue. A drop has no colour, it shows the light round it: silver threads, thinner
+    // than the texture has them (snow is white already and stays as it is).
+    float ink = smoothstep(0.1, 0.4, color.b - color.r);
+    albedo = mix(albedo, vec3(0.62, 0.68, 0.74), ink);
+    color.a *= mix(1.0, 0.5, ink);
+#endif
 #if defined PROGRAM_PARTICLES
     // Flames, lava drips, sparks, portal and glow particles come from Minecraft at full brightness: they glow (about
     // as a hot texel does, so they bloom), instead of taking the dim light around them.
