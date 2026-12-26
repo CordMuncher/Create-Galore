@@ -8,7 +8,7 @@ no typed keys, and a picture waits for frames, not for seconds.
     rig.py reload                           # sync.sh's copy of the pack, loaded again
 
 What an order can be is in control-mod/.../RigControl.java. SLIM is the client's folder. A scene in scenes.json:
-{"view": "x y z yaw pitch", "time": 6000, "cmds": [...], "settle": frames} (settle: 24 by default)."""
+{"view": "x y z yaw pitch", "time": 6000, "cmds": [...], "settle": frames} (settle: 14 by default)."""
 import json, os, pathlib, subprocess, sys, time, uuid
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -73,7 +73,7 @@ def scenes(out_dir, names):
             orders.append('cmd time set %d' % s['time'])
         if 'fov' in s:
             orders.append('fov %d' % s['fov'])
-        orders += ['view ' + s['view'], 'frames 3', 'chunks 150', 'frames %d' % s.get('settle', 24)]
+        orders += ['view ' + s['view'], 'frames 3', 'chunks 400', 'frames %d' % s.get('settle', 14)]
         orders += ['shot %s/%s.png' % (out_dir, name)]
         orders += ['cmd ' + c for c in s.get('after', [])]
         if 'fov' in s:

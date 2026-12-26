@@ -278,9 +278,9 @@ void main() {
     }
     vec3 open_sky = sky_light_on(n) * vanilla_sky_share(sky_level) * through_above;
 #ifdef GI
-    // Bounce light, never below half the open sky's (a mob's never below all of it: it isn't in the voxel copy, so
-    // the nook it stands in shouldn't turn it into a silhouette).
-    float gi_floor = s.material == MAT_ENTITY ? 1.0 : 0.5;
+    // Bounce light, never below two thirds of the open sky's, so shade stays a place you can see into (a mob's never
+    // below all of it: it isn't in the voxel copy, so the nook it stands in shouldn't turn it into a silhouette).
+    float gi_floor = s.material == MAT_ENTITY ? 1.0 : 0.66;
     parts.sky = mix(open_sky, max(gi.rgb * GI_STRENGTH, gi_floor * open_sky), fade * gi.a);
 #else
     parts.sky = open_sky;
@@ -342,9 +342,8 @@ void main() {
     parts.shade = ao * side_shade(n);
     parts.glow = s.emission * 4.0;
 
-    vec3 light = mix_light(parts);
     vec3 diffuse_color = burning(s.albedo * (1.0 - 0.7 * s.metal), s.emission);
-    vec3 color = diffuse_color * light;
+    vec3 color = lit_color(parts, diffuse_color);
 #if defined SUNLIGHT
     if (thin) {
         color += g_light_color.rgb * shadow_edge(sun_reach) * leaf_glow(s.albedo, v, l) * mix(1.0, ao, 0.5);
