@@ -270,6 +270,11 @@ instructions), without a card.
   `deferred1`); the caustics (`deferred2`); the clouds (`deferred3`, the Overworld only); the lighting (`deferred4`); water, glass and particles lit as they are drawn; the water's
   reflection and the sun's shafts in it (`composite_a`, `composite_b`); the light in the air (`composite1`); the DLSS
   point (`composite2`); the bloom (`composite3` to `13`); the final pass.
+- **Nothing is worked out twice.** What hangs on the blocks alone is kept and only done again where a block changed:
+  the copy of the world (a block that is what it was keeps its word), the distance field, the light per block, and which
+  lamps each block can't see at all or sees whole, so the light per pixel only traces the edges of shadows. The bounce
+  light takes a turn a frame while something settles and one in four after that. The sun's shadow map reaches 96
+  blocks; past it the ground's heights shade the land.
 - The pack keeps all its data in images, no storage buffers: Iris takes those only at bindings 0 to 8, and Flywheel
   (Create's machines through Colorwheel) binds its own at 0 to 9 every frame. Iris allows 16 custom images; the pack
   uses all 16 (two of them the Bridge's block grid and palette), several of them holding more than one table side by side

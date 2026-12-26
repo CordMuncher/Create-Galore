@@ -54,7 +54,7 @@ shared uint s_seen[tile_list_max]; // some cell beside a surface may see it; the
 const int own_reach_tiles = 2; // the tiles whose own lights are candidates: up to this many away on each axis
 const int changed_reach_tiles = 3; // the tiles whose changes this one's light follows
 const int changed_settle = 32; // frames a tile keeps being worked out after a change near it
-const int sweep_frames = 64;
+const int sweep_frames = 256;
 
 shared uint s_dirty;
 shared int s_traced_ago;

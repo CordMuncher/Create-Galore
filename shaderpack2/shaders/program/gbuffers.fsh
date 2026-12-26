@@ -11,6 +11,12 @@
 #include "/lib/buffers.glsl"
 #include "/lib/blocks.glsl"
 
+#ifdef PROGRAM_TERRAIN_SOLID
+// Nothing here is cut out, so the depth is written before the colour is worked out, and what lies behind never gets
+// here. (What falls outside the drawn corner is thrown out below all the same; the depth it leaves there is never read.)
+layout(early_fragment_tests) in;
+#endif
+
 uniform sampler2D gtexture;
 uniform vec4 entityColor; // the hurt and creeper flash: rgb its colour, a how much of it
 uniform int renderStage;
@@ -138,9 +144,11 @@ void main() {
         color.a = 1.0;
     }
 #endif
+#if !defined PROGRAM_TERRAIN_SOLID
     if (color.a < 0.1) {
         discard;
     }
+#endif
 
     int material = MAT_BLOCK;
     float smoothness = 0.1;
