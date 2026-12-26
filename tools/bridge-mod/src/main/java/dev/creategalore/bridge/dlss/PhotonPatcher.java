@@ -77,7 +77,7 @@ import org.slf4j.LoggerFactory;
 public final class PhotonPatcher {
     private static final Logger LOG = LoggerFactory.getLogger("create_galore_bridge");
     /** Bumped when the patch changes, so existing copies are made again. */
-    private static final int PATCH_VERSION = 22; // 16 to 18 and 20 were test builds' own
+    private static final int PATCH_VERSION = 23; // 16 to 18 and 20 were test builds' own
     private static final String BASE_ZIP = "photon_v1.3a.zip";
     /** Colorwheel Patcher's copy of {@link #BASE_ZIP}; an outdated one gets a prefix and no longer matches. */
     private static final Pattern COLORWHEEL_ZIP = Pattern.compile("photon_v1\\.3a \\+ Clrwl_(\\d+)\\.(\\d+)\\.(\\d+)\\.zip");
@@ -354,11 +354,14 @@ public final class PhotonPatcher {
                                 + "uniform sampler2D colortex1;\n"
                                 + "uniform sampler2D colortex2;\n"
                                 + "uniform float cg_dlss_active;\n"
+                                + "uniform vec2 view_res;\n"
                                 + "vec3 min_color;\n"
                                 + "vec3 max_color;\n"},
                 {"void main() {\n    ivec2 texel = ivec2(gl_FragCoord.xy);\n",
                         "void main() {\n    ivec2 texel = ivec2(gl_FragCoord.xy);\n\n"
                                 + "    if (cg_dlss_active > 0.5) {\n"
+                                + "        // (The frame fills only the lower left corner; nothing reads these beyond it.)\n"
+                                + "        if (any(greaterThanEqual(vec2(texel), view_res * taau_render_scale))) discard;\n"
                                 + "        cg_out_1 = texelFetch(colortex1, texel, 0);\n"
                                 + "        cg_out_2 = texelFetch(colortex2, texel, 0);\n"
                                 + "        return;\n"
@@ -401,6 +404,7 @@ public final class PhotonPatcher {
                 {"#include \"/include/global.glsl\"\n", "#include \"/include/global.glsl\"\n#include \"/include/cg_reactive.glsl\"\n"},
                 {"#include \"/include/utility/space_conversion.glsl\"\n",
                         "#include \"/include/utility/space_conversion.glsl\"\n#include \"/include/cg_rr.glsl\"\n"},
+                {"    // Get light colors\n", HIDDEN_DISCARD + "    // Get light colors\n"},
                 {"    // Refraction data\n", """
                         #if defined CG_RR_GUIDES && defined PROGRAM_GBUFFERS_WATER
                             // Create Galore Ray Reconstruction: a translucent block in front of the solid surface gives its own
@@ -779,6 +783,21 @@ public final class PhotonPatcher {
             #endif
             """;
 
+    /**
+     * A program with image stores runs its whole fragment shader for fragments hidden behind solid blocks too (OpenGL
+     * tests the depth after it, as the stores have to happen either way), so with this patch's masks and guides Photon
+     * lit every water surface behind a hill, reflections included. Nothing of a hidden fragment is used, so it stops
+     * before that. The margin is wider than the depth buffer's rounding (24 bits), so a fragment on the solid surface's
+     * own depth is left to the depth test. Only water and particles: text seen through walls draws without that test.
+     */
+    private static final String HIDDEN_DISCARD = """
+            #if defined CG_REACTIVE_MASK && (defined PROGRAM_GBUFFERS_WATER || defined PROGRAM_GBUFFERS_PARTICLES_TRANSLUCENT)
+                // Create Galore DLAA: behind the solid surface, which the depth test finds out only after all of the below.
+                if (gl_FragCoord.z > texelFetch(depthtex1, ivec2(gl_FragCoord.xy), 0).x + 1e-6) discard;
+            #endif
+
+            """;
+
     private static final String REACTIVE_INCLUDE_FILE = "shaders/include/cg_reactive.glsl";
 
     /**
@@ -801,11 +820,12 @@ public final class PhotonPatcher {
             #define CG_REACTIVE_PORTAL 0.6
 
             layout(r32ui) uniform uimage2D cg_reactive_img;
+            uniform float cg_mask_active; // 1 while something takes the masks: FSR 3 (DLSS has no use for them)
 
             // Marks value (0..1) here if this fragment is in front of the solid surface (solid_depth, from depthtex1): the
             // fragment shader can run for hidden fragments too, as these programs discard.
             void cg_mark_reactive(float value, float solid_depth) {
-                if (value > 0.0 && gl_FragCoord.z <= solid_depth) {
+                if (cg_mask_active > 0.5 && value > 0.0 && gl_FragCoord.z <= solid_depth) {
                     imageAtomicMax(cg_reactive_img, ivec2(gl_FragCoord.xy), uint(clamp(value, 0.0, 1.0) * 255.0 + 0.5));
                 }
             }
@@ -921,6 +941,7 @@ public final class PhotonPatcher {
             // solid materials whose textures animate: lava (39), fire and magma (40), soul fire (43).
             layout(r32ui) readonly uniform uimage2D cg_reactive_img;
             layout(rg16f) writeonly uniform image2D cg_mask_img;
+            uniform float cg_mask_active; // 1 while something takes the masks (FSR 3; DLSS doesn't)
             #define CG_COMPOSITION_ANIMATED 0.8
             #ifdef CG_MOTION_GBUFFER
             #ifndef TAAU
@@ -965,12 +986,14 @@ public final class PhotonPatcher {
                 float clip_w = (gbufferProjection * vec4(view_pos, 1.0)).w;
                 float dlss_depth = sky ? 0.0 : clamp(near / max(clip_w, near), 0.0, 1.0);
 
-                float composition = 0.0;
-                if (!is_lod && texelFetch(depthtex1, texel, 0).x < 1.0) { // a solid surface drew here: its material
-                    uint material = uint(round(texelFetch(colortex1, texel, 0).y * 65535.0)) >> 8u;
-                    if (material == 39u || material == 40u || material == 43u) composition = CG_COMPOSITION_ANIMATED;
+                if (cg_mask_active > 0.5) {
+                    float composition = 0.0;
+                    if (!is_lod && texelFetch(depthtex1, texel, 0).x < 1.0) { // a solid surface drew here: its material
+                        uint material = uint(round(texelFetch(colortex1, texel, 0).y * 65535.0)) >> 8u;
+                        if (material == 39u || material == 40u || material == 43u) composition = CG_COMPOSITION_ANIMATED;
+                    }
+                    imageStore(cg_mask_img, texel, vec4(float(imageLoad(cg_reactive_img, texel).x) * (1.0 / 255.0), composition, 0.0, 0.0));
                 }
-                imageStore(cg_mask_img, texel, vec4(float(imageLoad(cg_reactive_img, texel).x) * (1.0 / 255.0), composition, 0.0, 0.0));
 
                 imageStore(cg_motion_img, texel, vec4(motion, 0.0, 0.0));
                 imageStore(cg_depth_img, texel, vec4(dlss_depth));

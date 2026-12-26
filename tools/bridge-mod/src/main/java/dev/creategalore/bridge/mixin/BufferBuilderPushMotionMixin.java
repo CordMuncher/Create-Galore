@@ -5,7 +5,6 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import dev.creategalore.bridge.dlss.EntityMotion;
 import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.MemoryUtil;
 import org.spongepowered.asm.mixin.Dynamic;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -38,8 +37,6 @@ public abstract class BufferBuilderPushMotionMixin {
         }
         int offset = format.getOffset(element);
         long vertex = vertexPointer - (long) (count - 1) * vertexSize;
-        for (int i = 0; i < count; i++, vertex += vertexSize) {
-            EntityMotion.write(vertex + offset, MemoryUtil.memGetFloat(vertex), MemoryUtil.memGetFloat(vertex + 4), MemoryUtil.memGetFloat(vertex + 8));
-        }
+        EntityMotion.writeAll(vertex, offset, vertexSize, count);
     }
 }

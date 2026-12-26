@@ -5056,8 +5056,8 @@ hash = "db683b65dc15a03dd6de2d34d5dc6ad0e3490744ced513a8cc584784ee9d3d8b"
 metafile = true
 
 [[files]]
-file = "mods/create-galore-bridge-1.198.0.jar"
-hash = "50049fa34b906e2120d0723a42b74c2d614cf4df3c2fdd4e5e79e9219a020797"
+file = "mods/create-galore-bridge-1.199.0.jar"
+hash = "a857bc3e7f17d6ffa5f070e3efcaad2d5e1f03d75154c267eebd02038bf5d97b"
 
 [[files]]
 file = "mods/create-galore-fishing-0.3.33.jar"

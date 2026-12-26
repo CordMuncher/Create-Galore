@@ -32,6 +32,7 @@ public abstract class IrisDlssUniformsMixin {
                 .uniform1f(UniformUpdateFrequency.PER_FRAME, "cg_dlss_jitter_x", (FloatSupplier) Dlss::jitterX)
                 .uniform1f(UniformUpdateFrequency.PER_FRAME, "cg_dlss_jitter_y", (FloatSupplier) Dlss::jitterY)
                 .uniform1f(UniformUpdateFrequency.PER_FRAME, "cg_dlss_object_motion", (FloatSupplier) () -> Dlss.objectMotion() ? 1.0f : 0.0f)
+                .uniform1f(UniformUpdateFrequency.PER_FRAME, "cg_mask_active", (FloatSupplier) () -> Dlss.masksWanted() ? 1.0f : 0.0f)
                 .uniform1f(UniformUpdateFrequency.PER_FRAME, "cg_dlss_residual_albedo", (FloatSupplier) () -> Dlss.residualAlbedo() ? 1.0f : 0.0f)
                 .uniform2f(UniformUpdateFrequency.PER_FRAME, "taau_render_scale", Dlss::renderScale)
                 .uniform1f(UniformUpdateFrequency.PER_FRAME, "cg_mip_bias", (FloatSupplier) Dlss::mipBias)
