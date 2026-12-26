@@ -1,0 +1,34 @@
+{
+ "title": "Only a copycat can wear another block: stone written \"as\" planks is refused",
+ "from": "2026-12-26 Book workshops: printed craft came out unglued, with bare copycats, flat suspension and levers at full",
+ "roots": [
+  "R3"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Mini",
+  "size_x": 7,
+  "size_y": 5,
+  "size_z": 9,
+  "shows_a_fault": true,
+  "blocks": [
+   {
+    "block": "minecraft:stone as minecraft:oak_planks",
+    "x": 2,
+    "y": 1,
+    "z": 0,
+    "x2": 2,
+    "y2": 1,
+    "z2": 0,
+    "shape": "box"
+   }
+  ],
+  "links": []
+ },
+ "expect": {
+  "built": false,
+  "has": [
+   "only a copycat block can be written"
+  ]
+ }
+}

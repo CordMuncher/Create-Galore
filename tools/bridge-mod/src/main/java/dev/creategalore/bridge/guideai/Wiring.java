@@ -141,7 +141,8 @@ public final class Wiring {
         for (JsonElement e : wiring) if (e.isJsonObject()) at.putIfAbsent(at(e.getAsJsonObject()), e.getAsJsonObject());
         cells.forEach((p, st) -> {
             String id = BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString();
-            boolean parked = id.equals(THROTTLE) && st.getOptionalValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.INVERTED).orElse(false);
+            boolean parked = id.equals(THROTTLE) && st.getProperties().stream()
+                    .anyMatch(k -> k.getName().equals("inverted") && Boolean.TRUE.equals(st.getValue(k)));
             if (!id.equals(WHEEL_MOUNT) && !parked) return;
             JsonObject o = at.get(p);
             if (o == null) {
@@ -463,8 +464,8 @@ public final class Wiring {
                 + "it faces, where the wheel hangs)");
         if (flight > 0) set.add("every Create: Flight Control link and setting on its " + flight + " Flight Control blocks"
                 + (nozzles ? " (and each thruster's Nozzle, which the Schematicannon takes from its chest like a block)" : ""));
-        if (settings > 0) set.add("the saved settings of " + settings + " blocks (levers, keys, sensors, frequencies)");
-        if (skins > 0) set.add("the block each of " + skins + " copycats wears (one of that block each, from the cannon's chest)");
+        if (settings > 0) set.add("the saved settings of " + settings + (settings == 1 ? " block" : " blocks") + " (levers, keys, sensors, frequencies)");
+        if (skins > 0) set.add("the block each of " + skins + (skins == 1 ? " copycat" : " copycats") + " wears (one of that block each, from the cannon's chest)");
         StringBuilder s = new StringBuilder("Wiring: ");
         if (!set.isEmpty()) s.append("its schematic sets ").append(String.join(", ", set)).append(", so the Schematicannon "
                 + "prints them ready (tell the player; built by hand, they set each as you say)");
