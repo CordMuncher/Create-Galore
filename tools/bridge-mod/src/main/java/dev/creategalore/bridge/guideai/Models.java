@@ -338,7 +338,6 @@ public final class Models {
                 pz = Math.max(pz, c.getZ() + 1);
             }
             open |= p.entry().flag("open");
-            laidOut = (laidOut == null ? "" : laidOut + "\n") + p.summary();
             prefabs.add(p);
         }
         // A plane the server lays out the same way.
@@ -543,7 +542,15 @@ public final class Models {
         }
         // Prefabs go in over it, their settings on this build's signals too: one swap for all parts.
         JsonArray brought = new JsonArray();
+        List<Designs.Covered> partsCovered = new ArrayList<>();
+        Map<BlockPos, String> partOf = new HashMap<>();
         for (Designs.Placed p : prefabs) {
+            for (Map.Entry<BlockPos, BlockState> e : p.cells().entrySet()) {
+                BlockState was = cells.get(e.getKey());
+                String of = partOf.put(e.getKey(), p.entry().id());
+                if (was != null && !was.isAir() && !was.is(e.getValue().getBlock()))
+                    partsCovered.add(new Designs.Covered(p.entry().id(), of == null ? "the build it went into" : of, e.getKey(), was.getBlock()));
+            }
             p.cells().keySet().forEach(wired::remove);
             p.cells().keySet().forEach(loose::remove);
             cells.putAll(p.cells());
@@ -682,6 +689,13 @@ public final class Models {
                 laidOut = (laidOut == null ? "" : laidOut + "\n") + fitted.summary();
             }
         }
+        // A finished airship made heavier or lighter keeps the height it stops at. The player's own burners stay as they set them.
+        String lifted = null;
+        if (envelope == null && base == null && problems.isEmpty()) {
+            Map<BlockPos, BlockState> before = prefabs.stream().filter(p -> p.cells().values().stream().anyMatch(Envelopes::burner)).findFirst()
+                    .map(Designs.Placed::cells).orElse(draft0 == null ? null : draft0.cells());
+            if (before != null) lifted = Envelopes.keepCeiling(before, cells, wired);
+        }
         if (cells.isEmpty() && problems.isEmpty()) problems.add("the model has no blocks: fill layers or blocks");
         for (BlockPos q : cells.keySet())
             if (!inside(q.getX(), sx) || !inside(q.getY(), sy) || !inside(q.getZ(), sz)) {
@@ -817,6 +831,11 @@ public final class Models {
             if (goal != null) makeable = join(makeable, Reach.selfMade(player, level.getServer(), added, goal));
         }
         BuildCheck.Report check = lenses(works, usable, makeable);
+        String partsNote = Designs.covered(partsCovered, cells, shifted);
+        if (partsNote != null) coveredNote = coveredNote == null ? partsNote : coveredNote + "\n" + partsNote;
+        if (!prefabs.isEmpty()) laidOut = Designs.tell(prefabs, briefs == null ? new java.util.HashSet<>() : briefs)
+                + (laidOut == null ? "" : "\n" + laidOut);
+        if (lifted != null) laidOut = (laidOut == null ? "" : laidOut + "\n") + lifted;
         boolean draft = input.has("draft") && input.get("draft").isJsonPrimitive() && input.get("draft").getAsBoolean();
         String title = GuideText.string(input, "title"), caption = GuideText.string(input, "caption");
         if (draft0 != null && title.isEmpty()) title = draft0.title();

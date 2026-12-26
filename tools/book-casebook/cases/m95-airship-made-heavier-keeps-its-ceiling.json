@@ -1,0 +1,45 @@
+{
+  "title": "A finished airship made heavier keeps the height it stops at",
+  "from": "2026-12-26 live test: Opus 5.6 at medium answered four airship questions with the finished designs; its copper zeppelin stopped at y 215 instead of 250, and the player was told to turn the burner up by hand",
+  "roots": [
+    "R3"
+  ],
+  "kind": "model",
+  "model": {
+    "size_x": 0,
+    "size_y": 0,
+    "size_z": 0,
+    "title": "A finished airship made heavier keeps th",
+    "prefabs": [
+      {
+        "name": "airship/zeppelin",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "turn": 0,
+        "paint": "copper"
+      }
+    ],
+    "draft": true,
+    "blocks": [
+      {
+        "block": "minecraft:cut_copper",
+        "x": 3,
+        "y": 1,
+        "z": 2,
+        "x2": 7,
+        "y2": 1,
+        "z2": 12
+      }
+    ]
+  },
+  "expect": {
+    "built": true,
+    "has": [
+      "so its burner is set to 472 instead of 418, for the same ceiling"
+    ],
+    "lacks": [
+      "It needs more than"
+    ]
+  }
+}
