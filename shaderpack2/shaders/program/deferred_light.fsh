@@ -15,6 +15,7 @@
 #include "/lib/trace.glsl"
 #include "/lib/hand_light.glsl"
 #include "/lib/far_lights.glsl"
+#include "/lib/far_slope.glsl"
 #include "/lib/shore.glsl"
 
 uniform sampler2D colortex0; // light added before this pass (see gbuffers.fsh, LIT_GLOW)
@@ -216,10 +217,15 @@ void main() {
     vec3 scene = view_to_scene_pos(view);
     vec3 v = normalize(-scene);
     vec3 n = s.normal;
+#if defined SUNLIGHT
+    if (!lod && (s.material == MAT_BLOCK || s.material == MAT_SNOW)) {
+        n = far_slope(scene, n);
+    }
+#endif
     vec3 p = vox_pos(scene);
     // How far the relief leans away from the face (plants carry their mass's normal instead, see program/gbuffers.fsh).
     bool relief = s.material == MAT_BLOCK || s.material == MAT_MACHINE || s.material == MAT_SNOW;
-    vec3 lean = relief ? n - s.face : vec3(0.0);
+    vec3 lean = relief ? s.normal - s.face : vec3(0.0);
     // The light round a block is read a little to the side its relief leans to, so in a room it is the window and the
     // lamp that model a wall's bricks.
     vec3 in_front = p + s.face * 0.5 + lean;

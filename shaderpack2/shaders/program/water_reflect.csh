@@ -155,7 +155,7 @@ void main() {
     float distance_away = length(scene);
     vec3 v = -scene / max(distance_away, 1e-4);
     vec3 n = decode_normal(water.xy);
-    vec3 r = reflect(-v, n);
+    vec3 r = water_look(v, n);
     // Never down into the surface it leaves (a wave's slope can turn a grazing look below the flat water).
     vec3 flat_n = isEyeInWater == 1 ? vec3(0.0, -1.0, 0.0) : vec3(0.0, 1.0, 0.0);
     float into = dot(r, flat_n);

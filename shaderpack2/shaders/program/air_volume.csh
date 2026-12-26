@@ -90,9 +90,9 @@ Mist mist_at(vec2 xz, float hour, float span) {
     // valley and over water, few on a plain. Too far off to tell them apart they even out.
     float valley = smoothstep(4.0, 30.0, ground.y);
     float water = clamp(ground.z - 1.0, 0.0, 1.0);
-    float cover = 0.39 + 0.37 * max(valley, 0.8 * water);
+    float cover = 0.41 + 0.41 * max(valley, 0.8 * water);
     float n = mix(wide.a, fine.a, 0.3) + cover - 0.5;
-    float bank = mix(smoothstep(0.42, 0.66, n), cover, smoothstep(40.0, 110.0, span));
+    float bank = mix(smoothstep(0.42, 0.64, n), cover, smoothstep(40.0, 110.0, span));
     float deep = 8.0 + 0.4 * min(ground.y, 40.0);
     Mist m;
     m.top = ground.x + deep * (1.6 * bank - 0.6);
@@ -172,8 +172,11 @@ void main() {
     vec3 added = vec3(0.0);
     float clear = 1.0;       // what gets through the mist
     vec3 dry_clear = vec3(1.0); // and through the dry air
-    vec3 plain = vec3(0.0);  // the dry air's light alone, sunlit all the way: what the sky's own colour holds of it
-    vec3 sky_less = vec3(0.0); // the gold the sky goes without
+    // For the sky, whose own colour holds the dry air's light already:
+    vec3 sky_added = vec3(0.0); // what mist, rain, smog and gold add
+    vec3 dry_seen = vec3(0.0);  // the dry air's light in front of the mist
+    vec3 dry_alone = vec3(0.0); // and all of it, if there were no mist
+    float shaded = 0.0;         // how much of that light the shade of clouds and hills takes
 
     float t0 = 0.0;
     for (int i = 0; i < air_stretches; i++) {
@@ -230,21 +233,20 @@ void main() {
         vec3 seen = all_light * all_part;
         vec3 lit = (gold_light * floating + beam_light * beam) * light.rgb * span;
         added += dry_clear * clear * (seen + lit + dry_light * dry_part);
-        plain += dry_clear * dry_color * dry_part;
         // The sky has a glow of its own round a low sun: half the gold is enough there.
-        sky_less += dry_clear * clear * 0.5 * lit;
+        sky_added += dry_clear * clear * (seen + 0.5 * lit);
+        dry_seen += dry_clear * clear * dry_light * dry_part;
+        dry_alone += dry_clear * dry_light * dry_part;
+        shaded += luminance(dry_clear * dry_part * (dry_color - dry_light));
         clear *= 1.0 - all_part;
         dry_clear *= 1.0 - dry_part;
         imageStore(colorimg13, air_sum_tile(i) + look, vec4(added, clear));
         t0 = t1;
     }
-    // What the sky gets on top of its own air. Where that is less than nothing (the air lies in the shade of clouds or a
-    // hill) the sky goes darker instead, all colours alike and never by more than half: taken off colour by colour, the
-    // blue would go first and leave a closed deck red.
-    vec3 sky = added - sky_less - clear * plain;
-    vec3 more = max(sky, 0.0);
-    float less = luminance(max(-sky, 0.0));
-    more *= luminance(more) / max(luminance(more) + less, 1e-6);
-    clear *= 1.0 - 0.5 * clamp(less / max(luminance(dry_color), 1e-6), 0.0, 1.0);
-    imageStore(colorimg13, air_sum_tile(air_stretches) + look, vec4(more, clear));
+    // The mist hides the sky with the dry air's light in it; what of that light lies before the mist comes back. And the
+    // shade on the air darkens the sky, all colours alike and never by more than half: taken off colour by colour, the blue
+    // would go first and leave a closed deck red.
+    vec3 sky = sky_added + max(dry_seen - clear * dry_alone, 0.0);
+    clear *= 1.0 - 0.5 * clamp(shaded / max(luminance(dry_color), 1e-6), 0.0, 1.0);
+    imageStore(colorimg13, air_sum_tile(air_stretches) + look, vec4(sky, clear));
 }
