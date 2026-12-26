@@ -1,0 +1,36 @@
+{
+  "kind": "land",
+  "title": "Ice cream van",
+  "about": "The camper van as a shop: a serving hatch with a striped awning and a giant cone on the roof.",
+  "front": "south",
+  "size": "8 wide, 9 high, 16 long",
+  "facts": [
+    "9.0 blocks/s",
+    "turning radius 9",
+    "stops in 9",
+    "weight 147",
+    "2 Stirling Engines at 128 RPM",
+    "all wheels steer",
+    "climbs steps and 1-in-2 hills"
+  ],
+  "use": [
+    "Print it on flat ground with room ahead: glue, link signals, tires, suspension and lever positions come with the schematic. Right-click the Physics Assembler (inside, behind the seats), then fuel it. It stands still until the throttle moves, because the lever prints at its brake end.",
+    "Fuel: any furnace fuel in every Solid Burner, right-clicked from outside through the wheel openings; one Coal burns about 160 seconds and a burner holds a stack. The engines start by themselves.",
+    "Get in: click the painted door panel (a Copycat Trapdoor) to flip it up, climb the ladder in the sill, right-click the seat.",
+    "Drive: hold right-click on the Throttle Lever and move the mouse. One end is brakes on, the other full speed, and the brakes hold again when it goes back. The Steering Wheel works the same way and stays where it is left, so turn it back to go straight. The small lever beside the throttle is reverse: stop first."
+  ],
+  "colors": {
+    "main": [
+      "minecraft:pink_concrete"
+    ],
+    "trim": [
+      "minecraft:magenta_concrete"
+    ],
+    "accent": [
+      "minecraft:white_concrete"
+    ]
+  },
+  "seats": 2,
+  "tested": "printed with its glue, put together by the Physics Assembler and driven on a test server (flat, one-block step, 12-block hill, rough ground, full braking); no person has driven it",
+  "default": true
+}

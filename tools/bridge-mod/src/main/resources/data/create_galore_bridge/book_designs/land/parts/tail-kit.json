@@ -1,0 +1,18 @@
+{
+  "kind": "land",
+  "title": "Tail",
+  "about": "A closed back with red lamps and a bumper.",
+  "front": "south",
+  "size": "7 wide, 2 high, 2 long",
+  "facts": [],
+  "joins": "x 0, y 0, z = the last frame row (row 0 on the rolling chassis). List it after the wheel arches.",
+  "colors": {
+    "main": [
+      "minecraft:cyan_concrete"
+    ],
+    "trim": [
+      "minecraft:black_concrete"
+    ]
+  },
+  "tested": "driven on a test server as part of a vehicle; no person has driven it"
+}

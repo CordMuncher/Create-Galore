@@ -1,0 +1,35 @@
+{
+  "kind": "land",
+  "title": "Tractor",
+  "about": "A farm tractor: monstrous tires at the back, large ones in front, one seat up high.",
+  "front": "south",
+  "size": "7 wide, 5 high, 15 long",
+  "facts": [
+    "12.1 blocks/s",
+    "turning radius 20",
+    "stops in 8",
+    "weight 68",
+    "2 Stirling Engines at 128 RPM",
+    "climbs steps and 1-in-2 hills"
+  ],
+  "use": [
+    "Print it on flat ground with room ahead: glue, link signals, tires, suspension and lever positions come with the schematic. Right-click the Physics Assembler (at the back, above the ladder), then fuel it. It stands still until the throttle moves, because the lever prints at its brake end.",
+    "Fuel: any furnace fuel in every Solid Burner, right-clicked from outside through the wheel openings; one Coal burns about 160 seconds and a burner holds a stack. The engines start by themselves.",
+    "Get in: climb the ladder at the back and right-click the seat.",
+    "Drive: hold right-click on the Throttle Lever and move the mouse. One end is brakes on, the other full speed, and the brakes hold again when it goes back. The Steering Wheel works the same way and stays where it is left, so turn it back to go straight. The small lever beside the throttle is reverse: stop first."
+  ],
+  "colors": {
+    "main": [
+      "minecraft:red_concrete"
+    ],
+    "trim": [
+      "minecraft:black_concrete"
+    ],
+    "accent": [
+      "minecraft:white_concrete"
+    ]
+  },
+  "seats": 1,
+  "tested": "printed with its glue, put together by the Physics Assembler and driven on a test server (flat, one-block step, 12-block hill, rough ground, full braking); no person has driven it",
+  "default": true
+}
