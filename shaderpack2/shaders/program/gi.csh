@@ -24,6 +24,7 @@
 #include "/lib/lights.glsl"
 #include "/lib/view.glsl"
 #include "/lib/globals.glsl"
+#include "/lib/lighting.glsl"
 #include "/lib/shadow.glsl"
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
@@ -68,7 +69,9 @@ vec3 load_light(ivec3 cell) {
     if (!vox_in_box(cell, 0)) {
         return vec3(0.0);
     }
-    return expand_light(imageLoad(cg_blk_img, vox_slot(cell, 0)).rgb);
+    // As bright as the lamps' light looks on the surface there (lib/lighting.glsl), so what it sends on belongs to it:
+    // a lantern-lit floor lights the beams over it.
+    return lamp_light(4.0 * imageLoad(cg_blk_img, vox_slot(cell, 0)).rgb);
 }
 
 vec4 load_gi(ivec3 cell) {

@@ -43,8 +43,8 @@ const vec3 sun_low = vec3(9.0, 4.6, 2.4);
 // The night on the land (ART.md, the eighth rule): the full moon draws it in cool blue, about one and a half times as
 // bright as what the night sky fills its shadows with, so roofs, paths and tree tops stand out and the shade under them
 // stays a place you can see into. A lamp's pool is some five to ten times as bright as either.
-const vec3 moon_light = vec3(0.125, 0.19, 0.33);
-const vec3 night_fill = vec3(0.036, 0.066, 0.155);
+const vec3 moon_light = vec3(0.115, 0.185, 0.36);
+const vec3 night_fill = vec3(0.050, 0.100, 0.265);
 const vec3 moon_on_clouds = vec3(0.051, 0.05, 0.083);
 const float sky_high = 2.7;
 const float sky_low = 6.0;
@@ -191,10 +191,11 @@ void main() {
     // and holds till dawn, wherever the moon stands.
     float night = 1.0 - smoothstep(-0.2, -0.02, sun.y);
     vec3 night_sky = night_fill * moon_share * night;
+    float greyed = mix(0.7, 0.25, night) * grey; // a closed sky by night is still blue
     vec3 up_lit = push_from_grey(up, saturation) * sky_tint + night_sky;
-    up_lit = mix(up_lit, luminance(up_lit) * overcast, 0.7 * grey) * mix(1.0, 0.5, rain);
+    up_lit = mix(up_lit, luminance(up_lit) * overcast, greyed) * mix(1.0, 0.5, rain);
     vec3 side_lit = push_from_grey(side_sky / 64.0, saturation) * sky_tint + 0.6 * night_sky;
-    side_lit = mix(side_lit, luminance(side_lit) * overcast, 0.7 * grey) * mix(1.0, 0.5, rain);
+    side_lit = mix(side_lit, luminance(side_lit) * overcast, greyed) * mix(1.0, 0.5, rain);
 
     // The ground under the horizon: lit by the sun and the sky, a dull grey-green.
     vec3 ground = vec3(0.12, 0.13, 0.10) * (up_lit + g_light_color.rgb * max(light.y, 0.0));

@@ -4,7 +4,7 @@
 //
 // program/lamps.csh picks the lamps that count from where you stand (at most halo_lamps) and leaves them in the
 // frame's values after the ones of lib/globals.glsl, two texels each:
-// - the lamp's place (scene space) and 1 (0 ends the list);
+// - the lamp's place (scene space) and how wide its halo's bright heart is (blocks; 0 ends the list);
 // - its light in the air: its colour times how much of the lamp you can see.
 // Lamps further off than halo_far glow through the bloom alone (program/bloom.csh).
 
@@ -15,7 +15,12 @@
 
 const int halo_lamps = 16;
 const float halo_far = 44.0;
-const float halo_core = 0.9; // blocks: how wide the bright heart of a halo is
+
+// How wide the bright heart of a halo is (blocks), for a lamp dist blocks off: wider further off, so a lamp down the
+// street still has one you can see.
+float halo_core(float dist) {
+    return 0.8 + 0.03 * dist;
+}
 
 #if !defined WRITE_HALOS && !defined WRITE_GLOBALS
 // The light lamps leave in the air along a look (dir, scene space) up to reach blocks. For a lamp h blocks off the look
@@ -29,11 +34,11 @@ vec3 lamp_halos(vec3 dir, float reach) {
         }
         float along = dot(lamp.xyz, dir);
         vec3 off = lamp.xyz - dir * along;
-        float inv = inversesqrt(dot(off, off) + halo_core * halo_core);
+        float inv = inversesqrt(dot(off, off) + lamp.w * lamp.w);
         float x0 = -along * inv;
         float x1 = (reach - along) * inv;
         float lit = atan(x1) - atan(x0) + x1 / (1.0 + x1 * x1) - x0 / (1.0 + x0 * x0);
-        float thin = halo_core * inv;
+        float thin = lamp.w * inv;
         sum += GLOBAL(GLOBALS_FRAME + 2 * i + 1).rgb * (lit * thin * thin * thin / PI);
     }
     return sum;

@@ -83,38 +83,58 @@ vec3 day_light(LightParts p) {
             + pow(p.glow, 2.2);
 }
 
-// The lamps' half, from the display-space scale it arrives on. Each lamp keeps its hue: round the flame a pale version
-// of it (an amber lamp's light goes to cream there), further out a deeper one, until the pool ends in an ember-coloured
-// edge, a little faster than the light itself would fade.
-vec3 lamp_light(LightParts p) {
-    vec3 block = sqr(p.shade) * p.block;
+// The lamps' half, from the display-space scale it arrives on. A lamp's light is a pool with an edge: nearly even for
+// the few blocks round it, then a soft step down to a faint skirt, where the light itself would only fade and fade
+// (lamp_edge: from where to where on that scale; for a lantern, 4 to 5 blocks off). Each lamp keeps its hue: round the
+// flame a pale version of it (an amber lamp's light goes to cream there), further out a deeper one, until the pool ends
+// in an ember-coloured rim.
+const vec2 lamp_edge = vec2(0.055, 0.17);
+
+vec3 lamp_light(vec3 block) {
     float top = max3(block);
     if (top < 1e-4) {
         return vec3(0.0);
     }
-    float deepen = mix(1.3, 0.8, smoothstep(0.05, 1.8, top));
-    return pow(max(block / top, 1e-4), vec3(deepen)) * (1.55 * pow(top, 1.28));
+    float deepen = mix(1.15, 0.62, smoothstep(0.0, 0.9, top));
+    float pool = mix(0.3, 1.0, smoothstep(lamp_edge.x, lamp_edge.y, top));
+    return pow(max(block / top, 1e-4), vec3(deepen)) * (2.7 * top / (top + 0.7) * pool);
+}
+
+// Daylight of this strength on a surface halves what a lamp does there: the eye is set to the day, so a room with a
+// window is lit by the window, and its lamp only warms the corners the day doesn't reach.
+const float lamp_pales = 0.35;
+
+vec3 lamp_beside(LightParts p, vec3 day) {
+    return lamp_light(sqr(p.shade) * p.block) / (1.0 + sqr(luminance(day) / lamp_pales));
 }
 
 // Both at once, for a surface whose colour is put on afterwards.
 vec3 mix_light(LightParts p) {
-    return day_light(p) + lamp_light(p);
+    vec3 day = day_light(p);
+    return day + lamp_beside(p, day);
 }
 
 // What leaves a surface of a colour. Under a lamp the eye takes the lamp's colour for the ground's: a strong amber light
-// on green grass, multiplied out, is a murky olive, and nobody remembers a lit garden that way. So a part of the
-// surface's own colour gives way to the lamp's, and a lamp's pool on grass is gold.
-const float lamp_paints = 0.38;
+// on green grass, multiplied out, is a murky olive, and nobody remembers a lit garden that way. So where a surface is
+// green, most of its colour gives way to the lamp's, and a lamp's pool on grass is gold. Of any other colour a little
+// does (lamp_softens), so an ore or a dyed wall keeps its colour under a lamp but a red carpet doesn't shout.
+const float lamp_paints = 0.8;
+const float lamp_softens = 0.18;
 // By moonlight the eye all but loses colour, reds first and blues last. This much of a surface's colour goes to grey
 // where the light on it is the night's blue; a lamp's bounce light in the same sum brings the colour back.
-const float night_greys = 0.62;
+const float night_greys = 0.75;
+// And beside a lamp the eye sees less of the night: this much of its blue goes from the lamp's pool, which stays amber.
+const float lamp_blinds = 0.5;
 
 vec3 lit_color(LightParts p, vec3 albedo) {
     vec3 day = day_light(p);
+    vec3 lamps = lamp_beside(p, day);
     float dim = g_night * clamp(1.5 * (day.b - day.r) / max(day.b, 1e-5), 0.0, 1.0);
     vec3 by_night = mix(albedo, vec3(dot(albedo, vec3(0.15, 0.6, 0.25))), night_greys * dim);
-    vec3 under_lamp = mix(albedo, vec3(luminance(albedo)), lamp_paints);
-    return by_night * day + under_lamp * lamp_light(p);
+    float green = clamp(2.2 * (albedo.g - max(albedo.r, albedo.b)) / max(albedo.g, 1e-4), 0.0, 1.0);
+    vec3 gold = luminance(albedo) * mix(vec3(1.0), vec3(1.25, 1.0, 0.55), green);
+    vec3 under_lamp = mix(albedo, gold, mix(lamp_softens, lamp_paints, green));
+    return by_night * day * (1.0 - lamp_blinds * dim * smoothstep(0.0, 0.6, max3(lamps))) + under_lamp * lamps;
 }
 
 // The soft edge of a shadow burns a little: the sun's light through the thin air at an edge reads warm before it goes
