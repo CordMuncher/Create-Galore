@@ -39,35 +39,31 @@ float haze_share(float y0, float y1) {
     return below + (1.0 - below) * layer_average(63.0, hi, 63.0, -60.0);
 }
 
-// A colour seen dist blocks off along dir (scene space, from the camera), with the haze over it. It starts slowly
-// (squared), so the land around you stays clear: at sea level about 0.05 at 64 blocks, 0.15 at 128, 0.35 at 256;
-// thinner along a look through higher air; three and a half times thicker in rain, which closes the distance in,
-// and a little thicker under a dry closed sky of the mod's weather (g_water.z, lib/weather.glsl).
-// At the edge of what is drawn (far_end) it is all haze. solid: 0 for the sky itself, which already is that colour.
+// A colour seen dist blocks off along dir (scene space, from the camera), with the air over it: the air takes a little
+// of the colour's light and puts its own in front, the blue first. So the distance goes in planes, as it does in a
+// painted landscape: the shade of a hill turns blue while its sunlit side still keeps its colour, then the hill turns
+// into a pale shape, then into the sky. At sea level about 4% of the way there at 64 blocks, 15% at 256, half at 1000;
+// thinner along a look through higher air; far thicker in rain, which closes the distance in, and a little thicker
+// under a dry closed sky of the mod's weather (g_water.z, lib/weather.glsl). At the edge of what is drawn (far_end) it
+// is all air. solid: 0 for the sky itself, which already is that colour.
+const float haze_density = 0.00075;
+const vec3 haze_takes = vec3(0.7, 0.8, 0.95); // how fast the air takes a colour's light
+const vec3 haze_gives = vec3(0.62, 0.95, 1.45); // and how fast its own comes in
+
 vec3 haze_over(vec3 color, vec3 dir, float dist, float solid, float far_end) {
     float d = min(dist, far_end);
-    float density = 0.005 * haze_share(cameraPosition.y, cameraPosition.y + dir.y * d)
-            * (1.0 + max(2.5 * rainStrength, 0.6 * g_water.z));
-    // Half as thick over the open sea in dry weather: its waves, its streaks and the caps on them are all that far water
-    // has to show, and the full haze takes them first and leaves a smooth sheet. It eases back within 3 blocks of the
-    // sea's level, so a shore meets the sea without a step.
-    float at_sea = 1.0 - smoothstep(0.2, 3.0, abs(cameraPosition.y + dir.y * d - 62.9));
-    density *= 1.0 - 0.5 * at_sea * (1.0 - rainStrength);
-    float haze = sqr(1.0 - exp(-d * density));
-    float border = smoothstep(far_end * 0.8, far_end, dist);
-    haze = max(haze * mix(0.7, 0.95, rainStrength), border) * solid;
-    if (haze <= 0.0) {
+    float thick = d * haze_density * haze_share(cameraPosition.y, cameraPosition.y + dir.y * d)
+            * (1.0 + max(7.0 * rainStrength, 1.5 * g_water.z)) * solid;
+    float border = smoothstep(far_end * 0.8, far_end, dist) * solid;
+    if (thick + border <= 0.0) {
         return color;
     }
     // In the colour of the sky right behind what it hides (its horizon in that direction, or the sky itself above
     // it), so a far hill against the sunset fades into the sunset and one across from it into the blue.
     vec3 behind = normalize(vec3(dir.x, max(dir.y, 0.0) + 0.05, dir.z));
-    vec3 haze_color = sky_look(sky_air_seen(behind), behind);
-    // Mixed in display space, like the light on surfaces: in linear light even a little of the bright horizon
-    // lifts dark land a lot, so the distance greys out.
-    const vec3 to_display = vec3(1.0 / 2.2);
-    vec3 shown = mix(pow(max(color, 0.0), to_display), pow(haze_color, to_display), haze);
-    return pow(shown, vec3(2.2));
+    vec3 air = sky_look(sky_air_seen(behind), behind);
+    vec3 seen = color * exp(-thick * haze_takes) + air * (1.0 - exp(-thick * haze_gives));
+    return mix(seen, air, border);
 }
 
 #endif

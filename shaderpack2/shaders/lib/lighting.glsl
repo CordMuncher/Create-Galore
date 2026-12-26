@@ -1,15 +1,12 @@
 // How a surface's light comes together (every lit program: the deferred pass for the G-buffer, the forward programs
 // for water, glass and particles).
 //
-// The light is mixed the way the look we follow was tuned: in display space (as if light were sRGB-encoded, about
-// linear to the power 1/2.2), as sqrt(shade^2 * (block + (sun + sky)^2 + minimum) + glow^2), and the result goes
-// back to linear light by the power 2.2. Sun and sky light arrive linear and go to display space first, so on their
-// own they come out as they went in, but together they add as display values do. Block light, the minimum and the
-// glow are display-space values already (block light log-compressed, see compress_light, and times 4); block light
-// goes in unsquared, so it comes out about to the power 1.1: dim light falls away fast and a lamp's pool has an
-// edge, while strong light still never blows out. Shade darkens by its power 2.2. Inside the voxel box Minecraft's
-// own block light is replaced by the traced one, not added to, so unlit corners stay dark; outside it, and for
-// Distant Horizons, Minecraft's levels stand in.
+// Sun, sky and bounce light add up as light does (linear), so a sunlit face takes the sun's colour and the shade keeps
+// the sky's. Lamp light keeps its own scale: it arrives log-compressed (compress_light, times 4), and goes to linear by
+// the power 1.1, so dim light falls away and a lamp's pool has an edge, while strong light never blows out. Shade
+// (corners, side shading) takes all of the sky's light and part of the sun's. Inside the voxel box Minecraft's own
+// block light is replaced by the traced one, not added to, so unlit corners stay dark; outside it, and for Distant
+// Horizons, Minecraft's levels stand in.
 
 #if !defined LIB_LIGHTING
 #define LIB_LIGHTING
@@ -66,10 +63,15 @@ struct LightParts {
 
 // The mix. Returns the light on the surface (linear): times its colour for what leaves it.
 vec3 mix_light(LightParts p) {
-    const vec3 to_display = vec3(1.0 / 2.2);
-    vec3 sun_sky = pow(max(p.sun, 0.0), to_display) + pow(max(p.sky, 0.0), to_display);
-    vec3 l = max(sqr(p.shade) * (p.block + sun_sky * sun_sky + p.minimum), 0.0) + sqr(p.glow);
-    return pow(l, vec3(1.1)); // the square root, then back to linear by the power 2.2
+    float shade = pow(p.shade, 2.2);
+    vec3 lamps = pow(max(sqr(p.shade) * (p.block + p.minimum), 0.0), vec3(1.1));
+    return lamps + max(p.sun, 0.0) * mix(1.0, shade, 0.35) + max(p.sky, 0.0) * shade + pow(p.glow, 2.2);
+}
+
+// The soft edge of a shadow burns a little: the sun's light through the thin air at an edge reads warm before it goes
+// into the blue of the shade, as painters put it down. reach: how much of the sun gets there (0..1 a channel).
+vec3 shadow_edge(vec3 reach) {
+    return pow(max(reach, 0.0), vec3(0.72, 1.0, 1.4));
 }
 
 // How the sun lights a face: a little past side-on still catches some (the light wraps), so block sides don't go

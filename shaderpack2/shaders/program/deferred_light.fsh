@@ -6,6 +6,7 @@
 
 #include "/lib/settings.glsl"
 #include "/lib/gbuffer_read.glsl"
+#include "/lib/foliage.glsl"
 #include "/lib/lighting.glsl"
 #include "/lib/voxel_sample.glsl"
 #include "/lib/shadow.glsl"
@@ -324,7 +325,7 @@ void main() {
         }
         g_water_path = -1.0;
         g_caustic = -1.0;
-        sun = g_light_color.rgb * facing * sun_reach;
+        sun = g_light_color.rgb * facing * shadow_edge(sun_reach);
     } else if (lod) {
         sun = g_light_color.rgb * facing * sun_beyond_map(s.sky) * far_sun(scene).x * cloud_shadow(scene);
     }
@@ -344,6 +345,11 @@ void main() {
     vec3 light = mix_light(parts);
     vec3 diffuse_color = burning(s.albedo * (1.0 - 0.7 * s.metal), s.emission);
     vec3 color = diffuse_color * light;
+#if defined SUNLIGHT
+    if (thin) {
+        color += g_light_color.rgb * shadow_edge(sun_reach) * leaf_glow(s.albedo, v, l) * mix(1.0, ao, 0.5);
+    }
+#endif
 
     // Highlights: every nearby light's, and the sun's. Their strength follows how smooth the surface is: rough blocks
     // (sand, dirt, stone, everything not marked polished or metal) keep only a faint sheen, so a lamp's reflection

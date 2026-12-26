@@ -1,0 +1,9 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All rights reserved"
+
+[[mods]]
+modId = "create_galore_rigctl"
+version = "1.0.0"
+displayName = "Create Galore rig control"
+description = "Test rig only, never in the pack: takes commands from a file, so pictures don't wait on typed keys."

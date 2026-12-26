@@ -1,0 +1,19 @@
+{
+  "homestead_day":   {"view": "424.5 110 277 42 11", "time": 3500},
+  "homestead_night": {"view": "414.5 105.5 277 32 2", "time": 18000},
+  "golden":          {"view": "420.5 107 296 95 2", "time": 11700},
+  "noon_meadow":     {"view": "368.5 107 262 325 6", "time": 6000},
+  "vista_morning":   {"view": "452.5 152 400 215 12", "time": 700},
+  "forest_noon":     {"view": "318.5 101 172 140 4", "time": 5000},
+  "village_night":   {"view": "440.5 112 362 290 8", "time": 17000},
+  "workshop_out":    {"view": "415.5 108 326 45 12", "time": 8500},
+  "workshop_in":     {"view": "393.8 104.6 336.2 312 8", "time": 4500},
+  "shore_day":       {"view": "574.5 68 419 325 10", "time": 4000},
+  "dock_night":      {"view": "576.5 66 420 320 4", "time": 18500},
+  "dusk_sea":        {"view": "196.5 76 150 90 2", "time": 12900},
+  "moon_night":      {"view": "560.5 78 430 300 4", "time": 15000},
+  "underwater":      {"view": "590.5 57 440 20 0", "time": 6000},
+  "cave":            {"view": "441.5 31.2 331.5 318 6", "time": 6000},
+  "clouds_above":    {"view": "400.5 340 300 300 14", "time": 10500},
+  "rain":            {"view": "424.5 107 279 48 7", "time": 5000, "cmds": ["weather rain 6000"], "after": ["weather clear"], "settle": 60}
+}

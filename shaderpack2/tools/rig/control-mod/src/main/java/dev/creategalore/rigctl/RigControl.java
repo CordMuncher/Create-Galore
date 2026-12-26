@@ -1,0 +1,224 @@
+package dev.creategalore.rigctl;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.common.NeoForge;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayDeque;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Drives the test rig from files instead of typed keys (tools/rig/rig.py writes them): GAMEDIR/rigctl/in.txt holds one
+ * order a line, taken when the frame in hand is done and answered in GAMEDIR/rigctl/out.txt.
+ *
+ * <pre>
+ * cmd COMMAND          run as the player, with every permission, and wait for it; its feedback goes to out.txt
+ * view X Y Z YAW PITCH put the camera there (feet, as tp does)
+ * frames N             let N frames go by
+ * chunks N             wait until the land around is loaded and built (at most N frames)
+ * shot FILE            save the frame just drawn
+ * reload               reload the shader pack
+ * pack NAME            load another shader pack (a folder in shaderpacks), or none: pack off
+ * hud on|off           the HUD and the hand
+ * fov DEGREES
+ * done TOKEN           writes "done TOKEN" to out.txt
+ * </pre>
+ */
+@Mod(value = "create_galore_rigctl", dist = Dist.CLIENT)
+public final class RigControl {
+    private final Path in;
+    private final Path out;
+    private final ArrayDeque<String> orders = new ArrayDeque<>();
+    private int wait;
+    private int chunkFrames;
+    private int built;
+    private final AtomicInteger commands = new AtomicInteger(); // given to the server and not answered yet
+
+    public RigControl() throws IOException {
+        Path dir = Minecraft.getInstance().gameDirectory.toPath().resolve("rigctl");
+        Files.createDirectories(dir);
+        in = dir.resolve("in.txt");
+        out = dir.resolve("out.txt");
+        Files.deleteIfExists(in);
+        Files.writeString(out, "");
+        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Post.class, e -> frame());
+    }
+
+    private void say(String line) {
+        try {
+            Files.writeString(out, line + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException ignored) {
+            // the next line may get through
+        }
+    }
+
+    private void frame() {
+        try {
+            if (Files.exists(in)) {
+                List<String> lines = Files.readAllLines(in);
+                Files.delete(in);
+                orders.addAll(lines);
+            }
+        } catch (IOException e) {
+            say("error " + e);
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null || mc.getOverlay() != null) {
+            return;
+        }
+        if (commands.get() > 0) {
+            return;
+        }
+        if (wait > 0) {
+            wait--;
+            return;
+        }
+        if (chunkFrames > 0) {
+            built = landLoaded(mc) && terrainBuilt() ? built + 1 : 0;
+            if (--chunkFrames > 0 && built < 3) {
+                return;
+            }
+            say("chunks " + (built >= 3 ? "built" : "NOT all built"));
+            chunkFrames = 0;
+        }
+        while (!orders.isEmpty() && wait == 0 && chunkFrames == 0 && commands.get() == 0) {
+            String order = orders.poll().strip();
+            if (order.isEmpty()) {
+                continue;
+            }
+            try {
+                run(mc, order);
+            } catch (Throwable t) {
+                say("error in " + order + ": " + t);
+            }
+        }
+    }
+
+    private void run(Minecraft mc, String order) throws Exception {
+        int space = order.indexOf(' ');
+        String word = space < 0 ? order : order.substring(0, space);
+        String rest = space < 0 ? "" : order.substring(space + 1).strip();
+        switch (word) {
+            case "cmd" -> command(mc, rest);
+            case "view" -> {
+                command(mc, "tp @s " + rest);
+                wait = 2;
+            }
+            case "frames" -> wait = Integer.parseInt(rest);
+            case "chunks" -> {
+                chunkFrames = Math.max(Integer.parseInt(rest), 1);
+                built = 0;
+            }
+            case "shot" -> {
+                try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+                    File file = new File(rest);
+                    if (file.getParentFile() != null) {
+                        Files.createDirectories(file.getParentFile().toPath());
+                    }
+                    image.writeToFile(file);
+                }
+                say("shot " + rest);
+            }
+            case "reload" -> {
+                Class.forName("net.irisshaders.iris.Iris").getMethod("reload").invoke(null);
+                wait = 2;
+            }
+            case "pack" -> {
+                Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+                Object config = iris.getMethod("getIrisConfig").invoke(null);
+                boolean on = !rest.equals("off");
+                config.getClass().getMethod("setShadersEnabled", boolean.class).invoke(config, on);
+                if (on) {
+                    config.getClass().getMethod("setShaderPackName", String.class).invoke(config, rest);
+                }
+                config.getClass().getMethod("save").invoke(config);
+                iris.getMethod("reload").invoke(null);
+                wait = 2;
+            }
+            case "hud" -> mc.options.hideGui = rest.equals("off");
+            case "fov" -> mc.options.fov().set(Integer.parseInt(rest));
+            case "done" -> say("done " + rest);
+            default -> say("unknown order: " + order);
+        }
+    }
+
+    private void command(Minecraft mc, String command) {
+        IntegratedServer server = mc.getSingleplayerServer();
+        commands.incrementAndGet();
+        server.execute(() -> {
+            try {
+                command(mc, server, command);
+            } finally {
+                commands.decrementAndGet();
+            }
+        });
+    }
+
+    private void command(Minecraft mc, IntegratedServer server, String command) {
+        ServerPlayer player = server.getPlayerList().getPlayer(mc.player.getUUID());
+        if (player == null) {
+            return;
+        }
+        CommandSource answer = new CommandSource() {
+            @Override
+            public void sendSystemMessage(Component message) {
+                say("| " + message.getString());
+            }
+
+            @Override
+            public boolean acceptsSuccess() {
+                return true;
+            }
+
+            @Override
+            public boolean acceptsFailure() {
+                return true;
+            }
+
+            @Override
+            public boolean shouldInformAdmins() {
+                return false;
+            }
+        };
+        server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withSource(answer).withPermission(4), command);
+    }
+
+    /** Whether every chunk in the render distance's circle has come from the server. */
+    private static boolean landLoaded(Minecraft mc) {
+        ChunkPos home = mc.player.chunkPosition();
+        int far = mc.options.getEffectiveRenderDistance() - 1;
+        for (int x = -far; x <= far; x++) {
+            for (int z = -far; z <= far; z++) {
+                if (x * x + z * z <= far * far && !mc.level.getChunkSource().hasChunk(home.x + x, home.z + z)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean terrainBuilt() {
+        try {
+            Class<?> type = Class.forName("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer");
+            Object renderer = type.getMethod("instanceNullable").invoke(null);
+            return renderer != null && (Boolean) type.getMethod("isTerrainRenderComplete").invoke(renderer);
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
+    }
+}
