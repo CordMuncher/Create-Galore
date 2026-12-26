@@ -190,7 +190,8 @@ void main() {
     // The night sky's own light on the land, on a scale of its own beside the air's: it comes up as the sun goes down
     // and holds till dawn, wherever the moon stands.
     float night = 1.0 - smoothstep(-0.2, -0.02, sun.y);
-    vec3 night_sky = night_fill * moon_share * night;
+    // (Without a moon it is darker by a third, no more: a night is always one you can walk in.)
+    vec3 night_sky = night_fill * NIGHT_BRIGHTNESS * (0.65 + 0.35 * g_moon_dir.w) * night;
     float greyed = mix(0.7, 0.25, night) * grey; // a closed sky by night is still blue
     vec3 up_lit = push_from_grey(up, saturation) * sky_tint + night_sky;
     up_lit = mix(up_lit, luminance(up_lit) * overcast, greyed) * mix(1.0, 0.5, rain);

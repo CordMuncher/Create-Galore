@@ -124,17 +124,20 @@ const float lamp_softens = 0.28;
 // where the light on it is the night's blue; a lamp's bounce light in the same sum brings the colour back.
 const float night_greys = 0.75;
 // And beside a lamp the eye sees less of the night: this much of its blue goes from the lamp's pool, which stays amber.
-const float lamp_blinds = 0.5;
+const float lamp_blinds = 0.65;
 
 vec3 lit_color(LightParts p, vec3 albedo) {
     vec3 day = day_light(p);
     vec3 lamps = lamp_beside(p, day);
-    float dim = g_night * clamp(1.5 * (day.b - day.r) / max(day.b, 1e-5), 0.0, 1.0);
-    vec3 by_night = mix(albedo, vec3(dot(albedo, vec3(0.15, 0.6, 0.25))), night_greys * dim);
     float green = clamp(2.2 * (albedo.g - max(albedo.r, albedo.b)) / max(albedo.g, 1e-4), 0.0, 1.0);
     vec3 gold = luminance(albedo) * mix(vec3(1.0), vec3(1.25, 1.0, 0.55), green);
     vec3 under_lamp = mix(albedo, gold, mix(lamp_softens, lamp_paints, green));
-    return by_night * day * (1.0 - lamp_blinds * dim * smoothstep(0.0, 0.6, max3(lamps))) + under_lamp * lamps;
+    // The night's own light, by how blue it is; where it is warm it is what the lamps' light bounces back.
+    float cool = g_night * clamp(1.5 * (day.b - day.r) / max(max(day.r, day.b), 1e-5), -1.0, 1.0);
+    vec3 by_night = mix(albedo, vec3(dot(albedo, vec3(0.15, 0.6, 0.25))), night_greys * max(cool, 0.0));
+    by_night = mix(by_night, under_lamp, max(-cool, 0.0));
+    day *= 1.0 - lamp_blinds * max(cool, 0.0) * smoothstep(0.0, 0.6, max3(lamps));
+    return by_night * day + under_lamp * lamps;
 }
 
 // The soft edge of a shadow burns a little: the sun's light through the thin air at an edge reads warm before it goes
