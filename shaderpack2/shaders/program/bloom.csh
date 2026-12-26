@@ -103,7 +103,7 @@ const float hot_bloom = 2.0;
 const float hot_bloom = 1.0;
 #endif
 // How much more a far lamp blooms at night.
-const float far_glow = 14.0;
+const float far_glow = 60.0;
 // How bright the sky can be in the bloom: the sun's disc blooms as a tight glow instead of searing a wide patch.
 const float sky_bloom_cap = 4.0;
 #endif
@@ -123,6 +123,7 @@ void main() {
     float weight = 0.0;
 #if BLOOM_DOWN == 1
     float fogginess = murk();
+    vec3 lamps_glow = vec3(0.0);
 #endif
     for (int i = 0; i < 4; i++) {
         vec2 o = vec2((i & 1) == 0 ? -1.0 : 1.0, (i & 2) == 0 ? -1.0 : 1.0);
@@ -142,11 +143,11 @@ void main() {
         }
         float w = 1.0 / (1.0 + luminance(c) * 0.25);
         // A lamp far off at night is a few pixels (lib/far_lights.glsl): its glow makes it a small round light. Near ones
-        // have their halo in the air (lib/lamp_air.glsl), which hands over to this as you walk away.
-        if (g_night > 0.0 && distance > 30.0 && lum > 0.3 && (distance < far || on_far_land(at))) {
+        // have their halo in the air (lib/lamp_air.glsl), which hands over to this as you walk away. Counted beside the
+        // weights above, which would take it for a lone sparkle; its flame is steady (never under a pixel and a half).
+        if (g_night > 0.0 && distance > 30.0 && lum > 0.7 && (distance < far || on_far_land(at))) {
             float warm = smoothstep(0.2, 0.6, 1.0 - c.b / max(c.r, 1e-4));
-            c += c / max(lum, 1.0) * far_glow * g_night * warm * smoothstep(30.0, 80.0, distance)
-                    * smoothstep(0.3, 0.9, lum);
+            lamps_glow += c / luminance(c) * g_night * warm * smoothstep(30.0, 80.0, distance) * smoothstep(0.7, 1.3, lum);
         }
 #else
         vec3 c = bloom_down_at(level - 1, at);
@@ -158,6 +159,10 @@ void main() {
     vec3 average = sum / weight;
 #if BLOOM_DOWN == 1
     average *= 1.0 + hot_bloom * smoothstep(2.5, 8.0, luminance(average));
+    average += 0.25 * far_glow * lamps_glow;
+#elif BLOOM_DOWN == 3
+    // What is still this bright over 8 x 8 pixels is no far lamp: a lake of lava gets no more than its own glow.
+    average *= min(1.0, 12.0 / max(luminance(average), 1e-4));
 #endif
     imageStore(cg_bloom_img, bloom_texel(level, texel), vec4(average, 1.0));
 #else

@@ -23,8 +23,11 @@ const int found_max = 384;
 shared uint s_found;
 shared uint s_keys[found_max];
 shared float s_scores[found_max];
+shared vec3 s_where[found_max];
+shared uint s_speaks[found_max]; // 1: for all the lamps that hang together with it
+shared float s_looks[found_max]; // how bright what it speaks for looks from here
 shared uint s_first_out; // the best score left out, as bits
-shared vec3 s_pos[halo_lamps];
+shared vec4 s_pos[halo_lamps]; // the halo's middle, and how far its lamps stand out from there
 shared vec3 s_light[halo_lamps];
 shared uint s_seen[halo_lamps];
 
@@ -46,6 +49,11 @@ float halo_score(Light l) {
     return max3(l.color) * halo_fade(l.pos) / (dot(to, to) + 9.0);
 }
 
+bool together(int a, int b) {
+    vec3 between = s_where[a] - s_where[b];
+    return dot(between, between) < 4.0;
+}
+
 void main() {
     int me = int(gl_LocalInvocationIndex);
     if (me == 0) {
@@ -53,7 +61,7 @@ void main() {
         s_first_out = 0u;
     }
     if (me < halo_lamps) {
-        s_pos[me] = vec3(0.0);
+        s_pos[me] = vec4(0.0);
         s_light[me] = vec3(0.0);
         s_seen[me] = 0u;
     }
@@ -80,6 +88,7 @@ void main() {
                     if (at < uint(found_max)) {
                         s_keys[at] = key;
                         s_scores[at] = score;
+                        s_where[at] = light_from_key(key).pos;
                     }
                 }
             }
@@ -88,23 +97,58 @@ void main() {
     barrier();
     int found = int(min(s_found, uint(found_max)));
 
+    // Lamps that hang together (four torches round a post) share one halo: the one with the smallest key speaks for all
+    // within two blocks of it, whatever the view, so it never changes hands as you walk. In a longer row some have no
+    // such neighbour left: they speak for themselves.
+    for (int i = me; i < found; i += 64) {
+        bool first = true;
+        for (int k = 0; k < found; k++) {
+            first = first && (s_keys[k] >= s_keys[i] || !together(i, k));
+        }
+        s_speaks[i] = first ? 1u : 0u;
+    }
+    barrier();
+    for (int i = me; i < found; i += 64) {
+        float looks = 0.0;
+        bool spoken_for = false;
+        for (int k = 0; k < found; k++) {
+            if (together(i, k)) {
+                looks += s_scores[k];
+                spoken_for = spoken_for || s_speaks[k] == 1u;
+            }
+        }
+        s_looks[i] = s_speaks[i] == 1u ? looks : spoken_for ? 0.0 : s_scores[i];
+    }
+    barrier();
+
     // Each one's place in the order of brightness.
     for (int i = me; i < found; i += 64) {
-        float score = s_scores[i];
+        float score = s_looks[i];
         if (score <= 0.0) {
             continue;
         }
         int rank = 0;
         for (int k = 0; k < found && rank <= halo_lamps; k++) {
-            rank += s_scores[k] > score || (s_scores[k] == score && k < i) ? 1 : 0;
+            rank += s_looks[k] > score || (s_looks[k] == score && s_keys[k] < s_keys[i]) ? 1 : 0;
         }
         if (rank == halo_lamps) {
             atomicMax(s_first_out, floatBitsToUint(score));
         }
         if (rank < halo_lamps) {
-            Light l = light_from_key(s_keys[i]);
-            s_pos[rank] = l.pos;
-            s_light[rank] = l.color * halo_fade(l.pos) * (burns(l.kind) ? fire_breath(s_keys[i], frameTimeCounter) : 1.0);
+            // Its place is the middle of the group's, its light theirs together, a little less than the sum.
+            vec3 middle = vec3(0.0);
+            vec3 color = vec3(0.0);
+            float count = 0.0;
+            for (int k = 0; k < found; k++) {
+                if (k == i || (s_speaks[i] == 1u && together(i, k))) {
+                    Light l = light_from_key(s_keys[k]);
+                    middle += l.pos;
+                    color += l.color * halo_fade(l.pos) * (burns(l.kind) ? fire_breath(s_keys[k], frameTimeCounter) : 1.0);
+                    count += 1.0;
+                }
+            }
+            s_pos[rank] = vec4(middle / count, count > 1.0 ? 0.9 : 0.0);
+            s_light[rank] = color / sqrt(count);
             s_seen[rank] = floatBitsToUint(score); // for a moment: the next step takes it out
         }
     }
@@ -120,20 +164,20 @@ void main() {
     // How much of each can be seen: four looks round it.
     int lamp = me / 4;
     if (max3(s_light[lamp]) > 0.0) {
-        vec3 to = s_pos[lamp] - cameraPositionFract;
+        vec3 to = s_pos[lamp].xyz - cameraPositionFract;
         vec3 t, b;
         basis(normalize(to), t, b);
         float a = TAU * (float(me % 4) + 0.5) / 4.0;
         to += (t * cos(a) + b * sin(a)) * 0.55;
-        float d = length(to);
-        float seen = d < 1.0 ? 1.0 : cone_visibility(cameraPositionFract, to / d, d, 0.02, 0.45, 0.6, 48);
+        float d = length(to) - s_pos[lamp].w; // (up to the near side of the post the lamps hang on)
+        float seen = d < 1.0 ? 1.0 : cone_visibility(cameraPositionFract, normalize(to), d, 0.02, 0.45, 0.6, 48);
         atomicAdd(s_seen[lamp], uint(seen * 1000.0));
     }
     barrier();
     if (me < halo_lamps) {
         vec3 light = s_light[me] * float(s_seen[me]) / 4000.0;
         bool live = max3(s_light[me]) > 0.0; // (one that can't be seen keeps its place in the list)
-        vec3 to = s_pos[me] - cameraPositionFract;
+        vec3 to = s_pos[me].xyz - cameraPositionFract;
         imageStore(cg_globals_img, ivec2(GLOBALS_FRAME + 2 * me, 0), vec4(to, live ? halo_core(length(to)) : 0.0));
         imageStore(cg_globals_img, ivec2(GLOBALS_FRAME + 2 * me + 1, 0), vec4(light, 0.0));
     }
