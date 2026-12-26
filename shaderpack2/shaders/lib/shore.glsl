@@ -131,10 +131,10 @@ float shore_foam(vec2 local, Shore s, float still) {
     float behind = fract(phase);
     float line = smoothstep(0.0, 0.05, behind) * 0.8 * exp(-behind * 4.5);
     float along = textureLod(cg_cloud_noise, vec3(local.x * 61.0 / 1024.0, 0.37 * fract(floor(phase) * 0.618), local.y * 61.0 / 1024.0), 0.0).a;
-    line *= smoothstep(4.8, 1.0, d) * smoothstep(0.22, 0.5, along);
+    line *= (1.0 - smoothstep(1.0, 4.8, d)) * smoothstep(0.22, 0.5, along);
     // The edge itself, white while the sheet is on its way up and thin as it draws back.
     float up = lap_up(time);
-    float edge = smoothstep(0.15 + 0.4 * up, 0.0, d) * (0.4 + 0.4 * up);
+    float edge = (1.0 - smoothstep(0.0, 0.15 + 0.4 * up, d)) * (0.4 + 0.4 * up);
     // (Round a post or a lone rock there is only a soft edge.)
     return min(max(line * (1.0 - 0.5 * still) * s.land, edge * (1.0 - 0.4 * still) * mix(0.5, 1.0, s.land)), 1.0) * s.share * s.open;
 }
@@ -146,9 +146,9 @@ float fall_foam(vec2 local, Shore s) {
     }
     float d = s.fall;
     float churn = textureLod(cg_cloud_noise, vec3(local.x * 97.0 / 1024.0, frameTimeCounter * 60.0 / 3600.0, local.y * 97.0 / 1024.0), 0.0).a;
-    float pool = smoothstep(1.9 + 1.2 * churn, 0.3, d);
+    float pool = 1.0 - smoothstep(0.3, 1.9 + 1.2 * churn, d);
     float ring = 0.5 + 0.5 * cos(TAU * (d / 1.1 - frameTimeCounter * 0.8 + 0.8 * churn));
-    return max(pool, 0.45 * ring * ring * smoothstep(5.0, 1.5, d)) * s.share;
+    return max(pool, 0.45 * ring * ring * (1.0 - smoothstep(1.5, 5.0, d))) * s.share;
 }
 
 // Falling water, for the upright faces of water (falls, the steps of a stream): how much of it is white (x) and how full
@@ -188,7 +188,7 @@ vec3 fall_cover(vec3 scene_pos, vec3 face, float footprint) {
     }
     float hole = clamp((strand - 0.5) * 2.4 + 0.5, 0.0, 1.0);
     float amount = mix(0.12, 0.72, smoothstep(0.1, 5.0, drop));
-    amount = max(amount, 0.95 * smoothstep(1.6, 0.0, foot) * smoothstep(0.3, 1.5, drop));
+    amount = max(amount, 0.95 * (1.0 - smoothstep(0.0, 1.6, foot)) * smoothstep(0.3, 1.5, drop));
     float white = smoothstep(hole * 0.75, hole * 0.75 + 0.5, amount);
     return vec3(white * mix(0.75, 0.95, amount), smoothstep(0.0, 0.6, amount), 1.25 - 0.5 * hole);
 }
@@ -242,11 +242,11 @@ void shore_wet(vec3 scene_pos, vec3 face, inout vec3 albedo, inout float smoothn
     // Up a wall it climbs a little; on ground no higher than the water it runs in.
     float climb = d + max(over - 0.15, 0.0) * 2.2;
     float ragged = 0.12 * textureLod(cg_cloud_noise, vec3(local.x * 171.0 / 1024.0, 0.71, local.y * 171.0 / 1024.0), 0.0).a;
-    float wet = smoothstep(lap_run + 0.25, lap_run - 0.1, climb + ragged) * s.share;
+    float wet = (1.0 - smoothstep(lap_run - 0.1, lap_run + 0.25, climb + ragged)) * s.share;
     float sheet = lap_run * up - climb - ragged; // over 0 where the sheet covers it
     albedo *= mix(vec3(1.0), vec3(0.6, 0.63, 0.68), wet);
     smoothness = max(smoothness, wet * mix(0.55, 0.85, smoothstep(0.0, 0.1, sheet)));
-    float rim = smoothstep(-0.015, 0.02, sheet) * smoothstep(0.2, 0.03, sheet) * up;
+    float rim = smoothstep(-0.015, 0.02, sheet) * (1.0 - smoothstep(0.03, 0.2, sheet)) * up;
     albedo = mix(albedo, vec3(0.85, 0.9, 0.92), 0.5 * rim * s.share);
 }
 
