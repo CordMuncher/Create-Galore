@@ -45,7 +45,9 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   the window. Fires, torches and lanterns breathe: a few hundredths brighter and dimmer over seconds, never a flicker.
 - **Nights are blue and readable**: the moon draws the land, the night sky fills its shadows, and both show a surface
   more by its lightness than by its colour, as eyes see by moonlight, while a lamp beside it still shows the colours.
-  A cloud before the moon takes half its light at most.
+  A cloud before the moon takes half its light at most. Where a lamp's gold meets that blue the stronger of the two takes
+  the ground (the sum of both would be grey), so a lit garden is a gold island in blue land, with a shore that follows
+  the distance from the lamp.
 - **The lights of home**: a lamp too far off to fill a pixel is drawn a pixel and a half wide, all in its flame's
   colour, so it neither flickers nor goes out; a lamplit room seen from afar at night shines brighter through its
   windows; Distant Horizons' wooden and metal walls with lamplight on them get their windows drawn in (it keeps
