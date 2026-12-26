@@ -1,11 +1,11 @@
 {
   "kind": "airship",
   "title": "Cottage",
-  "about": "A small house with a gable roof, porch, garden and hedges.",
-  "size": "11 wide, 9 high, 14 long, mass 175",
-  "joins": "its ridge touches the envelope.",
+  "about": "A small house with a gable roof, porch, garden and hedges, bed and kitchen, Physics Assembler.",
+  "size": "11 wide, 9 high, 14 long",
+  "joins": "its ridge touches the envelope. Helm at 6 2 5 and engine room at 6 2 8 in the part's own cells.",
   "colors": {"wood": ["spruce"], "roof": ["dark_oak"], "walls": ["birch"]},
   "tested": "flown in game as part of a finished airship",
   "default": true,
-  "cells": {"free floor from": "6 1 6"}
+  "cells": {"helm": "6 2 5", "engine room": "6 2 8"}
 }

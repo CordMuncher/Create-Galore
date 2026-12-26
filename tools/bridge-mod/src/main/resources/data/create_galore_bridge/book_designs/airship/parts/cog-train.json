@@ -1,11 +1,12 @@
 {
   "kind": "airship",
   "title": "Plain cog engine",
-  "about": "Two engines and plain cogs, no precision mechanism, for a first small ship: always 120 RPM at full throttle, 16 sails.",
-  "size": "3 wide, 4 high, 6 long, mass 18",
-  "joins": "power leaves upward at the back; same line rule as engine-room-3 (its power column one cell left of the helm's steering column).",
-  "colors": {"planks": ["oak"]},
+  "about": "Two engines and plain cogs, no precision mechanism, for a first small ship: always 120 RPM at full throttle.",
+  "size": "2 wide, 3 high, 6 long",
+  "joins": "x y z is its left engine's cell, on the floor: same x and y as the wheel, behind it.",
+  "colors": {"engines": ["red"]},
+  "origin": [0, 0, 0],
   "tested": "flown in game as part of a finished airship",
   "default": true,
-  "cells": {"power leaves up at": "1 4 4", "fuel (first engine)": "2 1 0"}
+  "cells": {"shaft up": "0 3 4"}
 }

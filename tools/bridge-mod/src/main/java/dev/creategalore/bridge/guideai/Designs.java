@@ -124,19 +124,30 @@ final class Designs {
 
     /** The entry a name means: its id, or the end of just one ({@code zeppelin}, {@code airship/helm}); null if none or several. */
     static Entry find(String name) {
-        String n = name.strip().toLowerCase(Locale.ROOT).replace(' ', '_');
-        Entry exact = all().get(n);
-        if (exact != null) return exact;
+        String n = plain(name.strip().toLowerCase(Locale.ROOT));
         List<Entry> hits = new ArrayList<>();
-        for (Entry e : all().values()) if (("/" + e.id()).endsWith("/" + n) || e.id().replace("/parts/", "/").equals(n)) hits.add(e);
+        for (Entry e : all().values()) {
+            String id = plain(e.id());
+            if (id.equals(n)) return e;
+            if (("/" + id).endsWith("/" + n) || id.replace("/parts/", "/").equals(n)) hits.add(e);
+        }
         return hits.size() == 1 ? hits.get(0) : null;
+    }
+
+    /** A name as compared: rally car, rally_car and rally-car are the same. */
+    private static String plain(String name) {
+        return name.replace(' ', '-').replace('_', '-');
     }
 
     /** What the book reads in design_guide about a kind's designs and parts; empty when it has none. */
     static String list(String kind) {
         StringBuilder designs = new StringBuilder(), parts = new StringBuilder();
-        for (Entry e : all().values()) {
-            if (!e.kind().equals(kind) || e.info().has("default") && !e.flag("default")) continue;
+        List<Entry> mine = new ArrayList<>();
+        for (Entry e : all().values()) if (e.kind().equals(kind) && (!e.info().has("default") || e.flag("default"))) mine.add(e);
+        // Paint that every part takes the same way is said once.
+        List<String> partPaints = mine.stream().filter(Entry::part).map(Designs::paints).filter(t -> !t.isEmpty()).toList();
+        boolean samePaint = partPaints.size() > 1 && partPaints.stream().distinct().count() == 1;
+        for (Entry e : mine) {
             StringBuilder s = e.part() ? parts : designs;
             s.append("\n- ").append(e.id()).append(": ").append(e.text("about"));
             if (!e.text("size").isEmpty()) s.append(" ").append(e.text("size")).append(".");
@@ -146,8 +157,9 @@ final class Designs {
             }
             if (!e.text("joins").isEmpty()) s.append(" Joins: ").append(e.text("joins"));
             String paint = paints(e);
-            if (!paint.isEmpty()) s.append(" ").append(paint);
+            if (!paint.isEmpty() && !(samePaint && e.part())) s.append(" ").append(paint);
         }
+        if (samePaint) parts.append("\nPaint, the same for every part: ").append(partPaints.get(0).substring("Paint: ".length()));
         if (designs.isEmpty() && parts.isEmpty()) return "";
         String out = "Finished designs and parts for build_model's prefabs. They were printed, assembled and tried on a test server.";
         if (!designs.isEmpty()) out += " Start from one when the player asks for this kind of build or for ideas, pick what fits their "
@@ -161,12 +173,12 @@ final class Designs {
         List<String> out = new ArrayList<>();
         if (!e.text("paint").isEmpty()) return "Paint: " + e.text("paint");
         if (e.info().has("versions") && e.info().get("versions").isJsonObject())
-            out.add("versions " + String.join(", ", e.info().getAsJsonObject("versions").keySet()));
+            if (!e.info().getAsJsonObject("versions").isEmpty()) out.add("versions " + String.join(", ", e.info().getAsJsonObject("versions").keySet()));
         if (e.info().has("colors") && e.info().get("colors").isJsonObject()) {
             List<String> groups = new ArrayList<>();
             for (Map.Entry<String, JsonElement> g : e.info().getAsJsonObject("colors").entrySet())
                 groups.add(g.getKey() + " (" + String.join(" ", strings(g.getValue())).replace("minecraft:", "") + ")");
-            out.add(String.join(", ", groups));
+            if (!groups.isEmpty()) out.add(String.join(", ", groups));
         }
         return out.isEmpty() ? "" : "Paint: " + String.join("; ", out) + ".";
     }
@@ -438,11 +450,13 @@ final class Designs {
                 problems.add("prefab " + entry.id() + " has no version '" + p + "'; paint is a version or pairs such as main=blue. " + paints(entry));
                 return null;
             }
-            String from = word(p.substring(0, eq)), to = word(p.substring(eq + 1));
+            String group = p.substring(0, eq).strip().replace(' ', '_'), from = colors.has(group) ? group : word(group), to = word(p.substring(eq + 1));
             if (!known(to)) {
                 problems.add("prefab " + entry.id() + ": '" + to + "' isn't a dye, a wood or a block id");
                 return null;
             }
+            // One paint line does for all parts of a craft: a group this one doesn't have is passed over.
+            if (!known(from) && !colors.has(from) && groups(entry.kind()).contains(from)) continue;
             if (!colors.has(from)) {
                 // Block for block when both are full, or neither is (a flower for a flower).
                 Rule rule = !known(from) ? null : from.contains(":") && to.contains(":") && full(from) == full(to) ? new Rule(from, to) : rule(from, to);
@@ -472,6 +486,14 @@ final class Designs {
                 return null;
             }
         }
+        return out;
+    }
+
+    /** Every colour group a kind's designs and parts have. */
+    private static Set<String> groups(String kind) {
+        Set<String> out = new java.util.TreeSet<>();
+        for (Entry e : all().values()) if (e.kind().equals(kind) && e.info().has("colors") && e.info().get("colors").isJsonObject())
+            out.addAll(e.info().getAsJsonObject("colors").keySet());
         return out;
     }
 

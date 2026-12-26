@@ -1,11 +1,12 @@
 {
   "kind": "airship",
   "title": "Engine room",
-  "about": "Three Portable Engines, a Rotation Speed Controller and an Analog Transmission that listens to the helm's Throttle Lever. Turns up to 20 sails at 153 RPM; set the fan's RPM with speeds.",
-  "size": "5 wide, 5 high, 4 long, mass 21",
-  "joins": "power leaves upward from its middle, where the envelope picks it up; same x as the helm, behind it. Leave its z=0 side open to fuel the engines.",
-  "colors": {"wood": ["spruce"], "engines": ["red"]},
+  "about": "Three Portable Engines, a Rotation Speed Controller and an Analog Transmission on the helm's Throttle Lever. 20 sails at 144 RPM (at most 153; set in speeds). 5 high.",
+  "size": "4 wide, 4 high, 3 long",
+  "joins": "x y z is its middle engine's cell, on the floor: same x and y as the wheel, behind it. The engines face the room (north): leave them reachable to fuel. 3 cells either side and 4 up free.",
+  "colors": {"engines": ["red"]},
+  "origin": [2, 0, 0],
   "tested": "flown in game as part of a finished airship",
   "default": true,
-  "cells": {"power leaves up at": "2 5 2", "fuel (first engine)": "2 1 0"}
+  "cells": {"speed controller": "2 0 2", "shaft up": "2 4 2"}
 }

@@ -148,8 +148,7 @@ public final class Models {
         props.add("from_draft", WorldTools.prop("integer", "0, or the number of a model built earlier for this answer (each "
                 + "result names it) to start from instead of writing it all again: its blocks, labels, moving parts, title and "
                 + "caption come along (labels, moving, title and caption you write replace them), size 0 keeps its size, and "
-                + "move, layers and blocks then write only the changes (a layer's '.' leaves the cell as it was, minecraft:air "
-                + "takes a block out)."));
+                + "move, layers and blocks then write only the changes, as with from_world."));
         JsonObject moves = new JsonObject();
         moves.addProperty("type", "array");
         moves.addProperty("description", "Empty, or boxes of blocks to slide, in order before layers and blocks: everything in "
@@ -166,8 +165,8 @@ public final class Models {
         layers.addProperty("type", "array");
         layers.addProperty("description", "The build drawn slice by slice, bottom (y = 0) first: each layer is a list of "
                 + "rows from the back (z = 0) towards the player, each row a string with one palette character per cell "
-                + "from x = 0 rightwards, '.' or a space for air. Rows and layers left out are air. The best way to write "
-                + "a detailed build; can be empty when blocks says it all.");
+                + "from x = 0 rightwards, '.' or a space for air. Rows and layers left out are air. Best for a detailed "
+                + "build; empty when blocks says it all.");
         layers.add("items", layer);
         props.add("layers", layers);
         JsonObject blocks = new JsonObject();

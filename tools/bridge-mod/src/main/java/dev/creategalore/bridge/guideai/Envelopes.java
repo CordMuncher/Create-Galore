@@ -38,8 +38,8 @@ import net.minecraft.world.level.material.FluidState;
 final class Envelopes {
     /** Weight per mass, balloon lift per m3, Sable's damping, cloth's drag, air one burner fills. */
     private static final double G = 11, LIFT = 16.5, DAMP = 0.09, CLOTH_DRAG = 0.33, FILL = 500;
-    /** Candidates worked out in full, after the quick sums. */
-    private static final int FINALISTS = 12;
+    /** Candidates worked out in full after the quick sums, a round at a time: each round corrects the quick sums by what it found. */
+    private static final int ROUNDS = 4, FINALISTS = 8;
 
     private Envelopes() {
     }
@@ -124,16 +124,20 @@ final class Envelopes {
 
     // ---------- the gondola ----------
 
-    /** What hangs under the balloon, and where its two shafts come up: the engines' and, a cell beside it, the wheel's. */
-    private record Gondola(Map<BlockPos, BlockState> cells, BlockPos wheel, BlockPos power, BlockPos steer, int belly, double mass, double mx,
+    /** What hangs under the balloon, and where its two shafts come up: the engines' and, one column beside it, the wheel's. */
+    private record Gondola(Map<BlockPos, BlockState> cells, BlockPos wheel, BlockPos power, BlockPos steer, int belly, int reach, double mass, double mx,
                            double my, double mz) {
         int side() {
             return steer.getX() - power.getX();
         }
     }
 
-    /** A hull over a gondola: the cell of the hull's own z 0, and the aft burner's z. */
-    private record Place(Hull hull, int z0, int burner, int burners, double score) {
+    /** A hull over a gondola: the cell of the hull's own z 0, the aft burner's z, and by the quick sums where its air's middle is from the weight's. */
+    private record Place(Hull hull, int z0, int burner, int burners, double along, double above) {
+        /** Degrees off level, and a little for every block of cloth; {@code off} is what the quick sums are wrong by along the keel. */
+        double score(double off) {
+            return Math.abs(Math.toDegrees(Math.atan2(along + off, above))) + hull.skin().size() / 200.0;
+        }
     }
 
     /** The finished cells, with what the settings go on. */
@@ -166,7 +170,7 @@ final class Envelopes {
         Wish wish = wish(GuideText.string(prefab, "paint"), Diagrams.intOr(prefab, "y", 0), open, cells, problems);
         if (wish == null) return null;
         int y0 = strip(hung, wish.belly());
-        Gondola g = gondola(hung, y0, level, problems);
+        Gondola g = gondola(hung, y0, speeds, level, problems);
         if (g == null) return null;
         Built best = search(g, wish, level, problems);
         if (best == null) return null;
@@ -241,7 +245,8 @@ final class Envelopes {
         for (Map.Entry<BlockPos, BlockState> e : cells.entrySet()) {
             String id = id(e.getValue());
             BlockPos p = e.getKey();
-            if (had && p.getY() >= belly || id.equals("simulated:swivel_bearing") || id.equals("aeronautics:adjustable_burner")) gone.add(p);
+            // The belly's own layer may hold the gondola's roof and the top of its engine room, which stay.
+            if (had && (p.getY() > belly || p.getY() == belly && cloth(e.getValue())) || id.equals("simulated:swivel_bearing") || id.equals("aeronautics:adjustable_burner")) gone.add(p);
             if (id.equals("aeronautics:adjustable_burner"))
                 for (Direction d : Direction.values()) if (id(cells.get(p.relative(d))).equals("create:redstone_link")) gone.add(p.relative(d));
             if (id.equals("aeronautics:propeller_bearing")) {
@@ -253,10 +258,7 @@ final class Envelopes {
         if (had) for (BlockPos p : List.copyOf(cells.keySet()))
             if (p.getY() == belly - 1) for (BlockPos q = p; id(cells.get(q)).equals("minecraft:chain"); q = q.below()) gone.add(q);
         gone.forEach(cells::remove);
-        if (asked > 0) {
-            cells.keySet().removeIf(p -> p.getY() >= asked);
-            return asked;
-        }
+        if (asked > 0) return asked;
         if (had) return belly;
         BlockPos wheel = null;
         for (Map.Entry<BlockPos, BlockState> e : cells.entrySet()) {
@@ -282,41 +284,98 @@ final class Envelopes {
         return out;
     }
 
-    private static Gondola gondola(Map<BlockPos, BlockState> cells, int belly, ServerLevel level, List<String> problems) {
+    private static Gondola gondola(Map<BlockPos, BlockState> cells, int belly, Map<BlockPos, Float> speeds, ServerLevel level,
+                                   List<String> problems) {
         BlockPos wheel = null;
         List<BlockPos> engines = new ArrayList<>();
-        double m = 0, mx = 0, my = 0, mz = 0;
         for (Map.Entry<BlockPos, BlockState> e : cells.entrySet()) {
-            BlockPos p = e.getKey();
             String id = id(e.getValue());
-            if (id.equals("simulated:steering_wheel")) wheel = p;
-            if (id.endsWith("_engine") || id.endsWith("_motor")) engines.add(p);
-            double w = mass(e.getValue());
-            m += w;
-            mx += w * (p.getX() + 0.5);
-            my += w * (p.getY() + 0.5);
-            mz += w * (p.getZ() + 0.5);
+            if (id.equals("simulated:steering_wheel")) wheel = e.getKey();
+            if (id.endsWith("_engine") || id.endsWith("_motor")) engines.add(e.getKey());
         }
         if (wheel == null) problems.add("envelope: the gondola needs a helm (prefab airship/parts/helm)");
         if (engines.isEmpty()) problems.add("envelope: the gondola needs an engine room (prefab airship/parts/engine-room-3 or cog-train)");
         if (wheel == null || engines.isEmpty()) return null;
         SchematicLevel world = new SchematicLevel(level);
         cells.forEach((p, s) -> world.setBlock(p, s, 0));
-        BlockPos steer = shaftUp(cells, world, BuildCheck.network(cells, level, wheel), wheel), power = null;
+        BlockPos power = null;
         for (BlockPos e : engines) {
             BlockPos up = shaftUp(cells, world, BuildCheck.network(cells, level, e), wheel);
             if (up != null && (power == null || up.getY() > power.getY())) power = up;
         }
-        if (steer == null) problems.add("envelope: no shaft comes up from the Steering Wheel (airship/parts/helm has one)");
-        if (power == null) problems.add("envelope: no shaft comes up from the engines (airship/parts/engine-room-3 has one)");
-        if (steer == null || power == null) return null;
-        if (Math.abs(steer.getX() - power.getX()) != 1 || steer.getZ() == power.getZ()) {
-            problems.add("envelope: the engines' shaft comes up at " + at(power) + " and the wheel's at " + at(steer) + "; the wheel's must come "
-                    + "up one block to the left or right of the engines' line and not beside it (airship/parts/helm and engine-room-3 meet when "
-                    + "both have the same x)");
+        if (power == null) {
+            problems.add("envelope: no shaft comes up from the engines (airship/parts/engine-room-3 has one)");
             return null;
         }
-        return new Gondola(cells, wheel, power, steer, belly, m, mx / m, my / m, mz / m);
+        Set<BlockPos> line = BuildCheck.network(cells, level, wheel);
+        BlockPos steer = shaftUp(cells, world, line, wheel);
+        if (steer == null) steer = steering(cells, world, line, wheel, power, engines, belly);
+        if (steer == null || Math.abs(steer.getX() - power.getX()) != 1) {
+            problems.add("envelope: the engines' shaft comes up at " + at(power) + (steer == null ? ", and the wheel's line finds no way up: it needs "
+                    + "airship/parts/helm in the floor at the engine room's x, a floor without machines from there on, and a free column behind the "
+                    + "engine room or ahead of it" : " and the wheel's at " + at(steer) + "; the wheel's must come up one block to the left or right of "
+                    + "the engines' (airship/parts/helm and engine-room-3 meet when both have the same x)"));
+            return null;
+        }
+        double m = 0, mx = 0, my = 0, mz = 0;
+        for (Map.Entry<BlockPos, BlockState> e : cells.entrySet()) {
+            double w = mass(e.getValue());
+            m += w;
+            mx += w * (e.getKey().getX() + 0.5);
+            my += w * (e.getKey().getY() + 0.5);
+            mz += w * (e.getKey().getZ() + 0.5);
+        }
+        return new Gondola(cells, wheel, power, steer, belly, reach(cells, engines, power, speeds, level), m, mx / m, my / m, mz / m);
+    }
+
+    /** How long the fan's blades can be, by the power there is: a sail takes 2 SU per RPM, a Portable Engine gives 2048. */
+    private static int reach(Map<BlockPos, BlockState> cells, List<BlockPos> engines, BlockPos power, Map<BlockPos, Float> speeds, ServerLevel level) {
+        for (BlockPos p : engines) if (!id(cells.get(p)).endsWith("_portable_engine")) return 4;
+        double rpm = Math.abs(BuildCheck.rpm(cells, level, new ArrayList<>(), speeds).getOrDefault(power, 0f)), sails = engines.size() * 1024 / Math.max(1, rpm);
+        return sails >= 20 ? 4 : sails >= 16 ? 3 : 2;
+    }
+
+    /**
+     * Leads the wheel's line on from the helm through the floor and up beside the engines' column: behind the engine room if
+     * it can, else just ahead of it. The top cell it built, or null when there is no way.
+     */
+    private static BlockPos steering(Map<BlockPos, BlockState> cells, SchematicLevel world, Set<BlockPos> line, BlockPos wheel, BlockPos power,
+                                     List<BlockPos> engines, int belly) {
+        BlockPos from = null;
+        for (BlockPos p : line) {
+            BlockState s = cells.get(p);
+            if (Math.abs(p.getX() - power.getX()) == 1 && !p.equals(wheel) && s.getBlock() instanceof IRotate r
+                    && r.hasShaftTowards(world, p, s, Direction.SOUTH) && r.hasShaftTowards(world, p, s, Direction.NORTH)) from = p;
+        }
+        if (from == null) return null;
+        List<Integer> tries = new ArrayList<>(List.of(power.getZ() + 1, power.getZ() + 2, power.getZ() + 3));
+        int front = engines.stream().mapToInt(BlockPos::getZ).min().orElse(power.getZ());
+        for (int z = front - 1; z > from.getZ() + 1; z--) tries.add(z);
+        for (int z : tries) {
+            if (Math.abs(z - from.getZ()) < 2) continue;
+            int step = z > from.getZ() ? 1 : -1;
+            boolean free = true;
+            for (int q = from.getZ() + step; q != z + step && free; q += step) free = passes(cells.get(from.offset(0, 0, q - from.getZ())));
+            for (int y = from.getY() + 1; y < belly && free; y++) {
+                BlockState s = cells.get(new BlockPos(from.getX(), y, z));
+                // Through a roof, not through what stands in the room.
+                free = s == null || y > wheel.getY() + 1 && passes(s);
+            }
+            if (!free) continue;
+            for (int q = from.getZ() + step; q != z; q += step) shaft(cells, from.offset(0, 0, q - from.getZ()), "z");
+            cells.put(new BlockPos(from.getX(), from.getY(), z), state("create:gearbox[axis=x]"));
+            up(cells, from.getX(), z, from.getY() + 1, wheel.getY() + 1);
+            return new BlockPos(from.getX(), wheel.getY() + 1, z);
+        }
+        return null;
+    }
+
+    /** Whether a shaft can take this cell: nothing there, or plain floor or roof. */
+    private static boolean passes(BlockState s) {
+        if (s == null) return true;
+        String id = id(s);
+        return !s.hasBlockEntity() && (id.endsWith("_planks") || id.endsWith("_slab") || id.endsWith("_stairs") || id.endsWith("_log") || id.endsWith("_wood")
+                || id.endsWith("_wool") || id.endsWith("_concrete") || id.endsWith("_casing"));
     }
 
     /** The highest cell of a line whose shaft ends open at the top: where the line can go on up. */
@@ -356,23 +415,29 @@ final class Envelopes {
                     int burner = burner(g, h, z0, burners);
                     if (burner == Integer.MIN_VALUE) continue;
                     double mz = (g.mz() * g.mass() + (h.skinZ() + z0) * skin + (z0 + h.length() / 2.0 + 4) * lines + (z0 + h.length() + 1.5) * fan) / m;
-                    double pitch = Math.toDegrees(Math.atan2(h.airZ() + z0 - mz, above));
-                    places.add(new Place(h, z0, burner, burners, Math.abs(pitch) + h.skin().size() / 200.0));
+                    places.add(new Place(h, z0, burner, burners, h.airZ() + z0 - mz, above));
                 }
             }
-            if (places.stream().anyMatch(p -> p.score() - p.hull().skin().size() / 200.0 < 2)) break;
         }
-        places.sort(Comparator.comparingDouble(Place::score));
         Built best = null;
-        double score = 0;
-        for (Place p : places.subList(0, Math.min(FINALISTS, places.size()))) {
-            Built b = build(g, p, wish);
-            if (b.numbers() == null || b.numbers().above() <= 0) continue;
-            double s = Math.abs(b.numbers().pitch()) + b.numbers().cloth() / 200.0;
-            if (best == null || s < score) {
-                best = b;
-                score = s;
+        double score = 0, off = 0;
+        Set<Place> tried = new HashSet<>();
+        for (int round = 0; round < ROUNDS; round++) {
+            double by = off, wrong = 0;
+            int n = 0;
+            for (Place p : places.stream().filter(p -> !tried.contains(p)).sorted(Comparator.comparingDouble(p -> p.score(by))).limit(FINALISTS).toList()) {
+                tried.add(p);
+                Built b = build(g, p, wish);
+                if (b.numbers() == null || b.numbers().above() <= 0) continue;
+                wrong += b.numbers().along() - p.along();
+                n++;
+                double s = Math.abs(b.numbers().pitch()) + b.numbers().cloth() / 200.0;
+                if (best == null || s < score) {
+                    best = b;
+                    score = s;
+                }
             }
+            if (n > 0) off = wrong / n;
         }
         if (best == null) problems.add(String.format(Locale.ROOT, "envelope: no balloon fits over this gondola (mass %.0f, engines' shaft at %s, "
                 + "wheel's at %s): a gondola of 30 to 700 mass works, with the helm toward the bow (z = 0), the engine room behind it, and a "
@@ -414,7 +479,9 @@ final class Envelopes {
             boolean end = k < bow || k > stern || p.getY() > r || p.getY() == r && x <= r / 2;
             boolean line = k == bow || k == stern || p.getY() == 0 && x == widest.get(new BlockPos(0, 0, k));
             String dye = k < bow || k > stern ? wish.ends() : line ? wish.stripe() : end ? wish.ends() : wish.body();
-            c.put(p.offset(mid, middle, z0), state("aeronautics:" + dye + "_envelope"));
+            // Where the engine room reaches into the belly its machines stay.
+            BlockPos at = p.offset(mid, middle, z0);
+            if (!c.containsKey(at) || !machine(c.get(at))) c.put(at, state("aeronautics:" + dye + "_envelope"));
         }
         // The belly's opening, and the burners on a beam across it with the links that set them.
         int belly = g.belly(), zb = place.burner();
@@ -445,15 +512,15 @@ final class Envelopes {
         aft(c, mid + side, top - 1, zs + 1, tail - 1);
         c.put(new BlockPos(mid + side, top - 1, tail), state("create:gearbox[axis=x]"));
         c.put(new BlockPos(mid + side, top - 2, tail), state("create:cogwheel[axis=y]"));
-        // The fan: four blades with a swept tip each, 16 sails on a small ship and 20 on the others.
+        // The fan: four blades with a swept tip each, 20 sails, 16 on a small ship, fewer for weak engines.
         Set<BlockPos> blades = new HashSet<>();
-        int reach = h.wide() == 7 ? 3 : 4;
+        int reach = Math.min(h.wide() == 7 ? 3 : 4, g.reach());
         BlockState sail = state("create:" + wish.ends() + "_sail[facing=south]");
         c.put(hub, state("create:andesite_casing"));
         blades.add(hub);
         for (int[] d : new int[][] {{0, 1}, {1, 0}, {0, -1}, {-1, 0}}) {
             for (int k = 1; k <= reach; k++) blades.add(blade(c, hub, d[0] * k, d[1] * k, sail));
-            blades.add(blade(c, hub, d[0] * 3 + d[1], d[1] * 3 - d[0], sail));
+            if (reach > 2) blades.add(blade(c, hub, d[0] * 3 + d[1], d[1] * 3 - d[0], sail));
         }
         fins(c, h, wish, mid, middle, z0, top, h.wide() == 7 ? new int[] {1, 2} : new int[] {1, 2, 3, 3}, h.wide() == 7 ? new int[] {1, 2} : new int[] {1, 2, 2});
         c.putIfAbsent(new BlockPos(mid, middle, z0 - 1), state("minecraft:lightning_rod[facing=north]"));
@@ -793,6 +860,10 @@ final class Envelopes {
     private static boolean cloth(BlockState s) {
         String id = id(s);
         return id.startsWith("aeronautics:") && id.contains("_envelope");
+    }
+
+    private static boolean machine(BlockState s) {
+        return s.getBlock() instanceof IRotate || s.hasBlockEntity();
     }
 
     /** The wood the gondola has most of. */
