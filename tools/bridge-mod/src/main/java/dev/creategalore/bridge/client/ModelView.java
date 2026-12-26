@@ -105,8 +105,8 @@ final class ModelView {
     private final BlockState[] cells;
     private final List<Label> labels = new ArrayList<>();
     private final List<Change> changes = new ArrayList<>();
-    /** What the schematic sets on a block (a Redstone Link's frequency, a setting), by cell index. */
-    private final Map<Integer, net.minecraft.nbt.CompoundTag> wiring = new HashMap<>();
+    /** What its schematic carries besides the blocks: settings, what each copycat wears ({@code schematic.skins}), glue. */
+    private dev.creategalore.bridge.guideai.ModelSchematic schematic;
     private final Map<BlockState, Boolean> hasQuads = new HashMap<>(), hasWorldQuads = new HashMap<>();
     /**
      * Block entities for the blocks whose moving parts are drawn by a block entity renderer (Create's shafts, cogs, water
@@ -169,23 +169,9 @@ final class ModelView {
         ModelView m = new ModelView(str(o, "title"), str(o, "caption"), sx, sy, sz);
         Map<String, BlockState> parsed = new HashMap<>();
         if (o.has("palette") && o.get("palette").isJsonArray()) {
-            // Compact form: a palette of states and runs [palette index, x, y, z, x2, y2, z2].
-            JsonArray palette = o.getAsJsonArray("palette");
-            BlockState[] states = new BlockState[palette.size()];
-            for (int i = 0; i < states.length; i++) states[i] = state(palette.get(i).getAsString());
-            for (JsonElement e : o.getAsJsonArray("blocks")) {
-                try {
-                    JsonArray r = e.getAsJsonArray();
-                    BlockState state = states[r.get(0).getAsInt()];
-                    if (state == null) continue;
-                    for (int x = Math.max(0, r.get(1).getAsInt()); x <= Math.min(sx - 1, r.get(4).getAsInt()); x++)
-                        for (int y = Math.max(0, r.get(2).getAsInt()); y <= Math.min(sy - 1, r.get(5).getAsInt()); y++)
-                            for (int z = Math.max(0, r.get(3).getAsInt()); z <= Math.min(sz - 1, r.get(6).getAsInt()); z++)
-                                m.cells[m.index(x, y, z)] = state.isAir() ? null : state;
-                } catch (RuntimeException ignored) {
-                    // skip the run
-                }
-            }
+            dev.creategalore.bridge.guideai.ModelSchematic.runs(o, (p, state) -> {
+                if (p.getX() < sx && p.getY() < sy && p.getZ() < sz) m.cells[m.index(p.getX(), p.getY(), p.getZ())] = state.isAir() ? null : state;
+            });
         } else for (JsonElement e : o.getAsJsonArray("blocks")) {
             try {
                 JsonObject b = e.getAsJsonObject();
@@ -210,19 +196,7 @@ final class ModelView {
                 }
             }
         }
-        if (o.has("wiring") && o.get("wiring").isJsonArray()) {
-            for (JsonElement e : o.getAsJsonArray("wiring")) {
-                try {
-                    JsonObject w = e.getAsJsonObject();
-                    int[] c = dev.creategalore.bridge.guideai.Wiring.cellOf(w);
-                    net.minecraft.nbt.CompoundTag tag = dev.creategalore.bridge.guideai.Wiring.nbt(w);
-                    if (tag != null && c[0] >= 0 && c[0] < sx && c[1] >= 0 && c[1] < sy && c[2] >= 0 && c[2] < sz)
-                        m.wiring.put(m.index(c[0], c[1], c[2]), tag);
-                } catch (RuntimeException ignored) {
-                    // skip the entry
-                }
-            }
-        }
+        m.schematic = new dev.creategalore.bridge.guideai.ModelSchematic(o, m::at);
         if (o.has("moving") && o.get("moving").isJsonArray()) m.moving(o.getAsJsonArray("moving"));
         if (o.has("labels") && o.get("labels").isJsonArray()) {
             for (JsonElement e : o.getAsJsonArray("labels")) {
@@ -356,6 +330,10 @@ final class ModelView {
 
     private int index(int x, int y, int z) {
         return (y * sz + z) * sx + x;
+    }
+
+    private BlockState at(net.minecraft.core.BlockPos p) {
+        return at(p.getX(), p.getY(), p.getZ());
     }
 
     private BlockState at(int x, int y, int z) {
@@ -494,49 +472,9 @@ final class ModelView {
         savedUntil = System.currentTimeMillis() + 5000;
     }
 
-    /**
-     * The model as a structure file (the format Create's Schematic and Quill writes and its Schematic Table reads): every
-     * block but air, so a placed schematic never asks to clear what is around it. Flowing water and lava are left out:
-     * their sources make them again once placed. A build with moving parts is saved standing at its start, as it is
-     * built: the motion on the model is only drawn, the cells never move. How it is wired up goes with its blocks
-     * (each Redstone Link's frequency, each speed controller's speed, each Wheel Mount's suspension), which Create's
-     * Schematicannon copies onto what it prints. Null for a model with nothing in it.
-     */
+    /** The model as a structure file, or null for one with nothing in it: see ModelSchematic. */
     net.minecraft.nbt.CompoundTag structure() {
-        Map<BlockState, Integer> index = new HashMap<>();
-        net.minecraft.nbt.ListTag palette = new net.minecraft.nbt.ListTag(), blocks = new net.minecraft.nbt.ListTag();
-        for (int y = 0; y < sy; y++)
-            for (int z = 0; z < sz; z++)
-                for (int x = 0; x < sx; x++) {
-                    BlockState state = cells[index(x, y, z)];
-                    if (state == null || state.isAir() || !state.getFluidState().isEmpty() && pureFluid(state)
-                            && !state.getFluidState().isSource()) continue;
-                    Integer i = index.get(state);
-                    if (i == null) {
-                        i = index.size();
-                        index.put(state, i);
-                        palette.add(net.minecraft.nbt.NbtUtils.writeBlockState(state));
-                    }
-                    net.minecraft.nbt.CompoundTag b = new net.minecraft.nbt.CompoundTag();
-                    b.put("pos", ints(x, y, z));
-                    b.putInt("state", i);
-                    net.minecraft.nbt.CompoundTag data = wiring.get(index(x, y, z));
-                    if (data != null) b.put("nbt", data.copy());
-                    blocks.add(b);
-                }
-        if (blocks.isEmpty()) return null;
-        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
-        tag.put("size", ints(sx, sy, sz));
-        tag.put("palette", palette);
-        tag.put("blocks", blocks);
-        tag.put("entities", new net.minecraft.nbt.ListTag());
-        return net.minecraft.nbt.NbtUtils.addCurrentDataVersion(tag);
-    }
-
-    private static net.minecraft.nbt.ListTag ints(int... values) {
-        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
-        for (int v : values) list.add(net.minecraft.nbt.IntTag.valueOf(v));
-        return list;
+        return schematic == null ? null : schematic.structure(sx, sy, sz, this::at);
     }
 
     void turn(double dx, double dy) {
