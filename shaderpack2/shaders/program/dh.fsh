@@ -171,6 +171,7 @@ void main() {
     float glow = v_material == DH_BLOCK_ILLUMINATED ? 1.0 : v_material == DH_BLOCK_LAVA ? lava_glow : 0.0;
     vec2 light = v_light;
     vec3 color = v_color.rgb;
+    vec4 crown = vec4(0.0); // leaves: which way they are lit from, and how deep in their crown they are
 #ifdef PROGRAM_DH_TERRAIN
     // The meadows' and woods' patches of colour go on where Minecraft's own chunks end (program/gbuffers.vsh).
     if (v_material == DH_BLOCK_GRASS) {
@@ -182,7 +183,10 @@ void main() {
         }
         color = meadow_green(color, gust_place(v_scene_pos));
     } else if (v_material == DH_BLOCK_LEAVES) {
-        color = leaf_green(color, gust_place(v_scene_pos));
+        // Lit as the mass it is part of, with the sun through it, as the crowns in Minecraft's own chunks are
+        // (program/gbuffers.fsh): else a wood turns dark and flat where they end.
+        crown = crown_far(v_scene_pos, normalize(v_normal));
+        color = leaf_green(color, gust_place(v_scene_pos)) * mix(vec3(1.0), vec3(0.84, 0.92, 0.98), crown.w);
     }
     // The lights of home (lib/far_lights.glsl): its lamps shine by how bright they are (it calls every block that gives
     // any light a lamp), in a warmer version of their colour, and lamplit walls show windows.
@@ -211,12 +215,16 @@ void main() {
     out_normal = vec4(e, e);
 #ifdef PROGRAM_DH_TERRAIN
     // Hillsides as slopes, not as stairs (lib/far_slope.glsl).
-    if (v_material != DH_BLOCK_LEAVES && v_material != DH_BLOCK_WOOD && v_material != DH_BLOCK_METAL && glow <= 0.0) {
+    if (v_material == DH_BLOCK_LEAVES) {
+        out_normal.xy = encode_normal(crown.xyz);
+    } else if (v_material != DH_BLOCK_WOOD && v_material != DH_BLOCK_METAL && glow <= 0.0) {
         out_normal.xy = encode_normal(far_slope(v_scene_pos, normalize(v_normal)));
     }
 #endif
-    out_light = vec4(light, 1.0, glow);
-    out_material = vec4(v_material == DH_BLOCK_WATER ? 0.9 : 0.1, 0.0, 0.0, drawing_code(1.0));
+    // The third number of the material tells the deferred pass how much sun comes through: more than 0 only for leaves.
+    bool leaves = dot(crown.xyz, crown.xyz) > 0.0;
+    out_light = vec4(light, leaves ? mix(1.0, 0.55, crown.w) : 1.0, glow);
+    out_material = vec4(v_material == DH_BLOCK_WATER ? 0.9 : 0.1, 0.0, leaves ? max(sqr(1.0 - crown.w), 0.01) : 0.0, drawing_code(1.0));
 }
 
 #endif

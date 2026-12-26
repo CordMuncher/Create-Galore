@@ -5,7 +5,7 @@
 #define LIB_CROWN
 
 #include "/lib/voxel_sample.glsl"
-#include "/lib/gust.glsl"
+#include "/lib/foliage.glsl"
 
 uniform sampler3D cg_sdf_tex;
 
@@ -29,15 +29,10 @@ float crown_leafy(vec3 p) {
 }
 
 // The crown at a point (scene space) on a leaf block's face: xyz which way is out of it (one long), w how deep in
-// it the point is (0 the tip of a twig .. 1 its heart). Past the block copy, a stand-in that looks about the same on
-// average: the face's own way, turned up towards the light, over soft lumps nine blocks across.
+// it the point is (0 the tip of a twig .. 1 its heart). Past the block copy, the stand-in of lib/foliage.glsl.
 vec4 crown_at(vec3 scene, vec3 face) {
     vec3 p = vox_pos(scene);
-    const float turn = TAU / gust_wrap;
-    vec3 at = vec3(gust_place(scene), scene.y + cameraPositionFract.y + float(cameraPositionInt.y));
-    vec3 lump = sin(vec3(at.x * (turn * 227.0) + at.z * 0.5, at.z * 0.9 + at.x * (turn * 113.0),
-                         at.y * (turn * 241.0) - at.z * 0.4)).xyz;
-    vec4 far = vec4(normalize(face * 0.6 + vec3(0.0, 0.5, 0.0) + lump * 0.4), 0.5 - 0.2 * face.y - 0.2 * lump.y);
+    vec4 far = crown_far(scene, face);
     float near = box_fade(p);
     if (near <= 0.0) {
         return far;

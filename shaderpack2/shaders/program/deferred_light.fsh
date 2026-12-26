@@ -300,7 +300,7 @@ void main() {
         gi.rgb *= through_above;
     }
     // (Leaves and grass are thin: whichever way one faces, about half of what lights it is the sky's light through it.)
-    bool thin = s.material == MAT_PLANT || s.material == MAT_LEAVES;
+    bool thin = s.material == MAT_PLANT || s.material == MAT_LEAVES || (lod && s.subsurface > 0.0);
     vec3 sky_here = thin ? mix(sky_light_on(n), g_sky_side.rgb, 0.5) : sky_light_on(n);
     vec3 open_sky = sky_here * vanilla_sky_share(sky_level) * through_above;
 #ifdef GI
@@ -376,7 +376,8 @@ void main() {
         g_caustic = -1.0;
         sun = g_light_color.rgb * facing * shadow_edge(sun_reach);
     } else if (lod) {
-        sun = g_light_color.rgb * facing * sun_beyond_map(s.sky) * far_sun(scene).x * cloud_shadow(scene);
+        sun_reach = vec3(sun_beyond_map(s.sky) * far_sun(scene).x * cloud_shadow(scene));
+        sun = g_light_color.rgb * facing * sun_reach;
     }
 #endif
     parts.sun = sun;
