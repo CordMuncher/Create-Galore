@@ -98,6 +98,9 @@ for program in ("basic", "textured", "textured_lit", "skybasic", "skytextured", 
                 "hand_water", "particles", "lightning"):
     add("gbuffers_" + program, WORLD, ["PROGRAM_" + program.upper()])
 
+# Stone, earth, planks: no holes to cut out, so the card can throw out what lies behind before it works out its colour.
+add("gbuffers_terrain_solid", WORLD, ["PROGRAM_TERRAIN", "PROGRAM_TERRAIN_SOLID"])
+
 # Create's machines through Colorwheel.
 add("clrwl_gbuffers", WORLD, ["COLORWHEEL", "PROGRAM_CLRWL"])
 for program in ("translucent", "glint", "additive", "lightning", "damagedblock"):

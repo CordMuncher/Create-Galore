@@ -90,6 +90,8 @@ const float hot_bloom = 2.0;
 #else
 const float hot_bloom = 1.0;
 #endif
+// How much more a far lamp blooms at night.
+const float far_glow = 14.0;
 // How bright the sky can be in the bloom: the sun's disc blooms as a tight glow instead of searing a wide patch.
 const float sky_bloom_cap = 4.0;
 #endif
@@ -121,6 +123,8 @@ void main() {
         }
         float distance = distance_at(at);
         float boost = 1.0 + fogginess * fog_share(distance);
+        // A lamp far off at night is a pixel or two (lib/far_lights.glsl): its glow makes it a small round light.
+        boost += far_glow * g_night * smoothstep(30.0, 90.0, distance) * smoothstep(0.9, 1.6, luminance(c));
         c *= boost;
         if (distance >= far) {
             c *= min(1.0, sky_bloom_cap / max(luminance(c), 1e-4)); // the sun: its glow, not a glare
