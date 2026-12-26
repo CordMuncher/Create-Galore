@@ -121,28 +121,43 @@ vec2 light_far(Look k, float t, CloudMap map) {
     return vec2(clamp(-d3 / 25.0, 0.0, 1.0) * 50.0 + clamp(-d4 / 40.0, 0.0, 1.0) * 90.0, clamp(0.5 + 0.5 * over / 34.0, 0.0, 1.0));
 }
 
-// The light a cloud sends to the eye from t blocks along a look.
+// The light a cloud sends to the eye from t blocks along a look, d from its surface.
 vec3 light_at(Look k, float t, float d, CloudMap map, vec2 far) {
     vec2 rel = k.from.xz + k.dir.xz * t;
     float y = k.y0 + k.dir.y * t;
     float z = y - map.base;
     vec3 l = k.l;
     float quiet = 1.0 - smoothstep(700.0, 3000.0, t);
+    // Near by the heaps of a few blocks have a lit side and a shaded one of their own; further off they are too small to
+    // see and only the big shapes do.
+    float near = 1.0 - smoothstep(400.0, 1600.0, t);
+    float arm = mix(9.0, 4.0, near);
+    float blur = max(2.0 * t * k.pixel, mix(7.0, 0.6, near));
     float d1 = d;
     float d2 = d;
-    if (!cloud_buried(z, map)) {
-        // Without the finest bubbles: they shape the surface, not its light.
-        d1 = cloud_distance(rel + l.xz * 9.0, y + l.y * 9.0, map)
-                + cloud_worn(rel + l.xz * 9.0, y + l.y * 9.0, z + l.y * 9.0, 7.0, quiet);
-        d2 = cloud_distance(rel + l.xz * 26.0, y + l.y * 26.0, map);
-    }
-    float tau = cloud_extinction * (cloud_thick(d1) * 18.0 + clamp(-d2 / 12.0, 0.0, 1.0) * 24.0 + far.x);
-    // Shade is never one flat tone: it goes a little lighter and darker, as if laid on with a broad brush.
+    float worn = cloud_worn(rel, y, z, blur, quiet);
     float brushed = 1.0 + 0.75 * (g_cloud_soft - 0.5);
+    float crease = g_cloud_crease;
+    float open = far.y; // how much of the sky it sees
+    if (!cloud_buried(z, map)) {
+        d2 = cloud_distance(rel + l.xz * 26.0, y + l.y * 26.0, map);
+        // What the small heaps on it add, from the noise alone: the stored distances come in steps of half a block,
+        // which would show as rings over so short a way.
+        float field = d - worn;
+        d1 = field + (d2 - field) * arm / 26.0 + cloud_worn(rel + l.xz * arm, y + l.y * arm, z + l.y * arm, blur, quiet);
+        if (near > 0.0) {
+            float up = cloud_worn(rel, y + 5.0, z + 5.0, blur, quiet);
+            open += near * clamp(0.6 * (up - worn) / 5.0, -0.45, 0.45);
+        }
+    }
+    float tau = cloud_dim * (clamp(-d1 / 3.0, 0.0, 1.0) * 18.0 + clamp(-d2 / 12.0, 0.0, 1.0) * 24.0 + far.x);
+    // Shade is never one flat tone: it goes a little lighter and darker, as if laid on with a broad brush (brushed), and
+    // the creases between the heaps are deeper and their crowns lighter, in the sun and out of it.
+    brushed *= 1.0 - 0.3 * crease;
     // Seen from above, a closed sheet has valleys: they lie in the shade of what stands round them.
     float crest = mix(1.0, smoothstep(-55.0, 25.0, z - map.tall) * 0.7 + 0.35, map.deck);
-    float facing = smoothstep(-0.2, 0.95, 0.55 * (d1 - d) / 9.0 + 0.45 * (d2 - d) / 26.0);
-    vec3 c = k.sun * cloud_key(tau, k.cos_theta) * mix(0.5, 1.08, facing) * crest + k.shade * (mix(0.62, 1.18, far.y) * brushed)
+    float facing = smoothstep(-0.2, 1.25, mix(0.55, 0.7, near) * (d1 - d) / arm + mix(0.45, 0.3, near) * (d2 - d) / 26.0) * (1.0 - 0.35 * max(crease, 0.0));
+    vec3 c = k.sun * cloud_key(tau, k.cos_theta) * mix(0.42, 1.0, facing) * crest + k.shade * (mix(0.62, 1.18, open) * brushed)
             + k.below * (1.0 - 0.75 * map.deck) * exp(-max(z, 0.0) * 0.02);
     if (map.deck > 0.0) {
         // Under a closed sky: what hangs low is dark, the hollows between are lighter, and where the sheet is thin the
@@ -231,7 +246,7 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
         float d = cloud_distance(rel, y, map);
         // Far off the clouds are broad, quiet shapes.
         float quiet = 1.0 - smoothstep(700.0, 3000.0, t);
-        float reach = (cloud_bumps + cloud_fine) * quiet * (1.0 - smoothstep(12.0, 40.0, cover * 2.0));
+        float reach = (cloud_bumps + cloud_heaps + cloud_fine) * quiet * (1.0 - smoothstep(12.0, 40.0, cover * 2.0));
         if (d < reach && d > -cloud_edge - reach) {
             d += cloud_worn(rel, y, y - map.base, cover * 2.0, quiet);
         } else if (d >= reach) {
@@ -286,7 +301,7 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
                     far = light_far(k, middle, map);
                     far_at = middle;
                 }
-                seen = light_at(k, middle, min(0.5 * (d_was + d), 0.0), map, far);
+                seen = light_at(k, a + min(1.5, 0.5 * (b - a)), min(d_was, 0.0) - 1.0, map, far);
             }
             // Fading out at the end of their reach as a whole, not getting thinner: a look still ends at their surface.
             float shown = taken * (1.0 - smoothstep(0.7 * cloud_reach, cloud_reach, middle * flat_len));
