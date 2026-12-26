@@ -75,7 +75,7 @@
     {
       "type": "modonomicon:text",
       "title": "",
-      "text": "Put the **Ballast Tanks in the roof**. Surfaced, a sub floats with its tanks at the waterline, so roof tanks keep the hull and propellers under, ready to drive.\\\n\\\nGive the **Pump Controller** its own engine, piped to the tanks and to a Ballast Vent in the floor. At 32 RPM it moves about 310 mB a second on the Computer's fast setting: ten tanks start down about 45 s after you set a depth."
+      "text": "Put the **Ballast Tanks in the roof**. Surfaced, a sub floats with its tanks at the waterline, so roof tanks keep the hull and propellers under, ready to drive.\\\n\\\nGive the **Pump Controller** its own engine, piped to the tanks and to a Ballast Vent in the floor. At 32 RPM it moves about 310 mB a second on the Computer's fast setting: ten tanks start down about 45 s after you set a depth. At 128 RPM, with the vent touching a tank, a big sub starts down in about 30 s."
     },
     {
       "type": "modonomicon:text",
@@ -85,7 +85,7 @@
     {
       "type": "modonomicon:text",
       "title": "",
-      "text": "**Steer** with a comparator each side of the Steering Wheel, linked to that side's transmission: a full turn stops one square and swings the sub round at about 25° a second. A Throttle Lever linked to both sets the speed.\\\n\\\nA Winds & Weather Rudder spins and tips a sub at the surface, so leave it to boats. Board through an iron trapdoor in the roof with a ladder down: full blocks, machines and shut trapdoors seal; slabs, stairs and panes leak."
+      "text": "**Steer** with a comparator each side of the Steering Wheel, linked to that side's transmission: a full turn stops one square and swings the sub round at about 25° a second. A Throttle Lever linked to both sets the speed.\\\n\\\nLeave Winds & Weather Rudders off: they spin and tip a sub at the surface. Board through an iron trapdoor in the roof with a ladder down: full blocks, machines and shut trapdoors seal; slabs, stairs and panes leak."
     },
     {
       "type": "modonomicon:spotlight",
@@ -125,6 +125,11 @@
       "type": "modonomicon:text",
       "title": "",
       "text": "[#](FFFFFF)[#]() **In depth.** Deep Seas also holds an unfinished Create Abyss dimension, but it only switches on in development builds, so it is not in this pack."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "Ask the Book",
+      "text": "Where the book has its voice, ask it for a submarine: a small explorer, a whale, a long war boat or a grand old Nautilus, in your colours and with your changes, or one put together from their parts. Its schematic prints with its tanks, lines and glue in place."
     },
     {
       "type": "modonomicon:text",
