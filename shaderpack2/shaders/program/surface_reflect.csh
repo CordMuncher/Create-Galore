@@ -68,7 +68,7 @@ vec3 mirrored(ivec2 texel) {
         r = normalize(r + s.face * (0.05 - into));
     }
     vec3 from = scene + s.face * 0.04;
-    float traced = smoothstep(0.7, 0.9, s.smoothness) * (1.0 - smoothstep(0.6 * see_far, see_far, away));
+    float traced = smoothstep(0.5, 0.9, s.smoothness) * (1.0 - smoothstep(0.6 * see_far, see_far, away));
     vec3 light = vec3(0.0);
     if (traced < 1.0) {
         light = light_around(vox_pos(from), from, r, s.sky) * (1.0 - traced);

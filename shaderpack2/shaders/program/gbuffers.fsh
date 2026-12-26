@@ -560,7 +560,7 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
     // The sky and its clouds where the sky can be seen (Minecraft's sky light says), a dim copy of the water's own
     // light below ground.
     reflected = 0.0;
-    vec3 r = reflect(-to_eye, n);
+    vec3 r = water_look(to_eye, n);
     r.y = inside ? -abs(r.y) : abs(r.y);
     vec3 own_reflection = (inside ? light_here * 0.05
                                   : mix(light_here * 0.05, reflect_sky(r, v_scene_pos, soft),

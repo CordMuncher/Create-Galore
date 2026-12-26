@@ -134,9 +134,9 @@ void water_foam(vec2 foam, vec3 form, vec3 light_here, inout vec3 glow, inout ve
     vec3 airy = light_here * vec3(0.1, 0.25, 0.3);
     glow = mix(glow, airy * form, 0.6 * foam.y);
     through *= 1.0 - 0.6 * foam.y;
-    vec3 snow = 0.52 * mix(vec3(0.96, 1.0, 1.05) * luminance(light_here), light_here, 0.4);
+    vec3 snow = 0.36 * mix(vec3(0.96, 1.0, 1.05) * luminance(light_here), light_here, 0.4);
     // Flat water catches little of a sun near the horizon, but foam stands up into its light.
-    snow *= mix(vec3(1.0), vec3(1.9, 1.25, 1.1), water_dusk() * smoothstep(-0.05, 0.03, g_sun_dir.y));
+    snow *= mix(vec3(1.0), vec3(2.7, 1.8, 1.6), water_dusk() * smoothstep(-0.05, 0.03, g_sun_dir.y));
     glow = mix(glow, snow * mix(vec3(1.0), form, 0.35), foam.x);
     through *= 1.0 - foam.x;
 }
