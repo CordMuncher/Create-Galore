@@ -158,6 +158,7 @@ void main() {
     mist_sky = mix(mist_sky, luminance(mist_sky) * blue_tone, 0.75);
     vec3 mist_sun = sun_tone * (0.16 + 0.1 * forward(cos_light, 0.55));
     float hour = mist_hour();
+    bool looks_low = hour > 0.0 || gold > 0.0; // whether anything needs the land's low ground: most of the day nothing does
     float dry_density = haze_thickness();
     vec3 beam_light = sun_tone * (0.09 + 0.09 * forward(cos_light, 0.55));
     float beam_hour = mix(0.25, 1.0, g_light_dir.w * (1.0 - smoothstep(0.3, 0.75, g_light_dir.y))) * (1.0 - 0.7 * rainStrength);
@@ -189,7 +190,10 @@ void main() {
         vec3 dry_light = dry_color * (1.0 - dry_sun + dry_sun * light.rgb);
 
         // The mist.
-        Mist m = mist_at(p.xz, hour, span);
+        Mist m = Mist(0.0, 1.0, 0.0, 0.0, 0.0);
+        if (looks_low) {
+            m = mist_at(p.xz, hour, span);
+        }
         float wide = look_wide * t * 0.4;
         m.soft = sqrt(m.soft * m.soft + wide * wide);
         float sheet_soft = sqrt(1.4 + wide * wide);
@@ -210,7 +214,7 @@ void main() {
                 * (1.0 - smoothstep(30.0, 90.0, 0.5 * (y0 + y1) - m.sheet));
         // A beam is light with shade round it: this place against the 16 blocks about it.
         float beam = 0.0;
-        if (t < 128.0) {
+        if (t < 128.0 && max3(light.rgb) > 0.0) {
             float covered = 1.0 - smoothstep(0.5, 0.9, light.a);
             float broken = smoothstep(0.1, 0.8, 1.0 - luminance(air_light(p, 8.0).rgb));
             beam = mix(BEAM * broken * beam_hour, BEAM_INDOORS, covered) * (1.0 - smoothstep(32.0, 128.0, t));

@@ -19,7 +19,9 @@
 // stamps), the box reached it or the time of day jumped, and takes one turn in calm_interval after that, which is enough to follow the sun and
 // the weather. As a calm tile's rays fade by the turn and not by the frame, it holds as many of them as a busy one: the
 // light is as smooth, and it stands steadier. Looking away and back leaves it calm. Tiles more than far_tiles blocks
-// from you (and from where you are heading) take half the turns either way, and most of the box is that far.
+// from you (and from where you are heading) take half the turns either way, and most of the box is that far. A tile in
+// the open, with (nearly) the full sky over every spot of it, takes half as many again and settles sooner: out there the sky and the sun
+// are nearly all of the light, and what bounces is a small, smooth share of it.
 //
 // OWN DENOISER (a world-space store that gathers rays over frames): a light cache rather than a screen filter, so it
 // can likely stay under Ray Reconstruction (see the README's "Own denoisers and Ray Reconstruction").
@@ -45,6 +47,7 @@ const ivec3 gi_count_offset = ivec3(VOX_X, 0, 0);
 shared uint s_active;
 shared uint s_turns; // the busy turns this tile has left
 shared uint s_stamp;
+shared uint s_roofed; // something hides the sky from some of the tile
 shared uint s_changed;
 shared uint s_fresh; // the box just reached some of it
 shared uint s_trace_count;
@@ -56,6 +59,9 @@ const float far_tiles = 24.0;
 const uint settle_turns = 200u;
 const float unsettled_memory = 250.0; // of that, what a tile keeps when something near it changes: gone sooner
 const float jumped_memory = 14.0; // and when the time of day jumps: next to nothing of it holds
+const uint settle_turns_open = 64u;
+const float gi_memory_open = 350.0;
+const uint open_tile = 0x80000000u; // the mark of a tile in the open, with its turns
 const int calm_interval = 4;
 const int changed_reach_tiles = 3;
 const uint no_turn_yet = 0xffffffffu;
@@ -160,33 +166,34 @@ void main() {
         s_active = in_view(vec3(tile_min) + 4.0, 7.0, 10.0) ? 1u : 0u;
         s_trace_count = 0u;
         s_changed = 0u;
-        s_fresh = 0u;
-        // The frame it last took a turn, and the busy turns it had left then.
+        s_fresh = vox_was_in_box(tile_min, 0) ? 0u : 1u; // (the box moves by whole tiles)
+        s_roofed = 0u;
+        // The frame it last took a turn, the busy turns it had left then, and whether it lies in the open.
         s_stamp = data_load(gi_turn_index(tile));
-        s_turns = min(s_stamp >> 20u, settle_turns);
+        s_turns = min((s_stamp & ~open_tile) >> 20u, settle_turns);
+        bool is_open = s_stamp != no_turn_yet && (s_stamp & open_tile) != 0u;
         bool is_far = vox_tile_distance(vec3(tile_min) + 4.0) >= far_tiles;
-        int interval = (s_turns > 0u ? 1 : calm_interval) * (is_far ? 2 : 1);
+        int interval = (s_turns > 0u ? 1 : calm_interval) * (is_far ? 2 : 1) * (is_open ? 2 : 1);
         int offset = int(pcg3d(uvec3(world_tile + 1024)).x & 1023u);
-        // (Iris counts frames modulo 720720, which 8 divides.)
+        // (Iris counts frames modulo 720720, which 16 divides.)
         if ((frameCounter + offset) % interval != 0) {
             s_active = 0u;
         }
     }
     barrier();
-    if (!vox_was_in_box(cell, 0)) {
+    if (s_fresh != 0u) {
         imageStore(cg_gi_img, slot + gi_count_offset, vec4(0.0));
         imageStore(cg_gi_img, slot, vec4(0.0));
-        atomicOr(s_fresh, 1u);
-    }
-    barrier();
-    if (s_fresh != 0u) {
         if (index == 0u) {
             data_store(gi_turn_index(tile), no_turn_yet);
         }
-        s_turns = settle_turns;
-        s_stamp = no_turn_yet;
+        barrier();
+        if (index == 0u) {
+            s_turns = settle_turns;
+            s_stamp = no_turn_yet;
+        }
+        barrier();
     }
-    barrier();
     if (s_active == 0u) {
         return;
     }
@@ -204,13 +211,22 @@ void main() {
     barrier();
     bool another_time = turn_ago > long_ago || frames_since(data_load(data_time_jumped_frame), frameCounter) <= turn_ago;
     bool changed = s_changed != 0u || another_time;
-    float memory = another_time ? jumped_memory : changed && s_turns == 0u ? unsettled_memory : gi_memory;
-    if (index == 0u) {
-        uint left = changed ? settle_turns : s_turns;
-        data_store(gi_turn_index(tile), uint(frameCounter) | (max(left, 1u) - 1u) << 20u);
-    }
 
     uint word = vox_word(cell);
+    // (What water dims lies in the open all the same.)
+    if ((word & (VOX_SOLID | VOX_WATER)) == 0u && vox_sky(word) < 0.85) {
+        atomicOr(s_roofed, 1u);
+    }
+    barrier();
+    bool in_open = s_roofed == 0u;
+    float full = in_open ? gi_memory_open : gi_memory;
+    float memory = another_time ? jumped_memory : changed && s_turns == 0u ? min(unsettled_memory, full) : full;
+    if (index == 0u) {
+        uint left = changed ? settle_turns : s_turns;
+        left = in_open ? min(left, settle_turns_open) : left;
+        data_store(gi_turn_index(tile), uint(frameCounter) | (max(left, 1u) - 1u) << 20u | (in_open ? open_tile : 0u));
+    }
+
     if ((word & VOX_SOLID) != 0u && (word & VOX_PART) == 0u) {
         // A full block or leaves: nothing inside.
         imageStore(cg_gi_img, slot, vec4(0.0));
@@ -242,6 +258,6 @@ void main() {
         count = min(count, memory);
         vec3 average = (old.rgb * count + fresh_light * float(GI_RAYS)) / (count + float(GI_RAYS));
         imageStore(cg_gi_img, s, vec4(average, 1.0));
-        imageStore(cg_gi_img, s + gi_count_offset, vec4(min(count + float(GI_RAYS), gi_memory)));
+        imageStore(cg_gi_img, s + gi_count_offset, vec4(min(count + float(GI_RAYS), full)));
     }
 }
