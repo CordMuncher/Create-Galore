@@ -198,13 +198,17 @@ waves_path = ROOT / 'textures/water_waves.dat'
 waves = ctx.texture((128, 128), 4, waves_path.read_bytes() if waves_path.exists() else bytes(128 * 128 * 4))
 waves.filter = (moderngl.LINEAR, moderngl.LINEAR)
 waves.repeat_x = waves.repeat_y = True
+streaks_path = ROOT / 'textures/cloud_streaks.dat'
+streaks = ctx.texture((1024, 1024), 1, streaks_path.read_bytes() if streaks_path.exists() else bytes(1024 * 1024))
+streaks.filter = (moderngl.LINEAR, moderngl.LINEAR)
+streaks.repeat_x = streaks.repeat_y = True
 moon_im = Image.open(ROOT / 'textures/moon.png').convert('RGBA')
 moon = ctx.texture(moon_im.size, 4, moon_im.tobytes())
 moon.filter = (moderngl.LINEAR, moderngl.LINEAR)
 
 IMAGES = {'cg_sky_img': sky, 'cg_globals_img': globals_tex, 'cg_data_img': data, 'cg_cloud_img': cloud,
           'vt_out': out_img, 'cg_vox_img': vox, 'cg_sdf_img': sdf}
-SAMPLERS = {'cg_water_waves': waves, 'cg_sky_tex': sky, 'cg_globals_tex': globals_tex, 'cg_cloud_noise': noise, 'cg_cloud_shape': shape, 'cg_cloud_field': field, 'cg_moon': moon,
+SAMPLERS = {'cg_water_waves': waves, 'cg_sky_tex': sky, 'cg_globals_tex': globals_tex, 'cg_cloud_noise': noise, 'cg_cloud_shape': shape, 'cg_cloud_field': field, 'cg_moon': moon, 'cg_cloud_streaks': streaks,
             'depthtex0': depth, 'depthtex1': depth, 'colortex0': blank, 'colortex1': blank, 'colortex2': blank,
             'colortex3': blank, 'colortex4': blank, 'cg_world_tex': vox, 'cg_palette_tex': palette, 'cg_sdf_tex': sdf}
 

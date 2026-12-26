@@ -38,7 +38,8 @@
 #include "/lib/wind.glsl"
 #include "/lib/weather.glsl"
 
-uniform sampler3D cg_cloud_field; // see tools/cloud_field.py
+uniform sampler3D cg_cloud_field;   // see tools/cloud_field.py
+uniform sampler2D cg_cloud_streaks; // see tools/cloud_streaks.py
 
 const float cloud_reach = 6000.0;
 const float cloud_far_sky = 60000.0; // a look that went out to the sky, in the distances
@@ -183,9 +184,12 @@ float cloud_distance(vec2 rel, float y, CloudMap map) {
         }
     }
     // The flat base, a little higher and lower from spot to spot.
-    if (14.0 - z > d) {
-        float lobes = textureLod(cg_cloud_noise, vec3(at.x / 256.0, 0.57, at.y / 256.0), 0.0).r;
-        d = max(d, 14.0 * lobes - z);
+    float under = 20.0 - z;
+    if (under > d - 14.0) {
+        under -= 20.0 * textureLod(cg_cloud_noise, vec3(at.x / 512.0, 0.57, at.y / 512.0), 0.0).a;
+        // Rounded where it meets the sides.
+        float f = clamp(0.5 + 0.5 * (under - d) / 14.0, 0.0, 1.0);
+        d = mix(d, under, f) + 14.0 * f * (1.0 - f);
     }
     return d;
 }
@@ -199,8 +203,8 @@ float cloud_body(vec2 rel, float y, CloudMap map) {
 }
 
 // How far the small bubbles move the surface in at a point (blocks; less than 0: out).
-float cloud_worn(vec2 rel, float y, float z, float blur) {
-    float show = 1.0 - smoothstep(12.0, 40.0, blur);
+float cloud_worn(vec2 rel, float y, float z, float blur, float far) {
+    float show = (1.0 - smoothstep(12.0, 40.0, blur)) * far;
     if (show <= 0.0) {
         return 0.0;
     }
@@ -239,45 +243,33 @@ vec3 cloud_sky_light() {
     return mix(c, g_sky_up.rgb * 0.9, max(rainStrength, 0.6 * g_water.z));
 }
 
-// The high layer along a look (only up): its light (rgb, premultiplied) and what gets through it (a). Streaks drawn
-// out along the wind and curling a little, patchy from day to day; lit by the sun scattered forwards and by the
-// sky, thin enough that it never hides the sky behind it. From a point (scene space): the camera, or what water
-// mirrors it at.
-vec4 cirrus(vec3 dir, vec3 sun_light, vec3 sky_light, vec3 from) {
-    if (dir.y < 0.02 || !clouds_here()) {
-        return vec4(0.0, 0.0, 0.0, 1.0);
-    }
+// The high layer along a look (only up): its light (rgb, premultiplied) and what gets through it (a). Brush strokes
+// (textures/cloud_streaks.dat) drawn out along the wind on a sheet far above, here a few, there none, from day to day;
+// thin enough that the sky shows through, brighter towards the sun, and still in its light a while after the low
+// clouds have lost it. From a point (scene space): the camera, or what water mirrors it at.
+vec4 cirrus(vec3 dir, vec3 from) {
+    vec4 none = vec4(0.0, 0.0, 0.0, 1.0);
     float height = cloud_layer() + cirrus_above - cameraPosition.y - from.y;
-    if (height <= 0.0) {
-        return vec4(0.0, 0.0, 0.0, 1.0);
+    if (dir.y < 0.06 || height <= 0.0 || !clouds_here()) {
+        return none;
     }
-    float t = height / dir.y;
     // Faster up there (8192 is still a whole number of every repeat below).
-    vec2 at = g_cloud_anchor - cloud_drift() + from.xz + dir.xz * t;
-    // Turned about 27 degrees, by whole numbers of every repeat below when a position wraps at 8192.
-    vec2 w = vec2(at.x - 0.5 * at.y, 0.5 * at.x + at.y);
-    float turn = cloud_weather_turn();
-    float patches = textureLod(cg_cloud_noise, vec3(at / 8192.0, 0.55 + turn).xzy, 0.0).a;
-    float amount = smoothstep(0.5, 0.8, patches) * CLOUD_AMOUNT * (1.0 - rainStrength);
+    vec2 at = g_cloud_anchor - cloud_drift() + from.xz + dir.xz * (height / dir.y);
+    float patches = textureLod(cg_cloud_noise, vec3(at.x / 8192.0, 0.55 + cloud_weather_turn(), at.y / 8192.0), 0.0).a;
+    float amount = smoothstep(0.3, 0.7, patches) * min(CLOUD_AMOUNT, 1.2) * (1.0 - rainStrength);
     // Fading out towards the horizon, where it gets very far away.
-    amount *= smoothstep(0.05, 0.3, dir.y);
-    if (amount <= 0.001) {
-        return vec4(0.0, 0.0, 0.0, 1.0);
+    amount *= smoothstep(0.06, 0.3, dir.y);
+    if (amount <= 0.0) {
+        return none;
     }
-    // Bent by the slow noise, so the streaks curl like combed hair instead of running in ruled lines.
-    vec2 bend = textureLod(cg_cloud_noise, vec3(w.x / 2048.0, 0.4 + turn, w.y / 2048.0), 0.0).ar - 0.5;
-    vec2 v = w + vec2(0.0, 170.0) * bend.x + vec2(0.0, 26.0) * bend.y;
-    float streaks = textureLod(cg_cloud_noise, vec3(v.x / 2048.0, 0.21 + turn, v.y / 512.0), 0.0).a;
-    float strands = textureLod(cg_cloud_noise, vec3(v.x / 1024.0, 0.83, v.y / 128.0), 0.0).a;
-    float threads = textureLod(cg_cloud_noise, vec3(v.x / 512.0, 0.62, v.y / 32.0), 0.0).a;
-    float wisp = smoothstep(0.35, 0.9, streaks) * (0.35 + 0.65 * smoothstep(0.25, 0.8, strands * 0.7 + threads * 0.3));
-    float alpha = clamp(wisp * 0.4 * amount, 0.0, 0.3);
-    if (alpha <= 0.001) {
-        return vec4(0.0, 0.0, 0.0, 1.0);
+    // Turned to run with the wind, by whole numbers of the sheet's repeat when a position wraps at 8192.
+    vec2 w = vec2(at.x - 2.0 * at.y, 2.0 * at.x + at.y) / 8192.0;
+    float alpha = textureLod(cg_cloud_streaks, w, 0.0).r * amount * 0.62;
+    if (alpha <= 0.002) {
+        return none;
     }
     float cos_theta = dot(dir, g_cloud_light.w > 0.5 ? g_sun_dir.xyz : g_moon_dir.xyz);
-    float phase = mix(cloud_phase(cos_theta, 0.6), 1.0, 0.4);
-    vec3 light = sun_light * phase * 0.4 + sky_light * 0.8;
+    vec3 light = g_cloud_light.rgb * (0.42 + 0.1 * cloud_phase(cos_theta, 0.6)) + cloud_sky_light() * 0.8;
     return vec4(light * alpha, 1.0 - alpha);
 }
 

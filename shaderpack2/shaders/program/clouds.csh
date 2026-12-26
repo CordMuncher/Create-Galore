@@ -67,6 +67,49 @@ struct March {
     float mid;  // where most of it is
 };
 
+// What the light at a point in a cloud needs to know of its look.
+struct Look {
+    vec3 from;
+    vec3 dir;
+    float y0;
+    float pixel;     // the angle it stands for (radians)
+    vec3 l;          // towards the light
+    vec3 sun;        // its light, as this look sees a lit side
+    float cos_theta; // between the look and the light
+    vec3 shade;      // the hour's shade
+    vec3 below;      // what comes back up from the ground
+    vec3 air;        // the sky's colour behind it
+};
+
+// What of a place's light changes slowly: how much cloud there is towards the light from 40 blocks on (x), and how
+// open it is to the sky (y).
+vec2 light_far(Look k, float t, CloudMap map) {
+    vec2 rel = k.from.xz + k.dir.xz * t;
+    float y = k.y0 + k.dir.y * t;
+    float d3 = cloud_distance(rel + k.l.xz * 60.0, y + k.l.y * 60.0, map);
+    float d4 = cloud_distance(rel + k.l.xz * 130.0, y + k.l.y * 130.0, map);
+    float over = cloud_distance(rel, y + 34.0, map);
+    return vec2(clamp(-d3 / 25.0, 0.0, 1.0) * 50.0 + clamp(-d4 / 40.0, 0.0, 1.0) * 90.0, clamp(0.5 + 0.5 * over / 34.0, 0.0, 1.0));
+}
+
+// The light a cloud sends to the eye from t blocks along a look.
+vec3 light_at(Look k, float t, CloudMap map, vec2 far) {
+    vec2 rel = k.from.xz + k.dir.xz * t;
+    float y = k.y0 + k.dir.y * t;
+    float z = y - map.base;
+    vec3 l = k.l;
+    float quiet = 1.0 - smoothstep(700.0, 3200.0, t);
+    float d1 = cloud_distance(rel + l.xz * 9.0, y + l.y * 9.0, map)
+            + cloud_worn(rel + l.xz * 9.0, y + l.y * 9.0, z + l.y * 9.0, max(t * k.pixel * 2.0, 3.0), quiet);
+    float d2 = cloud_distance(rel + l.xz * 26.0, y + l.y * 26.0, map);
+    float tau = cloud_extinction * (cloud_thick(d1) * 15.0 + clamp(-d2 / 12.0, 0.0, 1.0) * 24.0 + far.x);
+    vec3 c = k.sun * cloud_key(tau, k.cos_theta) + k.shade * mix(0.72, 1.12, far.y)
+            + k.below * (1.0 - 0.75 * map.deck) * exp(-max(z, 0.0) * 0.02);
+    c *= 1.0 - 0.55 * map.shade * (1.0 - smoothstep(25.0, 90.0, z));
+    float haze = (1.0 - exp(-t * length(k.dir.xz) / 2600.0)) * (1.0 - 0.5 * map.deck);
+    return mix(c, k.air, haze);
+}
+
 March march(vec3 from, vec3 dir, float limit, float pixel) {
     March m;
     m.light = vec4(0.0, 0.0, 0.0, 1.0);
@@ -95,27 +138,34 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
         return m;
     }
 
-    vec4 lit = g_cloud_light;
-    vec3 l = lit.w > 0.5 ? g_sun_dir.xyz : g_moon_dir.xyz;
-    float cos_theta = dot(dir, l);
-    vec3 sky_light = cloud_sky_light();
-    vec3 ground_light = lit.rgb * max(l.y, 0.0) * vec3(0.07, 0.07, 0.05);
+    Look k;
+    k.from = from;
+    k.dir = dir;
+    k.y0 = y0;
+    k.pixel = pixel;
+    k.l = g_cloud_light.w > 0.5 ? g_sun_dir.xyz : g_moon_dir.xyz;
+    k.sun = g_cloud_light.rgb * 0.88;
+    k.cos_theta = dot(dir, k.l);
+    k.shade = cloud_sky_light();
+    k.below = g_cloud_light.rgb * max(k.l.y, 0.0) * vec3(0.07, 0.07, 0.05);
     vec3 level = normalize(vec3(dir.x, max(dir.y, 0.02), dir.z));
-    vec3 sky_seen = sky_look(sky_air_seen(level), level);
+    k.air = sky_look(sky_air_seen(level), level);
 
     float through = 1.0;
     vec3 light = vec3(0.0);
     float mid_sum = 0.0;
-    float weight_sum = 0.0;
     float t = t0;
     CloudMap map = cloud_map(from.xz + dir.xz * t);
     float map_next = t + 60.0;
-    float before = 0.0;   // the distance the last look through clear air found, and how far back it was
-    float hop = 0.0;
-    float dt = 0.0;       // the step inside a cloud
-    vec3 sample_light = vec3(0.0);
-    int count = 0;
-    for (int i = 0; i < 90 && t < t1 && through > 0.03; i++) {
+    // The last look taken: where, how far from the surface, how thick the cloud there.
+    float t_was = t;
+    float d_was = 0.0;
+    float thick_was = 0.0;
+    bool inside = false;
+    vec2 far = vec2(0.0);   // the slow part of the light, and where it was looked up
+    float far_at = -1e6;
+    vec3 seen = vec3(0.0);  // the light last worked out
+    for (int i = 0; i < 80 && t < t1 && through > 0.03; i++) {
         if (t >= map_next) {
             map = cloud_map(from.xz + dir.xz * t);
             map.level -= 0.3 * smoothstep(1500.0, 5000.0, t);
@@ -123,77 +173,67 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
         }
         vec2 rel = from.xz + dir.xz * t;
         float y = y0 + dir.y * t;
-        float z = y - map.base;
         float cover = t * pixel; // what the pixel covers there (blocks)
         float d = cloud_distance(rel, y, map);
-        float reach = (cloud_bumps + cloud_fine) * (1.0 - smoothstep(12.0, 40.0, cover * 2.0));
-        if (d > reach) {
-            before = d;
-            hop = max(d - 0.7 * reach, max(2.0, cover));
-            t += hop;
-            dt = 0.0;
-            continue;
+        // Far off the clouds are broad, quiet shapes.
+        float quiet = 1.0 - smoothstep(700.0, 3200.0, t);
+        float reach = (cloud_bumps + cloud_fine) * quiet * (1.0 - smoothstep(12.0, 40.0, cover * 2.0));
+        if (d < reach && d > -cloud_edge - reach) {
+            d += cloud_worn(rel, y, y - map.base, cover * 2.0, quiet);
+        } else if (d >= reach) {
+            d -= 0.7 * reach;
         }
-        d += cloud_worn(rel, y, z, cover * 2.0);
+        float a = t_was;
+        float b = t;
+        float thick = 0.0;
         if (d > 0.0) {
-            before = d;
-            hop = max(d * 0.65, max(1.5, cover));
-            t += hop;
-            dt = 0.0;
-            continue;
+            if (!inside) {
+                t_was = t;
+                d_was = d;
+                t += max(d * (d > 12.0 ? 1.0 : 0.7), max(2.5, 1.5 * cover));
+                continue;
+            }
+            // Out the far side: up to where the surface was crossed.
+            b = a + (t - a) * d_was / (d_was - d);
+            inside = false;
+        } else {
+            thick = cloud_thick(d);
+            if (!inside) {
+                // In: from where the surface was crossed.
+                a = d_was > 0.0 ? a + (t - a) * d_was / (d_was - d) : t;
+                inside = true;
+                thick_was = 0.0;
+            }
         }
-        if (dt == 0.0) {
-            // In: back to where the surface was crossed, between the last look and this one.
-            float back = hop > 0.0 ? hop * clamp(-d / max(before - d, 1e-3), 0.0, 1.0) : 0.0;
-            t -= back;
-            dt = 2.0 + 0.5 * cover;
-            hop = 0.0;
-            count = 0;
-            // The first stretch, looked at in its middle.
-            t += 0.5 * dt;
-            before = 0.0;
-            hop = 0.0;
-            d = -min(-d, 0.5 * dt);
+        if (b > a) {
+            float middle = 0.5 * (a + b);
+            float fade = 1.0 - smoothstep(0.7 * cloud_reach, cloud_reach, middle * flat_len);
+            float taken = through * (1.0 - exp(-0.5 * (thick_was + thick) * cloud_extinction * fade * (b - a)));
+            // The light, wherever enough of the cloud shows to tell.
+            if (taken > 0.015 || far_at < 0.0) {
+                if (abs(middle - far_at) > 14.0) {
+                    far = light_far(k, middle, map);
+                    far_at = middle;
+                }
+                seen = light_at(k, middle, map, far);
+            }
+            light += seen * taken;
+            mid_sum += middle * taken;
+            through -= taken;
         }
-        rel = from.xz + dir.xz * t;
-        y = y0 + dir.y * t;
-        float density = cloud_thick(d) * (1.0 - smoothstep(0.7 * cloud_reach, cloud_reach, t * flat_len));
-        if ((count & 1) == 0) {
-            // Towards the light.
-            float d1 = cloud_distance(rel + l.xz * 9.0, y + l.y * 9.0, map)
-                    + cloud_worn(rel + l.xz * 9.0, y + l.y * 9.0, z + l.y * 9.0, max(cover * 2.0, 3.0));
-            float d2 = cloud_distance(rel + l.xz * 26.0, y + l.y * 26.0, map);
-            float d3 = cloud_distance(rel + l.xz * 60.0, y + l.y * 60.0, map);
-            float d4 = cloud_distance(rel + l.xz * 130.0, y + l.y * 130.0, map);
-            float tau = cloud_extinction * (density * 4.0 + cloud_thick(d1) * 13.0 + clamp(-d2 / 12.0, 0.0, 1.0) * 24.0
-                    + clamp(-d3 / 25.0, 0.0, 1.0) * 50.0 + clamp(-d4 / 40.0, 0.0, 1.0) * 90.0);
-            float over = cloud_distance(rel, y + 34.0, map);
-            float open = clamp(0.5 + 0.5 * over / 34.0, 0.0, 1.0);
-            vec3 from_below = ground_light * (1.0 - 0.75 * map.deck) * exp(-max(z, 0.0) * 0.02);
-            sample_light = lit.rgb * cloud_key(tau, cos_theta) * 0.88 + sky_light * mix(0.72, 1.12, open) + from_below;
-            sample_light *= 1.0 - 0.55 * map.shade * (1.0 - smoothstep(25.0, 90.0, z));
-            float haze = (1.0 - exp(-t * flat_len / 2600.0)) * (1.0 - 0.5 * map.deck);
-            sample_light = mix(sample_light, sky_seen, haze);
-        }
-        count++;
-        float step_through = exp(-density * cloud_extinction * dt);
-        float taken = through * (1.0 - step_through);
-        light += sample_light * taken;
-        mid_sum += t * taken;
-        weight_sum += taken;
-        through *= step_through;
-        float next = dt * 1.45;
-        t += 0.5 * (dt + next);
-        dt = next;
+        t_was = t;
+        d_was = d;
+        thick_was = thick;
+        t += clamp(abs(d) * 0.8, 3.5 + 0.5 * cover, 24.0);
+    }
+    if (through < 1.0) {
+        m.mid = mid_sum / (1.0 - through);
     }
     if (through < 0.03) {
         light /= 1.0 - through;
         through = 0.0;
     }
     m.light = vec4(light, through);
-    if (weight_sum > 1e-4) {
-        m.mid = mid_sum / weight_sum;
-    }
     return m;
 }
 
@@ -235,7 +275,7 @@ void main() {
             vec4 fresh = vec4(0.0, 0.0, 0.0, 1.0);
             if (clouds_here()) {
                 fresh = march(from, d, cloud_far_sky, 0.012).light;
-                vec4 high = cirrus(d, g_cloud_light.rgb, cloud_sky_light(), from);
+                vec4 high = cirrus(d, from);
                 fresh.rgb += fresh.a * high.rgb;
                 fresh.a *= high.a;
             }
@@ -264,7 +304,7 @@ void main() {
         vec3 dir = normalize(mat3(gbufferModelViewInverse) * pixel_to_view(p, 1.0));
         m = march(vec3(0.0), dir, limit, pixel_angle());
         if (limit >= cloud_far_sky && m.light.a > 0.0) {
-            vec4 high = cirrus(dir, g_cloud_light.rgb, cloud_sky_light(), vec3(0.0));
+            vec4 high = cirrus(dir, vec3(0.0));
             m.light.rgb += m.light.a * high.rgb;
             m.light.a *= high.a;
         }
