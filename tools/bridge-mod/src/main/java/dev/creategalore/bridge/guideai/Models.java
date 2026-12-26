@@ -848,7 +848,7 @@ public final class Models {
             report = (report.isEmpty() ? "" : report + "\n") + changeReport(changes, cells, base, origin, base.size());
         }
         report += saved;
-        byte[] picture = !draft ? null : motion == null ? Preview.render(cells, sx, sy, sz) : Preview.render(cells, sx, sy, sz, motion.moved());
+        byte[] picture = !draft ? null : Preview.render(cells, sx, sy, sz, motion == null ? null : motion.moved(), wiring);
         return new Result(model, null, report, draft, picture);
     }
 
