@@ -325,6 +325,8 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
         face = -face;
     }
     WaterSurface surface;
+    Waves waves; // as they are drawn, for the sun's road on them
+    float footprint = 0.0;
     // White water: how much of a side is broken up and full of air (0..1), and its colour.
     float white = 0.0;
     vec3 white_color = vec3(1.0);
@@ -332,7 +334,6 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
     if (!side) {
         float open = smoothstep(0.5, 0.95, levels.y);
         float rain = g_water.x * smoothstep(0.8, 0.9, levels.y);
-        float footprint;
         float foam;
         Waves w = water_waves_seen(v_scene_pos, to_eye, open, swell_room(v_scene_pos), rain, footprint, foam);
 #ifdef RAIN_RINGS
@@ -348,6 +349,7 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
         }
         // Foam (lib/foam.glsl); from under the water it is only in the way of the light, and left out.
         white = inside ? 0.0 : foam_white(water_local(v_scene_pos), foam, footprint);
+        waves = w;
         surface = water_finish(w, face, to_eye, inside);
         surface.fresnel *= 1.0 - white; // foam is no mirror
     } else {
@@ -357,6 +359,8 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
         none.seen = 0.0;
         none.rough = 0.0;
         none.swell = vec2(0.0);
+        none.crest = 0.0;
+        waves = none;
         surface = water_finish(none, vec3(0.0, 1.0, 0.0), to_eye, inside);
         surface.n = face;
         surface.cos_v = max(dot(face, to_eye), 0.0);
@@ -408,11 +412,11 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
     vec3 crests = vec3(0.0);
 #ifdef SUNLIGHT
     float sky_gate = smoothstep(0.05, 0.3, levels.y);
-    if (!inside && sky_gate > 0.0 && g_light_dir.w > 0.5) {
-        vec3 r_sun = reflect(-to_eye, n);
+    if (!inside && sky_gate > 0.0) {
         float reach = shadow_solid(v_scene_pos + vec3(0.0, 0.05, 0.0), 1.0, sun_beyond_map(levels.y))
                 * sky_gate * cloud_shadow(v_scene_pos);
-        sun_glint = sun_seen(r_sun, spread) * fresnel * reach;
+        sun_glint = side ? sun_seen(reflect(-to_eye, n), spread) * fresnel * reach * g_light_dir.w
+                         : water_road(waves, to_eye, footprint, water_local(v_scene_pos), reach) * (1.0 - white);
         crests = water_crest_glow(surface, to_eye, g_light_color.rgb * reach);
     }
 #endif
@@ -454,7 +458,7 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
     float lit = smoothstep(0.02, 0.4, luminance(light_here));
     float depth = inside ? 0.0 : max(thickness, mix(2.0, 1.0, lit));
     vec3 through;
-    vec3 glow = water_body(light_here, extinction, depth, cos_v, through) + crests;
+    vec3 glow = water_body(surface, light_here, extinction, depth, through) + crests;
     if (!side) {
         water_foam(white, light_here, glow, through);
     } else if (white > 0.0) {
