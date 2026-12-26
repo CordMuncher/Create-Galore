@@ -142,7 +142,7 @@ vec3 light_at(Look k, float t, float d, CloudMap map, vec2 far) {
     // the creases between the heaps are deeper and their crowns lighter, in the sun and out of it.
     brushed *= 1.0 - 0.3 * crease;
     // Seen from above, a closed sheet has valleys: they lie in the shade of what stands round them.
-    float crest = mix(1.0, smoothstep(-55.0, 25.0, z - map.tall) * 0.7 + 0.35, map.deck);
+    float crest = mix(1.0, smoothstep(-38.0, 26.0, z - map.tall) * 0.68 + 0.38, map.deck);
     float facing = smoothstep(-0.2, 1.25, mix(0.55, 0.7, near) * (d1 - d) / arm + mix(0.45, 0.3, near) * (d2 - d) / 26.0) * (1.0 - 0.35 * max(crease, 0.0));
     vec3 c = k.sun * cloud_key(tau, k.cos_theta) * mix(0.42, 1.0, facing) * crest + k.shade * (mix(0.62, 1.18, open) * brushed)
             + k.below * (1.0 - 0.75 * map.deck) * exp(-max(z, 0.0) * 0.02);
