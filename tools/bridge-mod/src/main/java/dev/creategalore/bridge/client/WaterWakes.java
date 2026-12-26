@@ -25,7 +25,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * What moves through the water's surface near the camera, for shader packs that draw wakes: players, mobs, boats and
- * Sable's ships whose outline crosses the surface, nearest first, at most {@link #MAX}. Worked out once a frame (Iris's
+ * Sable's ships whose outline crosses the surface, nearest first (a ship counts as four times nearer than it is, so a
+ * shoal of fish never crowds its wake out), at most {@link #MAX}. Worked out once a frame (Iris's
  * frame notifier) and handed to the pack as uniforms (see IrisWaterWakesUniformsMixin): cg_wake_count, and cg_wake0
  * to cg_wake7, a mat4 each:
  * <ul>
@@ -40,12 +41,15 @@ import net.minecraft.world.phys.Vec3;
  * A ship's outline is the bounding rectangle of its hull at the water line (in the ship's own frame), and its ends'
  * taper, draft and displaced water come from the same look at its hull: each column of its blocks counts from its
  * lowest block up to the water line (the hull's inside counts as hull). That look is redone every two seconds or when
- * the water line moves to another layer, a few thousand blocks a frame, and the last one serves until it is done.
+ * the water line moves to another layer (every ten seconds for a ship further off), a few thousand blocks a frame, and
+ * the last one serves until it is done.
  */
 public final class WaterWakes {
     public static final int MAX = 8;
-    /** How far from the camera, across, anything counts (the pack's field reaches 32 blocks). */
+    /** How far from the camera, across, anything but a ship counts (the pack's fine field reaches 32 blocks). */
     private static final double REACH = 30.0;
+    /** And a ship, to the nearest point of its box (the pack's wide field, for ships' waves and foam, reaches 128). */
+    private static final double SHIP_REACH = 120.0;
 
     private static final float[][] MOVERS = new float[MAX][16];
     private static int count;
@@ -56,6 +60,8 @@ public final class WaterWakes {
     private static final int SCAN_BUDGET = 8192;
     /** How long (ticks) a ship's hull look serves before it is redone. */
     private static final long RESCAN = 40;
+    /** And one further off than {@link #REACH}, where a change to its hull hardly shows in its wake. */
+    private static final long RESCAN_FAR = 200;
 
     private WaterWakes() {
     }
@@ -192,12 +198,13 @@ public final class WaterWakes {
             double nearX = Math.max(bounds.minX(), Math.min(camera.x, bounds.maxX()));
             double nearZ = Math.max(bounds.minZ(), Math.min(camera.z, bounds.maxZ()));
             double across = Math.hypot(nearX - camera.x, nearZ - camera.z);
-            if (across > REACH) continue;
+            if (across > SHIP_REACH) continue;
             Pose3dc pose = ship.renderPose();
             double px = pose.position().x(), pz = pose.position().z();
             Double surface = surface(level, px, pz, bounds.maxY(), bounds.minY() - 2.0);
             if (surface == null || surface <= bounds.minY() || surface >= bounds.maxY()) continue;
-            Footprint f = footprint(level, ship, pose, px, surface, pz);
+            Footprint f = footprint(level, ship, pose, px, surface, pz,
+                    across > REACH ? RESCAN_FAR : RESCAN);
             if (f == null) continue;
             Vec3 middle = pose.transformPosition(new Vec3(f.cx, f.layer + 0.5, f.cz));
             Vec3 way = pose.transformNormal(new Vec3(1.0, 0.0, 0.0));
@@ -221,7 +228,7 @@ public final class WaterWakes {
             m[13] = (float) f.taperPlus;
             m[14] = (float) f.taperMinus;
             m[15] = (float) f.volume;
-            found.add(new Candidate(across, m));
+            found.add(new Candidate(across * 0.25, m));
         }
 
         // Ships no longer about lose their looks.
@@ -264,15 +271,16 @@ public final class WaterWakes {
 
     /**
      * A ship's hull at its water line (its own frame): the last look at it while the next one, started every
-     * {@link #RESCAN} ticks or when the water line moves to another layer, goes on a few columns a frame.
+     * {@code rescan} ticks or when the water line moves to another layer, goes on a few columns a frame.
      */
-    private static Footprint footprint(ClientLevel level, ClientSubLevel ship, Pose3dc pose, double x, double surface, double z) {
+    private static Footprint footprint(ClientLevel level, ClientSubLevel ship, Pose3dc pose, double x, double surface,
+            double z, long rescan) {
         Vec3 local = pose.transformPositionInverse(new Vec3(x, surface, z));
         int layer = (int) Math.floor(local.y);
         long time = level.getGameTime();
         Footprint f = FOOTPRINTS.get(ship);
         Scan scan = SCANS.get(ship);
-        boolean stale = f == null || f.layer != layer || time - f.gameTime >= RESCAN || time < f.gameTime;
+        boolean stale = f == null || f.layer != layer || time - f.gameTime >= rescan || time < f.gameTime;
         if (stale && (scan == null || scan.layer != layer)) {
             BoundingBox3ic plot = ship.getPlot().getBoundingBox();
             if (plot == null) return f;
