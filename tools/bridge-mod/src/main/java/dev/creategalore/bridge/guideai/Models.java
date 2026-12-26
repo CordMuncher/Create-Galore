@@ -36,7 +36,11 @@ public final class Models {
      */
     record Draft(Map<BlockPos, BlockState> cells, int sx, int sy, int sz, JsonArray labels, JsonArray moving, String title,
                  String caption, JsonArray speeds, boolean open, Map<BlockPos, BlockState> base, BlockPos origin, JsonArray wiring,
-                 List<int[]> glue, java.util.Set<BlockPos> loose, long signals) {
+                 List<int[]> glue, java.util.Set<BlockPos> loose, long signals, Theirs theirs) {
+    }
+
+    /** More of a copied build of the player's: how its blocks were set, and which cells of it no player placed. */
+    record Theirs(JsonArray settings, java.util.Set<BlockPos> ground) {
     }
 
     private Models() {
@@ -398,6 +402,8 @@ public final class Models {
         // A build copied from the world: its blocks are the starting point, and what changes on them is marked.
         Map<BlockPos, BlockState> base = null;
         BlockPos origin = null;
+        Theirs theirs = null;
+        List<int[]> theirGlue = List.of();
         JsonArray copies = array(input, "from_world");
         if (copies.size() > 1) return Result.problem("Not built: from_world takes one box at most.");
         if (copies.size() == 1 && copies.get(0).isJsonObject()) {
@@ -421,6 +427,16 @@ public final class Models {
             base = new HashMap<>();
             for (Map.Entry<BlockPos, BlockState> e : copy.blocks().entrySet()) base.put(e.getKey().offset(offset), e.getValue());
             cells.putAll(base);
+            JsonArray settings = new JsonArray();
+            for (JsonElement e : copy.settings()) settings.add(Wiring.moved(e.getAsJsonObject(), Wiring.at(e.getAsJsonObject()).offset(offset)));
+            java.util.Set<BlockPos> ground = new java.util.HashSet<>();
+            for (BlockPos p : copy.ground()) ground.add(p.offset(offset));
+            theirs = new Theirs(settings, ground);
+            theirGlue = new ArrayList<>();
+            for (int[] b : copy.glue()) theirGlue.add(new int[] {b[0] + offset.getX(), b[1] + offset.getY(), b[2] + offset.getZ(),
+                    b[3] + offset.getX(), b[4] + offset.getY(), b[5] + offset.getZ()});
+            // An assembled craft is one piece whatever glue it still has, so a print of it is glued whole.
+            if (copy.ship() && GlueBoxes.assembled(base)) theirGlue = GlueBoxes.complete(base, theirGlue, java.util.Set.of());
         }
         // An open deck the player built is their choice: the cold up high is told to them, not built away.
         if (base != null) open = true;
@@ -437,6 +453,7 @@ public final class Models {
             // A later version of the player's own build is still theirs: its changes stay marked against what they built.
             base = draft0.base();
             origin = draft0.origin();
+            theirs = draft0.theirs();
             open |= draft0.open();
             if (sx == 0) sx = draft0.sx();
             if (sy == 0) sy = draft0.sy();
@@ -460,8 +477,8 @@ public final class Models {
         // each other don't answer each other's controls.
         long signals = draft0 != null ? draft0.signals() : java.util.concurrent.ThreadLocalRandom.current().nextLong();
         JsonArray wiringIn = draft0 != null && draft0.wiring() != null ? draft0.wiring()
-                : laidWiring != null ? Wiring.freshSignals(laidWiring, signals) : new JsonArray();
-        List<int[]> glueIn = new ArrayList<>(draft0 != null ? draft0.glue() : laidGlue);
+                : laidWiring != null ? Wiring.freshSignals(laidWiring, signals) : theirs != null ? theirs.settings() : new JsonArray();
+        List<int[]> glueIn = new ArrayList<>(draft0 != null ? draft0.glue() : theirs != null ? theirGlue : laidGlue);
         java.util.Set<BlockPos> looseIn = draft0 != null ? draft0.loose() : glueIn.isEmpty() ? java.util.Set.of() : GlueBoxes.loose(cells, glueIn);
         JsonArray moves = array(input, "move");
         List<BlockPos[]> slid = new ArrayList<>();
@@ -582,6 +599,9 @@ public final class Models {
         String coveredNote = covered.isEmpty() ? null : "Note: " + String.join("; ", covered)
                 + ". If that wasn't meant, move those blocks first or take the slide back.";
         Map<Character, BlockState> keys = new HashMap<>(), keySkins = new HashMap<>();
+        // Blocks written with data in braces, as commands take it: what they are set to.
+        Map<Character, JsonObject> keySettings = new HashMap<>();
+        Map<BlockPos, JsonObject> written = new HashMap<>();
         java.util.Set<String> undirected = new java.util.TreeSet<>();
         JsonArray palette = array(input, "palette");
         if (palette.size() > MAX_PALETTE) problems.add("at most " + MAX_PALETTE + " palette entries");
@@ -597,6 +617,8 @@ public final class Models {
             BlockState state = parse(worn[0], "palette '" + key + "'", problems, undirected);
             if (state == null) continue;
             keys.put(key.charAt(0), state);
+            JsonObject data = BuildSettings.written(worn[0], state, level, "palette '" + key + "'", problems);
+            if (data != null) keySettings.put(key.charAt(0), data);
             if (worn.length > 1) keySkins.put(key.charAt(0), skin(state, worn[1], "palette '" + key + "'", problems));
         }
         JsonArray layers = array(input, "layers");
@@ -617,6 +639,8 @@ public final class Models {
                         cells.remove(new BlockPos(x, y, z));
                     } else {
                         cells.put(new BlockPos(x, y, z), state);
+                        if (keySettings.get(c) != null) written.put(new BlockPos(x, y, z), keySettings.get(c));
+                        else written.remove(new BlockPos(x, y, z));
                         if (keySkins.get(c) != null) skins.put(new BlockPos(x, y, z), keySkins.get(c));
                     }
                 }
@@ -635,6 +659,7 @@ public final class Models {
             BlockState state = parse(worn[0], "entry " + i, problems, undirected);
             if (state == null) continue;
             BlockState skin = worn.length > 1 ? skin(state, worn[1], "entry " + i, problems) : null;
+            JsonObject data = BuildSettings.written(worn[0], state, level, "entry " + i, problems);
             int x = Diagrams.intOr(b, "x", -1), y = Diagrams.intOr(b, "y", -1), z = Diagrams.intOr(b, "z", -1);
             int x2 = Diagrams.intOr(b, "x2", x), y2 = Diagrams.intOr(b, "y2", y), z2 = Diagrams.intOr(b, "z2", z);
             if (!inside(x, sx) || !inside(y, sy) || !inside(z, sz) || !inside(x2, sx) || !inside(y2, sy) || !inside(z2, sz)) {
@@ -647,9 +672,20 @@ public final class Models {
                 if (state.isAir()) cells.remove(p);
                 else {
                     cells.put(p.immutable(), state);
+                    if (data != null) written.put(p.immutable(), data);
+                    else written.remove(p);
                     if (skin != null) skins.put(p.immutable(), skin);
                 }
             }
+        }
+        for (Map.Entry<BlockPos, JsonObject> e : written.entrySet()) {
+            BlockPos p = e.getKey();
+            if (!cells.containsKey(p)) continue;
+            JsonObject before = wired.get(p);
+            // Data kept from another block that stood there doesn't fit this one.
+            if (before != null && settingsOf.get(p) != cells.get(p).getBlock()) before.remove("nbt");
+            wired.put(p, Wiring.rewritten(before, Wiring.moved(e.getValue(), p)));
+            settingsOf.put(p, cells.get(p).getBlock());
         }
         BlockPos shifted = BlockPos.ZERO;
         if (envelope != null && problems.isEmpty()) {
@@ -677,6 +713,11 @@ public final class Models {
                     Map<BlockPos, BlockState> was = new HashMap<>();
                     for (Map.Entry<BlockPos, BlockState> e : base.entrySet()) was.put(e.getKey().offset(shifted), e.getValue());
                     base = was;
+                    JsonArray settings = new JsonArray();
+                    java.util.Set<BlockPos> ground = new java.util.HashSet<>();
+                    for (JsonElement e : theirs.settings()) settings.add(Wiring.moved(e.getAsJsonObject(), Wiring.at(e.getAsJsonObject()).offset(shifted)));
+                    for (BlockPos p : theirs.ground()) ground.add(p.offset(shifted));
+                    theirs = new Theirs(settings, ground);
                     if (origin != null) origin = origin.subtract(shifted);
                 }
                 java.util.Set<BlockPos> linked = java.util.Set.copyOf(linkedNow);
@@ -791,6 +832,11 @@ public final class Models {
         JsonArray wiringAll = wiring.deepCopy();
         set.forEach((p, rpm) -> wiringAll.add(Wiring.value(p, Math.round(rpm))));
         Wiring.setCurrent(wiringAll);
+        // A block of theirs that stays but is set otherwise is a change too, with nothing to place.
+        Map<BlockPos, String> reset = theirs == null ? Map.of() : BuildSettings.changed(Wiring.dataAt(theirs.settings(), base), base,
+                Wiring.dataAt(wiringAll, cells), cells);
+        java.util.Set<BlockPos> stays = new java.util.HashSet<>();
+        for (BlockPos p : reset.keySet()) if (changes.putIfAbsent(p, false) == null) stays.add(p);
         java.util.Set<BlockPos> looseNow = new java.util.HashSet<>();
         loose.forEach((p, st) -> {
             if (cells.containsKey(p) && cells.get(p).getBlock() == st.getBlock()) looseNow.add(p);
@@ -851,7 +897,7 @@ public final class Models {
         String saved = "";
         if (drafts != null) {
             drafts.add(new Draft(new HashMap<>(cells), sx, sy, sz, labels, movingIn, title, caption, speedsIn, open, base, origin, wiring,
-                    glue, looseNow, signals));
+                    glue, looseNow, signals, theirs));
             saved = "\nThis is model " + drafts.size() + ": start its next version with from_draft " + drafts.size()
                     + " and write only what changes.";
         }
@@ -887,8 +933,14 @@ public final class Models {
             compact(worn, sx, sy, sz, runs);
             model.add("skins", runs);
         }
-        // A craft's Super Glue: the boxes it came with, and boxes for the rest of it. The player's own build keeps its glue.
-        List<int[]> boxes = glue.isEmpty() && (base != null || !GlueBoxes.assembled(cells)) ? glue : GlueBoxes.complete(cells, glue, looseNow);
+        // A craft's Super Glue: the boxes it came with, and boxes for the rest of it, never for the ground it was copied
+        // with. The player's own build without any gets none.
+        Map<BlockPos, BlockState> craft = cells;
+        if (theirs != null && !theirs.ground().isEmpty()) {
+            craft = new HashMap<>(cells);
+            for (BlockPos p : theirs.ground()) if (cells.containsKey(p) && !changes.containsKey(p)) craft.remove(p);
+        }
+        List<int[]> boxes = glue.isEmpty() && (base != null || !GlueBoxes.assembled(cells)) ? glue : GlueBoxes.complete(craft, glue, looseNow);
         if (!boxes.isEmpty()) model.add("glue", GlueBoxes.json(boxes));
         List<BlockPos> touching = new ArrayList<>();
         if (!boxes.isEmpty()) GlueBoxes.pieces(cells, glue, touching);
@@ -899,6 +951,8 @@ public final class Models {
         if (!steps.isEmpty()) report = (report.isEmpty() ? "" : report + "\n") + stepReport(steps, cells);
         String wiredNote = Wiring.report(wiring, set, cells, boxes.size());
         if (wiredNote != null) report = (report.isEmpty() ? "" : report + "\n") + wiredNote;
+        String theirSettings = copies.isEmpty() || theirs == null ? null : BuildSettings.report(theirs.settings(), base);
+        if (theirSettings != null) report = (report.isEmpty() ? "" : report + "\n") + theirSettings;
         if (!touching.isEmpty()) {
             List<String> at = new ArrayList<>();
             for (BlockPos p : touching) at.add(p.getX() + "," + p.getY() + "," + p.getZ());
@@ -912,7 +966,7 @@ public final class Models {
             // The player's own build: they already have what stands; what they need is what the changes place.
             Map<BlockPos, BlockState> placed = new HashMap<>();
             changes.forEach((p, broken) -> {
-                if (!broken) placed.put(p, cells.get(p));
+                if (!broken && !stays.contains(p)) placed.put(p, cells.get(p));
             });
             holdings = placed.isEmpty() || level == null ? null : Materials.against(placed, player, level.getServer(),
                     "What the changes place against what the player holds");
@@ -922,7 +976,7 @@ public final class Models {
                 + "meant that way): " + String.join("; ", undirected) + ".";
         if (base != null) {
             model.add("changes", changeRuns(changes, sx, sy, sz));
-            report = (report.isEmpty() ? "" : report + "\n") + changeReport(changes, cells, base, origin, base.size());
+            report = (report.isEmpty() ? "" : report + "\n") + changeReport(changes, cells, base, reset, stays, origin, base.size());
         }
         report += saved;
         byte[] picture = !draft ? null : Preview.render(cells, sx, sy, sz, motion == null ? null : motion.moved(), wiring);
@@ -1280,7 +1334,7 @@ public final class Models {
 
     private static BlockState parse(String raw, String where, List<String> problems, java.util.Set<String> undirected) {
         try {
-            BlockStateParser.BlockResult parsed = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), raw.strip(), false);
+            BlockStateParser.BlockResult parsed = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), raw.strip(), true);
             // A fence becomes the twin its item places (Diagonal Fences), so it joins diagonally as in the world.
             BlockState state = dev.creategalore.bridge.DiagonalJoins.placed(parsed.blockState());
             // A direction left out takes the block's default, which is often not what was meant (a flat sail panel).
@@ -1374,7 +1428,7 @@ public final class Models {
 
     /** The changes in world coordinates (cell + origin), for the model to tell the player what to place and break. */
     private static String changeReport(Map<BlockPos, Boolean> changes, Map<BlockPos, BlockState> cells, Map<BlockPos, BlockState> base,
-                                       BlockPos origin, int copied) {
+                                       Map<BlockPos, String> reset, java.util.Set<BlockPos> stays, BlockPos origin, int copied) {
         StringBuilder out = new StringBuilder("Copied " + copied + " blocks from the world (world = cell + " + origin.getX() + " "
                 + origin.getY() + " " + origin.getZ() + "). It is the player's own design: improve it in its own shape, look and "
                 + "layout, changing only what they asked for and what a PROBLEM needs, never swapping it for a design of yours "
@@ -1395,10 +1449,14 @@ public final class Models {
             BlockState was = base.get(p), now = cells.get(p);
             if (was != null) was = dev.creategalore.bridge.DiagonalJoins.plain(was);
             if (now != null) now = dev.creategalore.bridge.DiagonalJoins.plain(now);
+            if (stays.contains(p)) {
+                out.append("- set ").append(BuiltInRegistries.BLOCK.getKey(now.getBlock())).append(" at ").append(at).append(": ").append(reset.get(p)).append('\n');
+                continue;
+            }
             if (changes.get(p)) out.append("- break ").append(BlockStateParser.serialize(was)).append(" at ").append(at).append('\n');
             else if (was == null) out.append("- place ").append(BlockStateParser.serialize(now)).append(" at ").append(at).append('\n');
             else out.append("- replace ").append(BlockStateParser.serialize(was)).append(" with ").append(BlockStateParser.serialize(now))
-                    .append(" at ").append(at).append('\n');
+                    .append(" at ").append(at).append(reset.containsKey(p) ? ", and set " + reset.get(p) : "").append('\n');
         }
         return out.toString().strip();
     }

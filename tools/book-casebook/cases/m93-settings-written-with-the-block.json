@@ -1,0 +1,67 @@
+{
+  "title": "A model writes its engine speed, suspension and Tire with the block, in a palette or a block entry, and the checks and the schematic use them",
+  "from": "2026-12-26: a new Stirling Engine runs at 256 RPM, the car guide asks for 128, and the book had no way to set one but a finished part",
+  "kind": "model",
+  "model": {
+    "title": "Axle",
+    "caption": "",
+    "size_x": 5,
+    "size_y": 2,
+    "size_z": 3,
+    "part_of_vehicle": true,
+    "palette": [
+      {
+        "key": "w",
+        "block": "offroad:wheel_mount[facing=west]{CurrentStack:{id:\"offroad:large_tire\"},ScrollValue:7}"
+      },
+      {
+        "key": "e",
+        "block": "offroad:wheel_mount[facing=east]"
+      },
+      {
+        "key": "s",
+        "block": "create:shaft[axis=x]"
+      },
+      {
+        "key": "c",
+        "block": "create:cogwheel[axis=x]"
+      },
+      {
+        "key": "p",
+        "block": "minecraft:spruce_planks"
+      },
+      {
+        "key": "b",
+        "block": "createpropulsion:solid_burner"
+      }
+    ],
+    "layers": [
+      [
+        "ppppp",
+        "wscse",
+        "pbcpp"
+      ]
+    ],
+    "blocks": [
+      {
+        "block": "createpropulsion:stirling_engine[facing=east]{DualRowValue:3}",
+        "x": 1,
+        "y": 1,
+        "z": 2
+      },
+      {
+        "block": "create:cogwheel[axis=x]",
+        "x": 2,
+        "y": 1,
+        "z": 2
+      }
+    ]
+  },
+  "expect": {
+    "has": [
+      "at 1,1,2 at 192 RPM",
+      "2 Tires in Wheel Mounts",
+      "the saved settings of 2 blocks"
+    ]
+  }
+}

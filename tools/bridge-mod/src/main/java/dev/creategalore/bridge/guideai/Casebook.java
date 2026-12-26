@@ -295,7 +295,7 @@ final class Casebook {
                     s.drafts.add(new Models.Draft(l.cells(), l.sx(), l.sy(), l.sz(), new JsonArray(), new JsonArray(), "Loaded", "", speeds, true, null,
                             null, Wiring.freshSignals(l.wiring(), Diagrams.intOr(input, "key", 1)), glue,
                             glue.isEmpty() || input.has("only") ? java.util.Set.of() : GlueBoxes.loose(l.cells(), glue),
-                            Diagrams.intOr(input, "key", 1)));
+                            Diagrams.intOr(input, "key", 1), null));
                     result = "Loaded as model " + s.drafts.size();
                 }
                 case "design_guide" -> result = DesignBriefs.guide(GuideText.string(input, "kind"), s.plain ? new java.util.HashSet<>() : s.briefs);
@@ -364,7 +364,8 @@ final class Casebook {
     /** One tick of the run: a world case waits out its ticks; otherwise cases run until the next world case starts. */
     private static void step(Run run) {
         if (run.waiting != null) {
-            if (--run.ticksLeft > 0) return;
+            // On a busy server the ticks can pass before the case's chunks are in, and entities (Super Glue) aren't seen until then.
+            if (--run.ticksLeft > 0 || run.ticksLeft > -600 && !run.server.overworld().isPositionEntityTicking(run.waitingAt)) return;
             finishWorld(run);
         }
         while (!run.cases.isEmpty()) {

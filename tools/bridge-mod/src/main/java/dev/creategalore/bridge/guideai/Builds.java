@@ -3,8 +3,10 @@ package dev.creategalore.bridge.guideai;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
+import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
 import com.simibubi.create.content.kinetics.KineticNetwork;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import dev.simulated_team.simulated.content.entities.honey_glue.HoneyGlueEntity;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayDeque;
@@ -22,12 +24,14 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
 
 /**
  * The book's way of finding and reading what players built. It only ever reads blocks a player placed
@@ -322,8 +326,17 @@ final class Builds {
         return out.toString();
     }
 
-    /** Blocks copied out of the world for a model (build_model's from_world), keyed by their place in the box; or why not. */
-    record Copy(BlockPos min, Map<BlockPos, BlockState> blocks, String problem) {
+    /**
+     * Blocks copied out of the world for a model (build_model's from_world), keyed by their place in the box; or why not.
+     * {@code settings} is how the player's own blocks are set (a model's wiring), {@code glue} the Super Glue and Honey
+     * Glue on them, {@code ground} the copied blocks no player placed, and {@code ship} says they are one assembled craft.
+     */
+    record Copy(BlockPos min, Map<BlockPos, BlockState> blocks, JsonArray settings, List<int[]> glue, java.util.Set<BlockPos> ground, boolean ship,
+                String problem) {
+        /** Why the box wasn't copied. */
+        static Copy not(BlockPos min, String problem) {
+            return new Copy(min, Map.of(), new JsonArray(), List.of(), java.util.Set.of(), false, problem);
+        }
     }
 
     /**
@@ -337,12 +350,14 @@ final class Builds {
         BlockPos min = new BlockPos(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()));
         BlockPos max = new BlockPos(Math.max(a.getX(), b.getX()), Math.max(a.getY(), b.getY()), Math.max(a.getZ(), b.getZ()));
         if (max.getX() - min.getX() >= maxSide || max.getY() - min.getY() >= maxSide || max.getZ() - min.getZ() >= maxSide)
-            return new Copy(min, Map.of(), "the from_world box can be at most " + maxSide + " blocks a side");
+            return Copy.not(min, "the from_world box can be at most " + maxSide + " blocks a side");
         if (!inRange(player, min, radius) || !inRange(player, max, radius))
-            return new Copy(min, Map.of(), "part of the from_world box is outside the chunks the server runs around the player");
+            return Copy.not(min, "part of the from_world box is outside the chunks the server runs around the player");
         LongOpenHashSet mine = new LongOpenHashSet();
         for (BlockPos p : BlockPos.betweenClosed(min, max)) if (placed.isPlaced(level, p)) mine.add(p.asLong());
         Map<BlockPos, BlockState> out = new HashMap<>();
+        JsonArray settings = new JsonArray();
+        java.util.Set<BlockPos> ground = new java.util.HashSet<>();
         for (BlockPos p : BlockPos.betweenClosed(min, max)) {
             BlockState s = level.getBlockState(p);
             if (s.isAir()) continue;
@@ -353,12 +368,30 @@ final class Builds {
                         take = true;
                         break;
                     }
-            if (take) out.put(p.subtract(min), s);
+            if (!take) continue;
+            BlockPos cell = p.subtract(min);
+            out.put(cell, s);
+            if (!mine.contains(p.asLong())) ground.add(cell);
+            else if (BuildSettings.standing(level, p, s, cell) instanceof JsonObject set) settings.add(set);
         }
-        if (mine.isEmpty()) return new Copy(min, Map.of(), "no player placed any block in the from_world box " + min.getX() + " "
+        if (mine.isEmpty()) return Copy.not(min, "no player placed any block in the from_world box " + min.getX() + " "
                 + min.getY() + " " + min.getZ() + " to " + max.getX() + " " + max.getY() + " " + max.getZ()
                 + " (find_placed_blocks or trace_build give a build's bounds)");
-        return new Copy(min, out, null);
+        return new Copy(min, out, settings, glue(level, min, max), ground, Ships.holding(player, radius, min) != null, null);
+    }
+
+    /** The Super Glue and Honey Glue in a box of the world, cut to it, as the cells [x1, y1, z1, x2, y2, z2] each holds. */
+    private static List<int[]> glue(ServerLevel level, BlockPos min, BlockPos max) {
+        AABB box = AABB.encapsulatingFullBlocks(min, max);
+        List<int[]> out = new ArrayList<>();
+        for (Entity e : level.getEntitiesOfClass(Entity.class, box, g -> g instanceof SuperGlueEntity || g instanceof HoneyGlueEntity)) {
+            AABB b = e.getBoundingBox().intersect(box).move(-min.getX(), -min.getY(), -min.getZ());
+            int[] c = {(int) Math.round(b.minX), (int) Math.round(b.minY), (int) Math.round(b.minZ), (int) Math.round(b.maxX) - 1,
+                    (int) Math.round(b.maxY) - 1, (int) Math.round(b.maxZ) - 1};
+            // One cell holds nothing together.
+            if (c[0] <= c[3] && c[1] <= c[4] && c[2] <= c[5] && (c[0] < c[3] || c[1] < c[4] || c[2] < c[5])) out.add(c);
+        }
+        return out;
     }
 
     /** The placed blocks in full, their networks, goggle readouts, and the fluids and blocks touching them. */
