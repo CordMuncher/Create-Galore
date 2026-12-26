@@ -3,10 +3,12 @@
 // - the waves a look can see there and what the rest does as roughness (lib/waves.glsl);
 // - how much the surface reflects (Fresnel, exact for water) and how far it spreads what it reflects;
 // - the water's own colour: the light it scatters back from its depth, a clear blue in the sun (the body of a sea or
-//   a lake, where no floor shows through);
+//   a lake, where no floor shows through), lighter up on a crest and deeper in a trough;
 // - the sun through the crests: with a low sun in front of you, the faces of the waves turned your way glow
-//   blue-green with the light that came in through their backs.
-// What lies under the water, the sky and the world it mirrors and the sun's glint are each pass's own.
+//   blue-green with the light that came in through their backs;
+// - the road of light a low sun or the moon lays on it, and foam.
+// Close by it is clear and calm, for looking into; its strong shapes come in from some 18 blocks on.
+// What lies under the water and the sky and the world it mirrors are each pass's own.
 
 #if !defined LIB_WATER_SHADE
 #define LIB_WATER_SHADE

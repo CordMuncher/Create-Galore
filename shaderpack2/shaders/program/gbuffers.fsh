@@ -548,7 +548,7 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
                                         vanilla_sky_share(levels.y))) * fresnel;
 #endif
 
-    // The sun's glint: its disc as the sky shows it, mirrored, spread by the waves too fine to see. And the sun
+    // The road of light on it (on a fall the sun's disc, mirrored and spread by the waves too fine to see). And the sun
     // through the crests.
     vec3 sun_glint = vec3(0.0);
     vec3 crests = vec3(0.0);

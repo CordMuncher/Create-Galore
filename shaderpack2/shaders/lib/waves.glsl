@@ -7,7 +7,7 @@
 // rate (0.4 of the speed of real deep-water waves its size), so crests travel, catch each other up and dissolve
 // instead of sliding by as a fixed picture. The slopes are those of a real sea in a fresh breeze (each band as steep
 // as the next, about 7 degrees in all on open water), so the surface has relief you can see, the sky in it is broken
-// by the waves, and the sun lays a path of glitter on it. The wind is the clouds' steady wind (lib/wind.glsl). The two
+// by the waves, and the sun lays its road on it. The wind is the clouds' steady wind (lib/wind.glsl). The two
 // longest bands only build where there is open water up-wind, so a pond or a river stays rippled but calm while a
 // lake or the sea rolls. Each band's grid is laid on the wind's whole-number direction, so the pattern repeats every
 // 1024 blocks exactly and its time every hour exactly (frameTimeCounter's own repeat): it never jumps. Where a band

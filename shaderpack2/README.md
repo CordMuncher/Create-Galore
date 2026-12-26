@@ -146,11 +146,22 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
     wind. The longest waves only build where there is open water up-wind (a pond stays rippled but calm, a sea
     rolls), and stretches hundreds of blocks across run calmer or choppier. The pattern repeats every 1024 blocks
     and every hour exactly, so it never jumps. Waves too fine for a pixel to show become roughness that spreads the
-    sun's glint and the reflection instead of flickering. Rain roughens the small waves and drops rings on open
-    water (option Rain Rings); walking into water sends a ring out from you.
-  - **Far water** keeps its relief: the long swell still shows where the small waves are finer than a pixel, gusts
-    roughen it in long streaks that drift with the wind, and where the sea is choppy the steepest crests break into
-    white caps. In dry weather the haze lies thinner right over the sea, so the horizon is water and not mist.
+    sun's glint and the reflection instead of flickering. Close by the water stays calm and clear, so you look into
+    it; from some 18 blocks out its crests grow sharp and stand up, their tops thin and full of light and their
+    troughs deep. Rain roughens the small waves and drops rings on open water (option Rain Rings); walking into water
+    sends a ring out from you, and a propeller over it presses it flat, sends rings out from under itself and, blowing
+    hard, tears spray off it.
+  - **Far water** keeps its relief: the long swell still shows where the small waves are finer than a pixel, the same
+    gusts that bend the grass run out over it as dark ruffled patches, with smooth pale lanes along the wind between
+    them, and in a strong wind the steepest crests break into white caps. In dry weather the haze lies thinner right over the sea, so the horizon is water and not mist.
+  - **The road of light** under a low sun or the moon, out to the horizon: broad strokes, each the lit face of a wave,
+    lying in a faint band, gold and then copper as the sun goes down and silver under the moon. No stroke is ever finer
+    than the waves a pixel can hold, so it moves with the sea and never sparkles. A high sun leaves only a soft gleam.
+  - **The shore**: on water with some room to it, a line of foam comes in every six seconds, a little sooner here and
+    later there, thins out, and runs up the sand as a thin sheet that draws back and leaves a dark wet line. A post or a
+    lone rock has only a soft edge, a pond hardly any, and a farm's channel none. How far each column of blocks is from
+    the shore, from a fall and from open water is a map of the 128 x 128 columns round you, a sixteenth of it worked out
+    each frame from the block copy.
   - **Wakes**: you, other players, mobs, boats and Sable's ships push the water aside as they go, so ripples spread
     from them and trail a V behind whatever moves, narrower the faster it goes; a still one leaves the water flat.
     A ship's wake goes by its weight (the water its hull pushes aside) and its band by its draft, so a laden hull
@@ -173,10 +184,11 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
     reads it towards where it meets the clouds, so every stretch of water mirrors the clouds over it, they hold
     still on it as you climb or drop, and nothing in it flickers; rough and far water read a soft copy. Seen from
     under the surface, a reflection reaches only as far as the water lets light through (48 blocks in all). The textures need the Bridge 1.174.0 (pack 0.6.64) or later; with an older one a
-    reflected block shows its average colour.
+    reflected block shows its average colour. Water you look steeply down into mirrors only some three hundredths of
+    what is over it: there it is the sky alone, without a trace.
   - **Colour**: light is absorbed red first, so water deepens from clear turquoise over sand to blue, tinted by the
     biome's water colour; a floor fades into the water's own colour within about 15 blocks of water, and deep water
-    is a clear blue body in the sun rather than black. With a low sun in front of you, the faces of the waves turned
+    is a clear blue body in the sun rather than black, and a dark violet blue under an evening's gold. With a low sun in front of you, the faces of the waves turned
     your way glow with the light coming through them. What lies under the water is bent by the waves (option
     Refraction), never pulling nearer things in. Seen from under the surface, the sky shows only through Snell's
     window and the rest is a mirror.
@@ -187,11 +199,12 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
     with depth as the small ripples blur out; the brightest lines roll off softly and the net loses its contrast
     with depth. Once per 2 x 2 pixels. The sun reaches under water along the water in the block copy, so a dock's
     shade stays on the floor under it.
-  - **Falling water**: the side of a fall or a stream's edge is white water, pale in the water's own colour with the
-    game's own streaks running down it, as thick as the fall is (what stands far behind a thin fall doesn't make
-    it a deep one, and a sea behind it shows as sea); a side behind a pane (the sea through a window, a tank) stays
-    clear.
-  - **Under water**: the water's own fog, light shafts from the sun shaded by what stands over it (option Light
+  - **Falling water** leaves its edge as clear glass, tears into strands as it speeds up, each drawn out longer the
+    faster it falls, and is white where it lands, with a churned pool at its foot and rings running out from it. It is as
+    thick as the fall is (what stands far behind a thin fall doesn't make it a deep one, and a sea behind it shows as
+    sea); a side behind a pane (the sea through a window, a tank) stays clear. A stream's ripples are drawn out along the
+    way it runs, and whiten where it is steep.
+  - **Under water**: a clear blue-green, brighter up towards the surface and darker with every block down, light shafts from the sun shaded by what stands over it (option Light
     Shafts), and the surface seen from below.
   - Distant Horizons' water uses the same waves, colour, floor and sky with clouds, so a sea looks the same across
     the edge of the loaded chunks, and takes over from Minecraft's pixel by pixel over the last 16 blocks before it
