@@ -99,12 +99,13 @@ vec3 grade(vec3 c) {
     float hue = atan(lab.z, lab.y); // red 0.5, yellow 1.9, green 2.5, blue -1.6
     // Greens part by light: towards yellow in the sun, towards blue-green in the shade.
     float green = exp(-sqr((hue - 2.35) / 0.42)) * smoothstep(0.02, 0.07, chroma);
-    hue += green * mix(0.17, -0.24, smoothstep(0.3, 0.78, L));
+    hue += green * mix(0.1, -0.24, smoothstep(0.3, 0.78, L));
     // Colour lives in the middle: a little more there, less in the brightest and the darkest.
-    chroma *= mix(0.86, 1.26, smoothstep(0.12, 0.45, L) * (1.0 - smoothstep(0.75, 0.98, L)));
-    // Past this strength it only creeps up (nothing goes neon; lamps and flowers still sing).
-    const float knee = 0.165;
-    chroma = chroma > knee ? knee + (chroma - knee) / (1.0 + (chroma - knee) * 4.0) : chroma;
+    chroma *= mix(0.86, 1.2, smoothstep(0.12, 0.45, L) * (1.0 - smoothstep(0.75, 0.98, L)));
+    // Past this strength it only creeps up (nothing goes neon; lamps and flowers still sing). Greens stop sooner: there
+    // is so much of them that a strong one shouts over everything else.
+    float knee = mix(0.16, 0.115, green);
+    chroma = chroma > knee ? knee + (chroma - knee) / (1.0 + (chroma - knee) * (4.0 + 14.0 * green)) : chroma;
     chroma *= SATURATION;
     vec2 ab = chroma * vec2(cos(hue), sin(hue));
     // The darkest tones lean to indigo, the brightest to cream.

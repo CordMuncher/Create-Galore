@@ -37,11 +37,11 @@ uniform float frameTime;
 uniform int biome_precipitation; // the biome you are in: 0 none, 1 rain, 2 snow
 layout(rgba32f) uniform image2D cg_globals_img;
 
-const vec3 sun_high = vec3(2.65, 2.08, 1.62);
-const vec3 sun_low = vec3(9.0, 4.6, 2.4);
+const vec3 sun_high = vec3(2.95, 2.12, 1.52);
+const vec3 sun_low = vec3(11.0, 4.5, 1.8);
 const vec3 moon_light = vec3(0.0064, 0.0063, 0.0104);
 const float moonlit_clouds = 8.0;
-const float sky_high = 2.7;
+const float sky_high = 3.1;
 const float sky_low = 6.0;
 const float sky_night = 1.8;
 const vec3 sky_low_tint = vec3(1.25, 0.9, 1.0);
