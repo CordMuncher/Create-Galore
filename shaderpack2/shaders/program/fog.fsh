@@ -99,7 +99,7 @@ void main() {
 
     // Water or lava around you.
     if (isEyeInWater == 1) {
-        color = water_inside(color, min(dist, 96.0), water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
+        color = water_inside(color, dir, min(dist, 96.0), water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
         // The sun's shafts (program/water_shafts.csh), this frame's, from half the size.
         vec2 half_size = vec2((ivec2(render_size()) + 1) / 2);
         vec2 corner = (frameCounter & 1) == 0 ? vec2(0.0, half_size.y) : vec2(half_size.x, 0.0);
@@ -140,7 +140,14 @@ void main() {
             }
         } else {
             vec4 air = air_before_sky(uv);
-            color = max(color * air.a + air.rgb, 0.0);
+#if defined VOLUME_CLOUDS && DEBUG_VIEW == 0
+            // The shade on the air takes light off the sky, and a cloud in front of that has none of it to lose: it only
+            // stands behind the mist (the sum at the last stretch's end).
+            if (clouds_here()) {
+                air.a = mix(air_sum_at(uv, air_stretches - 1).a, air.a, clouds_at(texel, cloud_far_sky).light.a);
+            }
+#endif
+            color = color * air.a + air.rgb;
         }
     }
     // The clouds carry their own haze.
@@ -160,7 +167,7 @@ void main() {
         float open = float(eyeBrightnessSmooth.y) / 240.0;
         halos *= mix(1.0, 0.12, open * (1.0 - g_night)) * (1.0 + rainStrength);
 #endif
-        color += halos * (isEyeInWater == 1 ? vec3(0.09, 0.2, 0.24) : vec3(0.24));
+        color += halos * (isEyeInWater == 1 ? vec3(0.07, 0.15, 0.18) : vec3(0.18));
     }
 
     out_color = vec4(color, 1.0);

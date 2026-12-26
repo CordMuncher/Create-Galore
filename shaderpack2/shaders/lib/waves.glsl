@@ -7,7 +7,7 @@
 // rate (0.4 of the speed of real deep-water waves its size), so crests travel, catch each other up and dissolve
 // instead of sliding by as a fixed picture. The slopes are those of a real sea in a fresh breeze (each band as steep
 // as the next, about 7 degrees in all on open water), so the surface has relief you can see, the sky in it is broken
-// by the waves, and the sun lays a path of glitter on it. The wind is the clouds' steady wind (lib/wind.glsl). The two
+// by the waves, and the sun lays its road on it. The wind is the clouds' steady wind (lib/wind.glsl). The two
 // longest bands only build where there is open water up-wind, so a pond or a river stays rippled but calm while a
 // lake or the sea rolls. Each band's grid is laid on the wind's whole-number direction, so the pattern repeats every
 // 1024 blocks exactly and its time every hour exactly (frameTimeCounter's own repeat): it never jumps. Where a band
@@ -94,8 +94,8 @@ float wave_height(vec2 local, float strength, float swell) {
 // are here (0 calm .. 1, more with wind and open sky); swell: how much room the long waves have to build (0..1);
 // rain: how hard it rains on it (0..1); footprint: how wide the spot one pixel covers there is (blocks); gust: how
 // much the wind roughens the small waves there (water_gust; 1 on average); sharp: how much steeper than its troughs a
-// wave's crest is (0 even waves); bands: how many of the bands count.
-Waves water_waves(vec2 local, float strength, float swell, float rain, float footprint, float gust, float sharp, int bands) {
+// wave's crest is (0 even waves).
+Waves water_waves(vec2 local, float strength, float swell, float rain, float footprint, float gust, float sharp) {
     const vec2 way = vec2(wind_way);
     const float way_len = length(vec2(wind_way));
     // Along the wind and across it (to the wind's left), in blocks times the way's length.
@@ -107,7 +107,7 @@ Waves water_waves(vec2 local, float strength, float swell, float rain, float foo
     w.swell = vec2(0.0);
     w.crest = 0.0;
     w.shape = 0.0;
-    for (int k = 0; k < bands; k++) {
+    for (int k = 0; k < wave_bands_all; k++) {
         float steep = wave_steep[k] * strength * mix(1.0, wave_rain[k], rain);
         if (k >= 7) {
             steep *= swell * swell * swell;
@@ -158,7 +158,37 @@ struct WaveBend {
     mat2 curve;
 };
 
-WaveBend water_waves_bent(vec2 local, float strength, float swell, float rain, float footprint) {
+// The bands that draw the lines on the bed: the ripples and the short waves. The two longest of the seven bend next to
+// no light over a few blocks (a wave's focus goes with how sharply it curves, and theirs is under a thirtieth of the
+// ripples'), so nothing reads them here.
+const int caustic_first = 2;
+
+// How steep a band is for the caustics (0 where a spot of that size can't show it).
+float caustic_steep(int k, float strength, float rain, float footprint) {
+    float crest = wave_span[k] / length(vec2(wind_way)) / 8.0;
+    return wave_steep[k] * strength * mix(1.0, wave_rain[k], rain) * (1.0 - smoothstep(0.12, 0.45, footprint / crest));
+}
+
+// Those waves' slope alone (water_waves without what only a surface needs): a read a band.
+vec2 caustic_slope(vec2 local, float strength, float rain, float footprint) {
+    const vec2 way = vec2(wind_way);
+    const vec2 along = way / length(vec2(wind_way));
+    vec2 q = vec2(dot(local, way), dot(local, vec2(-way.y, way.x)));
+    vec2 slope = vec2(0.0);
+    for (int k = caustic_first; k < wave_bands; k++) {
+        float steep = caustic_steep(k, strength, rain, footprint);
+        if (steep <= 0.0) {
+            continue;
+        }
+        vec4 t = (textureLod(cg_water_waves, wave_uv(q, k), 0.0) * 2.0 - 1.0) * wave_tex_peak;
+        float swing = wave_swing(k);
+        vec2 s = t.xy * cos(swing) + t.zw * sin(swing);
+        slope += vec2(s.x, (k & 1) == 0 ? s.y : -s.y) * steep;
+    }
+    return along * slope.x + vec2(-along.y, along.x) * slope.y;
+}
+
+WaveBend water_waves_bent(vec2 local, float strength, float rain, float footprint) {
     float hour = frameTimeCounter / 3600.0;
     const vec2 way = vec2(wind_way);
     const float way_len = length(vec2(wind_way));
@@ -167,18 +197,9 @@ WaveBend water_waves_bent(vec2 local, float strength, float swell, float rain, f
     vec2 q = vec2(dot(local, way), dot(local, vec2(-way.y, way.x)));
     vec2 slope = vec2(0.0);
     vec3 curve = vec3(0.0); // along-along, along-across, across-across
-    for (int k = 0; k < wave_bands; k++) {
-        float steep = wave_steep[k] * strength * mix(1.0, wave_rain[k], rain);
-        if (k == 0) {
-            steep *= swell;
-        } else if (k == 1) {
-            steep *= mix(0.35, 1.0, swell);
-        } else if (k == 2) {
-            steep *= mix(0.7, 1.0, swell);
-        }
-        float crest = wave_span[k] / way_len / 8.0;
-        float fade = 1.0 - smoothstep(0.12, 0.45, footprint / crest);
-        if (fade <= 0.0 || steep <= 0.0) {
+    for (int k = caustic_first; k < wave_bands; k++) {
+        float steep = caustic_steep(k, strength, rain, footprint);
+        if (steep <= 0.0) {
             continue;
         }
         float flip = (k & 1) == 0 ? 1.0 : -1.0;
@@ -187,11 +208,11 @@ WaveBend water_waves_bent(vec2 local, float strength, float swell, float rain, f
         vec4 t = (textureLod(cg_water_waves, uv, 0.0) * 2.0 - 1.0) * wave_tex_peak;
         float swing = TAU * turn;
         vec2 s = t.xy * cos(swing) + t.zw * sin(swing);
-        slope += vec2(s.x, s.y * flip) * (steep * fade);
+        slope += vec2(s.x, s.y * flip) * steep;
         // The curvature at this moment of the swing: between the two stored moments either side of it.
         vec3 c = (textureLod(cg_water_curve, vec3(uv, turn + 0.5 / 16.0), 0.0).rgb * 2.0 - 1.0) * wave_curve_peak;
         // Per block: the pattern is span / way_len blocks across.
-        curve += vec3(c.x, c.y * flip, c.z) * (steep * fade * way_len / wave_span[k]);
+        curve += vec3(c.x, c.y * flip, c.z) * (steep * way_len / wave_span[k]);
     }
     WaveBend w;
     w.slope = along * slope.x + across * slope.y;
@@ -321,8 +342,8 @@ float caustic_focus(vec2 local, vec3 light_dir, float strength, float rain, floa
     strength = 0.6 * WATER_WAVES + 0.4 * strength;
     float reach = caustic_reach * (1.0 - exp(-below * 1.2)) * pow(footprint / caustic_fine, 0.8);
     vec2 flat_fall = caustic_fall(vec2(0.0), light_dir, reach);
-    vec2 over = caustic_fall(water_waves(local, strength, 1.0, rain, footprint, 1.0, 0.0, wave_bands).slope, light_dir, reach);
-    WaveBend w = water_waves_bent(local - (over - flat_fall), strength, 1.0, rain, footprint);
+    vec2 over = caustic_fall(caustic_slope(local, strength, rain, footprint), light_dir, reach);
+    WaveBend w = water_waves_bent(local - (over - flat_fall), strength, rain, footprint);
     // How the landing spot moves with the slope (Snell's law has no short form for it: two small steps), times how
     // the slope changes with the place.
     const float step = 0.004;

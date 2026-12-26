@@ -44,6 +44,11 @@ vec3 mirrored(ivec2 texel) {
     if (depth >= 1.0) {
         return vec3(0.0);
     }
+    // Rough blocks mirror nothing (mirror_share): most of the world leaves here.
+    vec2 smooth_metal = texelFetch(colortex4, texel, 0).xy;
+    if (smooth_metal.x <= 0.3 && smooth_metal.y <= 0.0) {
+        return vec3(0.0);
+    }
     Surface s = read_surface(texel);
     if (s.material == MAT_HAND || s.material == MAT_PLANT || s.material == MAT_LEAVES || s.emission > 0.0) {
         return vec3(0.0);

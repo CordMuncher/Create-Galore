@@ -58,11 +58,11 @@ MORNING_SKY = {
                   [(86, 80, 108), (68, 74, 112), (44, 60, 110), (28, 47, 96), (20, 34, 78)]),
 }
 # The clouds: a side straight in the sun, and the shade. At night the moon's, full.
-LIT = {"noon": (255, 250, 238), "afternoon": (255, 245, 226), "gold": (255, 224, 164), "sunset": (255, 176, 118),
+LIT = {"noon": (252, 250, 243), "afternoon": (253, 249, 239), "gold": (255, 224, 164), "sunset": (255, 176, 118),
        "dusk": (222, 112, 104), "blue hour": (96, 92, 140), "night": (112, 130, 172)}
 SHADE = {"noon": (144, 160, 208), "afternoon": (142, 155, 204), "gold": (146, 144, 190), "sunset": (120, 102, 152),
          "dusk": (70, 66, 112), "blue hour": (34, 44, 84), "night": (28, 39, 68)}
-MORNING_LIT = {"afternoon": (255, 246, 226), "gold": (255, 236, 196), "sunset": (255, 198, 144), "dusk": (218, 130, 112)}
+MORNING_LIT = {"afternoon": (253, 249, 238), "gold": (255, 236, 196), "sunset": (255, 198, 144), "dusk": (218, 130, 112)}
 MORNING_SHADE = {"afternoon": (138, 157, 206), "gold": (134, 150, 198), "sunset": (110, 114, 164), "dusk": (62, 72, 120)}
 
 

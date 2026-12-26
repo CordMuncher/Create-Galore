@@ -123,18 +123,30 @@ vec3 mix_light(LightParts p) {
 // does (lamp_softens), so an ore or a dyed wall keeps its colour under a lamp but a red carpet doesn't shout.
 const float lamp_paints = 0.8;
 const float lamp_softens = 0.28;
-// By moonlight the eye all but loses colour, reds first and blues last: this much of a surface's colour goes to grey in
-// the night's own light.
-const float night_greys = 0.75;
-// The colour of that light at its warmest (its blue is 1): what is redder in the open light at night is what the lamps'
-// light bounces back.
+// The colour of the night's own light at its warmest (its blue is 1): what is redder in the open light at night is what
+// the lamps' light bounces back.
 #if defined WORLD_END
 const vec3 night_hue = vec3(0.65, 0.52, 1.0);
 #else
 const vec3 night_hue = vec3(0.34, 0.54, 1.0);
 #endif
 
-vec3 lit_color(LightParts p, vec3 albedo) {
+// What the night's light comes to on open ground, moon and sky together. sky: Minecraft's sky light level (0..1). The End
+// has none: there it is the light that reaches the place, which its bounce light (around) shades block by block.
+float night_strength(float sky, vec3 around) {
+#if defined NO_SKY_LIGHT
+    return 1.6 * luminance(min(around, around.b * night_hue));
+#else
+    return vanilla_sky_share(sky) * (luminance(g_sky_up.rgb) + 0.6 * luminance(g_light_color.rgb));
+#endif
+}
+
+// By moonlight the eye all but loses colour, reds first and blues last: this much of a surface's colour goes to grey in
+// the night's own light.
+const float night_greys = 0.75;
+
+// night: how bright the night's light is out in the open at this place, before any shadow (night_strength).
+vec3 lit_color(LightParts p, vec3 albedo, float night) {
     vec3 open = open_light(p);
     vec3 own = own_light(p);
     vec3 lamps = lamp_beside(p, open + own);
@@ -145,15 +157,18 @@ vec3 lit_color(LightParts p, vec3 albedo) {
     if (g_night > 0.0) {
         // Amber and blue light of the same strength add up to grey, over half a garden. So by night the stronger takes
         // the ground, as a painter would lay it down: a gold island round the lamp, a narrow ember-coloured shore, then
-        // the night's blue. Indoors and in caves there is no blue to stand against, and lamplight runs out softly.
+        // the night's blue. The night stands there with its full strength, before any shadow, so the shore follows the
+        // distance from the lamp and not the outline of a shadow (a tuft of grass would have a red spot under it).
+        // Indoors and in caves there is no blue to stand against, and lamplight runs out softly.
         vec3 moonlit = min(open, open.b * night_hue);
         vec3 warm = lamps + open - moonlit;
-        float amber = luminance(warm);
-        float blue = luminance(moonlit);
-        float won = pow(amber, 3.0) / max(pow(amber, 3.0) + pow(blue, 3.0), 1e-9);
+        float amber = sqr(sqr(luminance(warm)));
+        float won = amber / max(amber + sqr(sqr(night)), 1e-12);
         vec3 grey = vec3(dot(albedo, vec3(0.15, 0.6, 0.25)));
+        // On the shore a shadow of the moon takes the lamp's rest with it, or that would stand there alone, in red.
+        float shore = mix(min(luminance(moonlit) / max(night, 1e-6), 1.0), 1.0, won) * sqr(won);
         vec3 by_night = mix(albedo, grey, night_greys) * moonlit * (1.0 - won)
-                + under_lamp * warm * won * mix(vec3(1.0, 0.62, 0.4), vec3(1.0), won) + albedo * own;
+                + under_lamp * warm * shore * mix(vec3(1.0, 0.68, 0.5), vec3(1.0), won) + albedo * own;
         color = mix(color, by_night, g_night);
     }
     return color;
