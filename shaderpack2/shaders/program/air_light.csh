@@ -1,0 +1,120 @@
+// How much sun gets to each place in the air, and how open to the sky it is (lib/air.glsl): eight grids round the
+// camera, fixed to the world. Each frame an eighth of the cells are worked out again (and all those a move has just
+// brought in), each from eight points spread evenly in it: always the same eight, so a cell that nothing changes keeps
+// its value to the last digit. The rest of the way to a new value goes in a few steps, so a door that opens lets the
+// beam in within a fraction of a second.
+// This keeps light in the world, as the bounce light does; it filters nothing on the screen.
+
+#include "/lib/settings.glsl"
+#include "/lib/common.glsl"
+#include "/lib/view.glsl"
+#include "/lib/globals.glsl"
+#include "/lib/shadow.glsl"
+#include "/lib/sky.glsl"
+#include "/lib/world.glsl"
+#include "/lib/air.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+const ivec3 workGroups = ivec3(8, 8, 512);
+
+layout(rgba8) uniform image2D colorimg12;
+uniform sampler2D colortex13; // the ground map (program/air_ground.csh)
+
+// What the shadow map lets through to a point, past glass in its colour; -1 past its reach.
+vec4 map_light(vec3 p) {
+    vec4 c = shadow_coord(p);
+    if (any(lessThan(c.xy, vec2(0.0))) || any(greaterThan(c.xy, vec2(1.0))) || c.z > 1.0) {
+        return vec4(0.0, 0.0, 0.0, 1.0);
+    }
+    float bias = 0.5 * shadow_depth_scale / float(shadowMapResolution);
+    vec3 at = vec3(c.xy, c.z - bias);
+    float solid = texture(shadowtex1HW, at);
+    float all_of = texture(shadowtex0HW, at);
+    vec3 light = vec3(all_of);
+    if (solid - all_of > 0.01) {
+        vec4 tint = texture(shadowcolor0, c.xy);
+        light += (solid - all_of) * (tint.a < 0.5 ? vec3(1.0) : srgb_to_linear(tint.rgb));
+    }
+    return vec4(light, shadow_edge_fade(c.w));
+}
+
+// How open to the sky a block is (Minecraft's sky light, 0..1): from the Bridge's grid, a solid block's from the one
+// over it. Well over the land it is open whatever the grid says (the game keeps no light for the empty air up there),
+// and where the grid doesn't reach, so is all that lies over the land's low ground (the rest is in some cave).
+float open_to_sky(ivec3 world_block) {
+    ivec2 place = world_block.xz >> 4;
+    vec4 ground = texelFetch(colortex13, air_heights_at + (place & (air_map_side - 1)), 0);
+    if (ground.zw != vec2((place >> 7) & 1023)) {
+        ground.xy = vec2(63.0, 56.0); // not known
+    }
+    float y = float(world_block.y);
+    uint here = grid_word(world_block);
+    if (here == 0u || y > ground.x + 32.0) {
+        return y > ground.y - 8.0 ? 1.0 : 0.0;
+    }
+    uint sky = (here >> 16u) & 15u;
+    if (sky == 0u) {
+        sky = (grid_word(world_block + ivec3(0, 1, 0)) >> 16u) & 15u;
+    }
+    return float(sky) / 15.0;
+}
+
+void main() {
+    int level = int(gl_WorkGroupID.z) >> 6;
+    ivec3 slot = ivec3(gl_GlobalInvocationID.x, int(gl_WorkGroupID.z) & 63, gl_GlobalInvocationID.y);
+    ivec3 cam;
+    vec3 part;
+    air_camera(cameraPositionInt, cameraPositionFract, level, cam, part);
+    ivec3 low = cam - air_side / 2;
+    ivec3 cell = low + ((slot - low) & (air_side - 1));
+    ivec3 cam_was;
+    vec3 part_was;
+    air_camera(previousCameraPositionInt, previousCameraPositionFract, level, cam_was, part_was);
+    ivec3 then = cell - cam_was + air_side / 2;
+    bool entered = any(lessThan(then, ivec3(0))) || any(greaterThanEqual(then, ivec3(air_side)));
+    uint turn = gl_WorkGroupID.x + gl_WorkGroupID.y * 3u + gl_WorkGroupID.z * 5u + uint(frameCounter);
+    if ((turn & 7u) != 0u && !entered) {
+        return;
+    }
+
+    float size = air_cell(level);
+    vec3 middle = (vec3(cell - cam) + 0.5 - part) * size;
+    vec3 light = vec3(0.0);
+    if (max3(g_light_color.rgb) > 0.0) {
+        bool fine = level < 4;
+        vec2 far_here = fine ? far_sun(middle) : vec2(1.0);
+        for (int i = 0; i < 8; i++) {
+            // The corners of a cube half the cell's size, turned a little, so no two points line up with the world.
+            vec3 corner = vec3(i & 1, (i >> 1) & 1, i >> 2) - 0.5;
+            vec3 p = middle + (corner * 0.5 + corner.yzx * vec3(0.17, -0.17, 0.17)) * size;
+            vec2 far = fine ? far_here : far_sun(p);
+            vec3 through = vec3(far.x);
+            if (level < 5) {
+                vec4 map = map_light(p);
+                through = mix(map.rgb * far.y, through, map.a);
+            }
+            light += fine ? through : through * cloud_shadow(p);
+        }
+        light *= 0.125;
+        if (fine) {
+            light *= cloud_shadow(middle);
+        }
+    }
+    ivec3 block = level == 0 ? cell >> 1 : (cell << (level - 1)) + (1 << (level - 1)) / 2;
+    vec4 now = vec4(light, open_to_sky(block));
+
+    ivec2 at = air_origin(level, slot.y) + slot.xz;
+    if (!entered) {
+        now = mix(imageLoad(colorimg12, at), now, 0.4);
+    }
+    imageStore(colorimg12, at, now);
+    if (slot.x == 0) {
+        imageStore(colorimg12, at + ivec2(air_side, 0), now);
+    }
+    if (slot.z == 0) {
+        imageStore(colorimg12, at + ivec2(0, air_side), now);
+    }
+    if (slot.x == 0 && slot.z == 0) {
+        imageStore(colorimg12, at + ivec2(air_side), now);
+    }
+}

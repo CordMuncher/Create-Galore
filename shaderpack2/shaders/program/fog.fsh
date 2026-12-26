@@ -19,6 +19,10 @@
 #include "/lib/water.glsl"
 #include "/lib/sky.glsl"
 #include "/lib/haze.glsl"
+#if defined SUNLIGHT
+#define AIR_SUM_READ
+#include "/lib/air.glsl"
+#endif
 
 uniform sampler2D colortex0;
 uniform sampler2D colortex6; // the water's surface (see lib/buffers.glsl)
@@ -161,9 +165,21 @@ void main() {
         }
     }
 #endif
-    // Haze far off (lib/haze.glsl).
+    // The air (lib/air.glsl): its distance, beams and mist.
     if (isEyeInWater == 0) {
-        color = haze_over(color, dir, dist, solid, far_end);
+        vec2 uv = (vec2(texel) + 0.5 - vec2(cg_dlss_jitter_x, cg_dlss_jitter_y)) / render_size();
+        if (solid > 0.0) {
+            vec4 air = air_seen(uv, dist);
+            color = color * haze_through(dir, dist) * air.a + air.rgb;
+            // At the edge of what is drawn it is all air.
+            float border = smoothstep(far_end * 0.8, far_end, dist);
+            if (border > 0.0) {
+                color = mix(color, haze_end(dir), border);
+            }
+        } else {
+            vec4 air = air_before_sky(uv);
+            color = color * air.a + air.rgb;
+        }
     }
     // The clouds carry their own haze.
     color = color * clouds_front.a + clouds_front.rgb;
