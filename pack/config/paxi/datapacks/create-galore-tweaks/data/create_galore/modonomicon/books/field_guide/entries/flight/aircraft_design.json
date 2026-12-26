@@ -122,7 +122,7 @@
     {
       "type": "modonomicon:text",
       "title": "Choosing the wings",
-      "text": "Lift grows with speed, and every block is weight, so the wing block sets a plane's size. A two-seater on sails needs a biplane 19 across and 6 deep; one deck of sails can't lift it. Copycat Wings (8m) lift half again as much for the same weight: a biplane 19 across and 3 deep, or a single wing 19 across and 6 deep.\\\n\\\nWider wings climb higher; round tips look softer but lift a little less."
+      "text": "There is no stall here: a wing lifts more the faster it goes, whatever its angle. A plane holds itself up at weight x 11 / (0.98 x lift) blocks a second. Aim that at 23 to 28: with more wing than that it rears up at full power and tips over.\\\n\\\nLift per block: Copycat Wing (12m) 0.95, (8m) 0.71, a sail 0.48, each weighing a quarter block. Moving the whole wing tip rolls a plane three times faster than a strip behind the wing."
     },
     {
       "type": "modonomicon:text",
@@ -137,12 +137,12 @@
     {
       "type": "modonomicon:text",
       "title": "Ask the Book",
-      "text": "Where the book has its voice, ask it for an airship and it lays one out to your wishes (open deck or cabin, beds, chests, speed, height), balanced to hang level, as a 3D model you can save as a schematic. Ask it for a helicopter (one to three seats) and it lays one out on a gyroscopic rotor, balanced and checked."
+      "text": "Where the book has its voice, ask it for an airship and it lays one out to your wishes (open deck or cabin, beds, chests, speed, height), balanced to hang level, as a 3D model you can save as a schematic. Ask it for a helicopter (a scout, a rescue craft, a sky crane, a gunship, a camper) and it fits one to you."
     },
     {
       "type": "modonomicon:text",
       "title": "",
-      "text": "Ask it for a small plane (one or two seats) and it designs one that flies from a short field: one wing or two, sails or Copycat Wings, round or square tips, propellers or a Flight Control jet. Its schematic prints every link, speed controller and Wheel Mount set, Tires in, and a jet's Flight Control links and settings, Nozzles in."
+      "text": "Ask it for a plane and it shows a finished one (a stunt plane, an open biplane, a bush plane with a cabin, a coal jet, a six-seat twin, a private jet that flies itself and more) or puts one together from the wing, tail, fin and colours you like. Its schematic prints complete: cockpit fitted, signals set, skins on, Tires in, Super Glue on."
     },
     {
       "type": "modonomicon:text",
