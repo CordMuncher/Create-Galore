@@ -164,7 +164,7 @@ March march(vec3 from, vec3 dir, float limit, float jitter, float pixel) {
     int since_lit = 0;  // steps the light worked out last still stands for
     vec3 sample_light = vec3(0.0);
     const int steps = 48 + CLOUD_STEPS * 2;
-    for (int i = 0; i < steps && t < t1 && through > 0.04; i++) {
+    for (int i = 0; i < steps && t < t1 && through > 0.06; i++) {
         if (t >= map_from + map_span) {
             float next = map_from + map_span;
             map_span = max(80.0 * across, t * 0.1);
@@ -184,21 +184,23 @@ March march(vec3 from, vec3 dir, float limit, float jitter, float pixel) {
         float d = cloud_distance(p, y, map);
         // What one of these pixels covers there (blocks).
         float cover = t * pixel;
-        if (d > cloud_bumps) {
+        // How far out the small bubbles can reach: not at all where they are finer than a pixel.
+        float reach = cloud_bumps * (1.0 - smoothstep(12.0, 48.0, cover * 2.0));
+        if (d > reach) {
             // Clear air: on to just outside where the small bubbles can reach.
-            t += max(d - cloud_bumps + 1.0, max(3.0, 2.0 * cover));
+            t += max(d - reach + 1.0, max(3.0, 2.0 * cover));
             stride = 0.0;
             since_lit = 0;
             continue;
         }
-        float fine = max(3.0, max(cover * 2.0, t * 0.005)) * (24.0 / float(CLOUD_STEPS));
-        float dt = stride > 0.0 ? min(stride * 1.35, fine * 5.0) : fine;
+        float fine = max(4.0, max(cover * 2.5, t * 0.006)) * (24.0 / float(CLOUD_STEPS));
+        float dt = stride > 0.0 ? min(stride * 1.5, fine * 5.0) : fine;
         t += stride > 0.0 ? 0.0 : dt * (jitter - 0.5);
         stride = dt;
         float z = y - map.base;
         // Deep in, where the small bubbles could not make it any less thick, they are not looked up.
         float inside = d;
-        if (d > -cloud_edge - cloud_bumps - cloud_fine) {
+        if (reach > 0.0 && d > -cloud_edge - reach - cloud_fine) {
             inside += cloud_worn(p, z, max(cover * 2.0, 0.5 * dt), map.drift);
         }
         t += dt;
@@ -210,12 +212,12 @@ March march(vec3 from, vec3 dir, float limit, float jitter, float pixel) {
         }
         float density = cloud_thick(inside) * (1.0 - smoothstep(2500.0, cloud_reach, t * flat_len));
 
-        // The light at every other step inside a cloud, every third once half of it is behind: it changes slowly next to
-        // how thick the cloud is, and each time costs six looks.
+        // The light at every third step inside a cloud: it changes slowly next to how thick the cloud is, and each time
+        // costs six looks.
         if (since_lit > 0) {
             since_lit--;
         } else {
-            since_lit = through > 0.5 ? 1 : 2;
+            since_lit = 2;
             // The light's way out: five looks towards it, each standing for the stretch of the way round it. The first
             // two take the small bubbles, so the folds between them shade.
             float shade = density * 1.5;
@@ -257,7 +259,7 @@ March march(vec3 from, vec3 dir, float limit, float jitter, float pixel) {
         weight_sum += taken;
         through *= step_through;
     }
-    if (through < 0.04) {
+    if (through < 0.06) {
         light /= 1.0 - through;
         through = 0.0;
     }
