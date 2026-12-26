@@ -49,15 +49,15 @@ const vec2 wave_shift[9] = vec2[](vec2(0.0, 0.0), vec2(0.37, 0.61), vec2(0.71, 0
 const float wave_rain[9] = float[](1.0, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 1.0, 1.0);
 const float wave_tex_peak = 4.0;     // tools/wave_noise.py's PEAK
 const float wave_curve_peak = 176.0; // and its CURVE_PEAK
-const float wave_sharp = 0.45;       // how much steeper than its troughs a wave's crest is
+const float wave_sharp = 0.3;        // how much steeper than its troughs a wave's crest is
 
 struct Waves {
     vec2 slope;  // d height / dx, d height / dz
     float seen;  // the shown slopes' spread (their variance)
     float rough; // the slopes' spread finer than a pixel (their variance), from the bands faded out
     vec2 swell;  // the shown slope of the waves long enough to break (crests 3.5 blocks apart and more)
-    float crest; // how far up its waves the point is, all shown waves together (their height times their wave number, as
-                 // steep as their slopes: about -0.2 in a trough .. 0.3 on a sharp crest)
+    float crest; // how far up its waves the point is, all shown waves together, the small ones a third (their height
+                 // times their wave number, as steep as their slopes: about -0.2 in a trough .. 0.3 on a sharp crest)
 };
 
 // The moment of a band's swing (radians).
@@ -135,8 +135,8 @@ Waves water_waves(vec2 local, float strength, float swell, float rain, float foo
         // Real waves aren't even: their crests are narrow and steep, their troughs long and flat. The pattern's other
         // half says where on its wave a point is (1 about a crest, -1 a trough), and the slope grows up there.
         float up = t.z * c - t.x * d;
-        s *= clamp(1.0 + wave_sharp * up, 0.2, 2.2);
-        w.crest += up * steep * fade;
+        s *= clamp(1.0 + wave_sharp * up, 0.3, 1.8);
+        w.crest += up * steep * fade * (k < 3 || k >= 7 ? 1.0 : 0.35);
         s.y *= flip;
         // Back to the world's x and z.
         vec2 slope = vec2(s.x * way.x - s.y * way.y, s.x * way.y + s.y * way.x) / way_len * (steep * fade);
@@ -223,8 +223,8 @@ float water_gust(vec3 scene_pos, float footprint) {
     vec2 q = vec2(dot(p, way), dot(p, vec2(-way.y, way.x)));
     float move = float(cloud_ticks() % 192000) / 192000.0;
     float lanes = textureLod(cg_cloud_noise, vec3(q.x / 8192.0 - 7.0 * move, 0.47, q.y / 1024.0), 0.0).a;
-    float gust = mix(gust_at(scene_pos.xz + cameraPosition.xz, frameTimeCounter), 0.18, smoothstep(12.0, 45.0, footprint));
-    return mix(0.45, 1.0, smoothstep(0.34, 0.6, lanes)) + 1.15 * gust;
+    float gust = mix(gust_at(gust_place(scene_pos), frameTimeCounter), 0.22, smoothstep(12.0, 45.0, footprint));
+    return mix(0.45, 1.0, smoothstep(0.34, 0.6, lanes)) + 1.05 * gust;
 }
 
 vec3 wave_normal(Waves w) {

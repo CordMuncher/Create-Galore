@@ -52,7 +52,7 @@ void main() {
     ivec2 lo = vox_box_lo().xz + (vox_size.xz - shore_cells) / 2;
     ivec2 column = lo + ivec2(gl_GlobalInvocationID.xy) * 4 + ivec2(turn & 3, turn >> 2);
     ivec2 world = column + cameraPositionInt.xz;
-    uint tag = shore_tag(world) << 24u;
+    uint tag = shore_tag(world) << 28u;
     uint index = shore_word_index(world);
     if (!grid_live()) {
         data_store(index, tag | shore_none);
@@ -63,12 +63,15 @@ void main() {
     int y = surface_in(column, y_lo, y_hi);
     float dist = 6.0;
     float fall = 6.3;
+    uint open = 0u; // how open the water is, in fifteenths: half the square round it filled is as open as it gets
     if (y != -1000) {
         // Water: the nearest solid block at its own height, and the nearest column of water that stands higher (a fall).
+        int wet = 0;
         for (int z = -look; z <= look; z++) {
             for (int x = -look; x <= look; x++) {
                 ivec2 o = ivec2(x, z);
                 uint w = word_at(ivec3(column.x + x, y, column.y + z));
+                wet += (w & VOX_WATER) != 0u ? 1 : 0;
                 if ((w & VOX_WATER) == 0u) {
                     if ((w & VOX_SOLID) != 0u) {
                         dist = min(dist, to_box(o));
@@ -80,6 +83,8 @@ void main() {
         }
         // (The column under a fall itself has its surface up where the fall begins: it is the ones round it that see it.)
         dist = max(dist, 0.0);
+        const float all = float((2 * look + 1) * (2 * look + 1));
+        open = uint(clamp(float(wet) / all * 2.0, 0.0, 1.0) * 15.0 + 0.5);
     } else {
         // Land: the nearest water among the columns' own words (at most a map's age old).
         float best = 6.0;
@@ -87,11 +92,12 @@ void main() {
         for (int z = -look; z <= look; z++) {
             for (int x = -look; x <= look; x++) {
                 uint w = data_load(shore_word_index(world + ivec2(x, z)));
-                if ((w & 512u) != 0u && (w & 511u) != shore_none && (w >> 24u) == shore_tag(world + ivec2(x, z))) {
+                if ((w & 512u) != 0u && (w & 511u) != shore_none && (w >> 28u) == shore_tag(world + ivec2(x, z))) {
                     float d = to_box(ivec2(x, z));
                     if (d < best) {
                         best = d;
                         best_y = int(w & 511u) - 64 - cameraPositionInt.y;
+                        open = (w >> 24u) & 15u;
                     }
                 }
             }
@@ -106,5 +112,5 @@ void main() {
     uint at = uint(clamp(y + cameraPositionInt.y + 64, 0, 510));
     uint d = uint(clamp((dist + 6.0) / 12.0, 0.0, 1.0) * 255.0 + 0.5);
     uint f = uint(clamp(fall * 10.0, 0.0, 63.0) + 0.5);
-    data_store(index, at | (dist >= 0.0 ? 512u : 0u) | (d << 10u) | (min(f, 63u) << 18u) | tag);
+    data_store(index, at | (dist >= 0.0 ? 512u : 0u) | (d << 10u) | (min(f, 63u) << 18u) | (open << 24u) | tag);
 }
