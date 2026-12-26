@@ -15,6 +15,7 @@
 #include "/lib/trace.glsl"
 #include "/lib/hand_light.glsl"
 #include "/lib/far_lights.glsl"
+#include "/lib/shore.glsl"
 #if DEBUG_VIEW == 12
 #include "/lib/lights.glsl"
 #endif
@@ -220,6 +221,11 @@ void main() {
     vec3 n = s.normal;
     vec3 p = vox_pos(scene);
     vec3 in_front = p + s.face * 0.5;
+#if defined SUNLIGHT
+    if (s.material == MAT_BLOCK && !lod && s.sky > 0.3) {
+        shore_wet(scene, s.face, s.albedo, s.smoothness); // the line the waves leave on the sand (lib/shore.glsl)
+    }
+#endif
     float fade = lod ? 0.0 : box_fade(in_front);
 
     // Block light: the traced light of this pixel, or of its block (not read where the pixel's own replaces it).

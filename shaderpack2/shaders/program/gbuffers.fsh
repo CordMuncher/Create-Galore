@@ -386,6 +386,7 @@ uniform sampler2D colortex5;
 #include "/lib/water_shade.glsl"
 #if defined PROGRAM_WATER
 #include "/lib/trace.glsl"
+#include "/lib/shore.glsl"
 
 // Whether a block is water (past the copy's edge counts as open water).
 float open_water(ivec3 cell) {
@@ -452,13 +453,15 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
     float footprint = 0.0;
     // White water: how much of a side is broken up and full of air (0..1), and its colour.
     float white = 0.0;
+    vec2 cover = vec2(0.0); // foam on a level surface (foam_cover)
     vec3 white_color = vec3(1.0);
     bool side = abs(face.y) <= 0.5;
     if (!side) {
         float open = smoothstep(0.5, 0.95, levels.y);
         float rain = g_water.x * smoothstep(0.8, 0.9, levels.y);
         float foam;
-        Waves w = water_waves_seen(v_scene_pos, to_eye, open, swell_room(v_scene_pos), rain, footprint, foam);
+        float room = swell_room(v_scene_pos);
+        Waves w = water_waves_seen(v_scene_pos, to_eye, open, room, rain, footprint, foam);
 #ifdef RAIN_RINGS
         w.slope += rain_rings(water_local(v_scene_pos), rain * (1.0 - smoothstep(10.0, 35.0, distance_away)),
                               footprint, w.rough);
@@ -470,8 +473,20 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
             w.slope += wake_slope(v_scene_pos) + wide.xy;
             foam = max(foam, wide.z);
         }
+#if defined PROGRAM_WATER && defined SUNLIGHT
+        // The shore's waves, and the white water under a fall (lib/shore.glsl).
+        if (!inside) {
+            vec3 spot = vox_pos(v_scene_pos) - vec3(0.0, 0.05, 0.0);
+            ivec3 cell = ivec3(floor(spot));
+            Shore shore = shore_at(cameraPositionInt.xz + cell.xz, spot.xz - vec2(cell.xz), cameraPositionInt.y + cell.y,
+                                   distance_away);
+            vec2 local = water_local(v_scene_pos);
+            foam = max(foam, max(shore_foam(local, shore, 1.0 - room * open), fall_foam(local, shore)));
+        }
+#endif
         // Foam (lib/foam.glsl); from under the water it is only in the way of the light, and left out.
-        white = inside ? 0.0 : foam_white(water_local(v_scene_pos), foam, footprint);
+        cover = inside ? vec2(0.0) : foam_cover(water_local(v_scene_pos), foam, footprint);
+        white = cover.x;
         waves = w;
         surface = water_finish(w, face, to_eye, inside);
         surface.fresnel *= 1.0 - white; // foam is no mirror
@@ -537,7 +552,7 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
     float sky_gate = smoothstep(0.05, 0.3, levels.y);
     if (!inside && sky_gate > 0.0) {
         float reach = shadow_solid(v_scene_pos + vec3(0.0, 0.05, 0.0), 1.0, sun_beyond_map(levels.y))
-                * sky_gate * cloud_shadow(v_scene_pos);
+                * sky_gate * road_through_clouds(v_scene_pos);
         sun_glint = side ? sun_seen(reflect(-to_eye, n), spread) * fresnel * reach * g_light_dir.w
                          : water_road(waves, to_eye, footprint, water_local(v_scene_pos), reach) * (1.0 - white);
         crests = water_crest_glow(surface, to_eye, g_light_color.rgb * reach);
@@ -583,7 +598,7 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
     vec3 through;
     vec3 glow = water_body(surface, light_here, extinction, depth, through) + crests;
     if (!side) {
-        water_foam(white, light_here, glow, through);
+        water_foam(cover, surface.form, light_here, glow, through);
     } else if (white > 0.0) {
         // White water scatters the light on it like foam, and hides that much of what is behind it.
         glow += 0.7 * white_color * light_here * white;

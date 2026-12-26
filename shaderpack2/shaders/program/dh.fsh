@@ -76,12 +76,12 @@ void main() {
     bool level = abs(face.y) > 0.5;
     float footprint = 0.0;
     vec3 road = vec3(0.0); // the sun's or the moon's light on the waves
-    float white = 0.0; // the caps of the waves that break
+    vec2 white = vec2(0.0); // the caps of the waves that break (foam_cover)
     if (level) {
         float caps;
         w = water_waves_seen(v_scene_pos, to_eye, smoothstep(0.5, 0.95, v_light.y), 1.0,
                              g_water.x * smoothstep(0.8, 0.9, v_light.y), footprint, caps);
-        white = inside ? 0.0 : foam_white(water_local(v_scene_pos), caps, footprint);
+        white = inside ? vec2(0.0) : foam_cover(water_local(v_scene_pos), caps, footprint);
     }
     WaterSurface surface = water_finish(w, level ? face : vec3(0.0, 1.0, 0.0), to_eye, inside);
     if (!level) {
@@ -91,7 +91,7 @@ void main() {
     }
     vec3 n = surface.n;
     float cos_v = surface.cos_v;
-    float fresnel = surface.fresnel * (1.0 - white); // foam is no mirror
+    float fresnel = surface.fresnel * (1.0 - white.x); // foam is no mirror
     vec3 light_here = forward_light(vec3(0.0, 1.0, 0.0), v_scene_pos, v_light, 1.0, 0.0);
     vec3 r = reflect(-to_eye, n);
     vec3 crests = vec3(0.0);
@@ -103,8 +103,8 @@ void main() {
     vec3 reflected = inside ? light_here * 0.05
                             : mix(light_here * 0.05, reflect_sky(r, v_scene_pos, surface.soft), open_sky);
     if (!inside) {
-        float reach = smoothstep(0.05, 0.3, v_light.y) * cloud_shadow(v_scene_pos);
-        road = level ? water_road(w, to_eye, footprint, water_local(v_scene_pos), reach) * (1.0 - white) : vec3(0.0);
+        float reach = smoothstep(0.05, 0.3, v_light.y) * road_through_clouds(v_scene_pos);
+        road = level ? water_road(w, to_eye, footprint, water_local(v_scene_pos), reach) * (1.0 - white.x) : vec3(0.0);
         crests = water_crest_glow(surface, to_eye, g_light_color.rgb * reach);
     }
 #else
@@ -130,7 +130,7 @@ void main() {
     float depth = inside ? 0.0 : max(thickness, mix(2.0, 1.0, lit));
     vec3 through;
     vec3 glow = water_body(surface, light_here, extinction, depth, through) + crests;
-    water_foam(white, light_here, glow, through);
+    water_foam(white, surface.form, light_here, glow, through);
 #ifdef DH_WATER_SEES_UNDER
     // Tinted by the water between, as the near water's floor is (not greyed by a single blend).
     vec3 under_light = textureLod(colortex5, gl_FragCoord.xy / window_size(), 0.0).rgb;
