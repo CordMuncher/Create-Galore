@@ -68,6 +68,7 @@ public final class CreateGaloreBridge {
         BLOCKS.register(modBus);
         modBus.addListener(CreateGaloreBridge::addToTabs);
         modBus.addListener((FMLCommonSetupEvent event) -> KnifeUnify.resolve());
+        modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(SchematicPrintItems::register));
         GuideCleanup.register();
         NatureHeal.register();
         PredatorFeeding.register();
