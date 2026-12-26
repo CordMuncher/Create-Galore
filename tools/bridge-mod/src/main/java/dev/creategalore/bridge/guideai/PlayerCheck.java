@@ -54,7 +54,7 @@ final class PlayerCheck {
     private static final int COLD = 128, FREEZING = 192, SHELTER_RADIUS = 4;
     private static final double SHELTERED = 0.9;
     /** A seated player's eyes above the seat block's bottom, and how far a line of sight is followed. */
-    private static final double SEATED_EYE = 1.3, SIGHT = 24;
+    private static final double SEATED_EYE = 1.43, SIGHT = 24;
 
     private PlayerCheck() {
     }
@@ -154,10 +154,11 @@ final class PlayerCheck {
     }
 
     /**
-     * As above; {@code plane}: a winged aircraft on wheels, which lands to refuel as a small plane does, so an engine
-     * reached from the ground beside it is fuelled there (a Portable Engine's one slot takes a whole stack).
+     * As above; {@code parks}: it stands on the ground between trips (a car, a plane, a helicopter), so what burns fuel is
+     * filled there: from the ground beside it, through its doors and hatches, or from on board (a Portable Engine's one
+     * slot takes a whole stack). An airship or a boat stays out for long and has to be fuelled under way.
      */
-    static void vehicle(Map<BlockPos, BlockState> blocks, double ceiling, boolean lands, boolean open, boolean plane, List<String> faults,
+    static void vehicle(Map<BlockPos, BlockState> blocks, double ceiling, boolean lands, boolean open, boolean parks, List<String> faults,
             List<String> notes) {
         BlockGetter getter = new Cells(blocks);
         int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
@@ -171,17 +172,25 @@ final class PlayerCheck {
             if (!e.getValue().getCollisionShape(getter, p).isEmpty()) groundY = Math.min(groundY, p.getY());
         }
         if (groundY == Integer.MAX_VALUE) return;
-        final int ground = groundY;
+        // On wheels it stands higher: they reach down below the mounts, and the ground lies there.
+        final int low = groundY;
+        final double ground = low - (parks && blocks.entrySet().stream().anyMatch(e -> e.getKey().getY() == low
+                && id(e.getValue()).equals("offroad:wheel_mount")) ? VehicleCheck.WHEEL_FOOT : 0);
 
         Map<BlockPos, Node> aboard = new HashMap<>();
         for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
             BlockPos p = e.getKey();
-            if (e.getValue().is(BlockTags.CLIMBABLE)) aboard.put(p, new Node(p, p.getY(), true, false));
+            if (climbs(e.getValue())) aboard.put(p, new Node(p, p.getY(), true, false));
             BlockPos cell = p.above();
             if (aboard.containsKey(cell)) continue;
             Double top = VehicleCheck.footing(blocks, getter, Vec3.atBottomCenterOf(cell).add(0, 0.25, 0));
-            if (top == null || top < cell.getY() - 0.5 || top > cell.getY() + 0.25) continue;
-            if (!free(blocks, getter, cell, top, top + HEIGHT)) continue;
+            // A slab or the low side of a slope: they stand on the highest of it under their feet.
+            if (top == null && under(getter, p, e.getValue()) >= 0.4) top = p.getY() + Math.min(1, under(getter, p, e.getValue()));
+            if (top == null || top < cell.getY() - 0.6 || top > cell.getY() + 0.25) continue;
+            if (!free(blocks, getter, cell, top, top + HEIGHT)) {
+                top = Math.max(top, p.getY() + Math.min(1, under(getter, p, e.getValue())));
+                if (!free(blocks, getter, cell, top, top + HEIGHT)) continue;
+            }
             aboard.put(cell, new Node(cell, top, false, false));
         }
         // Landed, it rests on its lowest blocks: the ground's top is their bottom, and a player can stand anywhere
@@ -190,8 +199,8 @@ final class PlayerCheck {
         for (int x = minX - 2; x <= maxX + 2; x++)
             for (int z = minZ - 2; z <= maxZ + 2; z++) {
                 BlockPos cell = new BlockPos(x, groundY, z);
-                if (!landed.containsKey(cell) && free(blocks, getter, cell, groundY, groundY + HEIGHT))
-                    landed.put(cell, new Node(cell, groundY, false, true));
+                if (!landed.containsKey(cell) && free(blocks, getter, cell, ground, ground + HEIGHT))
+                    landed.put(cell, new Node(cell, ground, false, true));
             }
 
         // The helm: wherever the controls can be worked from, or beside a seat when there are none.
@@ -218,8 +227,14 @@ final class PlayerCheck {
             crew.retainAll(back);
             // Grouped by what keeps the crew away: one line for every engine stranded the same way.
             Map<Boolean, List<String>> cut = new java.util.TreeMap<>();
-            List<String> cold = new ArrayList<>(), onGround = new ArrayList<>();
+            List<String> cold = new ArrayList<>(), onGround = new ArrayList<>(), high = new ArrayList<>();
             boolean freezing = ceiling >= FREEZING;
+            Set<Node> about = new HashSet<>(crew);
+            if (parks) {
+                Set<Node> ground0 = new HashSet<>();
+                for (Node n : landed.values()) if (n.ground) ground0.add(n);
+                about.addAll(walk(blocks, getter, landed, ground0, false));
+            }
             for (BlockPos f : sorted(fuel)) {
                 // Fuel goes in by hand at the engine, or anywhere along a funnel, chute or hopper line feeding it and the
                 // storage that line takes from; a funnel fed from nothing the crew reaches doesn't help.
@@ -227,9 +242,11 @@ final class PlayerCheck {
                 List<Node> at = aboard.values().stream().filter(n -> points.stream().anyMatch(q -> reaches(blocks, getter, n.eye(), q, null))).toList();
                 List<Node> mine = at.stream().filter(crew::contains).toList();
                 String what = name(blocks.get(f));
-                if (mine.isEmpty() && plane && landed.values().stream().anyMatch(n -> n.ground
-                        && points.stream().anyMatch(q -> reaches(blocks, getter, n.eye(), q, ground))))
+                if (mine.isEmpty() && parks && about.stream().anyMatch(n -> points.stream().anyMatch(q -> clicks(blocks, getter, n, q, ground))))
                     onGround.add(what + " at " + xyz(f));
+                else if (mine.isEmpty() && parks && landed.values().stream().anyMatch(n -> points.stream().anyMatch(q ->
+                        clicks(blocks, getter, n, q, ground) || n.ground && clicks(blocks, getter, new Node(n.cell.above(STEP), n.top + STEP, false, true), q, ground))))
+                    high.add(what + " at " + xyz(f));
                 else if (mine.isEmpty())
                     cut.computeIfAbsent(at.isEmpty(), k -> new ArrayList<>()).add(what + " at " + xyz(f));
                 else if (freezing && mine.stream().noneMatch(n -> sheltered(getter, n.head()))) cold.add(what + " at " + xyz(f));
@@ -248,9 +265,13 @@ final class PlayerCheck {
                         + "between (or feed it with a funnel or chute from a hold they can reach)");
             }
             if (!onGround.isEmpty())
-                notes.add("its " + String.join(", ", onGround) + " " + (onGround.size() > 1 ? "are" : "is") + " fuelled from the "
-                        + "ground beside it, so it lands to refuel, as a small plane does: a Portable Engine's one slot takes a whole "
-                        + "stack, and a stack of Coal Blocks runs it for hours (tell the player to fill each engine before take-off)");
+                notes.add("its " + String.join(", ", onGround) + " " + (onGround.size() > 1 ? "are" : "is") + " fuelled while "
+                        + "it stands on the ground, from beside it or through its doors and hatches: one slot takes a whole stack, and a "
+                        + "stack of Coal Blocks runs it for hours (tell the player to fill each one before setting off)");
+            if (!high.isEmpty())
+                notes.add("its " + String.join(", ", high) + " " + (high.size() > 1 ? "are" : "is") + " fuelled while it stands on the "
+                        + "ground, but too high to reach from there: tell the player to stand on a block or two beside it (or on its "
+                        + "roof); steps or a ladder up to it would be better");
             if (!cold.isEmpty())
                 notes.add(open ? "fuelling " + String.join(", ", cold) + " is out on the open deck the player chose (asked for, or built that way), which "
                         + "freezes from y " + FREEZING + ": Windproof Lining on every armour piece keeps whoever fuels it warm"
@@ -258,7 +279,7 @@ final class PlayerCheck {
                         + "climbs (from y " + FREEZING + ") that freezes a player in under a minute: better reached from inside a "
                         + "closed room");
 
-            if (lands) boarding(blocks, getter, landed, crew, groundY, faults);
+            if (lands) boarding(blocks, getter, landed, crew, helm, seats, ground, faults);
 
             view(blocks, getter, helm, controls, seats, faults);
 
@@ -291,7 +312,7 @@ final class PlayerCheck {
         }
 
         for (BlockPos a : assemblers) {
-            boolean used = landed.values().stream().anyMatch(n -> reaches(blocks, getter, n.eye(), a, ground));
+            boolean used = landed.values().stream().anyMatch(n -> clicks(blocks, getter, n, a, ground));
             if (!used)
                 faults.add("no one can use the Physics Assembler at " + xyz(a) + ": it is shut in by blocks on every side a player "
                         + "could reach it from (to assemble or put the ship down, they hold right-click on it and pull its lever), "
@@ -301,11 +322,16 @@ final class PlayerCheck {
 
     /** Can a player climb aboard from the ground the vehicle has landed on, and walk to the helm? */
     private static void boarding(Map<BlockPos, BlockState> blocks, BlockGetter getter, Map<BlockPos, Node> landed, Set<Node> crew,
-                                 int groundY, List<String> faults) {
+                                 Set<Node> helm, List<BlockPos> seats, double groundY, List<String> faults) {
         Set<Node> start = new HashSet<>();
         for (Node n : landed.values()) if (n.ground) start.add(n);
         Set<Node> reached = walk(blocks, getter, landed, start, false);
         if (crew.stream().anyMatch(reached::contains)) return;
+        // A seat takes whoever clicks it: one at the helm in reach of the ground, or of a ladder or step up to it, is the
+        // way in, over the side of an open cockpit or through a car's door.
+        for (BlockPos s : seats)
+            if (helm.stream().anyMatch(n -> n.cell.distManhattan(s) <= 2) && reached.stream().anyMatch(n -> clicks(blocks, getter, n, s, groundY)))
+                return;
         // The lowest place the crew can step out from: a spot with open air beside it.
         Node low = null;
         for (Node n : crew) {
@@ -361,6 +387,12 @@ final class PlayerCheck {
                 Node n = nodes.get(a.cell.above(dy));
                 if (n != null) out.add(n);
             }
+            // Off a ladder's top a player jumps round the corner of what it leans on.
+            if (a.climb && dy >= 0)
+                for (Direction d : Direction.Plane.HORIZONTAL) {
+                    Node n = nodes.get(a.cell.relative(d).relative(d.getClockWise()).above(dy));
+                    if (n != null && !n.climb) out.add(n);
+                }
         }
         return out;
     }
@@ -373,11 +405,25 @@ final class PlayerCheck {
             return (a.climb || b.climb) && Math.abs(a.cell.getY() - b.cell.getY()) <= 1;
         }
         double rise = b.top - a.top;
+        if (a.cell.getX() != b.cell.getX() && a.cell.getZ() != b.cell.getZ()) {
+            double y = Math.max(a.top + 1, b.top);
+            return rise <= JUMP + 1 && free(blocks, getter, a.cell.above(), y, y + HEIGHT)
+                    && (free(blocks, getter, new BlockPos(a.cell.getX(), b.cell.getY(), b.cell.getZ()), y, y + HEIGHT)
+                    || free(blocks, getter, new BlockPos(b.cell.getX(), b.cell.getY(), a.cell.getZ()), y, y + HEIGHT));
+        }
         if (a.climb || b.climb) return rise <= JUMP + 1 && rise >= -DROP;
         if (rise > JUMP || rise < -DROP) return false;
         double hi = Math.max(a.top, b.top);
         // Room to rise in its own column and to pass over into the next.
         return free(blocks, getter, a.cell, a.top, hi + HEIGHT) && free(blocks, getter, b.cell, hi, hi + HEIGHT);
+    }
+
+    /** How high the block's shape comes under a player standing in the middle of it. */
+    private static double under(BlockGetter getter, BlockPos p, BlockState s) {
+        double high = 0;
+        for (AABB box : s.getCollisionShape(getter, p).toAabbs())
+            if (box.maxX > 0.2 && box.minX < 0.8 && box.maxZ > 0.2 && box.minZ < 0.8) high = Math.max(high, box.maxY);
+        return high;
     }
 
     /** Room for a player's body in {@code cell} from y0 to y1, walking through doors, trapdoors, gates and ladders. */
@@ -396,14 +442,39 @@ final class PlayerCheck {
 
     private static boolean passable(BlockState s) {
         return s.getBlock() instanceof DoorBlock || s.getBlock() instanceof TrapDoorBlock || s.getBlock() instanceof FenceGateBlock
-                || s.is(BlockTags.CLIMBABLE);
+                || climbs(s);
     }
+
+    /** A ladder or the like; a Copycat Ladder climbs as one whatever it wears. */
+    private static boolean climbs(BlockState s) {
+        return s.is(BlockTags.CLIMBABLE) || id(s).endsWith("_ladder");
+    }
+
+    /** Whether a player about the parked vehicle at {@code n} can click {@code target}, standing or crouched, its doors and hatches open. */
+    private static boolean clicks(Map<BlockPos, BlockState> blocks, BlockGetter getter, Node n, BlockPos target, double groundY) {
+        for (double down : new double[] {0, CROUCH})
+            for (double dx = -0.3; dx <= 0.31; dx += 0.3)
+                for (double dz = -0.3; dz <= 0.31; dz += 0.3)
+                    if (reaches(blocks, getter, n.eye().add(dx, -down, dz), target, groundY, true)) return true;
+        return false;
+    }
+
+    /** How much lower a crouching player's eyes are. */
+    private static final double CROUCH = 0.35;
+    /** How high a player piles blocks beside a parked vehicle to reach an engine. */
+    private static final int STEP = 2;
 
     /**
      * Whether a player with eyes at {@code eye} can click {@code target}: some point of it within 4.5 blocks with
      * nothing in the way. With {@code groundY}, the vehicle has landed and the ground below that height blocks the view.
      */
-    private static boolean reaches(Map<BlockPos, BlockState> blocks, BlockGetter getter, Vec3 eye, BlockPos target, Integer groundY) {
+    private static boolean reaches(Map<BlockPos, BlockState> blocks, BlockGetter getter, Vec3 eye, BlockPos target, Double groundY) {
+        return reaches(blocks, getter, eye, target, groundY, false);
+    }
+
+    /** As above; {@code open} looks through doors, trapdoors and gates, which the player opens first. */
+    private static boolean reaches(Map<BlockPos, BlockState> blocks, BlockGetter getter, Vec3 eye, BlockPos target, Double groundY,
+                                   boolean open) {
         if (new AABB(target).distanceToSqr(eye) > REACH * REACH) return false;
         BlockState t = blocks.get(target);
         VoxelShape shape = t == null ? null : t.getShape(getter, target);
@@ -415,18 +486,19 @@ final class PlayerCheck {
                     new Vec3(c.x, in.maxY, c.z), new Vec3(c.x, c.y, in.minZ), new Vec3(c.x, c.y, in.maxZ)}) {
                 if (pt.distanceToSqr(eye) > REACH * REACH) continue;
                 if (groundY != null && Math.min(pt.y, eye.y) < groundY) continue;
-                if (clear(blocks, getter, eye, pt, target)) return true;
+                if (clear(blocks, getter, eye, pt, target, open)) return true;
             }
         }
         return false;
     }
 
-    private static boolean clear(Map<BlockPos, BlockState> blocks, BlockGetter getter, Vec3 from, Vec3 to, BlockPos target) {
+    private static boolean clear(Map<BlockPos, BlockState> blocks, BlockGetter getter, Vec3 from, Vec3 to, BlockPos target,
+                                 boolean open) {
         for (BlockPos q : BlockPos.betweenClosed(BlockPos.containing(Math.min(from.x, to.x), Math.min(from.y, to.y), Math.min(from.z, to.z)),
                 BlockPos.containing(Math.max(from.x, to.x), Math.max(from.y, to.y), Math.max(from.z, to.z)))) {
             if (q.equals(target)) continue;
             BlockState s = blocks.get(q);
-            if (s == null) continue;
+            if (s == null || open && passable(s)) continue;
             VoxelShape shape = s.getShape(getter, q);
             if (shape.isEmpty()) continue;
             for (AABB b : shape.move(q.getX(), q.getY(), q.getZ()).toAabbs())
@@ -488,7 +560,7 @@ final class PlayerCheck {
 
     /**
      * Whether whoever steers can see where they are going. From each place at the helm, and each seat beside it (eyes
-     * about 1.3 above the seat block), lines of sight fan out ahead toward the controls they work (the Steering Wheel when
+     * about 1.43 above the seat block: Create seats a player with their feet 0.19 under it), lines of sight fan out ahead toward the controls they work (the Steering Wheel when
      * there is one): 35 degrees either side, 15 down to 10 up. Glass, panes and ice let sight through; anything else stops
      * it. The same lines are cast again through the vehicle's shell alone (full blocks, glass, stairs, slabs, fences,
      * walls, doors and trapdoors) for the view its windows and openings give, and whatever stops a line the shell leaves
@@ -599,7 +671,7 @@ final class PlayerCheck {
                                       Set<BlockPos> skip) {
         return BlockGetter.traverseBlocks(from, to, null, (ctx, pos) -> {
             BlockState s = blocks.get(pos);
-            if (s == null || skip.contains(pos) || seeThrough(s) || shell && !shell(getter, pos, s)) return null;
+            if (s == null || skip.contains(pos) || seeThrough(BlockData.look(pos, s)) || helmPart(s) || shell && !shell(getter, pos, s)) return null;
             VoxelShape shape = s.getShape(getter, pos);
             if (shape.isEmpty() || shape.move(pos.getX(), pos.getY(), pos.getZ()).toAabbs().stream().anyMatch(b -> b.contains(from)))
                 return null;
@@ -611,7 +683,7 @@ final class PlayerCheck {
     private static double stopsAt(Map<BlockPos, BlockState> cells, BlockGetter getter, Vec3 from, Vec3 to, Set<BlockPos> skip) {
         Vec3 hit = BlockGetter.traverseBlocks(from, to, null, (ctx, pos) -> {
             BlockState s = cells.get(pos);
-            if (s == null || skip.contains(pos) || seeThrough(s)) return null;
+            if (s == null || skip.contains(pos) || seeThrough(BlockData.look(pos, s)) || helmPart(s)) return null;
             VoxelShape shape = s.getShape(getter, pos);
             if (shape.isEmpty() || shape.move(pos.getX(), pos.getY(), pos.getZ()).toAabbs().stream().anyMatch(b -> b.contains(from)))
                 return null;
@@ -688,6 +760,12 @@ final class PlayerCheck {
         });
     }
 
+    /** What the pilot holds or leans on in front of them: they look over a wheel, a console or a lectern, not into it. */
+    private static boolean helmPart(BlockState s) {
+        String id = id(s);
+        return id.equals("simulated:steering_wheel") || id.equals("aeroworks:control_stand") || id.equals("create:lectern_controller");
+    }
+
     private static boolean seeThrough(BlockState s) {
         return s.getBlock() instanceof HalfTransparentBlock || s.getBlock() instanceof IronBarsBlock
                 || s.is(Tags.Blocks.GLASS_BLOCKS) || s.is(Tags.Blocks.GLASS_PANES);
@@ -695,6 +773,7 @@ final class PlayerCheck {
 
     /** What a vehicle is built of, as against what is fitted into it: controls, links, machines, lamps and the like. */
     private static boolean shell(BlockGetter getter, BlockPos p, BlockState s) {
+        if (BlockData.copycat(s)) return true;
         if (s.hasBlockEntity() || VehicleCheck.isControl(id(s))) return false;
         Block b = s.getBlock();
         return seeThrough(s) || s.isCollisionShapeFullBlock(getter, p) || b instanceof StairBlock || b instanceof SlabBlock
