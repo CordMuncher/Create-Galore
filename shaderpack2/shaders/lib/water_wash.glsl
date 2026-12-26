@@ -43,7 +43,7 @@ void jet_on_water(vec3 q, vec3 way, float radius, float speed, float hit, float 
     w.slope += dir * cos(ring) * 0.3 * blown * edge * smoothstep(0.25, 0.7, puffs.r);
     w.press = max(w.press, blown);
     float torn = textureLod(cg_cloud_noise, vec3(local * 0.09, frameTimeCounter * 900.0 / 3600.0).xzy, 0.0).a;
-    w.spray = max(w.spray, smoothstep(8.0, 18.0, flow) * smoothstep(2.6, 1.1, x) * smoothstep(0.35, 0.7, torn + 0.1 * sin(ring)));
+    w.spray = max(w.spray, smoothstep(8.0, 18.0, flow) * (1.0 - smoothstep(1.1, 2.6, x)) * smoothstep(0.35, 0.7, torn + 0.1 * sin(ring)));
 }
 
 // A screw under water, the same way: deep is how far under the surface it turns.

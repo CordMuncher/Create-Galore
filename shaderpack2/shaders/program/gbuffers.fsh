@@ -139,7 +139,7 @@ vec4 end_portal_look(vec3 dir, vec3 n) {
         vec3 h = hash33(uvec3(uvec2(cell + 32768), uint(k) + 3u));
         if (h.x > 0.82) {
             vec2 f = fract(uv) - (0.2 + 0.6 * h.yz);
-            float star = smoothstep(0.16, 0.0, length(f)) / depth;
+            float star = (1.0 - smoothstep(0.0, 0.16, length(f))) / depth;
             vec3 tint = h.y < 0.35 ? vec3(0.45, 1.0, 0.85) : h.y < 0.6 ? vec3(0.6, 1.0, 0.55)
                       : h.y < 0.8 ? vec3(0.4, 0.65, 1.0) : vec3(0.9, 1.0, 1.0);
             c += tint * star;
