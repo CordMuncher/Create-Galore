@@ -1,0 +1,27 @@
+{
+  "kind": "airship",
+  "title": "Whale",
+  "about": "A flying whale: flippers, tail flukes and a pale belly over a closed cabin. For fun; orca is black and white.",
+  "size": "19 wide, 20 high, 27 long",
+  "front": "north",
+  "facts": ["8.7 blocks/s", "turns 12 degrees/s", "stops climbing at y 250", "mass 300", "3 Portable Engines"],
+  "use": [
+    "Right-click the Physics Assembler, then fuel the engines (the burner needs no fuel).",
+    "Raise the lift lever beside the wheel and wait 20 to 30 seconds while the balloon fills; its top notch stops at y 250, lower notches lower.",
+    "It stays parked until the Throttle Lever goes up: push it up in two steps, since slamming it dips the nose. The wheel steers: right is right."
+  ],
+  "colors": {"body": ["blue"], "belly": ["white", "light_gray"], "wood": ["spruce"]},
+  "versions": {"blue": "", "orca": "@whale_orca", "pink": "@whale_pink"},
+  "tested": "printed with a Schematicannon, assembled and flown on a test server; no person has flown it yet",
+  "default": true,
+  "cells": {
+    "Steering Wheel": "9 2 2",
+    "Throttle Lever": "8 2 2",
+    "lift lever": "10 2 2",
+    "Physics Assembler": "11 2 8",
+    "first Portable Engine": "8 2 8",
+    "burner": "9 5 6",
+    "fan on its Swivel Bearing": "9 11 24"
+  },
+  "free": [[8, 2, 3, 11, 2, 6], [8, 2, 7, 10, 2, 7], [7, 2, 3, 7, 2, 3]]
+}
