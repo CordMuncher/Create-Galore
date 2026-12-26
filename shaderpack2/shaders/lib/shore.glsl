@@ -63,31 +63,36 @@ struct Shore {
 Shore shore_at(ivec2 block, vec2 within, int level, float distance_away) {
     Shore s;
     s.share = 1.0 - smoothstep(shore_fade_from, shore_fade_to, distance_away);
+    // Past the map every water is the open sea (over its last blocks, so nothing starts on a line).
+    float known = 1.0 - smoothstep(shore_fade_to - 8.0, shore_fade_to + 4.0, distance_away);
+    if (known <= 0.0) {
+        s.dist = 6.0;
+        s.fall = 6.3;
+        s.room = 1.0;
+        s.open = 1.0;
+        s.land = 0.0;
+        return s;
+    }
     // The four cells whose middles are round the point, blended; one that knows nothing of this water (past the map, and
     // on another level) counts as the open sea.
     vec2 p = within - 0.5;
     ivec2 base = block + ivec2(floor(p));
     vec2 f = fract(p);
-    float dist = 0.0;
-    float fall = 0.0;
-    vec3 more = vec3(0.0);
-    for (int i = 0; i < 4; i++) {
-        ivec2 o = ivec2(i & 1, i >> 1);
-        float share = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
-        uint w = data_load(shore_word_index(base + o));
-        if (int(w & 511u) - 64 == level && (w >> 28u) == shore_tag(base + o)) {
-            dist += share * (float((w >> 10u) & 127u) / 127.0 * 12.0 - 6.0);
-            fall += share * (float((w >> 17u) & 15u) * 0.42);
-            more += share * vec3(float((w >> 21u) & 7u) / 7.0, float((w >> 24u) & 3u) / 3.0, float((w >> 26u) & 3u) / 3.0);
-        } else {
-            dist += share * 6.0;
-            fall += share * 6.3;
-            more.x += share;
-        }
-    }
+    // (All four are read before any is used: the card fetches them together.)
+    uvec4 w = uvec4(data_load(shore_word_index(base)), data_load(shore_word_index(base + ivec2(1, 0))),
+                    data_load(shore_word_index(base + ivec2(0, 1))), data_load(shore_word_index(base + ivec2(1, 1))));
+    uvec4 tag = uvec4(shore_tag(base), shore_tag(base + ivec2(1, 0)), shore_tag(base + ivec2(0, 1)),
+                      shore_tag(base + ivec2(1, 1)));
+    vec4 share = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+    vec4 known_here = share * vec4(equal(w & 511u, uvec4(level + 64))) * vec4(equal(w >> 28u, tag));
+    float sea = 1.0 - dot(known_here, vec4(1.0));
+    float dist = 6.0 * sea + dot(known_here, vec4((w >> 10u) & 127u)) / 127.0 * 12.0 - 6.0 * (1.0 - sea);
+    float fall = 6.3 * sea + dot(known_here, vec4((w >> 17u) & 15u)) * 0.42;
+    vec3 more = vec3(sea + dot(known_here, vec4((w >> 21u) & 7u)) / 7.0, dot(known_here, vec4((w >> 24u) & 3u)) / 3.0,
+                     dot(known_here, vec4((w >> 26u) & 3u)) / 3.0);
     s.dist = dist;
     s.fall = fall;
-    s.room = more.x;
+    s.room = mix(1.0, more.x, known);
     // Waves need room: they come in only where the water is some four or five blocks wide.
     s.open = smoothstep(0.25, 0.75, more.y);
     s.land = smoothstep(0.2, 0.8, more.z);

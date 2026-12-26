@@ -140,7 +140,14 @@ void main() {
             }
         } else {
             vec4 air = air_before_sky(uv);
-            color = max(color * air.a + air.rgb, 0.0);
+#if defined VOLUME_CLOUDS && DEBUG_VIEW == 0
+            // The shade on the air takes light off the sky, and a cloud in front of that has none of it to lose: it only
+            // stands behind the mist (the sum at the last stretch's end).
+            if (clouds_here()) {
+                air.a = mix(air_sum_at(uv, air_stretches - 1).a, air.a, clouds_at(texel, cloud_far_sky).light.a);
+            }
+#endif
+            color = color * air.a + air.rgb;
         }
     }
     // The clouds carry their own haze.

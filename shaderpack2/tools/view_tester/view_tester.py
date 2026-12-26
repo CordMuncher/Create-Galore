@@ -332,7 +332,7 @@ SHADE = (ROOT / 'lib/water_shade.glsl').read_text() if HAS_WATER else ''
 INCLUDES = INCLUDES.replace('VT_BODY', 'water_body(%s through)' % (
     's, light_here, water_view_extinction(vec3(0.247, 0.463, 0.894)), 64.0,' if 'water_body(WaterSurface' in SHADE else
     'light_here, water_view_extinction(vec3(0.247, 0.463, 0.894)), 64.0, s.cos_v,'))
-INCLUDES = INCLUDES.replace('VT_ROAD', 'vec3 road = water_road(w, to_eye, road_reach(scene, 1.0)) * (1.0 - white);'
+INCLUDES = INCLUDES.replace('VT_ROAD', 'vec3 road = water_road(w, to_eye, road_reach(1.0, cloud_shadow(scene))) * (1.0 - white);'
                             if 'vec3 water_road(' in SHADE else 'vec3 road = vec3(0.0);\n'
                             '    if (g_light_dir.w > 0.5) {\n        mirrored += sun_seen(r, s.spread) * shade;\n    }')
 if HAS_WATER:
