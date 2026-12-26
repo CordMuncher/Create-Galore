@@ -90,7 +90,7 @@ blk = tex3(4, 'f2', moderngl.LINEAR)
 world = tex3(1, 'u4')
 gi = ctx.texture3d((VX * 2, VY, VX), 4, dtype='f2'); gi.filter = (moderngl.LINEAR, moderngl.LINEAR)
 palette = ctx.texture((4096, 304), 1, dtype='u4'); palette.filter = (moderngl.NEAREST, moderngl.NEAREST)
-data = ctx.texture((4096, 1880), 1, dtype='u4'); data.filter = (moderngl.NEAREST, moderngl.NEAREST)
+data = ctx.texture((4096, 1889), 1, dtype='u4'); data.filter = (moderngl.NEAREST, moderngl.NEAREST)
 globals_tex = ctx.texture((9, 1), 4, dtype='f4')
 out_img = ctx.texture((W, H), 4, dtype='f4')
 
@@ -349,7 +349,7 @@ def run_frames(cam, frames):
             setu(p, 'cameraPosition', tuple(cam))
             setu(p, 'previousCameraPositionInt', prev); setu(p, 'previousCameraPositionFract', cf)
             setu(p, 'frameCounter', fr); setu(p, 'frameTimeCounter', fr / 60.0)
-            groups = (2048, 1, 1) if name == 'clear' else (VX // 8, VY // 8, VX // 8)
+            groups = (1536, 1, 1) if name == 'clear' else (VX // 8, VY // 8, VX // 8)
             timed(name, lambda: p.run(*groups))
             ctx.memory_barrier()
 

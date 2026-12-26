@@ -42,9 +42,11 @@ const uint grid_mark = 0x43474731u;
 #define PAL_FLUID (1u << 27u)
 #define PAL_HOLES (1u << 28u) // its cut-out faces have clear pixels (see hole_word)
 
+// a modulo n (a power of two, or up to 100), for block and tile positions (within 200 million of 0): the slot of every
+// block a ray reads goes through here. n is a constant everywhere, so only one of the two is left in a program; adding a
+// large multiple of n first saves working out a negative number's remainder apart.
 int imod(int a, int n) {
-    int r = a - n * (a / n);
-    return r < 0 ? r + n : r;
+    return (n & (n - 1)) == 0 ? a & (n - 1) : int(uint(a + n * 16777216) % uint(n));
 }
 
 ivec3 imod3(ivec3 a, ivec3 n) {

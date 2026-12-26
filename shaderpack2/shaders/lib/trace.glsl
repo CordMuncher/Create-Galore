@@ -710,7 +710,7 @@ float cone_visibility(vec3 p, vec3 dir, float dist, float width_start, float wid
     float widen = (width_end - width_start) / dist; // how much wider the cone gets per block
     bool left_box = false;
     int i = 0;
-    for (; i < max_steps && t < end; i++) {
+    for (; i < max_steps && t < end && visible > 0.0; i++) {
         vec3 q = p + dir * t;
         ivec3 cell = ivec3(floor(q));
         if (vox_edge_distance(cell, 0) < 1) {
@@ -799,6 +799,32 @@ float cone_visibility(vec3 p, vec3 dir, float dist, float width_start, float wid
     return smoothstep(0.0, 1.0, clamp(visible, 0.0, 1.0)) * through;
 }
 
+// Whether any tile that the way from p to a point dist away along dir may cross holds something see-through (glass,
+// water): the tiles of the box round it, a little wider than the way so rounding can't matter.
+bool see_through_near(vec3 p, vec3 dir, float dist) {
+    vec3 q = p + dir * dist;
+    ivec3 low = vox_box_lo();
+    ivec3 lo = max(ivec3(floor(min(p, q) - 0.01)) - low, ivec3(0)) >> 3;
+    ivec3 hi = min(ivec3(floor(max(p, q) + 0.01)) - low, vox_size - 1) >> 3;
+    if (any(greaterThan(lo, hi))) {
+        return false; // wholly outside the copy
+    }
+    ivec3 base = (cameraPositionInt + low) >> 3;
+    // The tiles along x as bits of a row's word, from the first one's slot on and round the end.
+    uint along = (2u << uint(hi.x - lo.x)) - 1u;
+    uint first = uint(imod(base.x + lo.x, vox_tiles.x));
+    uint row_bits = (along << first) | (first == 0u ? 0u : along >> (uint(vox_tiles.x) - first));
+    for (int y = lo.y; y <= hi.y; y++) {
+        for (int z = lo.z; z <= hi.z; z++) {
+            uint row = uint(imod(base.y + y, vox_tiles.y) * vox_tiles.z + imod(base.z + z, vox_tiles.z));
+            if ((data_load(data_see_base + row) & row_bits) != 0u) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // What the see-through blocks between p and a point dist away along dir do to a light's colour, walking the blocks
 // one by one; white when there are none.
 // - Glass (any see-through block that isn't water): the first one's colour tints the light. The walk for it starts
@@ -808,7 +834,11 @@ float cone_visibility(vec3 p, vec3 dir, float dist, float width_start, float wid
 //   water block's colour whole made a lamp's light under water orange within a block and a half of it and deep blue
 //   past that, and the per-pixel light's rays (each aimed a little differently) fell either side of that step, a
 //   speckle that never settled.
+// Most rays pass nothing of the kind, so the tiles they cross are asked first.
 vec3 see_through_tint(vec3 p, vec3 dir, float dist) {
+    if (!see_through_near(p, dir, dist)) {
+        return vec3(1.0);
+    }
     ivec3 cell = ivec3(floor(p));
     ivec3 step_dir = ivec3(sign(dir));
     vec3 inv_dir = safe_inverse(dir);

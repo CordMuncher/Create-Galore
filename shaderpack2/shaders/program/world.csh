@@ -31,6 +31,7 @@ layout(r32ui) uniform uimage3D cg_vox_img; // read too: what changed since last 
 
 shared uint s_live;
 shared uint s_changed;
+shared uint s_see;
 shared uint s_holes;
 shared uint s_count;
 shared uint s_keys[own_list_max];
@@ -182,23 +183,39 @@ void main() {
         s_holes = s_live != 0u && holes_live() ? 1u : 0u;
         s_count = 0u;
         s_changed = 0u;
+        s_see = 0u;
     }
     barrier();
 
     ivec3 world = cameraPositionInt + cell;
     uint grid = s_live != 0u ? grid_word(world) : 0u;
     uint word = grid != 0u ? classify(world, grid) : 0u;
+    if ((word & (VOX_SEE | VOX_WATER)) != 0u) {
+        atomicOr(s_see, 1u);
+    }
     ivec3 slot = vox_slot(cell, 0);
     // What changed since last frame, but for the sky light (no use to the block light): a block placed, broken or
     // turned, or the slot taken by a block the box has just reached.
-    if (((imageLoad(cg_vox_img, slot).r ^ word) & ~(15u << VOX_SKY_SHIFT)) != 0u) {
+    uint was = imageLoad(cg_vox_img, slot).r;
+    if (((was ^ word) & ~(15u << VOX_SKY_SHIFT)) != 0u) {
         atomicOr(s_changed, 1u);
     }
-    imageStore(cg_vox_img, slot, uvec4(word));
+    if (was != word) {
+        imageStore(cg_vox_img, slot, uvec4(word));
+    }
     barrier();
 
-    // The lights inside this tile, for the light lists (lib/lights.glsl); and the frame anything here last changed.
+    // The lights inside this tile, for the light lists (lib/lights.glsl); the frame anything here last changed; and
+    // whether it holds anything see-through (see_through_tint).
     if (index == 0u) {
+        ivec3 tile_slot = imod3(world >> 3, vox_tiles);
+        uint see_row = data_see_base + uint(tile_slot.y * vox_tiles.z + tile_slot.z);
+        uint see_bit = 1u << uint(tile_slot.x);
+        if (s_see != 0u) {
+            data_or(see_row, see_bit);
+        } else {
+            data_and(see_row, ~see_bit);
+        }
         uint stamp = changed_stamp_index(tile);
         if (s_changed != 0u || data_load(stamp) >= 720720u) {
             data_store(stamp, uint(frameCounter));

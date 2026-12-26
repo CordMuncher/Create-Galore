@@ -56,6 +56,15 @@ uint traced_stamp_index(ivec3 tile) {
     return data_stamps_base + data_stamps_tiles + tile_slot_index(tile);
 }
 
+// The same for the distance field (program/sdf.csh): when a tile's distances last changed, and were last worked out.
+uint sdf_changed_stamp_index(ivec3 tile) {
+    return data_sdf_stamps_base + tile_slot_index(tile);
+}
+
+uint sdf_done_stamp_index(ivec3 tile) {
+    return data_sdf_stamps_base + data_stamps_tiles + tile_slot_index(tile);
+}
+
 bool tile_in_box(ivec3 tile) {
     return all(greaterThanEqual(tile, ivec3(0))) && all(lessThan(tile, vox_tiles));
 }

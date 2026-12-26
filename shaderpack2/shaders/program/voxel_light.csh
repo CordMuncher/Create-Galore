@@ -118,7 +118,7 @@ void main() {
         int ago = frames_since(data_load(traced_stamp_index(tile)), frameCounter);
         s_traced_ago = ago;
         bool sweep = ago >= sweep_frames + int(offset % uint(sweep_frames));
-        bool fresh = frames_since(data_load(data_fresh_frame), frameCounter) < changed_settle;
+        bool fresh = frameCounter < changed_settle; // the pack was just loaded (Iris counts from 0 then)
         s_dirty = sweep || fresh ? 1u : 0u;
     }
     barrier();

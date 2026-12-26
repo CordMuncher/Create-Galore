@@ -5,12 +5,16 @@
 // 8 x 8 x 8 tiles with their neighbours in shared memory, twice per update; half the tiles update each frame (a
 // checkerboard), and tiles the box has just reached update every frame, starting from a cell (which only makes rays
 // take shorter steps until it settles).
+// A settled field stays as it is, so a tile whose turn it is only works if something it reads may have changed since
+// it last did: blocks (program/world.csh's stamps) or distances in it or the tiles around it, or, at the box's edge,
+// where the box is. Working it out again would give what is already there.
 // Blue: how far the nearest part block's box (a slab's, a fence post's: lib/trace.glsl) is from this cell, in blocks
 // (up to one), from the part blocks among its 26 neighbours and itself, so a ray beside a plain wall or floor knows it
 // needn't test any box (cone_visibility). Only for cells beside something; a block or more for the rest.
 
 #include "/lib/settings.glsl"
 #include "/lib/voxel.glsl"
+#include "/lib/lights.glsl"
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
 const ivec3 workGroups = ivec3(VOX_GROUPS_X, VOX_GROUPS_Y, VOX_GROUPS_X);
@@ -22,9 +26,13 @@ layout(rgba8) uniform image3D cg_sdf_img; // whole numbers 0..255, kept as 0..1 
 
 shared uint s_d[1000]; // the tile and a cell around it, 10 x 10 x 10: red | green << 8, and part_bit for a part block
 shared uint s_update;
+shared uint s_dirty;
+shared uint s_changed;
+shared int s_done_ago;
 
 const uint far_away = 255u;
 const uint part_bit = 1u << 16u;
+const int sweep_frames = 64; // every tile works again after one to two times this long, whatever its stamps say
 
 uint pack2(uint full, uint any) {
     return full | (any << 8u);
@@ -38,14 +46,36 @@ void main() {
 
     if (index == 0u) {
         s_update = (world_tile.x + world_tile.y + world_tile.z + frameCounter) % 2 == 0 ? 1u : 0u;
+        s_changed = 0u;
+        s_done_ago = frames_since(data_load(sdf_done_stamp_index(tile)), frameCounter);
+        int offset = int(pcg3d(uvec3(world_tile + 1024)).x % uint(sweep_frames));
+        s_dirty = s_done_ago >= sweep_frames + offset
+                || s_done_ago >= frames_since(data_load(data_box_jumped_frame), frameCounter) ? 1u : 0u;
     }
     barrier();
     ivec3 cell = tile_min + ivec3(gl_LocalInvocationID);
     if (!vox_was_in_box(cell, 0)) {
         atomicOr(s_update, 1u);
+        atomicOr(s_dirty, 1u);
     }
     barrier();
     if (s_update == 0u) {
+        return;
+    }
+
+    // Whether anything it reads changed since it last worked. (In the same frame counts: the tiles that touch only
+    // along an edge work in the same frame, and it may have read them just before they changed.)
+    if (index < 27u) {
+        ivec3 t = tile + ivec3(int(index) % 3, (int(index) / 3) % 3, int(index) / 9) - 1;
+        int ago = tile_in_box(t) ? min(frames_since(data_load(changed_stamp_index(t)), frameCounter),
+                                       frames_since(data_load(sdf_changed_stamp_index(t)), frameCounter))
+                                 : frames_since(data_load(data_box_moved_frame), frameCounter);
+        if (ago <= s_done_ago) {
+            atomicOr(s_dirty, 1u);
+        }
+    }
+    barrier();
+    if (s_dirty == 0u) {
         return;
     }
 
@@ -124,6 +154,17 @@ void main() {
             }
         }
     }
-    imageStore(cg_sdf_img, vox_slot(cell, 0),
-               vec4(float(d & 255u), float(d >> 8u), floor(part_gap * 255.0), 0.0) / 255.0);
+    ivec3 slot = vox_slot(cell, 0);
+    vec4 made = vec4(float(d & 255u), float(d >> 8u), floor(part_gap * 255.0), 0.0) / 255.0;
+    if (packUnorm4x8(imageLoad(cg_sdf_img, slot)) != packUnorm4x8(made) || !vox_was_in_box(cell, 0)) {
+        imageStore(cg_sdf_img, slot, made);
+        atomicOr(s_changed, 1u);
+    }
+    barrier();
+    if (index == 0u) {
+        data_store(sdf_done_stamp_index(tile), uint(frameCounter));
+        if (s_changed != 0u) {
+            data_store(sdf_changed_stamp_index(tile), uint(frameCounter));
+        }
+    }
 }

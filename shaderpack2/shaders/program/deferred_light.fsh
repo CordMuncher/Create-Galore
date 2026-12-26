@@ -149,15 +149,21 @@ void main() {
     vec3 in_front = p + s.face * 0.5;
     float fade = lod ? 0.0 : box_fade(in_front);
 
-    // Block light: the traced light of this pixel, or of its block.
-    vec4 per_block = fade > 0.0 ? sample_block_table(cg_blk_tex, in_front) : vec4(0.0);
+    // Block light: the traced light of this pixel, or of its block (not read where the pixel's own replaces it).
+#ifdef PIXEL_LIGHT
+    ivec2 now = texel + ivec2((frameCounter & 1) * int(viewWidth), 0);
+    vec4 traced = imageLoad(cg_plh_img, now);
+    bool own_light = traced.a > 0.5 && !lod;
+#else
+    bool own_light = false;
+#endif
+    bool needs_block = !own_light || s.material == MAT_HAND || DEBUG_VIEW != 0;
+    vec4 per_block = fade > 0.0 && needs_block ? sample_block_table(cg_blk_tex, in_front) : vec4(0.0);
     vec3 block = per_block.rgb;
     float confidence = per_block.a;
     vec3 highlight = vec3(0.0);
 #ifdef PIXEL_LIGHT
-    ivec2 now = texel + ivec2((frameCounter & 1) * int(viewWidth), 0);
-    vec4 traced = imageLoad(cg_plh_img, now);
-    if (traced.a > 0.5 && !lod) {
+    if (own_light) {
         block = traced.rgb;
         confidence = 1.0;
         highlight = imageLoad(cg_plh_img, now + ivec2(0, imageSize(cg_plh_img).y / 3)).rgb * 4.0;
@@ -243,7 +249,10 @@ void main() {
         }
 #endif
         sun_reach = shadow_light(shadow_offset_point(scene, s.face, l), radius, ignore, sun_beyond_map(sky_level),
-                                 s.material == MAT_HAND) * sky_gate * cloud_shadow(scene);
+                                 s.material == MAT_HAND) * sky_gate;
+        if (max3(sun_reach) > 0.0) { // the clouds only matter where the ground lets the sun through
+            sun_reach *= cloud_shadow(scene);
+        }
         g_water_path = -1.0;
         g_caustic = -1.0;
         sun = g_light_color.rgb * facing * sun_reach;

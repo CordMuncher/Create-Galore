@@ -1,19 +1,31 @@
 // Empties the light hash at the start of each frame, before program/world.csh fills it again (see lib/voxel.glsl).
-// And notes when the tables are fresh (the pack was just loaded: the image holds whatever its memory held), so the
-// block light works everything out again rather than trusting its frame stamps (program/voxel_light.csh).
+// And notes when the voxel box moves, for the distance field (program/sdf.csh), which only works out what changed.
 
 #include "/lib/settings.glsl"
 #include "/lib/voxel.glsl"
 
 layout(local_size_x = 256) in;
-const ivec3 workGroups = ivec3(2048, 1, 1); // 65536 slots of 8 words
+const ivec3 workGroups = ivec3(1536, 1, 1); // the six words in use of each of the 65536 slots
 
 uniform int frameCounter;
 
 void main() {
-    data_store(data_hash_base + gl_GlobalInvocationID.x, 0u);
-    if (gl_GlobalInvocationID.x == 0u && data_load(data_fresh_mark) != data_fresh_magic) {
-        data_store(data_fresh_mark, data_fresh_magic);
-        data_store(data_fresh_frame, uint(frameCounter));
+    uint i = gl_GlobalInvocationID.x;
+    data_store(data_hash_base + (i >> 16u) + (i & 65535u) * 8u, 0u);
+    if (i == 0u) {
+        ivec3 now = vox_box_world_lo(cameraPositionInt) >> 3;
+        ivec3 before = vox_box_world_lo(previousCameraPositionInt) >> 3;
+        ivec3 had = ivec3(uvec3(data_load(data_box_base), data_load(data_box_base + 1u), data_load(data_box_base + 2u)));
+        if (now != had) {
+            data_store(data_box_base, uint(now.x));
+            data_store(data_box_base + 1u, uint(now.y));
+            data_store(data_box_base + 2u, uint(now.z));
+            data_store(data_box_moved_frame, uint(frameCounter));
+        }
+        // Not where the last frame's camera had it (another dimension), or the pack was just loaded (Iris counts from
+        // 0 then, and the images hold whatever their memory held).
+        if (before != had || frameCounter <= 1) {
+            data_store(data_box_jumped_frame, uint(frameCounter));
+        }
     }
 }

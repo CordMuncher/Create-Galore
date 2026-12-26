@@ -181,8 +181,9 @@ void main() {
                 color = vec3(0.0); // under the surface, a look that finds nothing sees deep water
             }
         }
-        // What the copy doesn't hold (see screen_only), from the screen where it is nearer.
-        ScreenHit sh = screen_reflect(view, view_dir, screen_steps, screen_look);
+        // What the copy doesn't hold (see screen_only), from the screen where it is nearer: the look along the screen
+        // needn't go on past what the trace found.
+        ScreenHit sh = screen_reflect(view, view_dir, screen_steps, min(screen_look, dist + 0.05));
         if (sh.hit && sh.dist < dist && screen_only(sh)) {
             color = mix(color, sh.color, sh.fade);
             dist = mix(dist, sh.dist, sh.fade);
