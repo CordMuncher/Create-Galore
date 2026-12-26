@@ -824,7 +824,8 @@ public final class Models {
         if (goal != null && level != null) works = join(works, GoalCheck.check(cells, goal, GuideText.string(input, "goal"), level));
         if (motion != null) works = join(works, motion.report());
         works = join(works, BlockData.with(data, held, () -> vehicle(cells, level, flag(input, "part_of_vehicle"), outside)));
-        BuildCheck.Report usable = BlockData.with(data, held, () -> PlayerCheck.posts(cells));
+        BuildCheck.Report usable = join(BlockData.with(data, held, () -> PlayerCheck.posts(cells)),
+                Standing.check(cells, level, base == null && !flag(input, "part_of_vehicle") && VehicleCheck.vehicle(cells)));
         BuildCheck.Report makeable = null;
         boolean forLater = input.has("for_later") && input.get("for_later").isJsonPrimitive() && input.get("for_later").getAsBoolean();
         if (level != null && !forLater) {
@@ -1113,7 +1114,8 @@ public final class Models {
 
     /** Whether finished blocks do their job and can be used, as {@link #build} checks a model's (for the casebook's schematics). */
     static BuildCheck.Report works(Map<BlockPos, BlockState> cells, ServerLevel level, boolean open) {
-        return lenses(join(machines(cells, cells, level, new JsonArray()), vehicle(cells, level, false, open)), PlayerCheck.posts(cells), null);
+        return lenses(join(machines(cells, cells, level, new JsonArray()), vehicle(cells, level, false, open)), join(PlayerCheck.posts(cells),
+                Standing.check(cells, level, VehicleCheck.vehicle(cells))), null);
     }
 
     private static BuildCheck.Report vehicle(Map<BlockPos, BlockState> cells, ServerLevel level, boolean part, boolean open) {

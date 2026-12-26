@@ -370,6 +370,10 @@ final class BuildCheck {
                 // engines facing apart turn their lines opposite ways round: props on them push by that, not alike.
                 Integer way = spin(src);
                 if (way != null) r *= way;
+                // A Stirling Engine does too, and the other way when its panel is set to that (saved below 0).
+                else if (name(src).contains("stirling_engine") && src.state.hasProperty(BlockStateProperties.HORIZONTAL_FACING))
+                    r *= src.state.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxisDirection().getStep()
+                            * (BlockData.at(src.pos).getInt("DualRowValue") < 0 ? -1 : 1);
                 out.put(src.pos, r);
                 ArrayDeque<Cell> todo = new ArrayDeque<>(List.of(src));
                 while (!todo.isEmpty()) {
@@ -402,7 +406,10 @@ final class BuildCheck {
         return network(blocks, level, swivel, true);
     }
 
-    /** How far the cogwheel of the Swivel Bearing at {@code swivel} turns for each turn of {@code from}, 0 when they don't join. */
+    /**
+     * How far the cogwheel of the Swivel Bearing at {@code swivel} turns for each turn of {@code from}, below 0 when it turns
+     * the other way, 0 when they don't join.
+     */
     static double gearing(Map<BlockPos, BlockState> blocks, ServerLevel level, BlockPos from, BlockPos swivel) {
         SchematicLevel world = new SchematicLevel(level);
         blocks.forEach((pos, state) -> world.setBlock(pos, state, 0));
@@ -423,7 +430,7 @@ final class BuildCheck {
                 todo.add(n);
             }
         }
-        return Math.abs(turn.getOrDefault(rim, 0f));
+        return turn.getOrDefault(rim, 0f);
     }
 
     private static java.util.Set<BlockPos> network(Map<BlockPos, BlockState> blocks, ServerLevel level, BlockPos start, boolean rim) {

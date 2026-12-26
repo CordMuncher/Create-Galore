@@ -1,0 +1,15 @@
+{
+  "title": "A sloop's jib and mainsail with no High Seas Rudder sail it backwards",
+  "from": "The Opus 5.6 design workshops (2026-12-26), the tested sloop without its rudder",
+  "roots": [
+    "R3"
+  ],
+  "kind": "schematic",
+  "schematic": "sloop-no-rudder",
+  "expect": {
+    "built": false,
+    "has": [
+      "sails backwards"
+    ]
+  }
+}

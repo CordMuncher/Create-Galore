@@ -1,0 +1,614 @@
+{
+  "title": "A blimp that would turn left when steered right is refused, with the cogwheel that puts it right",
+  "from": "The Opus 5.5 and 5.6 build test (2026-12-26): the check passed it, it could not be steered the right way",
+  "roots": [
+    "R3"
+  ],
+  "kind": "model",
+  "model": {
+    "title": "Marmalade blimp",
+    "caption": "Two-person blimp with a warm closed cabin, a tail fan and a rudder.",
+    "size_x": 11,
+    "size_y": 13,
+    "size_z": 24,
+    "palette": [
+      {
+        "key": "A",
+        "block": "aeronautics:white_envelope"
+      },
+      {
+        "key": "B",
+        "block": "aeronautics:orange_envelope"
+      },
+      {
+        "key": "C",
+        "block": "minecraft:dark_oak_planks"
+      },
+      {
+        "key": "D",
+        "block": "minecraft:birch_planks"
+      },
+      {
+        "key": "E",
+        "block": "minecraft:stripped_dark_oak_log[axis=z]"
+      },
+      {
+        "key": "F",
+        "block": "simulated:orange_symmetric_sail[axis=x]"
+      },
+      {
+        "key": "G",
+        "block": "create:andesite_encased_shaft[axis=z]"
+      },
+      {
+        "key": "H",
+        "block": "simulated:orange_symmetric_sail[axis=y]"
+      },
+      {
+        "key": "I",
+        "block": "minecraft:dark_oak_stairs[facing=east,half=bottom]"
+      },
+      {
+        "key": "J",
+        "block": "minecraft:dark_oak_stairs[facing=west,half=bottom]"
+      },
+      {
+        "key": "K",
+        "block": "minecraft:stripped_dark_oak_log[axis=y]"
+      },
+      {
+        "key": "L",
+        "block": "minecraft:glass_pane[north=true,south=true]"
+      },
+      {
+        "key": "M",
+        "block": "simulated:white_symmetric_sail[axis=z]"
+      },
+      {
+        "key": "N",
+        "block": "simulated:orange_symmetric_sail[axis=z]"
+      },
+      {
+        "key": "O",
+        "block": "simulated:white_symmetric_sail[axis=x]"
+      },
+      {
+        "key": "P",
+        "block": "create:shaft[axis=z]"
+      },
+      {
+        "key": "Q",
+        "block": "create:gearbox[axis=x]"
+      },
+      {
+        "key": "R",
+        "block": "simulated:white_symmetric_sail[axis=y]"
+      },
+      {
+        "key": "S",
+        "block": "minecraft:dark_oak_stairs[facing=north,half=top]"
+      },
+      {
+        "key": "T",
+        "block": "minecraft:glass_pane[east=true,west=true]"
+      },
+      {
+        "key": "U",
+        "block": "minecraft:dark_oak_stairs[facing=north,half=bottom]"
+      },
+      {
+        "key": "V",
+        "block": "aeronautics:orange_envelope_encased_shaft[axis=z]"
+      },
+      {
+        "key": "W",
+        "block": "minecraft:ladder[facing=west]"
+      },
+      {
+        "key": "X",
+        "block": "minecraft:ladder[facing=east]"
+      },
+      {
+        "key": "Y",
+        "block": "create:shaft[axis=y]"
+      },
+      {
+        "key": "Z",
+        "block": "create:orange_seat"
+      },
+      {
+        "key": "a",
+        "block": "aeronautics:white_envelope_encased_shaft[axis=y]"
+      },
+      {
+        "key": "b",
+        "block": "simulated:steering_wheel[facing=north]"
+      },
+      {
+        "key": "c",
+        "block": "create:cogwheel[axis=y]"
+      },
+      {
+        "key": "d",
+        "block": "simulated:swivel_bearing[facing=up]"
+      },
+      {
+        "key": "e",
+        "block": "minecraft:spruce_door[facing=east,half=lower]"
+      },
+      {
+        "key": "f",
+        "block": "minecraft:spruce_door[facing=east,half=upper]"
+      },
+      {
+        "key": "g",
+        "block": "minecraft:spruce_door[facing=west,half=lower]"
+      },
+      {
+        "key": "h",
+        "block": "minecraft:spruce_door[facing=west,half=upper]"
+      },
+      {
+        "key": "i",
+        "block": "create:cogwheel[axis=z]"
+      },
+      {
+        "key": "j",
+        "block": "aeronautics:adjustable_burner"
+      },
+      {
+        "key": "k",
+        "block": "create:analog_lever[face=ceiling,facing=north]"
+      },
+      {
+        "key": "l",
+        "block": "simulated:orange_portable_engine[facing=east]"
+      },
+      {
+        "key": "m",
+        "block": "simulated:orange_portable_engine[facing=west]"
+      },
+      {
+        "key": "n",
+        "block": "create:rotation_speed_controller[axis=x]"
+      },
+      {
+        "key": "o",
+        "block": "create:large_cogwheel[axis=z]"
+      },
+      {
+        "key": "p",
+        "block": "simulated:analog_transmission[axis=z]"
+      },
+      {
+        "key": "q",
+        "block": "aeronautics:propeller_bearing[facing=north]"
+      },
+      {
+        "key": "r",
+        "block": "minecraft:stripped_spruce_log[axis=z]"
+      },
+      {
+        "key": "s",
+        "block": "create:redstone_link[facing=east,receiver=true]"
+      },
+      {
+        "key": "t",
+        "block": "simulated:throttle_lever[face=floor,facing=north]"
+      },
+      {
+        "key": "u",
+        "block": "create:redstone_link[facing=up,receiver=false]"
+      },
+      {
+        "key": "v",
+        "block": "simulated:physics_assembler"
+      },
+      {
+        "key": "w",
+        "block": "minecraft:chest[facing=west,type=single]"
+      },
+      {
+        "key": "x",
+        "block": "minecraft:lantern[hanging=true]"
+      }
+    ],
+    "layers": [
+      [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...E...E...",
+        "...E...E...",
+        "...E...E...",
+        "..WE...EX..",
+        "...E...E...",
+        "...E...E...",
+        "...E...E...",
+        "...........",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        ".....C.....",
+        ".....Q.....",
+        ".....G.....",
+        ".....G.....",
+        ".....G.....",
+        "...CCGCC...",
+        "...CCGCC...",
+        "...CCGCC...",
+        "...CCGCC...",
+        "..WCCGCCX..",
+        "...CCGCC...",
+        "...CCGCC...",
+        "...CCQCC...",
+        "...CCCCC...",
+        "....SSS....",
+        "...........",
+        "..........."
+      ],
+      [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        ".....F.....",
+        ".....F.....",
+        ".....F.....",
+        ".....d.....",
+        ".....c.....",
+        "...........",
+        "...........",
+        "...........",
+        "...KDDDK...",
+        "...D...D...",
+        "...DlnmD...",
+        "...D...D...",
+        "...e...g...",
+        "...D..wD...",
+        "...DZZuD...",
+        "...DvbtD...",
+        "...K...K...",
+        "....DDD....",
+        "...........",
+        "..........."
+      ],
+      [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        ".....F.....",
+        ".....F.....",
+        ".....F.....",
+        ".....F.....",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...KDDDK...",
+        "...L.psL...",
+        "...L.o.L...",
+        "...D...D...",
+        "...f...h...",
+        "...Dk..D...",
+        "...L..xL...",
+        "...L...L...",
+        "...K...K...",
+        "....TTT....",
+        "...........",
+        "..........."
+      ],
+      [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        ".....O.....",
+        ".....O.....",
+        ".....O.....",
+        ".....O.....",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...ICQCJ...",
+        "...ICiCJ...",
+        "...ICCCJ...",
+        "...ICCCJ...",
+        "...ICCCJ...",
+        "...ICjCJ...",
+        "...ICCCJ...",
+        "...ICCCJ...",
+        "...ICCCJ...",
+        "....UUU....",
+        "...........",
+        "..........."
+      ],
+      [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        ".....F.....",
+        ".....F.....",
+        ".....F.....",
+        ".....F.....",
+        "...........",
+        ".....A.....",
+        "....AAA....",
+        "....BBB....",
+        "....AaA....",
+        "...AAAAA...",
+        "....AAA....",
+        "....AAA....",
+        "....AAA....",
+        "....B.B....",
+        ".....A.....",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      [
+        "...........",
+        "...........",
+        "...........",
+        ".....NN....",
+        "...........",
+        "...........",
+        "...........",
+        "....BBB....",
+        "....AAA....",
+        "...AAAAA...",
+        "...A...A...",
+        "...B...B...",
+        "...A.Y.A...",
+        "..A.....A..",
+        "...A...A...",
+        "...A...A...",
+        "...A...A...",
+        "...B...B...",
+        "...AA.AA...",
+        "...AAAAA...",
+        "....AAA....",
+        "....AAA....",
+        "...........",
+        "..........."
+      ],
+      [
+        "...........",
+        "...........",
+        "...........",
+        "...NMMM....",
+        "...........",
+        "...........",
+        "....BBB....",
+        "...BBBBB...",
+        "...AA.AA...",
+        "...A...A...",
+        "..A.....A..",
+        "..B.....B..",
+        "..A..Y..A..",
+        "..A.....A..",
+        "..A.....A..",
+        "..A.....A..",
+        "..A.....A..",
+        "..B.....B..",
+        "...A...A...",
+        "...A...A...",
+        "...AA.AA...",
+        "...AAAAA...",
+        "....BBB....",
+        ".....B....."
+      ],
+      [
+        "...........",
+        "...........",
+        "...........",
+        "...NMrMN...",
+        ".....q.....",
+        ".....V.....",
+        "....BVB....",
+        "HHRBBPBBRHH",
+        "HHRA.P.ARHH",
+        ".HAA.P.AAH.",
+        "..A..P..A..",
+        "..B..P..B..",
+        "..A..Q..A..",
+        "..A.....A..",
+        "..A.....A..",
+        "..A.....A..",
+        "..A.....A..",
+        "..B.....B..",
+        "..A.....A..",
+        "...A...A...",
+        "...A...A...",
+        "...AA.AA...",
+        "....B.B....",
+        "....BBB...."
+      ],
+      [
+        "...........",
+        "...........",
+        "...........",
+        "....MMMN...",
+        "...........",
+        "...........",
+        "....BBB....",
+        "...BBBBB...",
+        "...AA.AA...",
+        "...A...A...",
+        "..A.....A..",
+        "..B.....B..",
+        "..A.....A..",
+        "..A.....A..",
+        "..A.....A..",
+        "..A.....A..",
+        "..A.....A..",
+        "..B.....B..",
+        "...A...A...",
+        "...A...A...",
+        "...AA.AA...",
+        "...AAAAA...",
+        "....BBB....",
+        ".....B....."
+      ],
+      [
+        "...........",
+        "...........",
+        "...........",
+        "....NN.....",
+        "...........",
+        "...........",
+        "...........",
+        "....BBB....",
+        "....AAA....",
+        "...AAAAA...",
+        "...A...A...",
+        "...B...B...",
+        "...A...A...",
+        "..A.....A..",
+        "...A...A...",
+        "...A...A...",
+        "...A...A...",
+        "...B...B...",
+        "...AA.AA...",
+        "...AAAAA...",
+        "....AAA....",
+        "....AAA....",
+        "...........",
+        "..........."
+      ],
+      [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        ".....O.....",
+        ".....O.....",
+        ".....A.....",
+        "....AAA....",
+        "....BBB....",
+        "....AAA....",
+        "...AAAAA...",
+        "....AAA....",
+        "....AAA....",
+        "....AAA....",
+        "....BBB....",
+        ".....A.....",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        ".....F.....",
+        ".....F.....",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "..........."
+      ]
+    ],
+    "blocks": [],
+    "speeds": [
+      {
+        "x": 5,
+        "y": 2,
+        "z": 14,
+        "rpm": 128
+      }
+    ],
+    "links": [
+      {
+        "x": 6,
+        "y": 3,
+        "z": 13,
+        "first": "minecraft:redstone",
+        "second": "minecraft:iron_ingot"
+      },
+      {
+        "x": 6,
+        "y": 2,
+        "z": 18,
+        "first": "minecraft:redstone",
+        "second": "minecraft:iron_ingot"
+      }
+    ],
+    "labels": [
+      {
+        "text": "height: burner lever",
+        "x": 4,
+        "y": 3,
+        "z": 17
+      },
+      {
+        "text": "speed throttle",
+        "x": 6,
+        "y": 2,
+        "z": 19
+      }
+    ],
+    "airship": [],
+    "plane": [],
+    "submarine": [],
+    "helicopter": [],
+    "from_world": [],
+    "draft": false,
+    "for_later": true,
+    "new_by_request": true
+  },
+  "expect": {
+    "built": false,
+    "has": [
+      "its Steering Wheel works the wrong way round",
+      "one cogwheel more or one less"
+    ],
+    "lacks": [
+      "it drives backwards"
+    ]
+  }
+}

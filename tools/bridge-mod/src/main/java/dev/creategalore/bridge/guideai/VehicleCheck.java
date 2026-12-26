@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
@@ -157,6 +158,9 @@ final class VehicleCheck {
             air(body, rpm, out, faults, notes);
         }
         if (getter instanceof net.minecraft.server.level.ServerLevel level) drive(body, rpm, level, faults);
+        links(body, faults);
+        if (model) wayRound(body, rpm, faults);
+        if (model) held(body, faults);
         pieces(blocks, model, faults, notes);
         // Aircraft must look built: no part hanging loose with a gap round it, no sky showing through the hull.
         if (air || (props && !water && !sub)) Integrity.check(blocks, getter, model, faults, notes);
@@ -265,20 +269,22 @@ final class VehicleCheck {
     }
 
     /**
-     * Each propeller drive line against the engines on it: Create stops a whole network when what it turns draws more stress
+     * Each propeller's or driven wheel's drive line against the engines on it: Create stops a whole network when what it turns draws more stress
      * than its sources give (a Portable Engine 2048 at its 32 RPM, whatever the gears do to the speed), so an engine that
-     * isn't on the line, or one too few, leaves the propellers standing still.
+     * isn't on the line, or one too few, leaves the propellers standing still. A Wheel Mount draws 16 per RPM, all a Stirling
+     * Engine gives (three of the first four trucks the book drew had two engines for four driven wheels, and never moved).
      */
     private static void drive(Body b, Map<BlockPos, Float> rpm, net.minecraft.server.level.ServerLevel level, List<String> faults) {
         Map<BlockPos, Part> at = new java.util.HashMap<>();
         for (Part p : b.parts) at.put(p.pos, p);
         Set<BlockPos> done = new HashSet<>();
         for (Part p : b.parts) {
-            if (!isPropeller(p.id) || done.contains(p.pos) || rpm.getOrDefault(p.pos, 0f) == 0) continue;
+            boolean wheels = p.id.equals(WHEEL_MOUNT);
+            if (!isPropeller(p.id) && !wheels || done.contains(p.pos) || rpm.getOrDefault(p.pos, 0f) == 0) continue;
             Set<BlockPos> line = BuildCheck.network(b.blocks, level, p.pos);
             done.addAll(line);
             double need = 0, give = 0;
-            List<String> props = new ArrayList<>();
+            List<String> props = new ArrayList<>(), mounts = new ArrayList<>();
             int engines = 0;
             for (BlockPos q : line) {
                 BlockState s = b.blocks.get(q);
@@ -288,6 +294,9 @@ final class VehicleCheck {
                 if (isPropeller(id) && at.containsKey(q)) {
                     need += propellerStress(b, at.get(q), rpm);
                     props.add(xyz(q));
+                } else if (id.equals(WHEEL_MOUNT)) {
+                    need += WHEEL_STRESS * r;
+                    mounts.add(xyz(q));
                 } else if (!id.equals("simulated:swivel_bearing")) {
                     // A Swivel Bearing draws on its rim's line, not on the shaft through it (measured: a skiff's two engines
                     // turned a fan that takes all 4096 of theirs through one).
@@ -295,12 +304,23 @@ final class VehicleCheck {
                 }
                 double cap = com.simibubi.create.api.stress.BlockStressValues.getCapacity(s.getBlock());
                 if (cap <= 0 && id.endsWith("portable_engine")) cap = 64;
+                if (cap <= 0 && id.endsWith("stirling_engine")) cap = 16;
                 if (cap > 0 && r > 0) {
                     give += cap * r;
                     engines++;
                 }
             }
             if (need <= give + 1) continue;
+            if (props.isEmpty()) {
+                if (engines == 0) continue; // turned by something whose strength isn't known
+                faults.add(String.format(Locale.ROOT, "the %d wheel mount%s driven at %s draw%s about %.0f stress units with the rest of "
+                        + "that line, but the %d engine%s on it give%s %.0f, so Create stalls the line and no wheel turns: a driven "
+                        + "Wheel Mount draws 16 per RPM, all that one Stirling Engine gives (a Portable Engine gives 2048), so put "
+                        + "one Stirling Engine on the line for each driven wheel, drive fewer wheels, or gear them slower",
+                        mounts.size(), mounts.size() == 1 ? "" : "s", String.join(", ", mounts), mounts.size() == 1 ? "s" : "", need,
+                        engines, engines == 1 ? "" : "s", engines == 1 ? "s" : "", give));
+                continue;
+            }
             int more = (int) Math.ceil((need - give) / 2048);
             faults.add(String.format(Locale.ROOT, "the propeller%s at %s draw%s about %.0f stress units, but the %d engine%s on %s "
                     + "drive line give%s %.0f, so Create stalls the whole line and nothing turns: put %d more Portable Engine%s on "
@@ -309,6 +329,167 @@ final class VehicleCheck {
                     props.size() == 1 ? "s" : "", need, engines, engines == 1 ? "" : "s", props.size() == 1 ? "its" : "their",
                     engines == 1 ? "s" : "", give, more, more == 1 ? "" : "s"));
         }
+    }
+
+    private static final String WHEEL_MOUNT = "offroad:wheel_mount", LINK = "create:redstone_link";
+    /** Stress a driven Wheel Mount draws per RPM. */
+    private static final double WHEEL_STRESS = 16;
+
+    /** Whether {@code s} is a Redstone Link set to receive. */
+    private static boolean receives(BlockState s) {
+        return s.getBlock() instanceof com.simibubi.create.content.redstone.link.RedstoneLinkBlock
+                && s.getValue(com.simibubi.create.content.redstone.link.RedstoneLinkBlock.RECEIVER);
+    }
+
+    /** The two items a link is tuned to, "" for a slot left empty. */
+    private static List<String> tuned(CompoundTag t) {
+        return List.of(t.getCompound("FrequencyFirst").getString("id"), t.getCompound("FrequencyLast").getString("id"));
+    }
+
+    /**
+     * Redstone Links with nobody at the other end: all senders and no receiver (a truck was drawn with 14 of them, and
+     * nothing on it steered or stopped), or a frequency only one end is tuned to.
+     */
+    private static void links(Body b, List<String> faults) {
+        List<BlockPos> send = new ArrayList<>(), receive = new ArrayList<>();
+        StringBuilder others = new StringBuilder();
+        for (Map.Entry<BlockPos, BlockState> e : b.blocks.entrySet()) {
+            if (id(e.getValue()).equals(LINK)) (receives(e.getValue()) ? receive : send).add(e.getKey());
+            else if (sends(id(e.getValue()))) others.append(id(e.getValue())).append(BlockData.at(e.getKey()));
+        }
+        if (send.size() > 1 && receive.isEmpty() && others.isEmpty()) {
+            faults.add(String.format(Locale.ROOT, "all %d Redstone Links send and none receives, so no signal arrives anywhere: the link "
+                    + "beside a wheel, lever or button sends, and the one at the part it works must be a receiver "
+                    + "([receiver=true])", send.size()));
+            return;
+        }
+        if (!BlockData.known()) return;
+        // A console drawn without its modules gets them, and their frequencies, from the player.
+        boolean fitted = others.isEmpty() || java.util.stream.Stream.concat(send.stream(), receive.stream())
+                .flatMap(p -> tuned(BlockData.at(p)).stream()).anyMatch(i -> !i.isEmpty() && others.indexOf(i) >= 0);
+        if (!fitted) return;
+        for (boolean from : new boolean[] {true, false}) {
+            Set<List<String>> there = new HashSet<>();
+            for (BlockPos p : from ? receive : send) there.add(tuned(BlockData.at(p)));
+            Map<List<String>, List<String>> lone = new java.util.LinkedHashMap<>();
+            for (BlockPos p : from ? send : receive) {
+                List<String> f = tuned(BlockData.at(p));
+                // Slots left empty are the player's to fill; a console or linked lever names its frequencies in its own data.
+                if (f.get(0).isEmpty() && f.get(1).isEmpty() || there.contains(f)) continue;
+                if (!others.isEmpty() && f.stream().allMatch(i -> others.indexOf(i) >= 0)) continue;
+                lone.computeIfAbsent(f, k -> new ArrayList<>()).add(xyz(p));
+            }
+            lone.forEach((f, at) -> faults.add("the Redstone Link" + (at.size() == 1 ? "" : "s") + " at " + String.join(", ", at)
+                    + (from ? " send" : " listen") + (at.size() == 1 ? "s" : "") + " on " + String.join(" + ", f.stream().filter(i -> !i.isEmpty()).toList())
+                    + ", but no " + (from ? "receiver" : "sender") + " is tuned to that: give both ends the same two items"));
+        }
+    }
+
+    /** The way a Physics Assembler holds on: the direction of the block that carries it. */
+    private static Direction holds(BlockState s) {
+        if (!s.hasProperty(BlockStateProperties.ATTACH_FACE) || !s.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) return null;
+        return switch (s.getValue(BlockStateProperties.ATTACH_FACE)) {
+            case FLOOR -> Direction.DOWN;
+            case CEILING -> Direction.UP;
+            case WALL -> s.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
+        };
+    }
+
+    /**
+     * A Physics Assembler held by nothing of the vehicle's own takes the ground, or nothing at all: neither the laid-out
+     * airships nor the planes could be assembled as they were drawn. ({@link Standing} judges every other block.)
+     */
+    private static void held(Body b, List<String> faults) {
+        for (Part p : b.parts) {
+            Direction d = p.id.equals("simulated:physics_assembler") ? holds(p.state) : null;
+            if (d == null || b.blocks.containsKey(p.pos.relative(d))) continue;
+            faults.add("the Physics Assembler at " + xyz(p.pos) + " is held by "
+                    + (d == Direction.DOWN && p.pos.getY() <= b.minY ? "the ground under it" : "nothing (no block at " + xyz(p.pos.relative(d)) + ")")
+                    + ", not by the vehicle, so using it doesn't take the vehicle along: put it on top of a floor block, on a wall "
+                    + "(face=wall, facing away from that wall) or under a ceiling (face=ceiling) of the vehicle");
+        }
+    }
+
+    /** The way the pilot looks ahead: out from a control stand, or over a Steering Wheel, which faces them; null when nothing says. */
+    private static Direction view(Body b) {
+        Direction look = looks(b);
+        if (look != null) return look;
+        for (Part p : b.parts) {
+            Direction f = facing(p.state);
+            if (!p.id.equals("simulated:steering_wheel") || f == null || !f.getAxis().isHorizontal()) continue;
+            if (look != null && look != f.getOpposite()) return null;
+            look = f.getOpposite();
+        }
+        return look;
+    }
+
+    /** Whether a wrench has set the propeller, or its bearing's value panel ("Push air when clockwise"), to push the other way. */
+    private static boolean reversed(Part p) {
+        if (p.id.endsWith("propeller_bearing")) return BlockData.known() && BlockData.at(p.pos).getInt("ScrollValue") == 1;
+        BlockState s = p.state;
+        return s.getProperties().stream().anyMatch(q -> q.getName().equals("reversed")
+                && q instanceof net.minecraft.world.level.block.state.properties.BooleanProperty bp && s.getValue(bp));
+    }
+
+    /**
+     * Whether its drive and its wheel work the right way round. A propeller turned at a positive speed pushes toward the
+     * negative end of its axis (north, west, down) whichever way it faces, and a driven wheel at a positive speed rolls
+     * south or west; a Steering Wheel turned right swings what hangs astern the right way when the Swivel Bearing's cogwheel
+     * turns against the wheel (an odd number of cogwheels between them). Every craft that ran on the test server agrees; the
+     * airships laid out before them flew backwards and turned left for right.
+     */
+    private static void wayRound(Body b, Map<BlockPos, Float> rpm, List<String> faults) {
+        Direction bow = view(b);
+        double ahead = 0, all = 0, up = 0, rotors = 0;
+        List<String> props = new ArrayList<>(), lifters = new ArrayList<>();
+        for (Part p : b.parts) {
+            float r = rpm.getOrDefault(p.pos, 0f);
+            Direction f = facing(p.state);
+            boolean wheel = p.id.equals(WHEEL_MOUNT);
+            if (r == 0 || f == null || !wheel && !isPropeller(p.id)) continue;
+            Direction.Axis axis = f.getAxis();
+            boolean minus = r > 0 != reversed(p);
+            if (wheel) minus = r > 0 == (axis == Direction.Axis.Z);
+            // What a wheel's axle lies along is not the way it rolls.
+            if (wheel) axis = axis == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
+            Direction push = Direction.fromAxisAndDirection(axis, minus ? Direction.AxisDirection.NEGATIVE : Direction.AxisDirection.POSITIVE);
+            double force = Math.abs(r) * (p.id.endsWith("propeller_bearing") ? 0.2 * Math.pow(sails(b, p.pos, f), 1.5) : 1);
+            if (axis.isVertical()) {
+                rotors += force;
+                up += push == Direction.UP ? force : -force;
+                if (push == Direction.DOWN) lifters.add(xyz(p.pos));
+            } else if (bow != null && axis == bow.getAxis()) {
+                all += force;
+                ahead += push == bow ? force : -force;
+                if (push != bow) props.add(xyz(p.pos));
+            }
+        }
+        if (ahead < -0.2 * all) faults.add("it drives backwards: what turns at " + String.join(", ", props.subList(0, Math.min(6, props.size())))
+                + " pushes away from the way the pilot looks (" + bow.getName() + "). Turn that line the other way round: the opposite sign on "
+                + "its Rotation Speed Controller's speed, one cogwheel more or less, or the engine turned round");
+        if (up < -0.2 * rotors) faults.add("its lifting propellers push down: turn the line at " + String.join(", ", lifters.subList(0, Math.min(6, lifters.size())))
+                + " the other way round (the opposite sign on its Rotation Speed Controller's speed, or one cogwheel more or less)");
+        if (bow == null || b.level == null) return;
+        for (Part w : b.parts) {
+            // Measured on wheels standing on a floor.
+            if (!w.id.equals("simulated:steering_wheel") || !w.state.getProperties().stream().anyMatch(q -> q.getName().equals("on_floor")
+                    && Boolean.TRUE.equals(w.state.getValue(q)))) continue;
+            for (Part p : b.parts) {
+                Direction f = facing(p.state);
+                if (!p.id.equals("simulated:swivel_bearing") || f == null || !f.getAxis().isVertical()
+                        || !b.blocks.containsKey(p.pos.relative(f))) continue;
+                double turn = BuildCheck.gearing(b.blocks, b.level, w.pos, p.pos), fore = forward(b, bow, p.cx(), p.cz());
+                if (turn != 0 && Math.abs(fore) > 2 && turn > 0 == fore < 0) faults.add("its Steering Wheel works the wrong way round: "
+                        + "turned right it swings what is on the Swivel Bearing at " + xyz(p.pos) + " so that the craft turns left. Put "
+                        + "one cogwheel more or one less between the wheel and the bearing's cogwheel");
+            }
+        }
+    }
+
+    /** Blocks besides links that send or take link signals. */
+    private static boolean sends(String id) {
+        return id.startsWith("aeroworks:") || id.contains("link") || id.contains("controller") || id.contains("computer")
+                || id.contains("flight");
     }
 
     /** " (+z)" and so on: a way named by the model's axis. */
@@ -762,6 +943,16 @@ final class VehicleCheck {
             // Thrust = High Seas hull drag along the keel + Sable's damping + water on the wet blocks.
             double a = force / b.m, k = DAMP + WATER_DRAG * vWet / b.m;
             v = solveBoat(a, wet, k);
+            // A Submarine Propeller pushes less the faster it goes, nothing at its own stream's speed (driven: 4.3 and 8.2
+            // blocks/s at 32 and 64 RPM, where the full push gives 7.2 and 12.2).
+            double cap = 0;
+            for (Thrust th : t.list) if (th.what.contains("Submarine Propeller"))
+                cap = Math.max(cap, SCREW_STREAM * Math.abs(rpm.getOrDefault(th.at, 0f)));
+            if (cap > 0) for (int i = 0; i < 40; i++) {
+                double push = 0;
+                for (Thrust th : t.list) push += th.what.contains("Submarine Propeller") ? th.force * Math.max(0, 1 - v / cap) : th.force;
+                v += 0.4 * (solveBoat(Math.min(force, push) / b.m, wet, k) - v);
+            }
         }
         double sailV = t.sailTarget;
         if (t.windPanels > 0) {
@@ -780,6 +971,15 @@ final class VehicleCheck {
                 + "sea level, about 5 typical)" + (b.count("aeronauticswinds:keel") > 0 ? "; its keel lets it sail across the wind"
                 : "; with no keel it only runs downwind") + ".\n");
         judgeSpeed(top, BOAT_BAD, BOAT_SLOW, "boat", faults, notes);
+        // Sails set along the hull (jib, mainsail) need the rudder block to know which way is ahead: without one it sailed backwards.
+        long along = 0, across = 0;
+        for (Part p : b.parts) {
+            if (!p.state.is(HIGH_SEAS_SAILS) || !p.state.hasProperty(BlockStateProperties.AXIS)) continue;
+            if (p.state.getValue(BlockStateProperties.AXIS) == b.keel) across++;
+            else along++;
+        }
+        if (along > across && b.count("create_high_seas:rudder") == 0) faults.add("its sails stand along the hull (a jib or mainsail) "
+                + "and it has no High Seas Rudder, so it sails backwards: put a High Seas Rudder block at the stern");
 
         // Turning: the engine's side push at its propeller, or rudders, against the water and High Seas' yaw damping.
         double iy = b.iYaw(), damp = (0.6 * wet + DAMP) * iy + wetTurnDrag(b, fl, h);
@@ -810,6 +1010,9 @@ final class VehicleCheck {
         // the turn; so half.
         turn(q * TURN_SLIP, damp, how, faults, notes, out, "boat");
     }
+
+    /** How fast the water behind a Submarine Propeller runs, blocks/s per RPM. */
+    private static final double SCREW_STREAM = 0.3;
 
     /** Solve a = (0.25 + 0.055 v) v wet + k v for v (High Seas keel drag plus linear drag). */
     private static double solveBoat(double a, double wet, double k) {
@@ -1544,7 +1747,8 @@ final class VehicleCheck {
             // High Seas sails steer the speed toward a target: 4·√(hold length + 3)·rig, at most 14 (wind behind, sea breeze).
             double len = (b.keel == Direction.Axis.X ? b.lenX : b.lenZ) - 2 + 3;
             double rig = Math.min(1, Math.sqrt(sails / (0.2 * Math.pow(b.m, 2 / 3.0))));
-            t.sailTarget = Math.min(14, 4 * Math.sqrt(Math.max(1, len)) * rig * 0.8);
+            // Three ships sailed made 3.6 to 6.8 before the wind where that target was 14: the water holds the hull back.
+            t.sailTarget = 0.4 * Math.min(14, 4 * Math.sqrt(Math.max(1, len)) * rig * 0.8);
         }
         return t;
     }
@@ -3576,7 +3780,7 @@ final class VehicleCheck {
         Set<BlockPos> cells = propeller(b.blocks, bearing, f);
         int count = 0;
         for (BlockPos p : cells)
-            if (b.blocks.get(p).is(SAILS)) {
+            if (sail(b.blocks, p)) {
                 count++;
                 found.add(p);
             }
@@ -3601,10 +3805,19 @@ final class VehicleCheck {
                 if (d.getAxis() == f.getAxis()) continue;
                 BlockPos n = p.relative(d);
                 BlockState ns = blocks.get(n);
-                if (ns != null && ns.is(SAILS) && seen.add(n)) todo.add(n);
+                if (ns != null && sail(blocks, n) && seen.add(n)) todo.add(n);
             }
         }
         return seen;
+    }
+
+    /**
+     * Whether a block of a propeller counts as a sail: a copycat does when what it wears would (a white wool nose cap on a
+     * propeller's hub made 13 sails of 12, and the engines stalled).
+     */
+    private static boolean sail(Map<BlockPos, BlockState> blocks, BlockPos p) {
+        BlockState s = blocks.get(p);
+        return s.is(SAILS) || BlockData.look(p, s).is(SAILS);
     }
 
     /**
@@ -3772,7 +3985,7 @@ final class VehicleCheck {
             } else if (id.equals("aeroworks:mechanical_servo") || id.equals("aeroworks:stepper_servo")
                     || id.equals("createpropulsion:tilt_adapter")) angle = SWIVEL_LOCK;
             // Gearing on the way makes the bearing swing less or more than what turns it.
-            if (angle > 0 && b.level != null) angle *= BuildCheck.gearing(b.blocks, b.level, q, bearing);
+            if (angle > 0 && b.level != null) angle *= Math.abs(BuildCheck.gearing(b.blocks, b.level, q, bearing));
             most = Math.max(most, Math.min(SWIVEL_LOCK, angle));
         }
         return most;
@@ -4317,7 +4530,53 @@ final class VehicleCheck {
         FIGURES.get().put("top", v);
         out.append(String.format(Locale.ROOT, "- Top speed on flat ground about %.1f blocks/s.\n", v));
         judgeSpeed(v, CAR_BAD, CAR_SLOW, "vehicle", faults, notes);
-        notes.add("it steers by redstone into a mount's sides (up to 30°), so one axle needs a steering control; tyres go in the mounts");
+        double push = drive / b.m;
+        if (push < WHEEL_STALLS) notes.add(String.format(Locale.ROOT, "it is weak for its weight (push %.1f per mass): it stalls on a "
+                + "long 1:2 hill, which takes 2.7; tell the player, or give it more RPM, a second driven axle or a lighter body "
+                + "(a painted Copycat Block weighs 0.01, concrete 1)", push));
+        // Turned mounts on parallel axles all roll the same way only when they turn the same way.
+        for (Direction.Axis axis : List.of(Direction.Axis.X, Direction.Axis.Z)) {
+            List<String> plus = new ArrayList<>(), minus = new ArrayList<>();
+            for (Part p : mounts) {
+                Direction f = facing(p.state);
+                float r = rpm.getOrDefault(p.pos, 0f);
+                if (f != null && f.getAxis() == axis && r != 0) (r > 0 ? plus : minus).add(xyz(p.pos));
+            }
+            if (!plus.isEmpty() && !minus.isEmpty()) faults.add("its driven wheels work against each other: the mounts at "
+                    + String.join(", ", plus) + " roll one way and those at " + String.join(", ", minus) + " the other; turn "
+                    + "their lines the same way (one more cogwheel between them, or an engine turned round)");
+        }
+        if (mounts.stream().noneMatch(p -> steered(b, p))) faults.add("nothing steers it: a wheel turns (up to 30°) when a signal "
+                + "reaches the cell just ahead of or just behind its Wheel Mount, and no mount has one there. Put a Redstone Link "
+                + "receiver ahead of and behind each front mount, on the frequencies the links beside the Steering Wheel's two "
+                + "comparators send on");
+        else notes.add("it steers by redstone into a mount's sides (up to 30°); tyres go in the mounts");
+    }
+
+    /** Push per mass a vehicle needs to get up a long hill of one block in two. */
+    private static final double WHEEL_STALLS = 2.2;
+
+    /** Whether a signal can come in ahead of or behind the mount: a part that gives one there, or a solid block beside one. */
+    private static boolean steered(Body b, Part mount) {
+        Direction f = facing(mount.state);
+        if (f == null) return true;
+        for (Direction d : List.of(f.getClockWise(), f.getCounterClockWise())) {
+            BlockPos at = mount.pos.relative(d);
+            BlockState s = b.blocks.get(at);
+            if (s == null) continue;
+            if (signal(s)) return true;
+            if (s.isRedstoneConductor(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO) || BlockData.copycat(s))
+                for (Direction e : Direction.values()) {
+                    BlockState t = b.blocks.get(at.relative(e));
+                    if (t != null && signal(t)) return true;
+                }
+        }
+        return false;
+    }
+
+    /** Whether the block can give a redstone signal; a link only when it receives. */
+    private static boolean signal(BlockState s) {
+        return id(s).equals(LINK) ? receives(s) : s.isSignalSource() || id(s).contains("linked");
     }
 
     // ---------- verdicts ----------
@@ -4388,11 +4647,11 @@ final class VehicleCheck {
         double deg = Math.toDegrees(torque / damping);
         FIGURES.get().put("turn", deg);
         out.append(String.format(Locale.ROOT, "- Turns at about %.0f°/s at speed, by %s.\n", deg, how));
-        // Today's laid-out airships turn like this (measured: about 1°/s); said plainly until their fan rides the swivel.
+        // Measured: the airships laid out like this turned about 1°/s.
         if (deg < TURN_BAD && how.contains("Wooden Propeller on the Swivel Bearing")) {
-            notes.add(String.format(Locale.ROOT, "it turns very slowly (%.1f°/s: a full circle takes about %.0f minutes), because its "
-                    + "small Wooden Propeller can't push much at speed: tell the player so. An airship that carries its main fan on "
-                    + "the Swivel Bearing, swung 4 to 8° by the Steering Wheel, turns about 10°/s", deg, Math.max(1, 6 / deg)));
+            faults.add(String.format(Locale.ROOT, "it barely turns (%.1f°/s: a full circle takes about %.0f minutes), because its small "
+                    + "Wooden Propeller can't push much at speed. Carry the main fan on the Swivel Bearing instead, swung 4 to 8° by "
+                    + "the Steering Wheel: that turns an airship about 10°/s", deg, Math.max(1, 6 / deg)));
             return;
         }
         if (deg < TURN_BAD) faults.add(String.format(Locale.ROOT, "it barely turns (%.1f°/s): a full circle takes %.0f s; it "
@@ -4709,7 +4968,7 @@ final class VehicleCheck {
         return Math.min(1.5, Math.exp(-0.004 * (y - 63)));
     }
 
-    private static String id(BlockState s) {
+    static String id(BlockState s) {
         return BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString();
     }
 

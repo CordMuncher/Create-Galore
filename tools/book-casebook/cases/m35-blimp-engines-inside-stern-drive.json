@@ -1,5 +1,5 @@
 {
-  "title": "A blimp laid out like a real airship: engines in the gondola, a shaft through the envelope to a stern fan, a swivelling stern propeller steering it",
+  "title": "A blimp steered by a small stern propeller, its cogs a wheel short: the check reads its whole drive and refuses it for turning left, and hardly at all",
   "from": "2026-10-31 report: book blimps were boxy, with engines on outside platforms; the Designing Aircraft reference design",
   "roots": [
     "R3"
@@ -1051,7 +1051,7 @@
         "z2": 9
       },
       {
-        "block": "simulated:physics_assembler[facing=north]",
+        "block": "simulated:physics_assembler[face=wall,facing=north]",
         "x": 12,
         "y": 5,
         "z": 7,
@@ -1448,16 +1448,18 @@
     ]
   },
   "expect": {
-    "built": true,
+    "built": false,
     "has": [
       "Steered with one Steering Wheel, which swings the Swivel Bearing",
       "Throttle: an Analog Transmission",
       "Propeller Bearing (28 sails)",
-      "its weight must move about 83 mass x blocks toward the bow (-z)"
+      "its weight must move about 83 mass x blocks toward the bow (-z)",
+      "its Steering Wheel works the wrong way round",
+      "it barely turns"
     ],
     "lacks": [
-      "PROBLEM",
-      "no one can get to"
+      "no one can get to",
+      "it drives backwards"
     ]
   }
 }
