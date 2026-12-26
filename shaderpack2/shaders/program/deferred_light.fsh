@@ -307,16 +307,25 @@ void main() {
     // Bounce light, never below two thirds of the open sky's, so shade stays a place you can see into (a mob's never
     // below all of it: it isn't in the voxel copy, so the nook it stands in shouldn't turn it into a silhouette).
     // Indoors the floor sinks: there the window is the light, and the corners have what the floor and walls send them.
-    float gi_floor = s.material == MAT_ENTITY ? 1.0 : 0.66 * mix(0.3, 1.0, smoothstep(0.55, 0.9, sky_level));
+    // A room under a glass roof has Minecraft's full sky light in every corner: there the bounce light knows better how
+    // little of the sky gets in, and the floor sinks with it, or the room would be lit as flat as a yard.
+    float gets_in = smoothstep(0.15, 0.5, luminance(gi.rgb) * GI_STRENGTH / max(luminance(open_sky), 1e-5));
+    float gi_floor = s.material == MAT_ENTITY ? 1.0
+            : 0.66 * mix(0.3, 1.0, smoothstep(0.55, 0.9, sky_level)) * mix(0.55, 1.0, gets_in);
+    float shut_in = s.material == MAT_ENTITY ? 0.0 : (1.0 - gets_in) * fade * gi.a * (1.0 - g_night);
+    float glass_room = smoothstep(0.86, 0.95, sky_level) * shut_in;
     parts.sky = mix(open_sky, max(gi.rgb * GI_STRENGTH, gi_floor * open_sky), fade * gi.a);
+    // And the patch of sun on its floor should be the brightest thing in a room, so what fills the shade there holds back.
+    parts.sky *= 1.0 - 0.35 * shut_in * smoothstep(0.5, 0.75, sky_level);
 #else
+    float glass_room = 0.0;
     parts.sky = open_sky;
 #endif
 #if defined SUNLIGHT
     // Daylight that has come in through a window or a door has been round the room before it gets here, off planks, bricks
     // and earth: the further in, the more of the sky's blue it has left there. So the shade is blue out of doors and warm
     // indoors.
-    float inside = (1.0 - smoothstep(0.4, 0.9, sky_level)) * (1.0 - g_night) * step(water_above, 0.0);
+    float inside = max(1.0 - smoothstep(0.4, 0.9, sky_level), 0.8 * glass_room) * (1.0 - g_night) * step(water_above, 0.0);
     // And a brick in blue shade is still a brick: on red and brown things the blue holds back, else they turn to mauve.
     // Greens take all of it, that is what makes a meadow's shade cool.
     float red = clamp((s.albedo.r - max(s.albedo.g, s.albedo.b)) / max(s.albedo.r, 1e-3) * 2.0, 0.0, 1.0);
