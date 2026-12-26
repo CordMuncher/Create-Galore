@@ -238,6 +238,9 @@ two share only the DLSS hand-off and the mods' plumbing (Colorwheel, Distant Hor
 - **A fixed exposure**: day, night and caves look as dark as they are; the tone curve eases highlights to white and
   deepens the mid-tones a little.
 - **Create's machines and contraptions** (Colorwheel) and **Distant Horizons** are lit like the rest of the world.
+- **Far hills are slopes, not stairs** (`lib/far_slope.glsl`): from six chunks out the light sees the lean of the land,
+  worked out from the Bridge's far heights, so a hillside in the distance is a broad plane of light and shade instead of a
+  net of bright and dark steps. Cliffs, woods and buildings keep their own faces.
 - **The Nether**: embers and smoke in three planes. Near by its things keep their own colours, lit dimly from above in
   its biome's hue and twice as strongly from below by the embers' glow, so ledges and ceilings have a lit edge; the
   middle distance sinks into dark smoke, as thick as the biome's fog says (basalt deltas' ash and the soul sand
