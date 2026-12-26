@@ -38,6 +38,14 @@ vec3 far_slope(vec3 scene_pos, vec3 n) {
     ivec2 base = ivec2(floor(at));
     vec2 f = at - vec2(base);
     base += cameraPositionInt.xz >> 2;
+    // The heights end some 1000 blocks off (their window: lib/far_shadow.glsl): the slope sinks back into the steps over
+    // its last 128 blocks, or the hills would change their light on a line there, and the line would jump as you fly.
+    vec2 inside = vec2(base - (((cameraPositionInt.xz >> 2) - 256 >> 4) << 4)) + f;
+    inside = min(inside, 511.0 - inside);
+    w *= smoothstep(2.0, 32.0, min(inside.x, inside.y));
+    if (w <= 0.0) {
+        return n;
+    }
     // The plane that lies closest to the heights of the 4 x 4 cells round it, the nearer ones counting more and the
     // furthest not at all, so it turns smoothly from place to place.
     float count = 0.0;
