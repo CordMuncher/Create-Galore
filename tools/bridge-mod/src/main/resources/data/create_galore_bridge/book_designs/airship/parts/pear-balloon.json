@@ -1,0 +1,11 @@
+{
+  "kind": "airship",
+  "title": "Pear balloon",
+  "about": "Standing hot air balloon in 8 gores, carries mass 320 at y 100. Only for a basket: its drag sits high, so keep the fan at 72 RPM or less.",
+  "size": "11 wide, 11 high, 11 long, mass 62",
+  "joins": "burner in the mouth, one cell below.",
+  "colors": {"main": ["red"], "second": ["white"]},
+  "tested": "flown in game as part of a finished airship",
+  "default": true,
+  "cells": {"mouth": "5 -1 5"}
+}

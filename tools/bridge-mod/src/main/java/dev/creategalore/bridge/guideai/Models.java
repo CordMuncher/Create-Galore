@@ -307,8 +307,14 @@ public final class Models {
         if (prefabsIn.size() > Designs.MAX_PREFABS) return Result.problem("Not built: at most " + Designs.MAX_PREFABS + " prefabs.");
         List<Designs.Placed> prefabs = new ArrayList<>();
         int px = 0, py = 0, pz = 0;
+        // The one prefab that isn't a file: a balloon made for what the model holds once everything else is in.
+        JsonObject envelope = null;
         for (JsonElement e : prefabsIn) {
             if (!e.isJsonObject()) continue;
+            if (Envelopes.is(e.getAsJsonObject())) {
+                envelope = e.getAsJsonObject();
+                continue;
+            }
             Designs.Placed p = Designs.place(e.getAsJsonObject(), problems);
             if (p == null) return Result.problem("Not built: " + String.join("; ", problems) + ".");
             // The player's own build is being improved: a finished craft would swap it for a design of the book's.
@@ -624,6 +630,47 @@ public final class Models {
                 else cells.put(p.immutable(), state);
             }
         }
+        BlockPos shifted = BlockPos.ZERO;
+        if (envelope != null && problems.isEmpty()) {
+            if (level == null) return Result.problem("Not built: an envelope is fitted by the server's own checks, which aren't available here.");
+            Envelopes.Fitted fitted = Envelopes.fit(cells, wired, set, envelope, open, level, problems);
+            if (fitted != null) {
+                shifted = fitted.shift();
+                cells.clear();
+                cells.putAll(fitted.cells());
+                wired.clear();
+                wired.putAll(fitted.wiring());
+                set.clear();
+                set.putAll(fitted.speeds());
+                speedsIn = speedsJson(fitted.speeds());
+                glue = new JsonArray();
+                for (int[] g : fitted.glue()) {
+                    JsonArray box = new JsonArray();
+                    for (int v : g) box.add(v);
+                    glue.add(box);
+                }
+                if (base != null) {
+                    Map<BlockPos, BlockState> was = new HashMap<>();
+                    for (Map.Entry<BlockPos, BlockState> e : base.entrySet()) was.put(e.getKey().offset(shifted), e.getValue());
+                    base = was;
+                    if (origin != null) origin = origin.subtract(shifted);
+                }
+                java.util.Set<BlockPos> linked = java.util.Set.copyOf(linkedNow);
+                linkedNow.clear();
+                for (BlockPos p : linked) linkedNow.add(p.offset(shifted));
+                sx += shifted.getX();
+                sy += shifted.getY();
+                sz += shifted.getZ();
+                for (BlockPos p : cells.keySet()) {
+                    sx = Math.max(sx, p.getX() + 1);
+                    sy = Math.max(sy, p.getY() + 1);
+                    sz = Math.max(sz, p.getZ() + 1);
+                }
+                if (sx > MAX_SIZE || sy > MAX_SIZE || sz > MAX_SIZE) return Result.problem("Not built: with its envelope this is " + sx + "x" + sy
+                        + "x" + sz + ", and a model is at most " + MAX_SIZE + " each way.");
+                laidOut = (laidOut == null ? "" : laidOut + "\n") + fitted.summary();
+            }
+        }
         if (cells.isEmpty() && problems.isEmpty()) problems.add("the model has no blocks: fill layers or blocks");
         for (BlockPos q : cells.keySet())
             if (!inside(q.getX(), sx) || !inside(q.getY(), sy) || !inside(q.getZ(), sz)) {
@@ -645,12 +692,10 @@ public final class Models {
             JsonObject l = e.getAsJsonObject();
             String text = GuideText.string(l, "text").strip();
             int x = Diagrams.intOr(l, "x", -1), y = Diagrams.intOr(l, "y", -1), z = Diagrams.intOr(l, "z", -1);
-            if (labelsCarried && !slid.isEmpty()) {
-                BlockPos at = slide(new BlockPos(x, y, z), slid);
-                x = at.getX();
-                y = at.getY();
-                z = at.getZ();
-            }
+            BlockPos at = (labelsCarried ? slide(new BlockPos(x, y, z), slid) : new BlockPos(x, y, z)).offset(shifted);
+            x = at.getX();
+            y = at.getY();
+            z = at.getZ();
             if (text.isEmpty() || text.length() > 40) problems.add("label " + i + ": text must be 1 to 40 characters");
             else if (!inside(x, sx) || !inside(y, sy) || !inside(z, sz)) problems.add("label " + i + " is outside the model");
             else {

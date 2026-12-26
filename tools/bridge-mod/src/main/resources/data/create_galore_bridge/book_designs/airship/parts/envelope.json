@@ -1,0 +1,10 @@
+{
+  "kind": "airship",
+  "title": "Envelope made to measure",
+  "about": "Not a file: the server makes it for the gondola in the model. A ring hull that hangs level over it, burners set for the height you ask, chains, fins, and the fan under the tail that pushes and steers, joined to the helm's and engine room's shafts. Replaces any balloon the model has. Everything else in the same call goes in first.",
+  "joins": "needs a helm and, behind it, an engine room with the same x (bow at z 0). x and z are ignored; y is the layer its belly sits in, 0 for just above the gondola (4 above the wheel when open). Put it in again after every change that moves weight.",
+  "colors": {"body": ["white"], "ends": ["red"], "stripe": ["red"]},
+  "paint": "body, ends and stripe take a dye; ceiling=190 sets where the lift lever's top notch stops (250, or 190 for an open ship).",
+  "tested": "the same shapes flew in game; the vehicle check measures each one",
+  "default": true
+}

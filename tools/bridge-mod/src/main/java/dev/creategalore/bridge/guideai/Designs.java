@@ -159,6 +159,7 @@ final class Designs {
     /** The colour groups and versions an entry can be painted in. */
     private static String paints(Entry e) {
         List<String> out = new ArrayList<>();
+        if (!e.text("paint").isEmpty()) return "Paint: " + e.text("paint");
         if (e.info().has("versions") && e.info().get("versions").isJsonObject())
             out.add("versions " + String.join(", ", e.info().getAsJsonObject("versions").keySet()));
         if (e.info().has("colors") && e.info().get("colors").isJsonObject()) {

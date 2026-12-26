@@ -1,0 +1,11 @@
+{
+  "kind": "airship",
+  "title": "Helm",
+  "about": "Steering Wheel, Throttle Lever left of it and lift lever right, each with its Redstone Link, on a 5x5 floor; the wheel looks north.",
+  "size": "5 wide, 4 high, 5 long, mass 16",
+  "joins": "steering leaves upward one cell right (+x) of the wheel, where the envelope picks it up. Same x as an engine room behind it.",
+  "colors": {"wood": ["spruce"]},
+  "tested": "flown in game as part of a finished airship",
+  "default": true,
+  "cells": {"steering leaves up at": "3 4 4", "Steering Wheel": "2 1 1"}
+}

@@ -1,0 +1,12 @@
+{
+  "kind": "airship",
+  "title": "Ship hull",
+  "about": "Wooden ship: hold, deck, stern cabin, quarterdeck, side sails. No masts.",
+  "size": "17 wide, 10 high, 25 long, mass 300",
+  "joins": "helm on the quarterdeck, engine room in the hold.",
+  "colors": {"wood": ["spruce"], "trim": ["dark_oak"]},
+  "open": true,
+  "tested": "flown in game as part of a finished airship",
+  "default": true,
+  "cells": {"deck": "8 4 10"}
+}

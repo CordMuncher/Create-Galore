@@ -1,0 +1,12 @@
+{
+  "kind": "airship",
+  "title": "Open boat",
+  "about": "A slim open boat, 5 wide, for a first airship.",
+  "size": "6 wide, 3 high, 13 long, mass 38",
+  "joins": "helm in the bow half, cog-train aft.",
+  "colors": {"wood": ["dark_oak"], "planks": ["spruce"]},
+  "open": true,
+  "tested": "flown in game as part of a finished airship",
+  "default": true,
+  "cells": {"floor": "3 0 4"}
+}

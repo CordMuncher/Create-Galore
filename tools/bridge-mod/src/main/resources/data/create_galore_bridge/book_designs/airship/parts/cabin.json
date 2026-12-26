@@ -1,0 +1,11 @@
+{
+  "kind": "airship",
+  "title": "Closed cabin",
+  "about": "Crew cabin, 7 wide and 3 high inside, windows all round, boarding steps, bed, chests, smoker. Warm at any height.",
+  "size": "9 wide, 6 high, 13 long, mass 104",
+  "joins": "the envelope's belly closes its roof (envelope y 5).",
+  "colors": {"wood": ["dark_oak"], "posts": ["birch"]},
+  "tested": "flown in game as part of a finished airship",
+  "default": true,
+  "cells": {"free floor from": "5 1 3"}
+}

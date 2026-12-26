@@ -1,0 +1,11 @@
+{
+  "kind": "airship",
+  "title": "Cottage",
+  "about": "A small house with a gable roof, porch, garden and hedges.",
+  "size": "11 wide, 9 high, 14 long, mass 175",
+  "joins": "its ridge touches the envelope.",
+  "colors": {"wood": ["spruce"], "roof": ["dark_oak"], "walls": ["birch"]},
+  "tested": "flown in game as part of a finished airship",
+  "default": true,
+  "cells": {"free floor from": "6 1 6"}
+}
