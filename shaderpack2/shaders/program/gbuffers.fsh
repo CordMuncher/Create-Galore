@@ -269,8 +269,11 @@ void main() {
             albedo = mix(albedo, middle, 0.25 + 0.35 * deep + 0.3 * away);
             shade *= mix(1.0, 0.55, deep);
         } else {
-            shade *= mix(1.0, 0.6, deep * deep);
+            deep *= deep;
+            shade *= mix(1.0, 0.6, deep);
         }
+        // What light gets in there came through or off other leaves and out of the sky: cooler, never just darker.
+        albedo *= mix(vec3(1.0), vec3(0.72, 0.9, 1.0), deep);
     }
 #endif
     float glow = glow_of(srgb_to_linear(albedo), v_block, v_emission);

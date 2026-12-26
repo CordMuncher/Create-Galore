@@ -109,6 +109,22 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   while you turn; DLSS gets their own motion. Their shadows cross the land and the sea (option Cloud Shadows) and
   hold still while you climb or drop. Option Realistic Clouds off gives Minecraft's clouds, lit orange and pink at
   dusk and dawn.
+- **One wind** (`lib/gust.glsl`) moves everything out of doors: gusts come over the land as long bent fronts some 75
+  blocks apart, one every eight or nine seconds, each with strong and weak stretches of its own, along the way the
+  clouds and the waves go; rain and storms blow harder and leave no lulls. The pattern repeats every 2048 blocks and
+  every hour exactly.
+  - **Plants** (`lib/plants.glsl`): grass, flowers and crops bend from the root, both halves of a tall one as one, and
+    show the pale side of their blades, so a gust runs over a meadow as a light; leaves lean and roll by the limb and stir
+    by the twig; vines lift off their wall, water plants wave, hanging lanterns swing. Under a roof and in caves it is
+    still. Plants of the pack's mods are in the list too (`block.properties`). All of it has true motion vectors, and the
+    shadows sway along up to 44 blocks from you. What your machines blow about and who walks through the grass comes from
+    the Bridge (`lib/wash.glsl`).
+  - **Trees** are lit as round masses: the block copy says how deep in its crown a leaf sits and which way is out
+    (`program/crown.csh`, `lib/crown.glsl`), so a crown has a lit side, a cool heart with quiet texture and a rim that
+    glows against the sun, and its outline is frayed with leaves (each leaf face reaches a little past its block and
+    tilts its own way; no corner is added).
+  - **Greens** come in slow patches of warmer and cooler grass, and trees differ (`lib/foliage.glsl`), Distant
+    Horizons' land included.
 - **Water** (its own options screen):
   - **Waves**: a wind sea in nine sizes, from a long swell with crests some 50 blocks apart down to ripples a fifth
     of a block apart, each half the size of the one before. Every size is the same baked pattern of real wind waves
@@ -241,10 +257,15 @@ cloud and water code in a stand-in for Iris) in a second or two a view, at any t
 Winds & Weather mod's weather as the Bridge hands it over (`"0.7,0.5,0.6"` the same everywhere, `"a,d,h;a,d,h@X"` a
 front X blocks east; see the script's notes).
 
+`tools/wind_tester.py` films the wind in seconds, without the game: a meadow, a few trees and a lantern moved by the pack's
+own `lib/plants.glsl`, to tune how things move (`wind_tester.py OUT.mp4 seconds=8 start=20 rain=1`, or `OUT.png frames=9
+step=0.7` for stills).
+
 `tools/rig/` runs the real game without a screen or a graphics card (a slim client under Xvfb, drawn on the CPU at
 about a frame a second, so slow but exact): `setup.sh` once, `launch.sh WORLD`, `sync.sh` to copy the pack in
 (`FREEZE=` holds the water's clock for stills), `view.sh OUT.png X Y Z YAW PITCH` for a picture from a spot,
-`motion.sh` for pictures while the camera turns or flies, `cmd.sh` and `key.sh` for commands and keys. `setup.sh`
+`motion.sh` for pictures while the camera turns or flies, `clip.sh OUT.mp4 SECONDS` for a film at real speed of what the
+pack moves (from a copy made with `STEP=24`, whose clock counts frames), `cmd.sh` and `key.sh` for commands and keys. `setup.sh`
 copies the modpack's own settings for every mod (`pack/config`), so the mods behave as they do in the pack: on its
 own defaults Winds & Weather draws local rain the pack has switched off. Weather for a picture: `aeroweather set
 TYPE INTENSITY TICKS RADIUS` holds the mod's weather round the player (`aeroweather query` reads it back), and
@@ -264,7 +285,7 @@ instructions), without a card.
   written by `programs.py`.
 - `shaders/lib/` holds what the programs share.
 - The passes, in order: the air's tables (`setup`, `begin`), the frame's light (`begin2`), the voxel copy from the
-  Bridge's block grid (`begin3`), the wakes (`begin4`), the far sun shadows (`begin5`); the sun's shadow map
+  Bridge's block grid (`begin3`), the wakes (`begin4`), the far sun shadows (`begin5`), the trees' crowns (`begin6`); the sun's shadow map
   (`shadow_*`); the distance field, the light per block and the
   bounce light (`shadowcomp1` to `3`); the world into the G-buffer; the light per pixel and its filter (`deferred`,
   `deferred1`); the caustics (`deferred2`); the clouds (`deferred3`, the Overworld only); the lighting (`deferred4`); water, glass and particles lit as they are drawn; the water's

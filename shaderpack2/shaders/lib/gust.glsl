@@ -84,7 +84,7 @@ float gust_at(vec2 at, float seconds) {
     float front = floor(s);
     float behind = 1.0 - (s - front); // 0 where it arrives .. 1 where the next one does
     float along_arc = gust_noise(vec2(q.y / 256.0, 0.0), ivec2(8, 1), 3 + imod_front(front));
-    float strong = smoothstep(0.2, 0.8, along_arc);
+    float strong = smoothstep(0.1, 0.65, along_arc);
     float blown = strong * smoothstep(0.0, 0.16, behind) * sqr(1.0 - behind) * 1.45;
     // Weather leaves no lulls.
     float storm = clamp(0.7 * rainStrength + 0.3 * thunderStrength, 0.0, 1.0);

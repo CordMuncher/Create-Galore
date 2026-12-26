@@ -7,6 +7,7 @@
 # of water are taken with the clock held.
 # STEP=24 makes every frame drawn last a 24th of a second to the pack, however long the rig took over it (its clock
 # counts frames), so pictures of frame after frame play as a film at that rate (clip.sh) and motion can be measured.
+# The count starts anew when the pack is loaded; FROM=SECONDS starts it later, at a gust worth filming.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SLIM="${SLIM:-/home/user/cg-slim}"
@@ -23,6 +24,6 @@ if [ -n "${OPTS+x}" ]; then
   for o in $OPTS; do echo "$o" >> "$SLIM/shaderpacks/$NAME.txt"; done
 fi
 if [ -n "${STEP:-}" ]; then
-  sed -i "s|^uniform float frameTimeCounter;.*|#define frameTimeCounter (float(frameCounter) / float($STEP))|" "$SLIM/shaderpacks/$NAME/shaders/lib/frame.glsl"
+  sed -i "s|^uniform float frameTimeCounter;.*|#define frameTimeCounter (float(${FROM:-0}) + float(frameCounter) / float($STEP))|" "$SLIM/shaderpacks/$NAME/shaders/lib/frame.glsl"
   find "$SLIM/shaderpacks/$NAME/shaders" -type f | xargs sed -i "s|^uniform float frameTime;.*|const float frameTime = 1.0 / float($STEP);|"
 fi

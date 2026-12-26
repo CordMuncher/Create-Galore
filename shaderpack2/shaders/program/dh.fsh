@@ -8,6 +8,7 @@
 #include "/lib/settings.glsl"
 #include "/lib/motion.glsl"
 #include "/lib/buffers.glsl"
+#include "/lib/foliage.glsl"
 
 uniform float far; // the render distance in blocks
 
@@ -181,6 +182,15 @@ void main() {
     // Its clouds come in Minecraft's cloud colour with no light of their own: white under the open sky.
     if (v_material == DH_BLOCK_UNKNOWN) {
         light = vec2(0.0, 1.0);
+    }
+#endif
+    vec3 color = v_color.rgb;
+#ifdef PROGRAM_DH_TERRAIN
+    // The meadows' and woods' patches of colour go on where Minecraft's own chunks end (program/gbuffers.vsh).
+    if (v_material == DH_BLOCK_GRASS && v_normal.y > 0.5) {
+        color *= meadow_family(gust_place(v_scene_pos));
+    } else if (v_material == DH_BLOCK_LEAVES) {
+        color *= leaf_family(gust_place(v_scene_pos));
     }
 #endif
     out_albedo = vec4(color, float(MAT_LOD) / 255.0);
