@@ -20,7 +20,7 @@
     {
       "type": "modonomicon:text",
       "title": "Helicopters",
-      "text": "[#](FFFFFF)[#]() **Key points**\n\n- Lift from a **Gyroscopic Propeller Bearing** facing up on a mast above the cabin.\n- The rotor sits **over the centre of mass**.\n- **Tilt the rotor's head** to fly fast, or push with a **Wooden Propeller on a Swivel Bearing** at the tail.\n- Needs **brass** for the bearing's Gyroscopic Mechanism."
+      "text": "[#](FFFFFF)[#]() **Key points**\n\n- Lift from a **Gyroscopic Propeller Bearing** facing up on a mast above the cabin.\n- The rotor sits **over the centre of mass**.\n- A **Wooden Propeller on a Swivel Bearing** at the tail pushes and steers.\n- Needs **brass** for the bearing's Gyroscopic Mechanism."
     },
     {
       "type": "modonomicon:text",
@@ -54,38 +54,13 @@
     },
     {
       "type": "modonomicon:text",
-      "title": "Holding height",
-      "text": "A comparator that takes an Altitude Sensor's signal off the Throttle Lever's sets the lift by itself: the lever asks for a height, and the craft climbs there and stays. With the sensor's band from y 80 to 200, one notch is 8 blocks. Picking up speed sinks it up to 30 blocks before it climbs back."
-    },
-    {
-      "type": "modonomicon:text",
       "title": "Going places",
-      "text": "The bearing takes the first 12 degrees of any tilt out again, so tipping the cabin doesn't drive it along. Two ways do: push with a tail propeller, or tilt the rotor's own head further than that."
-    },
-    {
-      "type": "modonomicon:text",
-      "title": "",
-      "text": "**Push**: a Wooden Propeller at the tail, geared up to 256 RPM and pushing level with the centre of mass, on its own Throttle Lever. The test two-seater flew about 8 blocks a second."
-    },
-    {
-      "type": "modonomicon:text",
-      "title": "",
-      "text": "**Tilt**: the rotor's bearing stands on a Swivel Bearing that swings it 22.5 degrees forward or back. The 10 degrees left over pulled the test craft along at 18 blocks a second with its cabin level."
-    },
-    {
-      "type": "modonomicon:text",
-      "title": "The tilting head",
-      "text": "Swing the Swivel Bearing with a Tilt Adapter whose 45 degrees a pair of chain drives halves (one an Adjustable Chain Gearshift at full signal). Whatever sets the rotor's speed goes on the head, after the Swivel Bearing: a change of speed before it makes the swivel overshoot and tips the rotor over."
-    },
-    {
-      "type": "modonomicon:text",
-      "title": "",
-      "text": "Keep the blocks round the head empty, since it swings. An Aeroworks Gyroscope at 128 RPM keeps the cabin steady; no Redstone Link or dust beside it, since it takes a signal on its side as an order to lean."
+      "text": "The rotor stays level, so tipping the cabin doesn't drive it along. A Wooden Propeller at the tail, geared up to 256 RPM and pushing level with the centre of mass, drives it forward on its own Throttle Lever; the test two-seater flew about 8 blocks a second."
     },
     {
       "type": "modonomicon:text",
       "title": "Steering",
-      "text": "A tail propeller hangs under a Swivel Bearing that the Steering Wheel swings. On a tilting craft, two tail rotors push against each other and the stick stops one: 11 to 22 degrees a second. Nothing grips the air sideways, so it yaws on the spot: an upright fin at the tail damps that."
+      "text": "The tail propeller hangs under a Swivel Bearing that the Steering Wheel swings. Nothing grips the air sideways, so it yaws on the spot: an upright fin of several Symmetric Sails at the tail damps that."
     },
     {
       "type": "modonomicon:text",
@@ -110,17 +85,17 @@
     {
       "type": "modonomicon:text",
       "title": "A helicopter that flies",
-      "text": "A small scout, 15 x 10 x 23: a glass bubble for four, six Portable Engines on a bare deck behind the mast, four slim blades of 28 sails 15 blocks across on a tilting head, an open lattice boom and two tail rotors."
+      "text": "A two-seater, 15 x 9 x 19: a closed 7 by 7 cabin on log skids, four Portable Engines in its back row, a 56-sail rotor 15 blocks across at 32 RPM, a tail boom to a swivelled Wooden Propeller at 256 RPM and a fin under it."
     },
     {
       "type": "modonomicon:text",
       "title": "",
-      "text": "Flown from a Lectern Controller and one Throttle Lever, it climbs up to 8 blocks a second, flies 18, stays within 3 degrees of level and hovers up to about y 160 (flown in a test world)."
+      "text": "It lifts off level, climbs about 4 blocks a second, tops out near y 205 and turns about 23 degrees a second (flown in a test world)."
     },
     {
       "type": "modonomicon:text",
       "title": "Ask the Book",
-      "text": "Where the book has its voice, ask it for a helicopter: a scout, a rescue craft, a sky crane, a gunship or a camper, in your colours and with your changes, or one put together from their parts, as a 3D model you can save as a schematic."
+      "text": "Where the book has its voice, ask it for a helicopter (one to three seats) and it lays one out, sized, balanced and checked, as a 3D model you can save as a schematic."
     },
     {
       "type": "modonomicon:text",
