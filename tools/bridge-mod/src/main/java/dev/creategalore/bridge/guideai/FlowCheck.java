@@ -324,8 +324,10 @@ final class FlowCheck {
     }
 
     private void hopper(BlockPos p, BlockState s) {
-        BlockPos to = p.relative(s.getValue(HopperBlock.FACING));
-        if (beltAt.containsKey(to) || OutputCheck.holdsItems(world, to)) feeds.add(new Feed(p, p, what(p), to));
+        BlockPos to = p.relative(s.getValue(HopperBlock.FACING)), above = p.above();
+        // It empties what stands on it.
+        BlockPos from = OutputCheck.holdsItems(world, above) && !(world.getBlockState(above).getBlock() instanceof HopperBlock) ? above : p;
+        if (beltAt.containsKey(to) || OutputCheck.holdsItems(world, to)) feeds.add(new Feed(from, p, what(p), to));
     }
 
     /** Machines that push what they make onto a belt or into a store by themselves. */
