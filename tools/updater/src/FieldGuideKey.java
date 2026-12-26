@@ -248,10 +248,10 @@ final class FieldGuideKey {
             "# Create Galore Field Guide voice. Read by the Create Galore Bridge mod when the server starts.",
             "# The API key itself is in anthropic.key next to this file; never put it here or in the server folder.",
             "enabled=" + enabled,
-            "# Model and thinking effort (low, medium, high). Sonnet (claude-sonnet-5-5) costs about half as much.",
-            "model=claude-opus-5-5",
+            "# Model and thinking effort (low, medium, high). Sonnet (claude-sonnet-5-6) costs about half as much.",
+            "model=claude-opus-5-6",
             "effort=medium",
-            "max_tokens=16000",
+            "max_tokens=64000",
             "# Questions each player can ask per day, and seconds between their questions.",
             "daily_questions=100",
             "cooldown_seconds=10",
@@ -261,6 +261,8 @@ final class FieldGuideKey {
             "min_permission=0",
             "# Look things up on Modrinth and the mods' own wikis when the guide has no answer.",
             "web_search=true",
+            "# Which defaults this file was written with. Leave it here: without it the model can move to a newer default.",
+            "settings_version=2",
             "");
         Files.write(file, text.getBytes(StandardCharsets.UTF_8));
         ownerOnly(file);
