@@ -365,6 +365,12 @@ void main() {
     float soft_light = luminance(parts.sky) * pow(parts.shade, 2.2) + 0.004;
     float quiet = soft_light / (luminance(light) + 0.004);
     vec3 paint = s.albedo * pow(s.drawing, -0.35 * clamp(quiet, 0.0, 1.0));
+    if (s.material == MAT_LEAVES) {
+        // Blossom in the shade: pink under blue light comes out violet, so there its own colour is held back and it stays
+        // blossom. In the sun it keeps all of it.
+        float pink = smoothstep(0.02, 0.1, paint.b - paint.g) * smoothstep(0.35, 0.9, quiet);
+        paint = mix(paint, luminance(paint) * vec3(1.08, 1.0, 0.9), 0.5 * pink);
+    }
     vec3 diffuse_color = burning(paint * paint_share(s), s.emission);
     vec3 color = lit_color(parts, diffuse_color);
 #if defined SUNLIGHT
