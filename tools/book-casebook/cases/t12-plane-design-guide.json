@@ -23,10 +23,11 @@
       "Joystick Module",
       "so there is no stall",
       "(8m) 0.71",
-      "right-click each Swivel Bearing",
-      "No person has flown these yet"
+      "right-click each Swivel Bearing"
     ],
     "lacks": [
+      "o person has",
+      "test server",
       "Laid out by the server",
       "keeps the wings level, in proportion",
       "Yoke Module sends Turn Left",

@@ -44,13 +44,14 @@
     "built": true,
     "has": [
       "right-click each Swivel Bearing",
-      "No person has flown it yet",
       "Physics Assembler",
       "Nothing here stops it working",
       "Prefab plane/stunt_plane (Stunt plane)",
       "a loop in 9.8 s"
     ],
     "lacks": [
+      "o person has",
+      "test server",
       "PROBLEM",
       "Gyroscope at"
     ]

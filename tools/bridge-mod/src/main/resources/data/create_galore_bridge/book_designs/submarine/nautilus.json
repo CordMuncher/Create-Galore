@@ -4,7 +4,7 @@
   "about": "Captain Nemo's submarine in old copper: a salon with books, table and round windows, two beds, a wheelhouse on top and a ram at the bow.",
   "size": "11 wide, 11 high, 31 long",
   "front": "north",
-  "facts": ["4.2 blocks/s", "turns 17 degrees/s", "mass 759", "level within 6 degrees", "dry in every test"],
+  "facts": ["4.2 blocks/s", "turns 17 degrees/s", "mass 759", "level within 6 degrees", "stays dry"],
   "use": [
     "Print it over open water 12 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Right-click the Physics Assembler and it settles in and floats by itself.",
     "Fuel the four Portable Engines from inside; it stays put, because the Throttle Lever is printed at stop.",

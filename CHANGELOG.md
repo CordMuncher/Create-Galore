@@ -5,6 +5,21 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.101
+
+Ask the Book stays in character, and the page tells you when to take it with a pinch of salt.
+
+### Added
+- Create Galore Bridge 1.206.0.
+- A line at the bottom of Ask the Book: "Ask the Book is AI and can make mistakes."
+- Hover over a vehicle the book shows you and its bottom left corner says its numbers are estimates, to try in your world. Vehicles on your older pages have it too.
+
+### Fixed
+- The book no longer talks about test servers, scripted pilots or whether anyone has flown a design yet. It gives a vehicle's numbers as estimates instead.
+
+### Removed
+- Nothing.
+
 ## 0.6.100
 
 Ships, submarines and Create production halls complete the book's finished designs. They were driven, dived and run with real items on a test server; nobody has used one by hand yet, so tell us how they do.

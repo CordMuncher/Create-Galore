@@ -145,7 +145,7 @@ final class AskScreen extends Screen {
     }
 
     // Where things go, worked out from the window size: the frame, the paper inside it and the text area on it.
-    private int frameX, frameY, frameW, frameH, paperX, paperY, paperW, paperH, textX, textW, contentTop, contentBottom;
+    private int frameX, frameY, frameW, frameH, paperX, paperY, paperW, paperH, textX, textW, contentTop, contentBottom, barY, inputY;
 
     AskScreen(Screen parent) {
         super(Component.literal("Ask the Book"));
@@ -164,8 +164,10 @@ final class AskScreen extends Screen {
         textX = paperX + 10;
         textW = paperW - 20;
         contentTop = paperY + 26;
-        // Below the text: the question line (on an open page) and the row of buttons.
-        contentBottom = paperY + paperH - (pageId == null || kind != GuideAiNet.KIND_CHAT ? 26 : 46);
+        // Below the text: the question line (on an open page), the row of buttons and the line about the book being AI.
+        barY = paperY + paperH - 33;
+        inputY = barY - 20;
+        contentBottom = (pageId == null || kind != GuideAiNet.KIND_CHAT ? barY : inputY) - 4;
     }
 
     @Override
@@ -173,7 +175,6 @@ final class AskScreen extends Screen {
         geometry();
         findCard();
         if (!heard && pages.isEmpty() && pageId == null) GuideAiClient.send(GuideAiNet.LIST, "", "");
-        int barY = paperY + paperH - 22;
         if (pageId == null) {
             BookButton newPage = addRenderableWidget(new BookButton(textX, barY, 70, 16, Component.literal("New page"), this::openNew));
             newPage.active = enabled && GuideAiClient.serverHasVoice();
@@ -192,10 +193,9 @@ final class AskScreen extends Screen {
         } else if (kind != GuideAiNet.KIND_CHAT) {
             input = null;
             askButton = null;
-            allPages(barY);
+            allPages();
             addRenderableWidget(new BookButton(textX + 70, barY, 66, 16, Component.literal("New page"), this::openNew));
         } else {
-            int inputY = paperY + paperH - 42;
             input = new EditBox(font, textX + 4, inputY + 4, textW - 48, 10, Component.literal("Your question"));
             input.setBordered(false);
             input.setMaxLength(500);
@@ -209,7 +209,7 @@ final class AskScreen extends Screen {
             addRenderableWidget(input);
             setInitialFocus(input);
             askButton = addRenderableWidget(new BookButton(textX + textW - 38, inputY + 1, 38, 16, Component.literal(card == null ? "Ask" : "Send"), this::ask));
-            allPages(barY);
+            allPages();
             addRenderableWidget(new BookButton(textX + 70, barY, 66, 16, Component.literal("New page"), this::openNew));
             BookButton sound = addRenderableWidget(new BookButton(textX + 140, barY, 70, 16, soundLabel(), null));
             sound.action = () -> {
@@ -222,7 +222,7 @@ final class AskScreen extends Screen {
     }
 
     /** "All pages", glowing while another page has an answer waiting. */
-    private void allPages(int barY) {
+    private void allPages() {
         BookButton all = addRenderableWidget(new BookButton(textX, barY, 66, 16, Component.literal("All pages"), this::backToList));
         all.glow = GuideAiClient.unread.stream().anyMatch(id -> !id.equals(pageId));
         if (all.glow) all.setTooltip(Tooltip.create(Component.literal("The book has answered on another page")));
@@ -565,10 +565,12 @@ final class AskScreen extends Screen {
         g.fill(textX + 10, paperY + 21, textX + textW - 10, paperY + 22, PAPER_SHADE);
         if (pageId != null && kind == GuideAiNet.KIND_CHAT) {
             // The question line: a strip of the frame's dark leather to write on.
-            int y = paperY + paperH - 42;
+            int y = inputY;
             g.fill(textX - 1, y, textX + textW - 42, y + 18, BUTTON_EDGE);
             g.fill(textX, y + 1, textX + textW - 43, y + 17, 0xFF3B2E22);
         }
+        String note = font.plainSubstrByWidth("Ask the Book is AI and can make mistakes.", textW);
+        g.drawString(font, note, paperX + (paperW - font.width(note)) / 2, paperY + paperH - 13, FADED, false);
     }
 
     /** A 9-slice of a square frame texture: corners as drawn, edges and middle stretched. */

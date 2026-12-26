@@ -4,7 +4,7 @@
   "about": "A round yellow research submarine with a big glass nose, bed, stove and a hatch tower; the first submarine to offer.",
   "size": "9 wide, 12 high, 21 long",
   "front": "north",
-  "facts": ["5.1 blocks/s", "turns 27 degrees/s", "mass 522", "level within 4 degrees", "dry in every test"],
+  "facts": ["5.1 blocks/s", "turns 27 degrees/s", "mass 522", "level within 4 degrees", "stays dry"],
   "use": [
     "Print it over open water 12 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Right-click the Physics Assembler and it settles in and floats by itself.",
     "Fuel the four Portable Engines from inside; it stays put, because the Throttle Lever is printed at stop.",
