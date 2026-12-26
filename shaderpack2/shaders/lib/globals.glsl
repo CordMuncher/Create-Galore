@@ -5,7 +5,8 @@
 #if !defined LIB_GLOBALS
 #define LIB_GLOBALS
 
-#define GLOBALS_COUNT 12
+#define GLOBALS_COUNT 12 // the frame's own values; the lamps' halos come after them (lib/lamp_air.glsl)
+#define GLOBALS_FRAME GLOBALS_COUNT
 
 #if defined WRITE_GLOBALS
 shared vec4 g_globals[GLOBALS_COUNT];
@@ -17,7 +18,8 @@ uniform sampler2D cg_globals_tex;
 
 #define g_light_dir GLOBAL(0)   // xyz towards the sun or the moon, whichever lights the world (world space); w 1 sun, 0 moon
 #define g_light_color GLOBAL(1) // rgb its light on a surface facing it, through the air at the camera
-#define g_sky_up GLOBAL(2)      // rgb the sky's light on a surface facing up, out in the open
+#define g_sky_up GLOBAL(2)      // rgb the sky's light on a surface facing up, out in the open; w see g_night
+#define g_night g_sky_up.w      // 0 by day .. 1 at night: how far the eye has gone over to the night (lib/lighting.glsl)
 #define g_sky_side GLOBAL(3)    // rgb on a wall facing the horizon
 #define g_sky_down GLOBAL(4)    // rgb on a surface facing down (the sky's share only)
 #define g_horizon GLOBAL(5)     // rgb the Nether's and the End's haze (the Overworld's is the sky behind it)

@@ -10,6 +10,7 @@
 #include "/lib/motion.glsl"
 #include "/lib/buffers.glsl"
 #include "/lib/blocks.glsl"
+#include "/lib/far_lights.glsl"
 
 uniform sampler2D gtexture;
 uniform vec4 entityColor; // the hurt and creeper flash: rgb its colour, a how much of it
@@ -274,6 +275,7 @@ void main() {
 #endif
     float glow = glow_of(srgb_to_linear(albedo), v_block, v_emission);
 #if defined PROGRAM_TERRAIN
+    far_lamp_look(v_block, length(v_scene_pos), albedo, glow);
     if (v_block == BLOCK_LIGHT + KIND_LAVA) {
         // Lava keeps its deep orange; its brightest flecks burn towards yellow-white, and all of it glows a little more.
         float heat = smoothstep(0.3, 0.75, luminance(srgb_to_linear(albedo)));

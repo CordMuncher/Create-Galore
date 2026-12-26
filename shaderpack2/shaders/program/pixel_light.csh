@@ -179,7 +179,11 @@ void main() {
             uint b = uint(findLSB(may[w]));
             may[w] &= may[w] - 1u;
             clear = ((data_load(sights + 2u + w) >> b) & 1u) != 0u;
-            l = load_record(records + 1u + 3u * (w * 32u + b), radius);
+            uint at = records + 1u + 3u * (w * 32u + b);
+            l = load_record(at, radius);
+            if (burns(l.kind)) {
+                l.color *= fire_breath(data_load(at), frameTimeCounter);
+            }
             let_go = light_let_go * max3(diffuse) + day_let_go;
         }
         diffuse += light_from(p, facing_code, s.smoothness, thin, l.pos, l.color, l.reach, radius, own, clear, spec, traces,

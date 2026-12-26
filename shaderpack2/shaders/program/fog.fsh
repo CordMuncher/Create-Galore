@@ -1,8 +1,8 @@
 // The air between you and what you see, over the whole lit scene (translucents included):
-// - the air itself (lib/air.glsl): distance, the sun's beams, mist, rain, and the light of lamps in it, summed up along
-//   looks over the screen by program/air_volume.csh and read here at the pixel's own distance;
-// - in the Nether, its biome's haze (colour and thickness, see lib/sky.glsl), thicker under the ceiling and lit
-//   orange from below by the lava sea; in the End, a violet haze low round the islands;
+// - the air itself (lib/air.glsl): distance, the sun's beams, mist and rain, summed up along looks over the screen by
+//   program/air_volume.csh and read here at the pixel's own distance;
+// - the lamps' halos (lib/lamp_air.glsl);
+// - the Nether's smoke and embers and the End's violet air and mist (lib/realm_air.glsl);
 // - water around you (when the camera is under water) and lava.
 
 #include "/lib/settings.glsl"
@@ -13,6 +13,8 @@
 #include "/lib/haze.glsl"
 #define AIR_SUM_READ
 #include "/lib/air.glsl"
+#include "/lib/lamp_air.glsl"
+#include "/lib/realm_air.glsl"
 
 uniform sampler2D colortex0;
 uniform sampler2D colortex6; // the water's surface (see lib/buffers.glsl)
@@ -140,47 +142,22 @@ void main() {
     }
     // The clouds carry their own haze.
     color = color * clouds_front.a + clouds_front.rgb;
-#elif defined WORLD_NETHER
-    // The haze: its biome's colour and thickness (lib/sky.glsl), thicker under the ceiling (from about 30 blocks
-    // below it), and lit from below by the lava sea, orange where the view runs low over it. At the edge of what's
-    // drawn it is all haze.
+#else
+    // The Nether's and the End's own air (lib/realm_air.glsl).
     if (isEyeInWater == 0) {
-        float d = min(dist, far_end);
-        float y0 = cameraPosition.y;
-        float y1 = y0 + dir.y * d;
-        float under_ceiling = layer_average(clamp(y0, 0.0, 135.0), clamp(y1, 0.0, 135.0), 127.0, 12.0);
-        float over_lava = layer_average(max(y0, 31.0), max(y1, 31.0), 31.0, -18.0);
-        float haze = 1.0 - exp(-d * (nether_thickness() + 0.04 * under_ceiling));
-        haze = max(haze, smoothstep(far_end * 0.75, far_end, dist));
-        vec3 haze_color = nether_haze() + vec3(1.0, 0.32, 0.06) * 0.05 * over_lava * NIGHT_BRIGHTNESS;
-        const vec3 to_display = vec3(1.0 / 2.2);
-        vec3 shown = mix(pow(max(color, 0.0), to_display), pow(haze_color, to_display), haze);
-        color = pow(shown, vec3(2.2));
-    }
-#elif defined WORLD_END
-    // The End's haze: violet, a low sea of it round the islands (thick below about 55, thin by 85), a little
-    // everywhere far off, and the sky's colour at the edge of what's drawn.
-    if (isEyeInWater == 0) {
-        float d = min(dist, far_end);
-        float y0 = cameraPosition.y;
-        float y1 = y0 + dir.y * d;
-        float low = layer_average(clamp(y0, 0.0, 256.0), clamp(y1, 0.0, 256.0), 55.0, -12.0);
-        float haze = 1.0 - exp(-d * (0.0015 + 0.012 * min(low, 4.0)));
-        haze = max(haze, smoothstep(far_end * 0.75, far_end, dist)) * solid;
-        const vec3 to_display = vec3(1.0 / 2.2);
-        vec3 shown = mix(pow(max(color, 0.0), to_display), pow(g_horizon.rgb, to_display), haze);
-        color = pow(shown, vec3(2.2));
+        color = realm_air(color, dir, dist, solid, far_end);
     }
 #endif
 
-    // The lamps' light in the air of the Nether and the End, and in water anywhere (lib/air.glsl).
+    // The lamps' halos (lib/lamp_air.glsl): at night, indoors and underground in full, faint by day in the open, more
+    // in rain.
+    {
+        vec3 halos = lamp_halos(dir, dist) * LIGHT_FOG;
 #if defined SUNLIGHT
-    bool only_lamps = isEyeInWater == 1;
-#else
-    bool only_lamps = isEyeInWater != 2;
+        float open = float(eyeBrightnessSmooth.y) / 240.0;
+        halos *= mix(1.0, 0.12, open * (1.0 - g_night)) * (1.0 + rainStrength);
 #endif
-    if (only_lamps) {
-        color += air_seen(uv, dist).rgb * (isEyeInWater == 1 ? vec3(0.4, 0.8, 1.0) : vec3(1.0));
+        color += halos * (isEyeInWater == 1 ? vec3(0.12, 0.25, 0.3) : vec3(0.3));
     }
 
     out_color = vec4(color, 1.0);

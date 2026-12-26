@@ -2,11 +2,15 @@
 // for water, glass and particles).
 //
 // Sun, sky and bounce light add up as light does (linear), so a sunlit face takes the sun's colour and the shade keeps
-// the sky's. Lamp light keeps its own scale: it arrives log-compressed (compress_light, times 4), and goes to linear by
-// the power 1.1, so dim light falls away and a lamp's pool has an edge, while strong light never blows out. Shade
+// the sky's. Lamp light keeps its own scale: it arrives log-compressed (compress_light, times 4), and lamp_light turns
+// it into a pool: pale and warm round the flame, deeper in colour towards an edge where it falls away quickly. Shade
 // (corners, side shading) takes all of the sky's light and part of the sun's. Inside the voxel box Minecraft's own
 // block light is replaced by the traced one, not added to, so unlit corners stay dark; outside it, and for Distant
 // Horizons, Minecraft's levels stand in.
+//
+// At night the eye sees shapes better than colours (ART.md, the eighth rule): the moon's and the night sky's light
+// takes only part of a surface's colour and leaves the rest to its own blue, while a lamp beside it still shows the
+// colours in full (lit_color). Nothing is tinted: each light brings its own look to what it falls on.
 
 #if !defined LIB_LIGHTING
 #define LIB_LIGHTING
@@ -16,9 +20,19 @@
 #include "/lib/globals.glsl"
 #include "/lib/blocks.glsl"
 
-// The faint cool light where no sky light reaches (deep caves), so they never go fully black (display space).
+// The faint cool light where no sky light reaches (caves, unlit rooms; linear): what eyes used to the dark make out.
+// A few blocks round you it shows the next step and the nearest wall; past that it falls to a cold hint of what is
+// there. dist: how far off the surface is, in blocks.
+vec3 minimum_light(float sky, float dist) {
+#if defined NO_SKY_LIGHT
+    return vec3(0.0); // the Nether's and the End's air is light enough
+#endif
+    float near = exp2(-dist * dist / 60.0);
+    return mix(vec3(0.005, 0.009, 0.017), vec3(0.035, 0.045, 0.062), near) * CAVE_BRIGHTNESS * (1.0 - sky);
+}
+
 vec3 minimum_light(float sky) {
-    return vec3(0.012, 0.013, 0.016) * CAVE_BRIGHTNESS * (1.0 - sky);
+    return minimum_light(sky, 6.0);
 }
 
 // Minecraft's own block light (0..1) as the traced light would give it from a torch: for the edge of the voxel box,
@@ -56,19 +70,30 @@ struct LightParts {
     vec3 sun;     // the sun's (or moon's) light that reaches the surface, facing included (linear)
     vec3 sky;     // the sky and bounce light (linear)
     vec3 block;   // block light, compressed (see compress_light), times 4 (display space)
-    vec3 minimum; // (display space)
+    vec3 minimum; // the faint light of the dark (linear, minimum_light)
     float shade;  // ambient occlusion and side shading
     float glow;   // the surface's own light, hot texels (display space)
 };
 
-// The light on the surface (linear), in its two halves: the day's (sun, sky, the surface's own glow) and the lamps'.
+// The light on a surface (linear), in its two halves. This one is all that isn't a lamp's: the sun or moon, the sky,
+// the faint light of the dark and the surface's own glow.
 vec3 day_light(LightParts p) {
     float shade = pow(p.shade, 2.2);
-    return max(p.sun, 0.0) * mix(1.0, shade, 0.35) + max(p.sky, 0.0) * shade + pow(p.glow, 2.2);
+    return max(p.sun, 0.0) * mix(1.0, shade, 0.35) + max(p.sky, 0.0) * shade + sqr(p.shade) * p.minimum
+            + pow(p.glow, 2.2);
 }
 
+// The lamps' half, from the display-space scale it arrives on. Each lamp keeps its hue: round the flame a pale version
+// of it (an amber lamp's light goes to cream there), further out a deeper one, until the pool ends in an ember-coloured
+// edge, a little faster than the light itself would fade.
 vec3 lamp_light(LightParts p) {
-    return pow(max(sqr(p.shade) * (p.block + p.minimum), 0.0), vec3(1.1));
+    vec3 block = sqr(p.shade) * p.block;
+    float top = max3(block);
+    if (top < 1e-4) {
+        return vec3(0.0);
+    }
+    float deepen = mix(1.3, 0.8, smoothstep(0.05, 1.8, top));
+    return pow(max(block / top, 1e-4), vec3(deepen)) * (1.55 * pow(top, 1.28));
 }
 
 // Both at once, for a surface whose colour is put on afterwards.
@@ -80,16 +105,23 @@ vec3 mix_light(LightParts p) {
 // on green grass, multiplied out, is a murky olive, and nobody remembers a lit garden that way. So a part of the
 // surface's own colour gives way to the lamp's, and a lamp's pool on grass is gold.
 const float lamp_paints = 0.38;
+// By moonlight the eye all but loses colour, reds first and blues last. This much of a surface's colour goes to grey
+// where the light on it is the night's blue; a lamp's bounce light in the same sum brings the colour back.
+const float night_greys = 0.62;
 
 vec3 lit_color(LightParts p, vec3 albedo) {
+    vec3 day = day_light(p);
+    float dim = g_night * clamp(1.5 * (day.b - day.r) / max(day.b, 1e-5), 0.0, 1.0);
+    vec3 by_night = mix(albedo, vec3(dot(albedo, vec3(0.15, 0.6, 0.25))), night_greys * dim);
     vec3 under_lamp = mix(albedo, vec3(luminance(albedo)), lamp_paints);
-    return albedo * day_light(p) + under_lamp * lamp_light(p);
+    return by_night * day + under_lamp * lamp_light(p);
 }
 
 // The soft edge of a shadow burns a little: the sun's light through the thin air at an edge reads warm before it goes
-// into the blue of the shade, as painters put it down. reach: how much of the sun gets there (0..1 a channel).
+// into the blue of the shade, as painters put it down (the moon's edges stay cool). reach: how much of the sun gets
+// there (0..1 a channel).
 vec3 shadow_edge(vec3 reach) {
-    return pow(max(reach, 0.0), vec3(0.72, 1.0, 1.4));
+    return pow(max(reach, 0.0), mix(vec3(1.0), vec3(0.72, 1.0, 1.4), g_light_dir.w));
 }
 
 // How the sun lights a face: a little past side-on still catches some (the light wraps), so block sides don't go

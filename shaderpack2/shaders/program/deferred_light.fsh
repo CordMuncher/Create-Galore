@@ -13,6 +13,10 @@
 #include "/lib/sky.glsl"
 #include "/lib/trace.glsl"
 #include "/lib/hand_light.glsl"
+#include "/lib/far_lights.glsl"
+#if DEBUG_VIEW == 12
+#include "/lib/lights.glsl"
+#endif
 
 uniform sampler2D colortex0; // light added before this pass (see gbuffers.fsh, LIT_GLOW)
 #ifdef CAUSTICS
@@ -237,6 +241,7 @@ void main() {
     vec3 vanilla_block = vanilla_block_light(s.block);
     LightParts parts;
     parts.block = mix(vanilla_block, block * 4.0, fade * confidence);
+    parts.block *= lit_room(length(scene), vec2(s.block, s.sky), g_night);
     if (s.emission > 0.0) {
         parts.block = max(parts.block, vanilla_block); // a lamp is never darker than Minecraft says on its own face
     }
@@ -274,7 +279,7 @@ void main() {
 #else
     parts.sky = open_sky;
 #endif
-    parts.minimum = minimum_light(s.sky);
+    parts.minimum = minimum_light(s.sky, length(scene));
 
     // The sun (or the moon).
     bool thin = s.material == MAT_PLANT || s.material == MAT_LEAVES;

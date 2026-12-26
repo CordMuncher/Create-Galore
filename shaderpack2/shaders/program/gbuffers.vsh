@@ -11,6 +11,7 @@
 #include "/lib/crown.glsl"
 #include "/lib/foliage.glsl"
 #endif
+#include "/lib/far_lights.glsl"
 
 out vec2 v_uv;
 out vec4 v_color;      // Minecraft's vertex colour: the biome tint, and for entities the hurt flash's base
@@ -153,6 +154,10 @@ void sway_and_shade(int number, inout vec4 view_pos, inout vec3 scene_pos, out v
 
 void main() {
     vec4 view_pos = gl_ModelViewMatrix * gl_Vertex;
+#if defined PROGRAM_TERRAIN
+    view_pos.xyz += mat3(gbufferModelView) * far_lamp_swell(view_to_scene(view_pos.xyz), at_midBlock.xyz / 64.0,
+                                                            int(mc_Entity.x + 0.5));
+#endif
     vec3 scene_pos = view_to_scene(view_pos.xyz);
     vec3 scene_was = scene_pos;
     v_color = gl_Color;
