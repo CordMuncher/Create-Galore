@@ -239,32 +239,77 @@ final class DesignBriefs {
             A hot air balloon is the simple early aircraft: a pear of envelope over a basket with a burner in its mouth; it climbs, \
             sinks and drifts, and a small motor on the basket gives it a slow push. Say what it can't do.""";
 
+    /**
+     * The helicopter guide: how to pick, recolour and put together the finished helicopters and their parts (data files,
+     * flown on a test server), what makes one fly, and what a changed one must keep. The numbers were measured in flight.
+     */
     static final String HELICOPTER = """
-            Design every helicopter new through build_model's helicopter: say the seats (one to three), wood and colour, \
-            and the server sizes its rotor and engines, balances it and checks it, so its first version flies; change \
-            it with from_draft only where the player asked for something it doesn't cover (paint, trim, a window), keeping \
-            its engines, mast, rotor and tail in place. One the player built stays theirs: copy it with from_world and \
-            improve it in its own shape by the rules below. The rules, to explain the design and to judge one the player \
-            built: a helicopter here lifts on one Gyroscopic Propeller Bearing facing up on a mast above the cabin, \
-            turning a rotor of Create sails. That bearing keeps its push pointing straight up (up to 12 degrees off its \
-            own axis) whatever the cabin does, so with the rotor well above the weight the cabin hangs under it like a \
-            pendulum and rights itself; a plain Propeller Bearing or upward Wooden Propellers push the way the cabin \
-            points, and the first gust rolls it over (only an Aeroworks Gyroscope at 256 RPM would hold that level). The \
-            rotor must sit over the centre of mass: the bearing can lean its push only 12 degrees. The rotor pushes 0.2 x \
-            sails^1.5 x RPM for 2 stress units per sail per RPM, so on the same engines a bigger, slower rotor lifts \
-            more; its push thins with the air, which sets the ceiling, and below that the collective (an Analog \
-            Transmission in the rotor's line on a Throttle Lever) climbs, hovers or sinks it. Rotors don't twist the \
-            cabin here, so it needs no anti-torque tail rotor, and since the rotor stays level, tipping the cabin doesn't \
-            drive it along as on a real helicopter: a Wooden Propeller at the tail, geared to 256 RPM and pushing level \
-            with the centre of mass, drives it forward on its own throttle, hung under a Swivel Bearing the Steering \
-            Wheel swings to turn it. Nothing grips the air sideways, so it yaws on the spot: an upright fin of several \
-            sails at the tail damps that (without one it spins up at full wheel and coasts half a turn after), and it \
-            slides on the way it was going for a few seconds after a turn. Nothing may stand in the rotor's disc or \
-            touch the blades: they strike it, and the ship can come apart there when they spin up. The bearing's value \
-            panel sets which way the rotor pushes for the way it turns: set it so it lifts. The gearbox and propeller \
-            under the swivel get their own glue box, apart from the ship's. Engines sit in the cabin where the crew \
-            refuels them; shafts carry the power up the mast and back along the boom. Helicopters need brass (the bearing's Gyroscopic Mechanism); before \
-            that, offer a hot air balloon and say why.""";
+            HELICOPTER DESIGN GUIDE. These rules go before the general vehicle ones: a helicopter here is flown with a \
+            Lectern Controller (W, A, S, D) and one Throttle Lever for height, not a Steering Wheel.
+            Start: a new helicopter starts from a finished design or from parts, both listed below, put into the model \
+            with build_model's prefabs. Every one was printed, assembled and flown on a test server. Pick from what the \
+            player says: scout when they only want a helicopter (half the materials of the big ones, quick to climb), \
+            rescue to carry people, camper to live in, crane for a working machine, gunship for its looks. Make it \
+            theirs: paint it (choose colours that suit what they said), then change it with from_draft where they want \
+            something it lacks (a chest, a window, a stripe). When none of them is what they describe, put one together \
+            from parts, or shape your own hull round engine-deck, height-hold, rotor-28 and tail. A helicopter the \
+            player built stays theirs: copy it with from_world and improve it in its own shape by the rules below, never \
+            by swapping in a design.
+            Parts: all helicopter parts share one zero, the cabin floor under the mast, nose toward -z. Give every part \
+            the same x, y and z and they meet; x 7, y 1, z 11 in a model 15 x 10 x 29 fits them all, the finished \
+            designs too. One paint line suits every part: one dye, wood or block id for each group (main=blue, \
+            trim=minecraft:dark_oak_planks). Doors, seats and boilers only come in dyes, so with a wood or block for a \
+            group change those by name (create:red_seat=create:brown_seat). A heavy block such as brass also replaces a \
+            few real ones and adds up to 20 in weight. Each helicopter needs one cockpit, a body, engine-deck, \
+            height-hold, rotor-28, a boom, tail and something to stand on, written in that order (a later part covers an \
+            earlier one). Four sets that flew: cabin (cabin-section at z - 4, z + 1 and z, cockpit-glazed, tail-cone, \
+            cowl, engine-deck, height-hold, rotor-28, boom-round, tail, skids: 17 blocks/s, climbs 5.6); bush \
+            (cabin-section at z + 1 and z, cockpit-bubble, tail-cone, engine-deck, height-hold, rotor-28, boom-lattice, \
+            tail, skids: 17.4, climbs 7.1); slim (body-slim, cockpit-tandem, cowl, engine-deck, height-hold, rotor-28, \
+            boom-round, tail, skids-slim, stub-wings: 18, climbs 4.4); crane (spine, cockpit-bubble at z - 1, \
+            crane-legs, cargo-pod, engine-deck, height-hold, rotor-28, boom-round, tail: 18, climbs 7.8).
+            How it flies: six Portable Engines turn one Rotation Speed Controller at 128 RPM, and that one line drives \
+            everything. A Gyroscopic Propeller Bearing turns the main rotor and keeps the cabin hanging level under it. \
+            The bearing stands on a small head on a Swivel Bearing: W and S tilt the head 22.5 degrees forward or back, \
+            the bearing cancels the first 12, and the rest pulls the craft along while the cabin stays level. Two tail \
+            rotors push against each other all the time and A or D stops one, which turns it. The Throttle Lever asks \
+            for a height, 8 blocks a notch from y 80 to y 200; an Altitude Sensor takes the present height off that and \
+            the rest is the lift, so it climbs there and stays. It sinks about 28 blocks while it picks up speed and \
+            climbs back: tell the player to leave that much room under them. All of them stay within 3 degrees of level \
+            and turn 11 to 22 degrees a second, slowest at full speed.
+            When you change one or judge one:
+            Weight: about 155 climbs 8 blocks/s, 200 climbs 4.5, 230 climbs 2 and does 10 instead of 18, 282 never \
+            leaves the ground. A dressed Copycat Block or Copycat Slab weighs 0.01 whatever it wears, a slope layer \
+            0.125 for each layer, other copycat shapes 0.5, wool 0.25, planks and logs 0.5, metal and stone 1 or more. \
+            So the skin is copycats and only what must work is real.
+            Balance: the centre of mass belongs 0.15 to 0.5 blocks behind the mast. 0.3 ahead of it one did 21 blocks/s \
+            but sank 35; 0.75 behind, another did 15.6 with its nose 5 degrees up. So what you add ahead of the mast \
+            needs its like behind it. Shift it by changing a floor plate from the real block to a Copycat Block wearing \
+            the same block, or back: it looks the same. Never dead weight.
+            Keep empty: the rotor's disc and the row under it (a blade that touches a block tears the tail off), and the \
+            cells round the head above the roof, which swing when it tilts.
+            The line: the gearshift that sets the lift rides on the head, after the Swivel Bearing. Before it, every \
+            change of lift would make the swivel forget its angle limit and tip the rotor over. The tilt is a plain Tilt \
+            Adapter through a chain pair that halves it; an Advanced Tilt Adapter loses its angles when it is printed. \
+            No Redstone Link, dust or lever beside the Gyroscope: it takes a signal on its side as an order to lean. \
+            Rotors don't twist the cabin here, so the tail rotors are only for turning. A rotor pushes 0.2 x sails^1.5 x \
+            RPM for 2 stress units per sail per RPM.
+            The crew: every engine has an open face the player can reach from the cabin, the ground or a roof they can \
+            climb to, and so has the Swivel Bearing, which takes one empty-handed click after assembly.
+            Looks: five shapes, each with its own outline from the side: nose, cabin, engine cowl, boom, tail. Slope the \
+            nose, the roof edges, the belly and the cowl with copycat slopes. Three colours: main, a trim band, a dark \
+            belly, and one bright accent on the blade tips. Cover the machinery completely or show all of it on purpose. \
+            Four slim blades, not a disc.
+            Tell the player, in their words, the steps that matter: print it on open, flat ground; use the Physics \
+            Assembler; click the Swivel Bearing by the mast once with an empty hand; fuel all six engines last; raise \
+            the lever a notch at a time; right-click the Lectern Controller from the seat beside it, W and S forward and \
+            back, A and D to turn; come down a notch at a time, and make the first flight a low one over open ground. \
+            For speed, climb and height quote the figures of the design or set you started from: the check reads climb \
+            and ceiling too high for these.
+            What it takes: brass for the bearing's Gyroscopic Mechanism and the speed controller, a Precision Mechanism, \
+            an industrial iron block for the Swivel Bearing, Copycats, and six Portable Engines. A player who only lacks \
+            a part or two still gets the helicopter, with what to make first (set for_later). One without brass yet: \
+            offer a hot air balloon now, and say what to make next for the helicopter.""";
 
     static final String BOAT = """
             A boat has a real hull: a keel, a bow that narrows, sides that curve with stairs and slabs, a \
