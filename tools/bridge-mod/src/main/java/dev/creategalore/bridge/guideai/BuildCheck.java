@@ -462,6 +462,18 @@ final class BuildCheck {
         return out;
     }
 
+    /** Whether two belt blocks are segments of one belt, from its start block to its end block. */
+    private static boolean sameBelt(SchematicLevel world, BlockPos a, BlockPos b) {
+        for (boolean forward : new boolean[] {true, false}) {
+            BlockPos p = a;
+            for (int i = 0; i < 64 && p != null && world.getBlockState(p).getBlock() instanceof BeltBlock; i++) {
+                if (p.equals(b)) return true;
+                p = BeltBlock.nextSegmentPosition(world.getBlockState(p), p, forward);
+            }
+        }
+        return false;
+    }
+
     /** Create's RotationPropagator.getRotationSpeedModifier, on block states: 0 when the two don't connect. */
     static float modifier(SchematicLevel world, Cell from, Cell to) {
         return modifier(world, from, to, Map.of());
@@ -476,10 +488,9 @@ final class BuildCheck {
         BlockState sf = from.state, st = to.state;
         IRotate df = (IRotate) sf.getBlock(), dt = (IRotate) st.getBlock();
         BlockPos diff = to.pos.subtract(from.pos);
-        if (sf.getBlock() instanceof BeltBlock && st.getBlock() instanceof BeltBlock) {
-            // Along one belt every segment turns together.
-            return sf.getValue(BeltBlock.HORIZONTAL_FACING).getAxis() == st.getValue(BeltBlock.HORIZONTAL_FACING).getAxis() ? 1 : 0;
-        }
+        // Along one belt every segment turns together; two belts join only shaft to shaft, side by side.
+        if (sf.getBlock() instanceof BeltBlock && st.getBlock() instanceof BeltBlock && (sameBelt(world, from.pos, to.pos) || diff.distManhattan(BlockPos.ZERO) != 1))
+            return sameBelt(world, from.pos, to.pos) ? 1 : 0;
         Direction dir = Direction.getNearest(diff.getX(), diff.getY(), diff.getZ());
         boolean aligned = diff.distManhattan(BlockPos.ZERO) == 1;
         boolean byAxis = aligned && df.hasShaftTowards(world, from.pos, sf, dir) && dt.hasShaftTowards(world, to.pos, st, dir.getOpposite());

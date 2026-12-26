@@ -159,6 +159,7 @@ final class FlowCheck {
         cells.forEach((p, s) -> {
             if (s.getBlock() instanceof EncasedFanBlock) fan(p, s);
         });
+        unblown();
         rides();
         smoke();
         idleBelts();
@@ -199,6 +200,10 @@ final class FlowCheck {
             boolean negative = speed < 0 ^ facing.getAxis() == Direction.Axis.X;
             Direction way = Direction.fromAxisAndDirection(facing.getAxis(), negative ? Direction.AxisDirection.NEGATIVE : Direction.AxisDirection.POSITIVE);
             BeltSlope slope = first.getValue(BeltBlock.SLOPE);
+            if (speed == 0 && whole && rpm.values().stream().anyMatch(v -> v != 0)) {
+                faults.add("nothing turns the belt from " + xyz(line.get(0)) + " to " + xyz(line.get(line.size() - 1)) + ": it needs its own shaft "
+                        + "through the side of its first or last block, or of a pulley block between, joined to what turns the rest");
+            }
             Belt belt = new Belt(line, facing, speed, way == facing, slope != BeltSlope.VERTICAL && slope != BeltSlope.SIDEWAYS);
             belts.add(belt);
             for (BlockPos p : line) beltAt.put(p, belt);
@@ -412,9 +417,11 @@ final class FlowCheck {
             faults.add(what(p) + " turns so that it " + way + ", so the items in front of it get plain air: the " + type(there)
                     + " source has to be upwind of them. Turn its drive the other way round (a fan facing south, east or up blows at a "
                     + "positive speed, one facing north, west or down at a negative one)");
+        } else if (!hit.isEmpty() && there == null && pushing) {
+            faults.add(what(p) + " " + way + " with plain air, which does nothing to items on a belt or depot: there is no lava (smelts), "
+                    + "fire (cooks), water (washes) or soul fire (haunts) between it and them");
         } else if (!hit.isEmpty()) {
-            notes.add(what(p) + " " + way + ", plain air on " + hit.size() + " belt or depot blocks" + (there == null ? " (there is no "
-                    + "lava, fire, water or soul fire in its way)" : ""));
+            notes.add(what(p) + " " + way + ", plain air on " + hit.size() + " belt or depot blocks");
         } else if (there != null && pushing) {
             notes.add(what(p) + " " + way + " through the " + type(there) + " source, but its air reaches no belt or depot within "
                     + String.format(Locale.ROOT, "%.0f", open) + " blocks; items lying loose there are still worked on");
@@ -749,6 +756,20 @@ final class FlowCheck {
         };
     }
 
+    /** Lava, fire or water standing over a belt with no fan to blow through it: it does nothing to what rides past. */
+    private void unblown() {
+        for (Map.Entry<BlockPos, BlockState> e : cells.entrySet()) {
+            BlockPos p = e.getKey();
+            if (!beltAt.containsKey(p.below()) || e.getValue().getBlock() instanceof BeltBlock) continue;
+            FanProcessingType type = FanProcessingType.getAt(world, p);
+            if (type == null || beltAt.get(p.below()).segments().stream().anyMatch(q -> air.getOrDefault(q, List.of()).stream().anyMatch(a -> a.type() == type)))
+                continue;
+            faults.add("no fan blows through " + what(p) + ", so the items on the belt pass it unchanged: it needs an Encased Fan behind it, "
+                    + "blowing through it along or across the belt");
+            return;
+        }
+    }
+
     // ---------- belts nothing feeds, stores nothing uses ----------
 
     private void idleBelts() {
@@ -762,6 +783,11 @@ final class FlowCheck {
                 if (fed.contains(b) && on != null) fed.add(on);
             }
         for (Belt b : belts) {
+            if (fed.contains(b) && b.carries() && unused(b, false) != null) {
+                BlockPos s = unused(b, false);
+                faults.add(what(s) + " stands at the belt from " + xyz(b.segments().get(0)) + ", but no funnel joins the two: nothing goes in or out of "
+                        + "it. Put a funnel with its back to it on top of the belt (shape=pulling takes items off the belt, shape=pushing puts them on)");
+            }
             if (fed.contains(b) || !b.carries()) continue;
             List<String> pulls = new ArrayList<>();
             for (BlockPos p : b.segments()) {
@@ -773,9 +799,24 @@ final class FlowCheck {
             if (pulls.size() >= 2) faults.add("nothing puts items on " + belt + ": " + String.join(" and ", pulls) + " both take items off it. "
                     + "The funnel at the store that feeds the belt has to be shape=pushing (a funnel placed normally; shape=pulling is one placed "
                     + "while sneaking)");
+            else if (!pulls.isEmpty() && unused(b, true) != null) faults.add("nothing puts items on " + belt + ": " + what(unused(b, true)) + " stands at it, "
+                    + "but no funnel moves its items onto it. Put a funnel with its back to that store on top of the belt (shape=pushing, or "
+                    + "shape=retracted when the belt runs straight away from the store)");
             else notes.add("nothing here puts items on " + belt + "; it only carries what the player or something outside the model drops on it"
                     + (pulls.isEmpty() ? "" : " (" + pulls.get(0) + " takes items off it)"));
         }
+    }
+
+    /** A store touching the space right over this belt that nothing fills ({@code full}: it may feed other belts), or null. */
+    private BlockPos unused(Belt b, boolean full) {
+        for (BlockPos p : b.segments())
+            for (Direction d : Direction.values()) {
+                BlockPos q = p.above().relative(d);
+                String id = id(world.getBlockState(q));
+                if ((id.contains("chest") || id.contains("barrel") || id.endsWith("item_vault")) && OutputCheck.holdsItems(world, q)
+                        && !gets.contains(store(q)) && (full || !gives.contains(store(q)))) return q;
+            }
+        return null;
     }
 
     private void stores() {
