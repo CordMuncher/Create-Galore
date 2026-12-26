@@ -97,7 +97,7 @@ vec3 lamp_light(vec3 block) {
     }
     float deepen = mix(1.15, 0.62, smoothstep(0.0, 0.9, top));
     float pool = mix(0.3, 1.0, smoothstep(lamp_edge.x, lamp_edge.y, top));
-    return pow(max(block / top, 1e-4), vec3(deepen)) * (2.7 * top / (top + 0.7) * pool);
+    return pow(max(block / top, 1e-4), vec3(deepen)) * (2.2 * top / (top + 0.5) * pool);
 }
 
 // Daylight of this strength on a surface halves what a lamp does there: the eye is set to the day, so a room with a
@@ -119,7 +119,7 @@ vec3 mix_light(LightParts p) {
 // green, most of its colour gives way to the lamp's, and a lamp's pool on grass is gold. Of any other colour a little
 // does (lamp_softens), so an ore or a dyed wall keeps its colour under a lamp but a red carpet doesn't shout.
 const float lamp_paints = 0.8;
-const float lamp_softens = 0.18;
+const float lamp_softens = 0.28;
 // By moonlight the eye all but loses colour, reds first and blues last. This much of a surface's colour goes to grey
 // where the light on it is the night's blue; a lamp's bounce light in the same sum brings the colour back.
 const float night_greys = 0.75;

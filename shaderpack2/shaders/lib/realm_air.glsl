@@ -23,10 +23,10 @@ vec3 realm_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
     float y1 = y0 + dir.y * d;
     float under_ceiling = layer_average(clamp(y0, 0.0, 135.0), clamp(y1, 0.0, 135.0), 127.0, 12.0);
     float over_lava = min(layer_average(max(y0, 31.0), max(y1, 31.0), 31.0, -24.0), 1.0);
-    float thick = d * (0.8 * nether_thickness() + 0.03 * under_ceiling);
+    float thick = d * (1.1 * nether_thickness() + 0.03 * under_ceiling);
     vec3 hue = nether_haze() / max(luminance(nether_haze()), 1e-5); // the biome's, brightness 1
-    vec3 smoke = mix(vec3(1.0), hue, 0.7) * 0.0105 * NIGHT_BRIGHTNESS;
-    vec3 glow = (hue * 0.034 + vec3(1.0, 0.27, 0.045) * 0.42 * over_lava) * NIGHT_BRIGHTNESS;
+    vec3 smoke = mix(vec3(1.0, 0.95, 1.2), hue, 0.6) * 0.017 * NIGHT_BRIGHTNESS;
+    vec3 glow = (hue * 0.05 + vec3(1.0, 0.3, 0.06) * 0.5 * over_lava) * NIGHT_BRIGHTNESS;
     float gone = max(1.0 - exp(-thick), smoothstep(far_end * 0.75, far_end, dist));
     // The far glow builds up behind the smoke, so the middle distance stays the darkest.
     vec3 air = mix(smoke, glow, gone * gone);

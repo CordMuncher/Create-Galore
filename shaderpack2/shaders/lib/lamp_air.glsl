@@ -43,6 +43,34 @@ vec3 lamp_halos(vec3 dir, float reach) {
     }
     return sum;
 }
+
+// The same lamps' paths of light on water: each one's reflection, drawn out towards you by the waves, worked out from
+// how the waves' slopes are spread (n: the surface's normal with the waves a pixel shows; rough: the slope variance of
+// the rest) instead of by chance rays, which would only find so small a thing now and then and sparkle. fresnel: how
+// much the surface mirrors there. scene: the point on the water; to_eye: from it towards your eye.
+vec3 lamp_paths(vec3 scene, vec3 to_eye, vec3 n, float rough, float fresnel) {
+    vec3 sum = vec3(0.0);
+    vec2 slope = n.xz / max(n.y, 0.1);
+    float spread = rough + 0.004;
+    for (int i = 0; i < halo_lamps; i++) {
+        vec4 lamp = GLOBAL(GLOBALS_FRAME + 2 * i);
+        if (lamp.w <= 0.0) {
+            break;
+        }
+        vec3 to = lamp.xyz - scene;
+        float d2 = dot(to, to);
+        if (to.y <= 0.0) {
+            continue;
+        }
+        vec3 h = normalize(to * inversesqrt(d2) + to_eye); // the tilt that mirrors the lamp to you
+        vec2 off = h.xz / max(h.y, 1e-3) - slope;
+        float share = exp(-dot(off, off) / spread) / (PI * spread);
+        float light = 30.0 / (d2 + 30.0) * share / (4.0 * max(dot(n, to_eye), 0.05) * sqr(sqr(max(h.y, 0.1))));
+        // Never brighter than the lamp's own mirror image.
+        sum += GLOBAL(GLOBALS_FRAME + 2 * i + 1).rgb * (1.0 - exp(-light));
+    }
+    return sum * (2.0 * fresnel);
+}
 #endif
 
 #endif

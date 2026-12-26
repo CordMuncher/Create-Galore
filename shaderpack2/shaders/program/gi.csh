@@ -84,9 +84,9 @@ vec3 load_light(ivec3 cell) {
     if (!vox_in_box(cell, 0)) {
         return vec3(0.0);
     }
-    // As bright as the lamps' light looks on the surface there (lib/lighting.glsl), so what it sends on belongs to it:
+    // About as bright as the lamps' light looks on the surface there (lib/lighting.glsl), so what it sends on belongs to it:
     // a lantern-lit floor lights the beams over it.
-    return lamp_light(4.0 * imageLoad(cg_blk_img, vox_slot(cell, 0)).rgb);
+    return 0.75 * lamp_light(4.0 * imageLoad(cg_blk_img, vox_slot(cell, 0)).rgb);
 }
 
 vec4 load_gi(ivec3 cell) {

@@ -271,7 +271,8 @@ void main() {
 #ifdef GI
     // Bounce light, never below two thirds of the open sky's, so shade stays a place you can see into (a mob's never
     // below all of it: it isn't in the voxel copy, so the nook it stands in shouldn't turn it into a silhouette).
-    float gi_floor = s.material == MAT_ENTITY ? 1.0 : 0.66;
+    // Indoors the floor sinks: there the window is the light, and the corners have what the floor and walls send them.
+    float gi_floor = s.material == MAT_ENTITY ? 1.0 : 0.66 * mix(0.3, 1.0, smoothstep(0.55, 0.9, sky_level));
     parts.sky = mix(open_sky, max(gi.rgb * GI_STRENGTH, gi_floor * open_sky), fade * gi.a);
 #else
     parts.sky = open_sky;

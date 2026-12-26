@@ -11,6 +11,7 @@
 #include "/lib/buffers.glsl"
 #include "/lib/blocks.glsl"
 #include "/lib/far_lights.glsl"
+#include "/lib/lava_crust.glsl"
 
 uniform sampler2D gtexture;
 uniform vec4 entityColor; // the hurt and creeper flash: rgb its colour, a how much of it
@@ -182,6 +183,7 @@ void main() {
         float heat = smoothstep(0.3, 0.75, luminance(srgb_to_linear(albedo)));
         albedo = mix(albedo, vec3(1.0, 0.9, 0.6), 0.7 * heat);
         glow = min(glow * 1.3 + 0.1, 1.0);
+        lava_crust(v_scene_pos, frameTimeCounter, albedo, glow);
     }
 #endif
 #if defined PROGRAM_BLOCK
@@ -263,6 +265,7 @@ uniform sampler2D colortex5;
 #endif
 #include "/lib/sky_mirror.glsl"
 #include "/lib/water_shade.glsl"
+#include "/lib/lamp_air.glsl"
 #if defined PROGRAM_WATER
 #include "/lib/trace.glsl"
 
@@ -418,6 +421,11 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
         crests = water_crest_glow(surface, to_eye, g_light_color.rgb * reach);
     }
 #endif
+
+    // The lamps' paths on it (lib/lamp_air.glsl).
+    if (!inside && !side) {
+        sun_glint += lamp_paths(v_scene_pos, to_eye, n, spread * spread * 0.25, fresnel);
+    }
 
     // What lies under it, and how much water is between.
     vec3 here = (gbufferModelView * vec4(v_scene_pos, 1.0)).xyz;

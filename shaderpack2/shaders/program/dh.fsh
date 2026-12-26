@@ -173,6 +173,8 @@ void main() {
         float window = far_windows(v_scene_pos, normalize(v_normal), light.x, light.y) * g_night;
         color = mix(color, vec3(1.0, 0.76, 0.45), window);
         glow = 0.42 * window;
+    } else {
+        light.x *= 0.8; // lamplight on far rock and earth stays a hint: what should shine out of the dark is a home
     }
 #endif
 #ifdef PROGRAM_DH_GENERIC
