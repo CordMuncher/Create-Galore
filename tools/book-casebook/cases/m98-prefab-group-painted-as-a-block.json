@@ -1,0 +1,35 @@
+{
+  "title": "A colour group takes a block: skins and plain blocks wear it, sails and engines keep their dye",
+  "from": "2026-12-26 live test of the planes: 9 of 13 refused calls asked for main=spruce_planks on a finished plane or its parts",
+  "roots": [
+    "R3"
+  ],
+  "kind": "model",
+  "model": {
+    "size_x": 0,
+    "size_y": 0,
+    "size_z": 0,
+    "title": "Wooden stunt plane",
+    "prefabs": [
+      {
+        "name": "plane/stunt_plane",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "turn": 0,
+        "paint": "main=spruce_planks, trim=smooth_sandstone, accent=blue"
+      }
+    ],
+    "draft": true
+  },
+  "expect": {
+    "built": true,
+    "has": [
+      "spruce_planks went on its plain red blocks and skins",
+      "its sails, engines and cloth take a dye and stay red"
+    ],
+    "lacks": [
+      "Not built"
+    ]
+  }
+}

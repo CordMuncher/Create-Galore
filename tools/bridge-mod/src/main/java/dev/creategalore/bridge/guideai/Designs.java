@@ -345,7 +345,17 @@ final class Designs {
                 t.addProperty("z", at.getZ());
                 labels.add(t);
             }
-        return new Placed(entry, cells, wiring, speeds, glue, labels, where(entry, corner, w, l, turns));
+        StringBuilder worn = new StringBuilder();
+        for (Rule r : rules) if (r.wears()) {
+            if (r.seen()[0] == 0 && !entry.part()) {
+                problems.add("prefab " + entry.id() + ": nothing " + r.from() + " in it can become " + r.to() + ", since sails, engines and "
+                        + "cloth only take a dye. " + paints(entry));
+                return null;
+            }
+            if (r.seen()[1] > 0) worn.append(" ").append(r.seen()[0] > 0 ? path(r.to()) + " went on its plain " + r.from() + " blocks and skins; "
+                    : "Nothing in it wears " + path(r.to()) + ": ").append("its sails, engines and cloth take a dye and stay ").append(r.from()).append(".");
+        }
+        return new Placed(entry, cells, wiring, speeds, glue, labels, where(entry, corner, w, l, turns) + worn);
     }
 
     private static java.util.Optional<int[]> origin(Entry entry) {
@@ -505,9 +515,22 @@ final class Designs {
 
     // ---------- paint ----------
 
-    /** One recolouring: a dye, a wood or a block, and what it becomes. */
-    private record Rule(String from, String to) {
+    /**
+     * One recolouring: a dye, a wood or a block, and what it becomes. A dye that becomes a block (red to spruce planks) goes on
+     * the plain blocks and copycat skins of that dye, while sails, engines and cloth keep it; {@code seen} counts both.
+     */
+    private record Rule(String from, String to, int[] seen) {
+        Rule(String from, String to) {
+            this(from, to, new int[2]);
+        }
+
+        boolean wears() {
+            return to.contains(":") && Airships.COLOURS.contains(from);
+        }
     }
+
+    /** What a colour is on when it is only a surface, by the end of the block's name. */
+    private static final List<String> SURFACES = List.of("_concrete", "_terracotta", "_wool", "_concrete_powder", "_glazed_terracotta");
 
     /** The recolourings a paint line asks for; null (with the reason) when it names something that isn't one. */
     private static List<Rule> rules(Entry entry, String paint, List<String> problems) {
@@ -534,8 +557,8 @@ final class Designs {
                 // Block for block when both are full, or neither is (a flower for a flower).
                 Rule rule = !known(from) ? null : from.contains(":") && to.contains(":") && full(from) == full(to) ? new Rule(from, to) : rule(from, to);
                 if (rule == null) {
-                    problems.add("prefab " + entry.id() + (known(from) ? ": " + from + " can't become " + to + " (a dye becomes a dye, a wood a "
-                            + "wood, a full block a full block)" : " has no '" + from + "' to paint") + ". " + paints(entry));
+                    problems.add("prefab " + entry.id() + (known(from) ? ": " + from + " can't become " + to + " (a dye becomes a dye or a full block, a "
+                            + "wood a wood, a full block a full block)" : " has no '" + from + "' to paint") + ". " + paints(entry));
                     return null;
                 }
                 set(out, rule);
@@ -577,14 +600,19 @@ final class Designs {
     }
 
     /**
-     * How {@code from} becomes {@code to}, or null if it can't: a dye or wood changes that word in every block's name; a full
+     * How {@code from} becomes {@code to}, or null if it can't: a dye or wood changes that word in every block's name; a dye
+     * asked to become a block or a wood does so on plain blocks and skins; a full
      * block (or a copycat's skin) becomes the full block asked for; a shaped one (a door, a sail, a bed) becomes the same thing
      * in the asked dye or wood.
      */
     private static Rule rule(String from, String to) {
         String toDye = Airships.COLOURS.contains(to) ? to : to.contains(":") ? dyeOf(path(to)) : null;
         String toWood = Airships.WOODS.contains(to) ? to : to.contains(":") ? woodOf(path(to)) : null;
-        if (Airships.COLOURS.contains(from)) return toDye == null ? null : new Rule(from, toDye);
+        if (Airships.COLOURS.contains(from)) {
+            if (toDye != null) return new Rule(from, toDye);
+            String block = to.contains(":") ? to : "minecraft:" + to + "_planks";
+            return known(block) && full(block) ? new Rule(from, block) : null;
+        }
         if (Airships.WOODS.contains(from)) return toWood == null ? null : new Rule(from, toWood);
         if (!from.contains(":") || !known(from)) return null;
         if (to.contains(":") && full(from)) return full(to) ? new Rule(from, to) : null;
@@ -636,7 +664,10 @@ final class Designs {
         String w = s.strip().replace(' ', '_').replace("grey", "gray");
         if (w.contains(":") || Airships.COLOURS.contains(w) || Airships.WOODS.contains(w)) return w;
         ResourceLocation rl = ResourceLocation.tryParse("minecraft:" + w);
-        return rl != null && BuiltInRegistries.BLOCK.containsKey(rl) ? rl.toString() : w;
+        if (rl == null || BuiltInRegistries.BLOCK.containsKey(rl)) return rl == null ? w : rl.toString();
+        // A machine named without its mod: red_portable_engine.
+        List<ResourceLocation> named = BuiltInRegistries.BLOCK.keySet().stream().filter(k -> k.getPath().equals(w)).toList();
+        return named.size() == 1 ? named.get(0).toString() : w;
     }
 
     /** The dye in a block's name (light_blue_wool: light_blue), or null. */
@@ -691,6 +722,11 @@ final class Designs {
         String id = id(state), path = id.substring(id.indexOf(':') + 1);
         for (Rule r : rules) if (r.from().equals(id)) return as(state, r.to());
         String dye = dyeOf(path), wood = woodOf(path), now = id;
+        for (Rule r : rules) if (r.wears() && r.from().equals(dye)) {
+            boolean plain = id.startsWith("minecraft:") && SURFACES.stream().anyMatch(e -> path.equals(dye + e));
+            r.seen()[plain ? 0 : 1]++;
+            return plain ? as(state, r.to()) : state;
+        }
         // Every pair works on the block as it was, so red=white and white=red swap the two.
         for (Rule r : rules) if (r.from().equals(dye)) {
             String t = swapped(now, dye, r.to());
