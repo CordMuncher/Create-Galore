@@ -6,7 +6,7 @@ name is for its motion vectors: not only the camera's, but how each moving thing
 contraptions, ships, mobs, the hand), which is what lets DLSS and FSR keep them sharp. The Bridge's Upscaling &
 Display screen picks the upscaler and the render resolution; the pack has no settings of its own for them.
 
-**Work in progress: alpha 0.8.2.** It lives on its own branch and is not in the modpack yet. The first Create Galore
+**Work in progress: alpha 0.8.3.** It lives on its own branch and is not in the modpack yet. The first Create Galore
 pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand-off and the mods' plumbing
 (Colorwheel, Distant Horizons), not their lighting.
 
@@ -74,6 +74,8 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   ones grow from small puffs between them, and a sky that closes fills in with a grey sheet. Rain closes it into one
   deck. **With the Winds & Weather mod the
   weather is the mod's** (option Follow Winds & Weather, on by default; the Bridge 1.194.0, pack 0.6.89, or later).
+  (The Bridge 1.206.0 or later also holds the clouds' shapes steady in an old world, where the mod's own weather map
+  drifts faster the longer the world has been played, until every cloud changes shape several times a second.)
   The mod makes the world's weather in patches a few kilometres across that sweep over the land at 5 to 12 blocks a
   second, and draws its own clouds for them in place of Minecraft's, which this pack switches off. So the Bridge
   hands the pack a map of the mod's cloud field far round you (a point every 160 blocks, 10 kilometres across) and
@@ -108,8 +110,8 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   hold still while you climb or drop. Option Realistic Clouds off gives Minecraft's clouds, lit orange and pink at
   dusk and dawn.
 - **Water** (its own options screen):
-  - **Waves**: a wind sea in seven sizes, from a swell with crests about 14 blocks apart down to ripples a fifth of
-    a block apart, each half the size of the one before. Every size is the same baked pattern of real wind waves
+  - **Waves**: a wind sea in nine sizes, from a long swell with crests some 50 blocks apart down to ripples a fifth
+    of a block apart, each half the size of the one before. Every size is the same baked pattern of real wind waves
     (running down the wind and about 45 degrees either side of it), laid down at its own scale and swung at its own
     rate, so crests travel, catch each other up and dissolve instead of sliding by as a fixed picture. Their slopes
     are those of a real sea in a fresh breeze (about 7 degrees on open water), so the surface has relief you can
@@ -119,13 +121,21 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
     and every hour exactly, so it never jumps. Waves too fine for a pixel to show become roughness that spreads the
     sun's glint and the reflection instead of flickering. Rain roughens the small waves and drops rings on open
     water (option Rain Rings); walking into water sends a ring out from you.
+  - **Far water** keeps its relief: the long swell still shows where the small waves are finer than a pixel, gusts
+    roughen it in long streaks that drift with the wind, and where the sea is choppy the steepest crests break into
+    white caps. In dry weather the haze lies thinner right over the sea, so the horizon is water and not mist.
   - **Wakes**: you, other players, mobs, boats and Sable's ships push the water aside as they go, so ripples spread
     from them and trail a V behind whatever moves, narrower the faster it goes; a still one leaves the water flat.
-    A ship's wake grows with the water its hull pushes aside and its band with its draft, so a laden hull throws a
-    big wake and a skiff a small one, and a pointed bow or stern cuts the water to a tip. Worked out 64 blocks round
-    you, fixed to the world, so a wake stays where it was made. The Bridge 1.175.0 (pack 0.6.65) or later lists what
-    moves through the water, and 1.176.0 (pack 0.6.66) or later how big and heavy a ship is in it; with an older one
-    there are no wakes, or ships' are a mob's.
+    A ship's wake goes by its weight (the water its hull pushes aside) and its band by its draft, so a laden hull
+    throws rows of tall crests and a skiff a small ripple, and a pointed bow or stern cuts the water to a tip. Two
+    fields, both fixed to the world so a wake stays where it was made: a fine one for the 64 blocks round you, for
+    swimmers' and mobs' ripples, and a wide one over 256 blocks (half a block fine) for the ships' waves and the
+    foam. Nothing is worked out once nothing has moved in the water for 45 seconds. The Bridge 1.176.0 (pack 0.6.66)
+    or later lists what moves through the water and how big and heavy a ship is, and 1.206.0 or later lists ships
+    up to 120 blocks off; with an older one than 1.175.0 there are no wakes.
+  - **Foam**: a hull under way throws white water off its bow and along its sides and leaves a track of it that
+    thins into threads and holes and is gone after about twenty seconds; the heavier the ship, the thicker. The steepest
+    waves of a wake foam too, and so does the water where something drops into it.
   - **Reflections** (option Water Reflections): Low the sky and its clouds; Medium what is on screen, then the sky;
     High the world itself traced through the block copy with its blocks' textures (the Bridge hands over the block
     atlas and each block's face maps), lit as the world is lit, so the reflection is the same from wherever you look
@@ -178,8 +188,11 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
 - **The bad frame mark**: every pass that hands the frame on replaces an infinite or invalid value with nothing (one
   would spread over the whole screen through the bloom) and a small square at the middle of the left edge shows where
   it was caught (option Bad Frame Mark).
-- **Held lights** light the world in their own colour, from the hand that holds them; what you hold takes the colour
-  of the lights around you, and your own body casts no shadow on your hands or what they hold. Glowing particles
+- **Held lights** light the world in their own colour, from the hand that holds them; your hand and what
+  you hold in it get soft light only: the sky's, the lamps' and the bounce light round your eyes and a soft share of
+  the sun where you stand in it, all worked out per block and eased, with no cast shadows and no traced light, so
+  nothing on them flickers. DLSS and FSR are given the hand's depth as the game stores it (a hand's breadth), so they
+  keep it still. Glowing particles
   (flames, sparks, portal particles) glow, and the End portal shows its starfield and gives light. All particles are
   drawn after the lighting (`particles.ordering = AFTER`), behind your hand. Iris on NeoForge ignores that setting,
   and the Bridge (1.166.0 and later) carries it out. With an older Bridge, flames show over your hand.
@@ -187,7 +200,7 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
 
 ## Later milestones
 
-Foam; material maps and block reflections (reusing the water's reflection
+Material maps and block reflections (reusing the water's reflection
 trace); soft sun shadows traced through the copy; moving Create contraptions and ships in the copy, and mobs and the player shading lamp light (now they only
 cast sun shadows).
 
