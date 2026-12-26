@@ -24,11 +24,20 @@ const float shore_fade_from = 40.0; // blocks from the camera: past this it fade
 const float shore_fade_to = 58.0;
 
 // A cell's word: bits 0..8 the block its water surface is in (Y + 64; 511 none near), 9 whether the column is water there,
-// 10..17 how far it is to the shore (from 0 at -6 blocks on land to 255 at 6 blocks out on the water), 18..23 how far
-// to a fall (tenths of a block; 63 none near), 24..25 how open the water is there (0 a ditch .. 3 a lake or the sea),
-// 26..27 how much land there is to it (0 a post .. 3 a beach),
+// 10..16 how far it is to the shore (from 0 at -6 blocks on land to 127 at 6 blocks out on the water), 17..20 how far
+// to a fall (0.42 blocks a step; 15 none near), 21..23 how much room the swell has to build there (0 .. 7), 24..25 how
+// open the water is (0 a ditch .. 3 a lake or the sea), 26..27 how much land there is to it (0 a post .. 3 a beach),
 // 28..31 which of the world's columns that share the cell it is.
 const uint shore_none = 511u;
+
+uint shore_pack(int level, bool water, float dist, float fall, float room, float open, float land) {
+    return uint(clamp(level + 64, 0, 510)) | (water ? 512u : 0u)
+            | (uint(clamp((dist + 6.0) / 12.0, 0.0, 1.0) * 127.0 + 0.5) << 10u)
+            | (uint(clamp(fall / 6.3, 0.0, 1.0) * 15.0 + 0.5) << 17u)
+            | (uint(clamp(room, 0.0, 1.0) * 7.0 + 0.5) << 21u)
+            | (uint(clamp(open, 0.0, 1.0) * 3.0 + 0.5) << 24u)
+            | (uint(clamp(land, 0.0, 1.0) * 3.0 + 0.5) << 26u);
+}
 
 uint shore_word_index(ivec2 column) {
     ivec2 c = column & (shore_cells - 1);
@@ -43,52 +52,50 @@ uint shore_tag(ivec2 column) {
 struct Shore {
     float dist;  // blocks from the shore: over 0 on the water, under 0 on the land, 0 where they meet
     float fall;  // blocks to the nearest falling water (6 and more: none)
-    float level; // the world Y of the water's block
-    float share; // how much of it to draw (0 far off, or with no shore near)
+    float share; // how much of it to draw (0 far off)
+    float room;  // how much room the swell has to build (0..1): open water up-wind
     float open;  // how open the water is (0 a ditch, a well, a farm's channel .. 1 a lake, a wide river, the sea)
     float land;  // how much of a shore it is (0 a post or a lone rock .. 1 a beach, a bank)
 };
 
-// The shore round a point: world_xz its place as whole blocks and the rest, level the block the water's surface is in
-// there (Y; -1000: whichever is nearest).
+// The shore round a point: block and within its place as whole blocks and the rest, level the block the water's surface
+// is in there (Y).
 Shore shore_at(ivec2 block, vec2 within, int level, float distance_away) {
     Shore s;
-    s.dist = 6.0;
-    s.fall = 6.3;
-    s.level = -1000.0;
-    s.open = 0.0;
-    s.land = 0.0;
     s.share = 1.0 - smoothstep(shore_fade_from, shore_fade_to, distance_away);
-    if (s.share <= 0.0) {
+    // Past the map every water is the open sea (over its last blocks, so nothing starts on a line).
+    float known = 1.0 - smoothstep(shore_fade_to - 8.0, shore_fade_to + 4.0, distance_away);
+    if (known <= 0.0) {
+        s.dist = 6.0;
+        s.fall = 6.3;
+        s.room = 1.0;
+        s.open = 1.0;
+        s.land = 0.0;
         return s;
     }
-    // The four cells whose middles are round the point, blended; one that knows nothing of this water counts as open.
+    // The four cells whose middles are round the point, blended; one that knows nothing of this water (past the map, and
+    // on another level) counts as the open sea.
     vec2 p = within - 0.5;
     ivec2 base = block + ivec2(floor(p));
     vec2 f = fract(p);
-    vec4 sum = vec4(0.0);
-    for (int i = 0; i < 4; i++) {
-        ivec2 o = ivec2(i & 1, i >> 1);
-        uint w = data_load(shore_word_index(base + o));
-        int y = int(w & 511u);
-        vec4 v = vec4(6.0, 6.3, 0.0, 0.0);
-        if (y != 511 && (w >> 28u) == shore_tag(base + o)) {
-            if (level == -1000) {
-                level = y - 64;
-            }
-            if (y - 64 == level) {
-                v = vec4(float((w >> 10u) & 255u) / 255.0 * 12.0 - 6.0, float((w >> 18u) & 63u) * 0.1,
-                         float((w >> 24u) & 3u) / 3.0, float((w >> 26u) & 3u) / 3.0);
-            }
-        }
-        sum += v * ((o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y));
-    }
-    s.dist = sum.x;
-    s.fall = sum.y;
-    s.level = float(level);
+    // (All four are read before any is used: the card fetches them together.)
+    uvec4 w = uvec4(data_load(shore_word_index(base)), data_load(shore_word_index(base + ivec2(1, 0))),
+                    data_load(shore_word_index(base + ivec2(0, 1))), data_load(shore_word_index(base + ivec2(1, 1))));
+    uvec4 tag = uvec4(shore_tag(base), shore_tag(base + ivec2(1, 0)), shore_tag(base + ivec2(0, 1)),
+                      shore_tag(base + ivec2(1, 1)));
+    vec4 share = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+    vec4 known_here = share * vec4(equal(w & 511u, uvec4(level + 64))) * vec4(equal(w >> 28u, tag));
+    float sea = 1.0 - dot(known_here, vec4(1.0));
+    float dist = 6.0 * sea + dot(known_here, vec4((w >> 10u) & 127u)) / 127.0 * 12.0 - 6.0 * (1.0 - sea);
+    float fall = 6.3 * sea + dot(known_here, vec4((w >> 17u) & 15u)) * 0.42;
+    vec3 more = vec3(sea + dot(known_here, vec4((w >> 21u) & 7u)) / 7.0, dot(known_here, vec4((w >> 24u) & 3u)) / 3.0,
+                     dot(known_here, vec4((w >> 26u) & 3u)) / 3.0);
+    s.dist = dist;
+    s.fall = fall;
+    s.room = mix(1.0, more.x, known);
     // Waves need room: they come in only where the water is some four or five blocks wide.
-    s.open = smoothstep(0.25, 0.75, sum.z);
-    s.land = smoothstep(0.2, 0.8, sum.w);
+    s.open = smoothstep(0.25, 0.75, more.y);
+    s.land = smoothstep(0.2, 0.8, more.z);
     return s;
 }
 

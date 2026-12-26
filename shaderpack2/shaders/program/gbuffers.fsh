@@ -187,6 +187,8 @@ void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n
         vec2 aside = vec2(dot(look, place.along), dot(look, place.down)) / down * 4.0;
         vec3 inside = texture_beside(gtexture, place, aside, 1.5) * vec3(0.62, 0.78, 0.94);
         albedo = mix(albedo, inside, 0.45 - 0.25 * stands);
+    } else if (block == BLOCK_SNOW) {
+        albedo *= 0.88; // so the sun on it has somewhere to go, and its sparkle shows
     } else if (block == BLOCK_SAND) {
         albedo *= vec3(1.0, 0.98, 0.93); // the sun's warmth in it
     }
@@ -203,7 +205,7 @@ void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n
     if (wet > 0.0) {
         float pool = 0.0;
         if (face.y > 0.9 && kind.pools > 0.0 && cg_object_motion[3][3] == 0.0) {
-            vec2 world = vec2(cameraPositionInt.xz) + (cameraPositionFract.xz + v_scene_pos.xz);
+            vec2 world = vec2(cameraPositionInt.xz & 0xffff) + (cameraPositionFract.xz + v_scene_pos.xz);
             pool = puddle_at(world, wet, clamp(v_ao, 0.0, 1.0), -stands, kind.pools);
         }
         // Soaked, it is darker and deeper in colour, as the water in it swallows light.
@@ -211,6 +213,7 @@ void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n
         albedo = pow(albedo, vec3(1.0 + 0.45 * soaked)) * (1.0 - 0.12 * soaked) * (1.0 - 0.45 * pool);
         // A film of water over it, smooth where it stands.
         float film = wet * step(1e-3, kind.gloss - 0.05) * mix(0.5, 1.0, face.y * 0.5 + 0.5);
+        film *= block == BLOCK_TURF ? 0.65 : 1.0; // blades break it up: wet grass is no grey sheet
         smoothness = max(smoothness, mix(smoothness, 0.62 + 0.12 * stands, film));
         smoothness = mix(smoothness, 0.95, pool);
         metal *= 1.0 - pool;
@@ -227,6 +230,11 @@ void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n
     } else
 #endif
     n = texture_relief(gtexture, place, face, relief, distance_away);
+    if ((block == BLOCK_SNOW || block == BLOCK_SAND) && face.y > 0.9) {
+        vec2 world = vec2(cameraPositionInt.xz & 0xffff) + (cameraPositionFract.xz + v_scene_pos.xz);
+        vec2 slope = 0.22 * (1.0 - smoothstep(40.0, 110.0, distance_away)) * soft_ground_slope(world);
+        n = normalize(n - vec3(slope.x, 0.0, slope.y));
+    }
     smoothness = clamp(smoothness, 0.0, 0.97);
 }
 #endif
@@ -289,15 +297,13 @@ void main() {
             vec3 middle = textureLod(gtexture, v_uv, 4.0).rgb * v_color.rgb;
             albedo = mix(albedo, middle, 0.25 + 0.35 * deep + 0.3 * away);
             shade *= mix(1.0, 0.55, deep);
-            // Blossom: pink under the blue light of the shade comes out violet, so its own colour is held back, the more
-            // the deeper it sits, and it stays blossom.
             pink = smoothstep(0.0, 0.08, middle.b - middle.g);
-            albedo = mix(albedo, vec3(luminance(albedo)) * vec3(1.08, 1.0, 0.86), pink * (0.45 + 0.35 * deep));
         } else {
             deep *= deep;
             shade *= mix(1.0, 0.6, deep);
         }
-        // What light gets in there came through or off other leaves and out of the sky: cooler, never just darker.
+        // What light gets in there came through or off other leaves and out of the sky: cooler, never just darker
+        // (blossom is pale enough to show that by itself).
         albedo *= mix(vec3(1.0), vec3(0.84, 0.92, 0.98), deep * (1.0 - pink));
     }
 #endif
@@ -406,34 +412,6 @@ uniform sampler2D colortex5;
 #include "/lib/trace.glsl"
 #include "/lib/shore.glsl"
 #include "/lib/water_wash.glsl"
-
-// Whether a block is water (past the copy's edge counts as open water).
-float open_water(ivec3 cell) {
-    return !vox_in_box(cell, 0) || (vox_word(cell) & VOX_WATER) != 0u ? 1.0 : 0.0;
-}
-
-// How much room the swell has to build here: open water 3 to 18 blocks up-wind (the block copy says, blended between
-// the blocks around each look so it never steps at a block's edge), so a pond or a river stays calm while a lake or
-// the sea rolls.
-float swell_room(vec3 scene_pos) {
-    vec3 p = vox_pos(scene_pos) - vec3(0.0, 0.3, 0.0);
-    vec2 up_wind = -normalize(vec2(wind_way));
-    const float reach[4] = float[](3.0, 7.0, 12.0, 18.0);
-    float open = 0.0;
-    for (int k = 0; k < 4; k++) {
-        vec3 q = p + vec3(up_wind.x, 0.0, up_wind.y) * reach[k] - vec3(0.5, 0.0, 0.5);
-        ivec3 c = ivec3(floor(q));
-        vec2 f = fract(q.xz);
-        float a = mix(open_water(c), open_water(c + ivec3(1, 0, 0)), f.x);
-        float b = mix(open_water(c + ivec3(0, 0, 1)), open_water(c + ivec3(1, 0, 1)), f.x);
-        open += mix(a, b, f.y);
-    }
-    return open / 4.0;
-}
-#else
-float swell_room(vec3 scene_pos) {
-    return 1.0;
-}
 #endif
 
 // The ring that spreads from where you went into or out of the water (program/frame.csh): out at 2 blocks a second
@@ -477,7 +455,15 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
         float open = smoothstep(0.5, 0.95, levels.y);
         float rain = g_water.x * smoothstep(0.8, 0.9, levels.y);
         float foam;
-        float room = swell_room(v_scene_pos);
+        float room = 1.0;
+#if defined PROGRAM_WATER && defined SUNLIGHT
+        // How near the shore is, and how much room the swell has here (lib/shore.glsl).
+        vec3 spot = vox_pos(v_scene_pos) - vec3(0.0, 0.05, 0.0);
+        ivec3 cell = ivec3(floor(spot));
+        Shore shore = shore_at(cameraPositionInt.xz + cell.xz, spot.xz - vec2(cell.xz), cameraPositionInt.y + cell.y,
+                               distance_away);
+        room = shore.room;
+#endif
         Waves w = water_waves_seen(v_scene_pos, to_eye, open, room, rain, footprint, foam);
 #ifdef RAIN_RINGS
         w.slope += rain_rings(water_local(v_scene_pos), rain * (1.0 - smoothstep(10.0, 35.0, distance_away)),
@@ -493,10 +479,6 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
 #if defined PROGRAM_WATER && defined SUNLIGHT
         // The shore's waves, and the white water under a fall (lib/shore.glsl).
         if (!inside) {
-            vec3 spot = vox_pos(v_scene_pos) - vec3(0.0, 0.05, 0.0);
-            ivec3 cell = ivec3(floor(spot));
-            Shore shore = shore_at(cameraPositionInt.xz + cell.xz, spot.xz - vec2(cell.xz), cameraPositionInt.y + cell.y,
-                                   distance_away);
             vec2 local = water_local(v_scene_pos);
             foam = max(foam, max(shore_foam(local, shore, 1.0 - room * open), fall_foam(local, shore)));
             float rapids;
@@ -558,7 +540,18 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
     // The light the water takes in from above (its own surface never shades it, a03).
     // A fall takes it from before it as well.
     vec3 lit_face = side ? normalize(face + vec3(0.0, 1.0, 0.0)) : vec3(0.0, 1.0, 0.0);
-    vec3 light_here = forward_light(lit_face, v_scene_pos, levels, 1.0, 1.0, true);
+    // How much of the sun or the moon gets there, looked up once for its light, its road and the crests: what the land
+    // lets through, and the clouds.
+    float land = 0.0;
+    float clouds = 0.0;
+#if defined SUNLIGHT || defined WORLD_END
+    land = forward_sky_gate(levels.y);
+    if (land > 0.0) {
+        land *= shadow_solid(shadow_offset_point(v_scene_pos, lit_face, g_light_dir.xyz), 1.0, sun_beyond_map(levels.y));
+        clouds = cloud_shadow(v_scene_pos);
+    }
+#endif
+    vec3 light_here = forward_light(lit_face, v_scene_pos, levels, 1.0, vec3(land * clouds));
 
 #if WATER_QUALITY >= 1 && defined PROGRAM_WATER
     reflected = fresnel;
@@ -567,25 +560,22 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
     // The sky and its clouds where the sky can be seen (Minecraft's sky light says), a dim copy of the water's own
     // light below ground.
     reflected = 0.0;
-    vec3 r = reflect(-to_eye, n);
+    vec3 r = water_look(to_eye, n);
     r.y = inside ? -abs(r.y) : abs(r.y);
     vec3 own_reflection = (inside ? light_here * 0.05
                                   : mix(light_here * 0.05, reflect_sky(r, v_scene_pos, soft),
                                         vanilla_sky_share(levels.y))) * fresnel;
 #endif
 
-    // The sun's glint: its disc as the sky shows it, mirrored, spread by the waves too fine to see. And the sun
+    // The road of light on it (on a fall the sun's disc, mirrored and spread by the waves too fine to see). And the sun
     // through the crests.
     vec3 sun_glint = vec3(0.0);
     vec3 crests = vec3(0.0);
 #ifdef SUNLIGHT
-    float sky_gate = smoothstep(0.05, 0.3, levels.y);
-    if (!inside && sky_gate > 0.0) {
-        float reach = shadow_solid(v_scene_pos + vec3(0.0, 0.05, 0.0), 1.0, sun_beyond_map(levels.y))
-                * sky_gate * road_through_clouds(v_scene_pos);
-        sun_glint = side ? sun_seen(reflect(-to_eye, n), spread) * fresnel * reach * g_light_dir.w
-                         : water_road(waves, to_eye, footprint, water_local(v_scene_pos), reach) * (1.0 - white);
-        crests = water_crest_glow(surface, to_eye, g_light_color.rgb * reach);
+    if (!inside && levels.y > 0.05) {
+        sun_glint = side ? sun_seen(reflect(-to_eye, n), spread) * fresnel * land * clouds * g_light_dir.w
+                         : water_road(waves, to_eye, road_reach(land, clouds) * forward_sky_gate(levels.y)) * (1.0 - white);
+        crests = water_crest_glow(surface, to_eye, g_light_color.rgb * land * clouds);
     }
 #endif
 
@@ -636,9 +626,9 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
 
 #if DEBUG_VIEW == 10
     // The water's own: red your feet are in water, green eighths of the seconds since you last went in or out (to
-    // 8), blue how much room the swell has here.
+    // 8).
     float since = frameTimeCounter - g_splash.w;
-    return vec4(g_water.y, clamp(since / 8.0, 0.0, 1.0), swell_room(v_scene_pos), 1.0);
+    return vec4(g_water.y, clamp(since / 8.0, 0.0, 1.0), 0.0, 1.0);
 #endif
 #ifdef WATER_SEES_UNDER
     vec3 under = textureLod(colortex5, at / window_size(), 0.0).rgb;
@@ -698,7 +688,20 @@ void main() {
     float shadow_radius = 1.0;
 #endif
     vec3 light = forward_light(n, v_scene_pos, light_levels(), 1.0, shadow_radius);
+#if defined PROGRAM_WEATHER
+    // Minecraft's rain is painted ink blue. A drop has no colour, it shows the light round it: silver threads, thinner
+    // than the texture has them (snow is white already and stays as it is).
+    float ink = smoothstep(0.1, 0.4, color.b - color.r);
+    albedo = mix(albedo, vec3(0.62, 0.68, 0.74), ink);
+    color.a *= mix(1.0, 0.5, ink);
+#endif
 #if defined PROGRAM_PARTICLES
+    // Its splashes and drops of water are the same ink: they show the light round them too (a soul flame's blue has as
+    // much green in it, a portal's violet more red than green).
+    float ink = smoothstep(0.12, 0.35, color.b - color.r) * smoothstep(0.08, 0.25, color.b - color.g)
+            * smoothstep(-0.02, 0.06, color.g - color.r);
+    albedo = mix(albedo, vec3(0.62, 0.68, 0.74), ink);
+    color.a *= mix(1.0, 0.7, ink);
     // Flames, lava drips, sparks, portal and glow particles come from Minecraft at full brightness: they glow (about
     // as a hot texel does, so they bloom), instead of taking the dim light around them.
     if (light_levels().x > 0.99) {

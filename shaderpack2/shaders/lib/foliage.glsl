@@ -11,14 +11,24 @@
 #include "/lib/common.glsl"
 #include "/lib/gust.glsl"
 
+// Draws a green toward one family by its hue, as bright as it was. Biomes and seasons send grass in every green from teal
+// (a cold hill, late spring) to nearly mustard (a warm plain in midsummer), and in a clear noon both ends look wrong: so
+// each comes most of the way to the grass of this pack, and the hills and the seasons still differ. What is gold is meant
+// to be gold (autumn, a savanna) and stays. family: red and blue beside a green of 1.
+vec3 toward_family(vec3 green, vec2 family, float share) {
+    share *= 1.0 - smoothstep(0.85, 1.05, green.r / max(green.g, 1e-3));
+    vec3 drawn = vec3(family.x, 1.0, family.y);
+    return mix(green, drawn * (luminance(green) / luminance(drawn)), share);
+}
+
 // Grass's colour where it stands. green: as the biome gives it (sRGB); place: gust_place's. A field has slow
-// patches of warmer and cooler grass round the biome's own, some thirty to sixty blocks across.
+// patches of warmer and cooler grass round its own colour, some thirty to sixty blocks across.
 vec3 meadow_green(vec3 green, vec2 place) {
     float wide = gust_noise(place / 64.0, ivec2(32), 21);
     float small = gust_noise(place / 16.0 + 0.5, ivec2(128), 22);
     float warm = smoothstep(0.2, 0.8, 0.7 * wide + 0.3 * small);
-    vec3 family = mix(vec3(0.92, 0.99, 1.02), vec3(1.08, 1.02, 0.94), warm) * mix(0.96, 1.04, small);
-    return green * family;
+    vec3 family = mix(vec3(0.95, 0.99, 0.98), vec3(1.05, 1.02, 0.94), warm) * mix(0.96, 1.04, small);
+    return toward_family(green, vec2(0.66, 0.62), 0.7) * family;
 }
 
 // The same for leaves, where every few blocks are another tree's. A wood's strong green is held back a little: a whole
@@ -27,14 +37,14 @@ vec3 leaf_green(vec3 green, vec2 place) {
     float tree = gust_noise(place / 8.0, ivec2(256), 23);
     float wide = gust_noise(place / 64.0, ivec2(32), 21);
     float warm = smoothstep(0.15, 0.85, 0.65 * tree + 0.35 * wide);
-    vec3 family = mix(vec3(0.96, 0.97, 1.02), vec3(1.14, 1.02, 0.96), warm);
-    return mix(green, vec3(luminance(green)), 0.2) * family;
+    vec3 family = mix(vec3(0.96, 0.98, 1.02), vec3(1.09, 1.02, 0.96), warm);
+    return toward_family(green, vec2(0.61, 0.45), 0.6) * family;
 }
 
 // Grass the wind lays over shows the pale side of its blades, which mirrors a little of the sky: the light that runs over
 // a meadow with a gust is paler, not yellower.
 vec3 gust_sheen(float gust) {
-    return mix(vec3(0.97), vec3(1.12, 1.13, 1.28), gust);
+    return mix(vec3(0.97), vec3(1.12, 1.13, 1.20), gust);
 }
 
 // What comes through a leaf towards you, for each unit of sun that reaches it: albedo its colour, v towards you, l

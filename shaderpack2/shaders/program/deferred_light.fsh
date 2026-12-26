@@ -15,6 +15,7 @@
 #include "/lib/trace.glsl"
 #include "/lib/hand_light.glsl"
 #include "/lib/far_lights.glsl"
+#include "/lib/far_slope.glsl"
 #include "/lib/shore.glsl"
 
 uniform sampler2D colortex0; // light added before this pass (see gbuffers.fsh, LIT_GLOW)
@@ -216,8 +217,18 @@ void main() {
     vec3 scene = view_to_scene_pos(view);
     vec3 v = normalize(-scene);
     vec3 n = s.normal;
+#if defined SUNLIGHT
+    if (!lod && (s.material == MAT_BLOCK || s.material == MAT_SNOW)) {
+        n = far_slope(scene, n);
+    }
+#endif
     vec3 p = vox_pos(scene);
-    vec3 in_front = p + s.face * 0.5;
+    // How far the relief leans away from the face (plants carry their mass's normal instead, see program/gbuffers.fsh).
+    bool relief = s.material == MAT_BLOCK || s.material == MAT_MACHINE || s.material == MAT_SNOW;
+    vec3 lean = relief ? s.normal - s.face : vec3(0.0);
+    // The light round a block is read a little to the side its relief leans to, so in a room it is the window and the
+    // lamp that model a wall's bricks.
+    vec3 in_front = p + s.face * 0.5 + lean;
 #if defined SUNLIGHT
     if (s.material == MAT_BLOCK && !lod && s.sky > 0.3) {
         shore_wet(scene, s.face, s.albedo, s.smoothness); // the line the waves leave on the sand (lib/shore.glsl)
@@ -255,6 +266,11 @@ void main() {
 
     // Sky and bounce light.
     vec4 gi = fade > 0.0 ? sample_block_table(cg_gi_tex, in_front) : vec4(0.0);
+    if (relief) {
+        // And what leans up takes more of the sky than what leans down, in the shade too.
+        float turned = luminance(sky_light_on(normalize(s.face + 1.4 * lean))) / max(luminance(sky_light_on(s.face)), 1e-5);
+        gi.rgb *= clamp(turned, 0.6, 1.6);
+    }
     float sky_level = s.sky;
     // Under water, both come down through the water above (about straight up, a fifth longer as the sky's light
     // comes from all over it), which soaks up red first: deep floors go blue-green and dim, not lit by bounce light
@@ -277,7 +293,10 @@ void main() {
         sky_level = min(sky_level + water_above / 15.0, 1.0);
         gi.rgb *= through_above;
     }
-    vec3 open_sky = sky_light_on(n) * vanilla_sky_share(sky_level) * through_above;
+    // (Leaves and grass are thin: whichever way one faces, about half of what lights it is the sky's light through it.)
+    bool thin = s.material == MAT_PLANT || s.material == MAT_LEAVES;
+    vec3 sky_here = thin ? mix(sky_light_on(n), g_sky_side.rgb, 0.5) : sky_light_on(n);
+    vec3 open_sky = sky_here * vanilla_sky_share(sky_level) * through_above;
 #ifdef GI
     // Bounce light, never below two thirds of the open sky's, so shade stays a place you can see into (a mob's never
     // below all of it: it isn't in the voxel copy, so the nook it stands in shouldn't turn it into a silhouette).
@@ -301,7 +320,6 @@ void main() {
     parts.minimum = minimum_light(s.sky, length(scene));
 
     // The sun (or the moon).
-    bool thin = s.material == MAT_PLANT || s.material == MAT_LEAVES;
     vec3 sun = vec3(0.0);
     vec3 sun_reach = vec3(0.0);
 #if defined SUNLIGHT || defined WORLD_END
@@ -365,8 +383,14 @@ void main() {
     float soft_light = luminance(parts.sky) * pow(parts.shade, 2.2) + 0.004;
     float quiet = soft_light / (luminance(light) + 0.004);
     vec3 paint = s.albedo * pow(s.drawing, -0.35 * clamp(quiet, 0.0, 1.0));
-    vec3 diffuse_color = burning(paint * paint_share(s), s.emission);
-    vec3 color = lit_color(parts, diffuse_color);
+    if (s.material == MAT_LEAVES) {
+        // Blossom in the shade: pink under blue light comes out violet, so there its own colour is held back and it stays
+        // blossom. In the sun it keeps all of it.
+        float pink = smoothstep(0.02, 0.1, paint.b - paint.g) * smoothstep(0.35, 0.9, quiet);
+        paint = mix(paint, luminance(paint) * vec3(1.08, 1.0, 0.9), 0.5 * pink);
+    }
+    vec3 diffuse_color = burning(paint * paint_share(s, v), s.emission);
+    vec3 color = lit_color(parts, diffuse_color, night_strength(s.sky, parts.sky));
 #if defined SUNLIGHT
     if (thin) {
         color += g_light_color.rgb * shadow_edge(sun_reach) * leaf_glow(s.albedo, v, l) * s.subsurface;

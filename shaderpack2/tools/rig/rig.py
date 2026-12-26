@@ -8,7 +8,11 @@ no typed keys, and a picture waits for frames, not for seconds.
     rig.py reload                           # sync.sh's copy of the pack, loaded again
 
 What an order can be is in control-mod/.../RigControl.java. SLIM is the client's folder. A scene in scenes.json:
-{"view": "x y z yaw pitch", "time": 6000, "cmds": [...], "settle": frames} (settle: 14 by default)."""
+{"view": "x y z yaw pitch", "time": 6000, "cmds": [...], "settle": frames} (settle: 14 by default).
+
+The season is held at midsummer, whose greens are the biomes' own: every `time set` moves Serene Seasons' calendar on, and
+a world that has slipped into spring has teal grass, which is no light to judge colours by. An order that names a season
+("cmd season set late_spring") keeps it for that call."""
 import json, os, pathlib, subprocess, sys, time, uuid
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -23,6 +27,8 @@ def alive():
 
 def do(orders, timeout=1500, quiet=False):
     token = uuid.uuid4().hex[:8]
+    if any(o.startswith('cmd time set') for o in orders) and not any(o.startswith('cmd season') for o in orders):
+        orders = [x for o in orders for x in ([o, 'cmd season set mid_summer'] if o.startswith('cmd time set') else [o])]
     out = CTL / 'out.txt'
     at = out.stat().st_size if out.exists() else 0
     tmp = CTL / 'in.tmp'

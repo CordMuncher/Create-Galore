@@ -40,6 +40,7 @@ layout(rgba32f) uniform image2D cg_globals_img;
 
 const vec3 sun_high = vec3(2.9, 2.32, 1.56);
 const vec3 sun_low = vec3(10.2, 5.2, 1.95);
+const vec3 sun_dawn = vec3(9.2, 6.0, 2.9); // mornings are pale gold: the evening's rose turns their grass pink
 // The night on the land (ART.md, the eighth rule): the full moon draws it in cool blue, about one and a half times as
 // bright as what the night sky fills its shadows with, so roofs, paths and tree tops stand out and the shade under them
 // stays a place you can see into. A lamp's pool is some five to ten times as bright as either.
@@ -55,7 +56,8 @@ const float shade_saturation_day = 0.8;
 const vec3 shade_warmth = vec3(1.03, 1.0, 1.05);
 
 // Dusk and dawn: how much of the painted sky's own light (tools/sky_paint.py) lands on the ground under it.
-const float dusk_share = 0.55;
+const float dusk_share = 1.5;       // with the sun still up,
+const float dusk_share_after = 3.6; // and once it has set and that glow is all there is, as an eye gets used to it
 
 shared vec3 s_up[64];
 shared vec3 s_side[64];
@@ -150,7 +152,7 @@ void main() {
     float noon = sqrt(max(sun.y, 0.0));
     float moon_share = NIGHT_BRIGHTNESS * (0.35 + 0.65 * g_moon_dir.w); // a new moon gives a third
     vec3 moon_now = moon_light * moon_share;
-    vec3 light_color = through * (by_sun ? mix(sun_low, sun_high, noon) : moon_now);
+    vec3 light_color = through * (by_sun ? mix(sun.x > 0.0 ? sun_dawn : sun_low, sun_high, noon) : moon_now);
     float rain = rainStrength;
     // How far the Winds & Weather mod's weather closes the sky over you (lib/weather.glsl; 0 without its map), eased
     // over ten seconds, and only while you are under the clouds: the sun is the cloud shadows' business, the sky's
@@ -173,7 +175,7 @@ void main() {
     // What the sun has to add to the shade for a side straight in it to come out in its colour.
     vec3 cloud_lit = texelFetch(cg_sky_tex, paint_origin + ivec2(paint_size.x, 0), 0).rgb;
     vec3 cloud_shade = texelFetch(cg_sky_tex, paint_origin + ivec2(paint_size.x, 1), 0).rgb;
-    vec3 cloud_sun = max(cloud_lit - cloud_shade, 0.0) * 1.25 * cloud_rise;
+    vec3 cloud_sun = max(cloud_lit - cloud_shade, 0.0) * 1.2 * cloud_rise;
     cloud_sun = mix(cloud_sun, vec3(luminance(cloud_sun)), 0.6 * rain) * mix(1.0, 0.08, rain);
     g_cloud_light = vec4(cloud_sun, cloud_by_sun ? 1.0 : 0.0);
 
@@ -198,7 +200,8 @@ void main() {
 
     // While the sun is near the horizon the sky is painted far brighter than the air alone would be, and the land under
     // it has to glow with it: at least a share of that sky's light, rose from the west and violet from overhead.
-    float dusk = (1.0 - smoothstep(0.08, 0.3, sun.y)) * smoothstep(-0.26, -0.08, sun.y) * dusk_share * (1.0 - 0.7 * grey);
+    float dusk = (1.0 - smoothstep(0.08, 0.3, sun.y)) * smoothstep(-0.42, -0.12, sun.y) * (1.0 - 0.7 * grey)
+            * mix(dusk_share_after, dusk_share, smoothstep(-0.12, 0.06, sun.y));
     if (dusk > 0.0) {
         vec3 low = vec3(0.0);
         vec3 mid = vec3(0.0);

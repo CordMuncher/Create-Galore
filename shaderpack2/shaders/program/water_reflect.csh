@@ -33,11 +33,11 @@ struct ScreenHit {
 };
 
 // What a look from view_start along view_dir finds on the screen: marched in steps that grow by half each time (the
-// first 0.3 blocks, the longest 4), then, at a step that went behind something, halved four times between the last
+// first 0.3 blocks, the longest as long as longest says), then, at a step that went behind something, halved four times between the last
 // two to find where; if there it is still more than a block behind what the screen shows, it passed behind a thing
 // (a pillar, a post) rather than into it, and goes on. (The screen only knows each thing's front: taking everything
 // behind it as solid smears thin things into long dark streaks across the water.) It goes no further than reach.
-ScreenHit screen_reflect(vec3 view_start, vec3 view_dir, int steps, float reach) {
+ScreenHit screen_reflect(vec3 view_start, vec3 view_dir, int steps, float longest, float reach) {
     ScreenHit h;
     h.hit = false;
     h.color = vec3(0.0);
@@ -86,7 +86,7 @@ ScreenHit screen_reflect(vec3 view_start, vec3 view_dir, int steps, float reach)
                 ivec2 bt = clamp(ivec2(buv * size), ivec2(0), ivec2(size) - 1);
                 float bd = texelFetch(depthtex1, bt, 0).r;
                 if (bd >= 1.0 || pixel_to_view(bt, bd).z - b.z > 1.0 + step_len / 16.0) {
-                    step_len = min(step_len * 1.5, 4.0);
+                    step_len = min(step_len * 1.5, longest);
                     continue; // passed behind it
                 }
                 vec2 edge = min(buv, 1.0 - buv);
@@ -99,7 +99,7 @@ ScreenHit screen_reflect(vec3 view_start, vec3 view_dir, int steps, float reach)
                 return h;
             }
         }
-        step_len = min(step_len * 1.5, 4.0);
+        step_len = min(step_len * 1.5, longest);
     }
     return h;
 }
@@ -122,6 +122,10 @@ const float under_see = 48.0;
 // And where the surface mirrors less than this share (looking up through it, inside the bright window to the sky),
 // the dim floor in it can't be told from deep water.
 const float under_least = 0.06;
+// From above, looking steeply down, the surface mirrors a fiftieth to a thirtieth: there it is given the sky alone, and
+// what stands round it comes in between these two shares.
+const float down_least = 0.034;
+const float down_all = 0.05;
 
 void main() {
 #if WATER_QUALITY == 3
@@ -151,7 +155,7 @@ void main() {
     float distance_away = length(scene);
     vec3 v = -scene / max(distance_away, 1e-4);
     vec3 n = decode_normal(water.xy);
-    vec3 r = reflect(-v, n);
+    vec3 r = water_look(v, n);
     // Never down into the surface it leaves (a wave's slope can turn a grazing look below the flat water).
     vec3 flat_n = isEyeInWater == 1 ? vec3(0.0, -1.0, 0.0) : vec3(0.0, 1.0, 0.0);
     float into = dot(r, flat_n);
@@ -172,7 +176,12 @@ void main() {
         screen_look = look;
     }
     vec3 color = vec3(0.0);
-    if (look > 1.0) {
+    float round_it = isEyeInWater == 1 ? 1.0 : smoothstep(down_least, down_all, water.z);
+    // Far water's looks are long strides: a step there is less than a pixel on the screen for most of its way.
+    float far_water = smoothstep(48.0, 96.0, distance_away);
+    int screen_look_steps = int(mix(float(screen_steps), 0.6 * float(screen_steps), far_water));
+    float longest = mix(4.0, 9.0, far_water);
+    if (look > 1.0 && round_it > 0.0) {
 #if WATER_QUALITY >= 2
         color = reflect_world(scene + flat_n * 0.02, r, distance_away * spread, spread, look, steps, dist);
         if (dist >= look) {
@@ -183,13 +192,13 @@ void main() {
         }
         // What the copy doesn't hold (see screen_only), from the screen where it is nearer: the look along the screen
         // needn't go on past what the trace found.
-        ScreenHit sh = screen_reflect(view, view_dir, screen_steps, min(screen_look, dist + 0.05));
+        ScreenHit sh = screen_reflect(view, view_dir, screen_look_steps, longest, min(screen_look, dist + 0.05));
         if (sh.hit && sh.dist < dist && screen_only(sh)) {
             color = mix(color, sh.color, sh.fade);
             dist = mix(dist, sh.dist, sh.fade);
         }
 #else
-        ScreenHit sh = screen_reflect(view, view_dir, screen_steps, screen_look);
+        ScreenHit sh = screen_reflect(view, view_dir, screen_look_steps, longest, screen_look);
         if (isEyeInWater != 1) {
             color = reflect_sky(r, scene, spread); // under the surface, a look that finds nothing sees deep water
         }
@@ -199,9 +208,12 @@ void main() {
         }
 #endif
     }
+    if (round_it < 1.0) {
+        color = mix(reflect_sky(r, scene, spread), color, round_it);
+    }
     if (isEyeInWater == 1) {
         // From under the surface the mirror shows the water below, through all that water.
-        color = water_inside(color, dist, water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
+        color = water_inside(color, r, dist, water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
     }
     color = clamp(color, 0.0, 64000.0);
     // A lamp's few texels, met by a ray now and then, would sparkle: its path on the water is worked out on its own

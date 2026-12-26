@@ -32,9 +32,9 @@ vec2 gust_place(vec3 scene_pos) {
 }
 #endif
 
-// How hard it blows for the weather: 1 on a fair day, up to 2 in a thunderstorm.
+// How hard it blows for the weather: 1 on a fair day, up to 1.7 in a thunderstorm.
 float wind_force() {
-    return 1.0 + 0.6 * rainStrength + 0.4 * thunderStrength;
+    return 1.0 + 0.4 * rainStrength + 0.3 * thunderStrength;
 }
 
 float gust_corner(ivec2 c, int seed) {

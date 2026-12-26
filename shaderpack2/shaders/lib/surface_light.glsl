@@ -37,10 +37,11 @@ vec3 mirror_share(Surface s, vec3 v) {
     return min(share * mix(seen, 1.0, s.metal), vec3(1.0));
 }
 
-// The part of its colour a surface keeps as plain paint, next to what it mirrors.
-float paint_share(Surface s) {
+// The part of its colour a surface keeps as plain paint, next to what it mirrors: light that a polished floor mirrors
+// never reaches its paint, so a dark wall shows in it as well as a bright window.
+float paint_share(Surface s, vec3 v) {
 #ifdef SURFACE_REFLECTIONS
-    return 1.0 - 0.55 * s.metal;
+    return 1.0 - mix(max3(mirror_share(s, v)), 0.55, s.metal);
 #else
     return 1.0 - 0.25 * s.metal;
 #endif
@@ -64,7 +65,7 @@ float snow_sparkle(vec3 scene, vec3 face, vec3 v, vec3 l) {
     }
     vec3 texel = floor((scene - face * 0.01 + cameraPositionFract) * 16.0);
     vec3 chance = hash33(uvec3(ivec3(texel) + (cameraPositionInt & 0xffff) * 16));
-    vec3 flake = normalize(face + (chance * 2.0 - 1.0) * 0.6);
+    vec3 flake = normalize(face + (chance * 2.0 - 1.0) * 0.8);
     return near * 5.0 * chance.x * smoothstep(0.9965, 0.9985, dot(flake, normalize(v + l)));
 }
 
