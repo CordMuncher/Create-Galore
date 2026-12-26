@@ -293,6 +293,7 @@ Nothing on the list comes from space, every prize can be found again, and nothin
 - **Ships stay dry and look right** (0.4.54, 0.4.63, 0.4.65, 0.4.70). Walking through a cabin doorway or logging in on a ship doesn't soak you, the sea no longer shows on a deck from some angles, bubbles pop under a hull instead of piling up, and fire and other animated blocks on a ship keep animating.
 - **Frosty breath only where it's cold.** Subtle Effects showed breath in every biome, deserts included, from late autumn to early spring of Serene Seasons, and new worlds start in early spring. It now follows the biome only (snowy biomes and high peaks).
 - **No water droplets running down the screen.** Cold Sweat drew trickling droplets over your view every time you came out of water. That overlay is off now; wet players still drip water particles (`config/coldsweat/client.toml`, Show Water Effect 1).
+- **The game starts faster** (Bridge 1.198.0, 0.6.93). To match a block's models to its states, the game checked every state for every line of the model file, on one processor core while the rest of the loading waited. Aeronautics Winds' two sail blocks (30,240 states each) made up most of it. The Bridge looks the states up in an index instead, with the same result: launching took 94 s instead of 115 s on a 4-core test machine.
 - The Deep Seas setup prompt and the BetterX welcome screen are switched off.
 - The title screen shows the pack's own panorama again. Aquamirae's themed menu was drawn over it (`config/obscuria/aquamirae-early.json`).
 
