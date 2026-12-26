@@ -1,0 +1,96 @@
+{
+  "title": "A wide-open request ends with a card of choices, and the player's pick carries on the same request",
+  "from": "0.6.97: the book guessed at 'make me a plane' instead of asking what kind",
+  "roots": [
+    "R4"
+  ],
+  "kind": "loop",
+  "question": "make me a plane",
+  "reply": "When: Something I can build now\nSeats: Two of us",
+  "turns": [
+    {
+      "stop_reason": "tool_use",
+      "content": [
+        {
+          "type": "text",
+          "text": "A plane, then."
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_a",
+          "name": "ask_player",
+          "input": {
+            "questions": [
+              {
+                "topic": "When",
+                "question": "Do you want to fly it now, or work towards it?",
+                "options": [
+                  {
+                    "label": "Something I can build now",
+                    "detail": "A small propeller biplane from andesite and wood.",
+                    "icon": "create:andesite_alloy"
+                  },
+                  {
+                    "label": "A goal to work towards",
+                    "detail": "A jet, once you have steel and brass.",
+                    "icon": "create:precision_mechanism"
+                  }
+                ]
+              },
+              {
+                "topic": "Seats",
+                "question": "How many of you fly?",
+                "options": [
+                  {
+                    "label": "Just me",
+                    "detail": "Lighter, so it climbs faster.",
+                    "icon": "minecraft:feather"
+                  },
+                  {
+                    "label": "Two of us",
+                    "detail": "A second seat behind you.",
+                    "icon": "create:white_seat"
+                  },
+                  {
+                    "label": "A whole crew",
+                    "detail": "A cabin and a longer runway.",
+                    "icon": "not_a_mod:missing_icon"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "usage": {
+        "output_tokens": 200
+      }
+    },
+    {
+      "stop_reason": "end_turn",
+      "content": [
+        {
+          "type": "text",
+          "text": "Here is a two-seat biplane."
+        }
+      ],
+      "usage": {
+        "output_tokens": 200
+      }
+    }
+  ],
+  "expect": {
+    "has": [
+      "CARD: {\"questions\"",
+      "BEFORE IT: A plane, then.",
+      "ANSWER: Here is a two-seat biplane.",
+      "KEPT: true",
+      "2 tools open, effort medium, ends user:tool_result,text"
+    ],
+    "lacks": [
+      "REFUSED",
+      "missing_icon",
+      "ANSWER: (none)"
+    ]
+  }
+}

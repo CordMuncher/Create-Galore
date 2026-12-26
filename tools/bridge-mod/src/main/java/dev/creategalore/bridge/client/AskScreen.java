@@ -56,6 +56,7 @@ final class AskScreen extends Screen {
     private static final Pattern LEADING_ITEM = Pattern.compile("^\\{([a-z0-9_.-]+:[a-z0-9_./-]+)}\\s*(.*)$");
     private static final Pattern INLINE = Pattern.compile("\\*\\*(.+?)\\*\\*|\\{([a-z0-9_.-]+:[a-z0-9_./-]+)}|`([^`]+)`");
     private static final Random RANDOM = new Random();
+    private static final Component SEND = Component.literal("Send answers");
 
     /** What the book says it is doing, by what it is doing. Picked at random and changed every few seconds. */
     private static final Map<String, List<String>> FLAVOR = Map.ofEntries(
@@ -73,6 +74,7 @@ final class AskScreen extends Screen {
             Map.entry("get_advancements", List.of("Leafing through your achievements", "Checking how far you've come")),
             Map.entry("lookup_recipes", List.of("Flipping to the recipe pages", "Following the crafting trail")),
             Map.entry("find_items", List.of("Thumbing through the item index", "Checking every chest in the library")),
+            Map.entry("ask_player", List.of("Turning the question around", "Laying out the choices")),
             Map.entry("draw_diagram", List.of("Sketching a little diagram", "Sharpening the charcoal", "Drawing it out")),
             Map.entry("web_search", List.of("Asking the wiki librarians", "Sending a parrot to the wiki")),
             Map.entry("web_fetch", List.of("Reading a page from the wiki", "Unrolling a wiki scroll")));
@@ -117,6 +119,25 @@ final class AskScreen extends Screen {
     /** The mouse button that is dragging it: left turns, middle moves. */
     private int dragButton;
 
+    /** The card of choices waiting for the player's answer on this page, if any, and what they picked on it. */
+    private AskCard card;
+    private String cardJson = "";
+    private int[] picked = {};
+    /** A card just came up: the page shows it from its top, the question that matters most, until they scroll. */
+    private boolean toCard;
+    /** Where the open card's answer starts on the page. */
+    private int cardTop;
+    private final Map<String, AskCard> cards = new HashMap<>();
+    /** The card's choices on screen this frame. */
+    private final List<Spot> spots = new ArrayList<>();
+
+    /** A choice of the open card (question, option), its "type your own" line (option -1) or its button (question -1). */
+    private record Spot(int x, int y, int w, int h, int question, int option) {
+        boolean contains(double mx, double my) {
+            return mx >= x && mx < x + w && my >= y && my < y + h;
+        }
+    }
+
     private record Hot(int x, int y, int w, int h, String json, int entry, ModelView model) {
         boolean contains(double mx, double my) {
             return mx >= x && mx < x + w && my >= y && my < y + h;
@@ -150,6 +171,7 @@ final class AskScreen extends Screen {
     @Override
     protected void init() {
         geometry();
+        findCard();
         if (!heard && pages.isEmpty() && pageId == null) GuideAiClient.send(GuideAiNet.LIST, "", "");
         int barY = paperY + paperH - 22;
         if (pageId == null) {
@@ -178,7 +200,7 @@ final class AskScreen extends Screen {
             input.setBordered(false);
             input.setMaxLength(500);
             input.setTextColor(0xFFFFFFFF);
-            input.setHint(Component.literal("Ask the book about the pack...").withStyle(ChatFormatting.GRAY));
+            input.setHint(Component.literal(card == null ? "Ask the book about the pack..." : "Or type your own answer...").withStyle(ChatFormatting.GRAY));
             input.setValue(draft);
             input.setResponder(s -> {
                 draft = s;
@@ -186,7 +208,7 @@ final class AskScreen extends Screen {
             });
             addRenderableWidget(input);
             setInitialFocus(input);
-            askButton = addRenderableWidget(new BookButton(textX + textW - 38, inputY + 1, 38, 16, Component.literal("Ask"), this::ask));
+            askButton = addRenderableWidget(new BookButton(textX + textW - 38, inputY + 1, 38, 16, Component.literal(card == null ? "Ask" : "Send"), this::ask));
             allPages(barY);
             addRenderableWidget(new BookButton(textX + 70, barY, 66, 16, Component.literal("New page"), this::openNew));
             BookButton sound = addRenderableWidget(new BookButton(textX + 140, barY, 70, 16, soundLabel(), null));
@@ -224,7 +246,46 @@ final class AskScreen extends Screen {
     }
 
     private void updateAsk() {
-        if (askButton != null) askButton.active = enabled && !pending && !draft.isBlank();
+        if (askButton != null) askButton.active = enabled && !pending && !toSend().isEmpty();
+    }
+
+    /** The card still waiting for an answer: the book's last word on the page. New cards start with nothing picked. */
+    private void findCard() {
+        String json = "";
+        if (pageId != null && kind == GuideAiNet.KIND_CHAT && !pending) {
+            for (int i = entries.size() - 1; i >= 0 && json.isEmpty(); i--) {
+                if (entries.get(i).who() == GuideAiNet.WHO_BOOK) break;
+                if (entries.get(i).who() == GuideAiNet.WHO_CARD) json = entries.get(i).text();
+            }
+        }
+        if (json.equals(cardJson)) return;
+        cardJson = json;
+        card = json.isEmpty() ? null : cards.computeIfAbsent(json, AskCard::parse);
+        if (card != null && card.questions().isEmpty()) card = null;
+        picked = new int[card == null ? 0 : card.questions().size()];
+        java.util.Arrays.fill(picked, -1);
+        toCard = card != null;
+    }
+
+    /** What the question line and the card's picks come to; empty when there is nothing to send yet. */
+    private String toSend() {
+        return card == null ? draft.strip() : card.answer(picked, draft.strip());
+    }
+
+    /** A click on the open card: one question sends its choice at once, more wait for the button. */
+    private void press(Spot spot) {
+        if (minecraft != null) minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1f));
+        if (spot.question < 0) {
+            ask();
+        } else if (spot.option < 0) {
+            if (input != null) setFocused(input);
+        } else if (card.questions().size() == 1) {
+            picked[0] = spot.option;
+            ask();
+        } else {
+            picked[spot.question] = picked[spot.question] == spot.option ? -1 : spot.option;
+            updateAsk();
+        }
     }
 
     private void clearLive() {
@@ -277,10 +338,11 @@ final class AskScreen extends Screen {
     }
 
     private void ask() {
-        if (!enabled || pending || draft.isBlank()) return;
+        String question = toSend();
+        if (!enabled || pending || question.isEmpty()) return;
         lastQuestion = draft;
         if (pageId == null || pageId.isEmpty()) ticket = Long.toHexString(RANDOM.nextLong());
-        GuideAiClient.send(GuideAiNet.ASK, pageId == null ? "" : pageId, draft.strip(), ticket);
+        GuideAiClient.send(GuideAiNet.ASK, pageId == null ? "" : pageId, question, ticket);
         pending = true;
         notice = "";
         clearLive();
@@ -402,6 +464,13 @@ final class AskScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && card != null && pageId != null && mouseY >= contentTop && mouseY <= contentBottom) {
+            for (Spot s : spots) {
+                if (!s.contains(mouseX, mouseY)) continue;
+                press(s);
+                return true;
+            }
+        }
         Hot hot = hotAt(mouseX, mouseY);
         if (hot != null && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && canSave(hot.entry)) {
             GuideAiClient.send(GuideAiNet.SAVE, pageId, GuideAiNet.drawingKey(hot.json));
@@ -468,6 +537,7 @@ final class AskScreen extends Screen {
         } else {
             scroll = Math.max(0, scroll - (int) (scrollY * 3 * LINE));
             stickToBottom = false;
+            toCard = false;
         }
         return true;
     }
@@ -545,9 +615,16 @@ final class AskScreen extends Screen {
         }
         Layout page = pending ? layoutWithLive(textW) : laidOut;
         int view = contentBottom - contentTop, maxScroll = Math.max(0, page.height - view);
-        if (stickToBottom || scroll > maxScroll) scroll = maxScroll;
-        if (scroll >= maxScroll) stickToBottom = true;
+        if (toCard && card != null) {
+            scroll = Math.min(maxScroll, cardTop);
+            stickToBottom = false;
+            toCard = typingEntry >= 0;
+        } else {
+            if (stickToBottom || scroll > maxScroll) scroll = maxScroll;
+            if (scroll >= maxScroll) stickToBottom = true;
+        }
         hots.clear();
+        spots.clear();
         g.enableScissor(paperX, contentTop, paperX + paperW, contentBottom);
         ItemStack hovered = page.paint(g, textX, contentTop - scroll, mouseX, mouseY, contentTop, contentBottom);
         g.disableScissor();
@@ -599,7 +676,7 @@ final class AskScreen extends Screen {
     // ---------- layout ----------
 
     /** One thing on the page at a fixed spot (relative to the top of the conversation). */
-    private sealed interface Piece permits Text, Icon, Box, Face, Drawn, Spinner, Shown, Model {
+    private sealed interface Piece permits Text, Icon, Box, Face, Drawn, Spinner, Shown, Model, Choice {
     }
 
     private record Text(int x, int y, FormattedCharSequence text, int color) implements Piece {
@@ -627,6 +704,10 @@ final class AskScreen extends Screen {
     private record Shown(int x, int y, int w, RecipeView recipe) implements Piece {
     }
 
+    /** The plate of a card's choice, "type your own" line or button; its words and icon are pieces of their own on top. */
+    private record Choice(int x, int y, int w, int h, int question, int option) implements Piece {
+    }
+
     private final class Layout {
         final List<Piece> pieces = new ArrayList<>();
         int height;
@@ -641,6 +722,18 @@ final class AskScreen extends Screen {
                     case Box b -> {
                         if (oy + b.y > clipBottom || oy + b.y + b.h < clipTop) continue;
                         plate(g, ox + b.x, oy + b.y, b.w, b.h, b.fill, b.edge);
+                    }
+                    case Choice c -> {
+                        if (oy + c.y > clipBottom || oy + c.y + c.h < clipTop) continue;
+                        Spot spot = new Spot(ox + c.x, oy + c.y, c.w, c.h, c.question, c.option);
+                        boolean over = mouseIn && spot.contains(mouseX, mouseY);
+                        boolean on = c.question >= 0 && c.option >= 0 && c.question < picked.length && picked[c.question] == c.option;
+                        boolean off = c.question < 0 && toSend().isEmpty();
+                        plate(g, spot.x, spot.y, c.w, c.h, on ? UNREAD_FILL : over && !off ? BUTTON_HOVER : BUTTON,
+                                on ? 0xFF000000 | GLOW : off || c.question >= 0 && c.option < 0 && !over ? RULE : BUTTON_EDGE);
+                        if (c.question < 0)
+                            g.drawString(font, SEND, spot.x + (c.w - font.width(SEND)) / 2, spot.y + (c.h - 8) / 2, off ? FADED : INK, false);
+                        spots.add(spot);
                     }
                     case Text t -> {
                         if (oy + t.y > clipBottom || oy + t.y + LINE < clipTop) continue;
@@ -735,6 +828,8 @@ final class AskScreen extends Screen {
                 continue;
             }
             afterAnswer = e.who() == GuideAiNet.WHO_BOOK;
+            // A card stands under the line the book wrote before it, if any.
+            if (afterAnswer || e.who() == GuideAiNet.WHO_CARD && (i == 0 || entries.get(i - 1).who() == GuideAiNet.WHO_PLAYER)) cardTop = y;
             switch (e.who()) {
                 case GuideAiNet.WHO_PLAYER -> y = addPlayer(page, y, e.text(), w);
                 case GuideAiNet.WHO_BOOK -> {
@@ -749,6 +844,8 @@ final class AskScreen extends Screen {
                     if (typing) text = text.substring(0, (int) Math.min(typed, text.length()));
                     y = addBook(page, y, text, diagrams, at, w, typing);
                 }
+                case GuideAiNet.WHO_CARD -> y = addCard(page, y, cards.computeIfAbsent(e.text(), AskCard::parse),
+                        card != null && e.text().equals(cardJson) && i == lastCard(), i == 0 || entries.get(i - 1).who() == GuideAiNet.WHO_PLAYER, w);
                 default -> y = addNote(page, y, e.text(), w, FADED);
             }
         }
@@ -772,6 +869,77 @@ final class AskScreen extends Screen {
         for (int i = 0; i < lines.size(); i++) page.pieces.add(new Text(x + 6, y + 4 + i * LINE, lines.get(i), INK));
         page.pieces.add(new Face(w - 8, y + bh - 9));
         return y + bh + 10;
+    }
+
+    private int lastCard() {
+        for (int i = entries.size() - 1; i >= 0; i--) if (entries.get(i).who() == GuideAiNet.WHO_CARD) return i;
+        return -1;
+    }
+
+    /**
+     * A card of choices: each question over its options, two to a row where they fit, then a line for an answer of the
+     * player's own. One question sends on the click; more get a button. Once answered only its questions stay, since the
+     * player's note under it says what they chose. alone: nothing of the book's stands before it, so it gets the picture.
+     */
+    private int addCard(Layout page, int y, AskCard c, boolean open, boolean alone, int w) {
+        if (alone) page.pieces.add(new Icon(0, y, fieldGuide()));
+        int x = 16, aw = w - 16 - 12;
+        if (!open) {
+            for (AskCard.Question q : c.questions()) {
+                for (FormattedCharSequence s : font.split(Component.literal(q.question()).withStyle(ChatFormatting.ITALIC), aw)) {
+                    page.pieces.add(new Text(x, y, s, FADED));
+                    y += LINE;
+                }
+            }
+            return y + 10;
+        }
+        int columns = aw >= 260 ? 2 : 1, cw = (aw - (columns - 1) * 4) / columns;
+        for (int qi = 0; qi < c.questions().size(); qi++) {
+            AskCard.Question q = c.questions().get(qi);
+            for (FormattedCharSequence s : font.split(Component.literal(q.question()).withStyle(ChatFormatting.BOLD), aw)) {
+                page.pieces.add(new Text(x, y, s, HEAD));
+                y += LINE;
+            }
+            y += 2;
+            for (int from = 0; from < q.options().size(); from += columns) {
+                int to = Math.min(q.options().size(), from + columns), rowH = 0;
+                List<List<FormattedCharSequence>> labels = new ArrayList<>(), details = new ArrayList<>();
+                for (int oi = from; oi < to; oi++) {
+                    AskCard.Option o = q.options().get(oi);
+                    int tw = cw - 10 - (stackOf(o.icon()).isEmpty() ? 0 : 15);
+                    labels.add(font.split(Component.literal(o.label()).withStyle(ChatFormatting.BOLD), tw));
+                    details.add(o.detail().isEmpty() ? List.of() : font.split(Component.literal(o.detail()), tw));
+                    rowH = Math.max(rowH, (labels.get(oi - from).size() + details.get(oi - from).size()) * LINE + 8);
+                }
+                for (int oi = from; oi < to; oi++) {
+                    int cx = x + (oi - from) * (cw + 4), ty = y + 5;
+                    page.pieces.add(new Choice(cx, y, cw, rowH, qi, oi));
+                    ItemStack icon = stackOf(q.options().get(oi).icon());
+                    if (!icon.isEmpty()) page.pieces.add(new Icon(cx + 5, y + 4, icon));
+                    int tx = cx + 5 + (icon.isEmpty() ? 0 : 15);
+                    for (FormattedCharSequence s : labels.get(oi - from)) {
+                        page.pieces.add(new Text(tx, ty, s, INK));
+                        ty += LINE;
+                    }
+                    for (FormattedCharSequence s : details.get(oi - from)) {
+                        page.pieces.add(new Text(tx, ty, s, FADED));
+                        ty += LINE;
+                    }
+                }
+                y += rowH + 4;
+            }
+            y += 4;
+        }
+        boolean button = c.questions().size() > 1;
+        Component own = Component.literal(button ? "Skip any you don't mind, or type your own answer below."
+                : "None of these? Type your own answer below.").withStyle(ChatFormatting.ITALIC);
+        int bw = button ? font.width(SEND) + 16 : 0, ow = aw - (button ? bw + 4 : 0);
+        List<FormattedCharSequence> lines = font.split(own, ow - 10);
+        int h = Math.max(16, lines.size() * LINE + 6);
+        page.pieces.add(new Choice(x, y, ow, h, 0, -1));
+        for (int i = 0; i < lines.size(); i++) page.pieces.add(new Text(x + 5, y + 4 + i * LINE, lines.get(i), FADED));
+        if (button) page.pieces.add(new Choice(x + ow + 4, y, bw, h, -1, -1));
+        return y + h + 10;
     }
 
     private int addNote(Layout page, int y, String text, int w, int color) {
@@ -1058,6 +1226,7 @@ final class AskScreen extends Screen {
             int tx = getX() + 24, tw = width - 28;
             g.drawString(font, font.plainSubstrByWidth(summary.page.title(), tw), tx, getY() + 3, INK, false);
             String meta = summary.page.writing() ? "The book is writing" + ".".repeat((int) (Util.getMillis() / 400 % 4))
+                    : summary.page.asks() ? "The book is waiting for your choice"
                     : unread ? "New answer, " + summary.meta : summary.meta;
             g.drawString(font, font.plainSubstrByWidth(meta, tw), tx, getY() + 12, unread ? 0xFF2F6B22 : FADED, false);
         }

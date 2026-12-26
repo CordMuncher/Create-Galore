@@ -478,7 +478,7 @@ final class Casebook {
         List<JsonObject> turns = new ArrayList<>();
         for (JsonElement e : array(c, "turns")) turns.add(e.getAsJsonObject());
         try {
-            return new Result(null, GuideAi.replay(run.server, GuideText.string(c, "question"), turns));
+            return new Result(null, GuideAi.replay(run.server, GuideText.string(c, "question"), GuideText.string(c, "reply"), turns));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return new Result(null, "(interrupted)");
