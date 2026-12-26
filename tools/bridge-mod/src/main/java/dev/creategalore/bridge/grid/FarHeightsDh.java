@@ -209,7 +209,7 @@ final class FarHeightsDh {
                 try {
                     Thread.sleep(5000);
                 } catch (InterruptedException ie) {
-                    return;
+                    // Then it tries again at once.
                 }
             }
         }
@@ -217,8 +217,7 @@ final class FarHeightsDh {
 
     /** The top of the ground in one column (the highest block that isn't air or a liquid), or UNKNOWN. */
     private static int top(IDhApiTerrainDataRepo repo, IDhApiLevelWrapper level, int x, int z, IDhApiTerrainDataCache cache) {
-        long asked = System.currentTimeMillis();
-        askedAt = asked;
+        askedAt = System.currentTimeMillis();
         DhApiResult<DhApiTerrainDataPoint[]> result = repo.getColumnDataAtBlockPos(level, x, z, cache);
         boolean lost = askedAt == 0;
         askedAt = 0;
