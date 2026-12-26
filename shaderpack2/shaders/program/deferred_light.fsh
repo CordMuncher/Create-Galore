@@ -292,7 +292,11 @@ void main() {
     // and earth: the further in, the more of the sky's blue it has left there. So the shade is blue out of doors and warm
     // indoors.
     float inside = (1.0 - smoothstep(0.4, 0.9, sky_level)) * (1.0 - g_night) * step(water_above, 0.0);
-    parts.sky = mix(parts.sky, luminance(parts.sky) * vec3(1.18, 0.99, 0.78), 0.7 * inside);
+    // And a brick in blue shade is still a brick: on red and brown things the blue holds back, else they turn to mauve.
+    // Greens take all of it, that is what makes a meadow's shade cool.
+    float red = clamp((s.albedo.r - max(s.albedo.g, s.albedo.b)) / max(s.albedo.r, 1e-3) * 2.0, 0.0, 1.0);
+    float warm = max(0.7 * inside, 0.45 * red * (1.0 - g_night));
+    parts.sky = mix(parts.sky, luminance(parts.sky) * vec3(1.18, 0.99, 0.78), warm);
 #endif
     parts.minimum = minimum_light(s.sky, length(scene));
 
