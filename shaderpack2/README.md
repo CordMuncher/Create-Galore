@@ -215,6 +215,22 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
   green wisps, stars that twinkle, and a small pink-white sun whose light draws the islands' tops and casts their
   shadows; dark violet air between, and a pale lilac mist low round the islands and far out, before which the far
   islands stand as shapes.
+- **Surfaces out of the game's own textures** (`lib/surface.glsl`, options under Surfaces): no resource pack needed, and
+  it works for every mod in the pack. A texture's light and dark is read as its height, so grout, the seams of planks
+  and the lumps of cobblestone catch low light and lamps, close by and fading out by 40 blocks. What is lighter than
+  the rest of its texture is worn smooth, what is darker is rough. What a block is made of comes from thirteen groups
+  (`block.properties`, written by `tools/block_groups.py` from the names of all blocks in the pack); in Create's
+  machines, which mix wood and metal in one texture, each texel's colour says which it is, so a brass casing's frame
+  shines and its planks don't. Further off a texture quietens to its broad colour, and in the shade its light and
+  dark come closer together.
+- **Shiny surfaces mirror** (option Shiny Surfaces, `program/surface_reflect.csh`): brass, copper, iron and zinc take
+  the colour of the sky and the light round them in their own tone, polished floors, glazed tiles, ice and puddles show
+  the blocks round them, traced through the voxel copy as the water's reflection is, and stained glass shows the sky at
+  a slant. One look a pixel, no noise, nothing filtered.
+- **Rain wets the ground** (option Wet Ground): in half a minute it darkens and shines, puddles gather in hollows, at
+  the foot of walls and in the texture's deep spots, with rings where drops fall, and lanterns draw long streaks over
+  it. Under a roof it stays dry. It dries in two minutes.
+- **Snow** sparkles in the sun and takes light softly, **packed and blue ice** have depth.
 - **Highlights** from every nearby lamp on polished blocks, metal and machines; rough blocks keep a faint sheen.
 - **DLSS and FSR** get the surface behind particles, so slow smoke doesn't turn into a shifted window onto the scene.
 - **The bad frame mark**: every pass that hands the frame on replaces an infinite or invalid value with nothing (one
@@ -232,8 +248,7 @@ pack (`shaderpack/`) stays as a research build; the two share only the DLSS hand
 
 ## Later milestones
 
-Material maps and block reflections (reusing the water's reflection
-trace); soft sun shadows traced through the copy; moving Create contraptions and ships in the copy, and mobs and the player shading lamp light (now they only
+Material maps from resource packs; soft sun shadows traced through the copy; moving Create contraptions and ships in the copy, and mobs and the player shading lamp light (now they only
 cast sun shadows).
 
 ## Own denoisers and Ray Reconstruction
@@ -260,6 +275,7 @@ The clouds have none: each pixel's look is exact (`program/clouds.csh`).
     python3 shaderpack2/tools/sky_paint.py   # the sky's and the clouds' colours by the hour (shaders/lib/sky_paint.glsl); again after a change to lib/post.glsl
     python3 shaderpack2/tools/cloud_noise.py # remakes the clouds' noise (shaders/textures/cloud_noise.dat)
     python3 shaderpack2/tools/wave_noise.py  # remakes the waves and their curvature (shaders/textures/water_waves.dat, water_curve.dat)
+    python3 -I shaderpack2/tools/block_groups.py  # sorts the mods' blocks by what they are made of (block.properties)
     python3 shaderpack2/tools/moon_map.py    # remakes the moon's surface (shaders/textures/moon.png) from NASA's maps
     python3 shaderpack2/tools/light_tester/light_tester.py SCENE.py OUT.png  # the block light without Minecraft
 
@@ -307,7 +323,7 @@ instructions), without a card.
   the shore (`begin7`); the sun's shadow map (`shadow_*`); the distance field, the light per block (and beside it the
   lamps with a halo, `shadowcomp2_a`) and the
   bounce light (`shadowcomp1` to `3`); the world into the G-buffer; the light per pixel and its filter (`deferred`,
-  `deferred1`); the caustics (`deferred2`); the clouds (`deferred3`, the Overworld only); the lighting (`deferred4`); water, glass and particles lit as they are drawn; the water's
+  `deferred1`); the caustics (`deferred2`); the clouds (`deferred3`, the Overworld only); what shiny surfaces mirror (`deferred4_a`); the lighting (`deferred4`); water, glass and particles lit as they are drawn; the water's
   reflection and the sun's shafts in it (`composite_a`, `composite_b`); the light in the air (`composite1`); the DLSS
   point (`composite2`); the bloom (`composite3` to `13`); the final pass.
 - The pack keeps all its data in images, no storage buffers: Iris takes those only at bindings 0 to 8, and Flywheel

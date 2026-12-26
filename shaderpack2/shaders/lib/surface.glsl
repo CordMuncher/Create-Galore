@@ -134,7 +134,7 @@ vec3 texture_relief(sampler2D atlas, TexturePlace t, vec3 n, float strength, flo
     // Against how light it is there: a dark brick's grout is as deep as a pale one's.
     vec2 rise = vec2(right - left, below - up) / (0.25 * (left + right + up + below) + 0.12);
     vec2 tilt = rise * strength * RELIEF_STRENGTH;
-    tilt /= sqrt(1.0 + dot(tilt, tilt) * 1.5); // never steeper than about 40 degrees
+    tilt /= sqrt(1.0 + dot(tilt, tilt) * 2.5); // never steeper than about 30 degrees
     return normalize(n - t.along * tilt.x - t.down * tilt.y);
 }
 
@@ -166,7 +166,7 @@ float rain_reach(float sky, vec3 face) {
 float puddle_at(vec2 world, float wet, float corner, float low, float pools) {
     float hollow = 0.62 * ground_noise(world / 5.3) + 0.38 * ground_noise(world / 1.9 + 31.7);
     hollow += 0.35 * (1.0 - corner) + 0.12 * low;
-    float edge = mix(1.05, 0.54, wet * pools);
+    float edge = mix(1.05, 0.52, wet * pools);
     return smoothstep(edge, edge + 0.07, hollow);
 }
 

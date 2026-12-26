@@ -8,7 +8,6 @@
 #include "/lib/settings.glsl"
 #include "/lib/gbuffer_read.glsl"
 #include "/lib/globals.glsl"
-#include "/lib/voxel_sample.glsl"
 #include "/lib/lighting.glsl"
 #include "/lib/water.glsl"
 #include "/lib/sky.glsl"
