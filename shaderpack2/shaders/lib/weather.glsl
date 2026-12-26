@@ -4,7 +4,7 @@
 // which this pack switches off for its own, so without this the pack's sky would know nothing of them.
 // - The map: one word for each point of a grid 160 blocks apart, 64 x 64 points round the camera (10 kilometres
 //   across, the clouds' whole reach), in the row of cg_palette_tex after the far heights' (the pack declares the image
-//   881 rows tall for it). A point keeps its slot (its number modulo 64, x and z) while the window, which follows the
+//   tall enough for it). A point keeps its slot (its number modulo 64, x and z) while the window, which follows the
 //   camera a point at a time, keeps it in.
 // - A word is the mod's own cloud field at the point (what its clouds would look like there): bits 0..11 how much
 //   cloud (0 its clearest sky .. 4095 its heaviest thunderstorm), 12..18 how dark it draws the cloud (0 white .. 127

@@ -13,7 +13,8 @@
 // The palette image's rows after its own 256 hold the holes in block states' cut-out faces (48 rows, see hole_word),
 // then where each state's faces find their texture in the block atlas (512 rows, see face_texture), then the ground's
 // height far round the camera (64 rows, see far_height in program/far_shadow.csh), then the Winds & Weather mod's
-// weather far round the camera (1 row, lib/weather.glsl); the pack declares it 881 rows tall.
+// weather far round the camera (1 row, lib/weather.glsl), then what pushes the air near you (2 rows, lib/wash.glsl); the
+// pack declares it 883 rows tall.
 //
 // program/world.csh turns the grid into the voxel copy's words each frame (lib/voxel.glsl); everything else reads
 // those, and the palette for the shapes of part blocks.
