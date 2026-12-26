@@ -747,8 +747,7 @@ public final class Models {
             motion.riding().forEach(fixed::remove);
         }
         // One pipeline, three lenses: does it do its job, can a player use it, can this player build it now.
-        BuildCheck.Report works = join(level == null ? null : BuildCheck.check(fixed, level), RigCheck.check(cells));
-        if (level != null) works = join(works, OutputCheck.check(fixed, level));
+        BuildCheck.Report works = machines(fixed, cells, level);
         net.minecraft.world.item.Item goal = GoalCheck.goal(input);
         if (goal != null && level != null) works = join(works, GoalCheck.check(cells, goal, GuideText.string(input, "goal"), level));
         if (motion != null) works = join(works, motion.report());
@@ -1016,6 +1015,17 @@ public final class Models {
      */
     private static boolean flag(JsonObject input, String name) {
         return input.has(name) && input.get(name).isJsonPrimitive() && input.get(name).getAsBoolean();
+    }
+
+    /** Rotation, rigging and what machines hand on: the checks that need only the blocks ({@code fixed} is those that stay put). */
+    private static BuildCheck.Report machines(Map<BlockPos, BlockState> fixed, Map<BlockPos, BlockState> cells, ServerLevel level) {
+        BuildCheck.Report r = join(level == null ? null : BuildCheck.check(fixed, level), RigCheck.check(cells));
+        return level == null ? r : join(r, OutputCheck.check(fixed, level));
+    }
+
+    /** Whether finished blocks do their job and can be used, as {@link #build} checks a model's (for the casebook's schematics). */
+    static BuildCheck.Report works(Map<BlockPos, BlockState> cells, ServerLevel level, boolean open) {
+        return lenses(join(machines(cells, cells, level), vehicle(cells, level, false, open)), PlayerCheck.posts(cells), null);
     }
 
     private static BuildCheck.Report vehicle(Map<BlockPos, BlockState> cells, ServerLevel level, boolean part, boolean open) {

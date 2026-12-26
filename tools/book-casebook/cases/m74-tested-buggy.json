@@ -1,0 +1,18 @@
+{
+  "title": "A buggy that was driven: signal steering through Redstone Links and a driver at wheel height are accepted",
+  "from": "The Opus 5.6 design workshops (2026-12-26): this file was printed, assembled and run on a test server, and the check of pack 0.6.97 refused it",
+  "roots": [
+    "R3"
+  ],
+  "kind": "schematic",
+  "schematic": "buggy",
+  "expect": {
+    "built": true,
+    "has": [
+      "Nothing here stops it working"
+    ],
+    "lacks": [
+      "PROBLEM"
+    ]
+  }
+}
