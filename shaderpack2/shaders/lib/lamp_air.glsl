@@ -14,7 +14,7 @@
 #include "/lib/globals.glsl"
 
 const int halo_lamps = 16;
-const float halo_far = 44.0;
+const float halo_far = 60.0;
 
 // How wide the bright heart of a halo is (blocks), for a lamp dist blocks off: wider further off, so a lamp down the
 // street still has one you can see.
