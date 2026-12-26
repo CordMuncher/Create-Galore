@@ -102,7 +102,7 @@ vec3 light_at(Look k, float t, CloudMap map, vec2 far) {
     float d1 = cloud_distance(rel + l.xz * 9.0, y + l.y * 9.0, map)
             + cloud_worn(rel + l.xz * 9.0, y + l.y * 9.0, z + l.y * 9.0, max(t * k.pixel * 2.0, 3.0), quiet);
     float d2 = cloud_distance(rel + l.xz * 26.0, y + l.y * 26.0, map);
-    float tau = cloud_extinction * (cloud_thick(d1) * 15.0 + clamp(-d2 / 12.0, 0.0, 1.0) * 24.0 + far.x);
+    float tau = cloud_extinction * (cloud_thick(d1) * 18.0 + clamp(-d2 / 12.0, 0.0, 1.0) * 24.0 + far.x);
     vec3 c = k.sun * cloud_key(tau, k.cos_theta) + k.shade * mix(0.72, 1.12, far.y)
             + k.below * (1.0 - 0.75 * map.deck) * exp(-max(z, 0.0) * 0.02);
     c *= 1.0 - 0.55 * map.shade * (1.0 - smoothstep(25.0, 90.0, z));
@@ -144,7 +144,7 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
     k.y0 = y0;
     k.pixel = pixel;
     k.l = g_cloud_light.w > 0.5 ? g_sun_dir.xyz : g_moon_dir.xyz;
-    k.sun = g_cloud_light.rgb * 0.88;
+    k.sun = g_cloud_light.rgb;
     k.cos_theta = dot(dir, k.l);
     k.shade = cloud_sky_light();
     k.below = g_cloud_light.rgb * max(k.l.y, 0.0) * vec3(0.07, 0.07, 0.05);

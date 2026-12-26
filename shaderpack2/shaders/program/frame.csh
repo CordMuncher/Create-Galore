@@ -158,7 +158,10 @@ void main() {
     // after it has set for the land, so it lights them from below through dusk; then the moon's.
     bool cloud_by_sun = sun.y > -0.13;
     float cloud_rise = cloud_by_sun ? smoothstep(-0.13, -0.05, sun.y) : smoothstep(0.13, 0.25, moon.y);
-    vec3 cloud_sun = texelFetch(cg_sky_tex, paint_origin + ivec2(paint_size.x, 0), 0).rgb * cloud_rise;
+    // What the sun has to add to the shade for a side straight in it to come out in its colour.
+    vec3 cloud_lit = texelFetch(cg_sky_tex, paint_origin + ivec2(paint_size.x, 0), 0).rgb;
+    vec3 cloud_shade = texelFetch(cg_sky_tex, paint_origin + ivec2(paint_size.x, 1), 0).rgb;
+    vec3 cloud_sun = max(cloud_lit - cloud_shade, 0.0) * 1.25 * cloud_rise;
     cloud_sun = mix(cloud_sun, vec3(luminance(cloud_sun)), 0.6 * rain) * mix(1.0, 0.08, rain);
     g_cloud_light = vec4(cloud_sun, cloud_by_sun ? 1.0 : 0.0);
 
