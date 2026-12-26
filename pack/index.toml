@@ -239,6 +239,10 @@ file = "config/irons_spellbooks_spell_config/irons_spellbooks/recall.json"
 hash = "3875b81e90b636147cc5bce5f247b71ad25877c165f4773c98d5c2ad61db515e"
 
 [[files]]
+file = "config/justenoughthreads-client.toml"
+hash = "67220068b768089a3744ae2d124549e1184ca9029443494b30c8e3c1df8875d0"
+
+[[files]]
 file = "config/mowziesmobs-common.toml"
 hash = "370d63f9cf1ce54a034f75bd46fe245ba501aeb6f60235e005bc136d65bd18d5"
 
@@ -5450,6 +5454,11 @@ metafile = true
 [[files]]
 file = "mods/jei.pw.toml"
 hash = "58333a1b7c35bd5940e63b498cf44da16b1f2464c73d72203d1fed84ccfd352a"
+metafile = true
+
+[[files]]
+file = "mods/just-enough-threads.pw.toml"
+hash = "8f8afa306f4935072ce1d994d7fa8f95de4c0065c64c3a9e5b3b5d44e8636a58"
 metafile = true
 
 [[files]]

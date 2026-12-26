@@ -1,0 +1,13 @@
+name = "Just Enough Threads [JEI Startup Optimize]"
+filename = "justenoughthreads-0.15.0-1.21.1.jar"
+side = "client"
+
+[download]
+hash-format = "sha1"
+hash = "dbda669c7a9f0fdbc9eea7d0d226419a4418f925"
+mode = "metadata:curseforge"
+
+[update]
+[update.curseforge]
+file-id = 10265129
+project-id = 1605658
