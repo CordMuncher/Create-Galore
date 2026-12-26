@@ -81,10 +81,12 @@ Short enough to go in the design guide the Book reads when it is asked for a boa
 21. A Submarine Propeller stops pushing at 0.3 blocks/s for each RPM: 9.6 at 32 RPM, 19.2 at 64. [code, matches the runs]
 22. Slowing one propeller turns best (17 to 28 degrees/s). A rudder looks right on a U-boat but turns 9. [game]
 23. Every ship and submarine needs link frequencies of its own. Two prints on the same ones drive each other from up to 256 blocks away. [game]
+24. Save an inverted Throttle Lever at `State: 15` in its block data. Without it the ship leaves as soon as it is fuelled. With it the steamer and all four submarines lay still after fuelling, then drove and stopped from the lever as before. [game]
+25. Link the throttle with a normal Throttle Lever and a separate Redstone Link beside it, not a Linked Throttle Lever or Linked Analog Lever. The linked ones leave an invisible copy where the ship was built, and it goes on sending (bug 16). The separate pair left nothing behind on any of the five. [game]
 
 ## 4. Presets and variations
 
-In `schematics/`: `<name>.nbt` (place it), `<name>.model.json` (the build_model call that makes it, 4 to 24 KB) and `<name>.check.txt` (the Book's check). Pictures in `renders/`.
+In `schematics/`: `<name>.nbt` (place it), `<name>.model.json` (the build_model call that makes it, 4 to 24 KB) and `<name>.check.txt` (the Book's check). Pictures in `renders/`. The five `.nbt` files with a Throttle Lever are saved with it at stop, which the `.model.json` can't carry (bug 3).
 
 | Design | Size | Mass | Speed | Turn | Notes from the drive |
 |---|---|---|---|---|---|
@@ -117,7 +119,7 @@ In `schematics/parts/` and `renders/parts/`. x is across the ship, the bow is at
 | Rudder gear | 3 x 5 x 9, any length | wheel on deck, odd row of cogwheels under it, bearing outside the stern | glue and right-click once; wheel limit 40 | brigantine, steamer, longship, U-boat |
 | Single screw | 3 x 3 x 7 | shaft straight aft through the hull | no push past 9.6 blocks/s | steamer, first version |
 | Twin-engine screw | 7 x 3 x 7 | same, room 7 wide inside | no push past 19 blocks/s; two engines to fuel | steamer |
-| Throttle and link | 3 x 2 x 2 | any floor within 256 blocks | prints at full ahead (section 7) | steamer, submarines |
+| Throttle and link | 3 x 2 x 2 | any floor within 256 blocks | the `.nbt` prints stopped; through build_model it prints at full ahead (bug 3) | steamer, submarines |
 | Paddle wheel | 7 x 3 x 6 | two arms from the after deck | for show | steamer |
 | House tier with gallery | 7 x 6 x 11, any size | any flat deck; tiers stack, one narrower each side | keep the tiers light | steamer |
 | Funnel | 1 x 2 or more | any full block | only the lowest block smokes, the rest are its extension blocks | trawler, narrowboat, steamer |
@@ -146,7 +148,7 @@ All in `tools/`, Python, about one file per job.
 
 **Useful for us, not for the game**
 
-7. **Sea trials** (`sea-trials/`). Places a schematic in the sea, fuels it, moves wheel, throttle, engine and dive computer, and logs depth, pitch, roll, speed, turn and flooding. Good for testing every later change to the Book's vehicles.
+7. **Sea trials** (`sea-trials/`). Places a schematic in the sea, fuels it, moves wheel, throttle, engine and dive computer, and logs depth, pitch, roll, speed, turn and flooding. Good for testing every later change to the Book's vehicles. `Links` lists every Redstone Link that is sending or listening, which shows the leftover copies of bug 16; `Cannon` shows what block data the Schematicannon keeps.
 8. **Renderer** (`render/`), cutaways and comparison sheets (`yard/beforeafter.py`, `yard/sheet.py`).
 
 ## 7. Bugs found in the Book
@@ -155,7 +157,7 @@ All in `tools/`, Python, about one file per job.
 |---|---|---|---|
 | 1 | The laid-out submarine prints its 7 Redstone Links with no frequency, so throttle and steering don't work | game | Set the three pairs in the layout |
 | 2 | Same frequencies on every print: ships within 256 blocks drive each other | game | A random pair for each print |
-| 3 | A printed Throttle Lever that is inverted starts at full ahead: the ship leaves when the engine is fuelled | game | Print it with its state at 15, which is stop |
+| 3 | A printed Throttle Lever that is inverted starts at full ahead: the ship leaves when the engine is fuelled. build_model has no way to set the lever, so the laid-out submarine and every design here have it when built through the Book | game | Let build_model's wiring carry the lever's `State` and print 15, which is stop. Create's Schematicannon keeps the value: its own print routine returned `State: 15` |
 | 4 | Speed of a ship with a screw is 50 to 70 % too high (7.2 promised, 4.3 measured; 12.2 and 8.2) because the check says water never limits a Submarine Propeller. For submarines it comes out 10 to 15 % too low | game | Multiply the push by 1 - speed / (0.3 x RPM), then set the drag again |
 | 5 | First dive promised in 44 s, measured 2 min 15 s: the estimate starts with tanks a third full, but they are empty after a build. It also doesn't know that a tank takes only 324 mB/s from each pipe unless a vent touches the tanks | game | Give the first dive too, use the limit, add the vent and the faster pump to the layout |
 | 6 | Sailing speed: 14 blocks/s promised, 4 to 7 measured | game | Use the hull's drag from section 3 |
@@ -168,6 +170,7 @@ All in `tools/`, Python, about one file per job.
 | 13 | Tall funnels need Steam 'n' Rails' extension block above the first; with the plain block they turn ringed | check | Say so in the block notes |
 | 14 | The Steering Wheel's angle limit and a water wheel's wood can't be set by build_model | check | Allow both |
 | 15 | Removing a whole ship by command throws an error if it carries a tall funnel (Steam 'n' Rails). Breaking it by hand is fine | game | Not the Book's bug; worth knowing for ship removal tools |
+| 16 | Pack bug, not the Book's: when a ship is assembled, a Linked Throttle Lever or Linked Analog Lever (Create: Connected) leaves an invisible copy where it was built, which keeps sending its last value. The steamer refitted with a Linked Throttle Lever printed at 15 never moved. The analog one leaves the same copy; whether that also holds a ship still wasn't tested | game | The land workshop's proposal: list both, and the Throttle Lever, in `data/sable/tags/block/silent_assembly_removal.json` (not run here). No design here uses either linked lever |
 
 ## 8. Proposed changes against today
 

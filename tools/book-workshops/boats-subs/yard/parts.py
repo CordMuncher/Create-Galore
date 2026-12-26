@@ -66,7 +66,7 @@ if __name__ == '__main__':
     os.makedirs(f'{OUT}/schematics/parts', exist_ok=True); os.makedirs(f'{OUT}/renders/parts', exist_ok=True)
     for n in sys.argv[1:] or print(*PARTS) or []:
         s = Ship('part ' + n); s.solid = set(); s.inner = set(); PARTS[n][0](s); f, t = book(s)
-        try: shutil.copyfile(f'/root/lab/out/{f}.txt.nbt', f'{OUT}/schematics/parts/{n}.nbt')
+        try: parked(f'/root/lab/out/{f}.txt.nbt', f'{OUT}/schematics/parts/{n}.nbt')
         except FileNotFoundError: print(n, 'not built:', report(t)[:300])
         shutil.copyfile(f'/root/lab/out/{f}.json', f'{OUT}/schematics/parts/{n}.model.json')
         picture(f, f'{OUT}/renders/parts/{n}.png', views=((40, 22),), W=600, H=440); print(n, s.size()[3:], len(s.b))

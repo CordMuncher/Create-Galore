@@ -2,6 +2,7 @@
 python3 fleet.py NAME...   (no name: list them)"""
 import importlib, shutil, os
 from yard import *
+from nbtio import parked
 OUT = '/mnt/project-files/book-workshops/boats-subs'
 FLEET = dict(cruiser=('launch', 1.2), launch=('launch', 1.2), trawler=('trawler', 2.4), narrowboat=('narrowboat', 2.05), longship=('longship', 2.24), sloop=('sloop', 2.6), brigantine=('brig', 3.15), steamer=('steamer', 3.1),
              explorer=('explorer', None), nautilus=('nautilus', None), uboat=('uboat', None), whale=('whale', None))
@@ -15,7 +16,7 @@ if __name__ == '__main__':
     for n in sys.argv[1:]:
         s = make(n); f, t = book(s); r = report(t)
         for d in ('schematics', 'renders'): os.makedirs(f'{OUT}/{d}', exist_ok=True)
-        shutil.copyfile(f'/root/lab/out/{f}.txt.nbt', f'{OUT}/schematics/{n}.nbt'); shutil.copyfile(f'/root/lab/out/{f}.json', f'{OUT}/schematics/{n}.model.json')
+        parked(f'/root/lab/out/{f}.txt.nbt', f'{OUT}/schematics/{n}.nbt'); shutil.copyfile(f'/root/lab/out/{f}.json', f'{OUT}/schematics/{n}.model.json')
         open(f'{OUT}/schematics/{n}.check.txt', 'w').write(r)
         w = FLEET[n][1]
         picture(f, f'{OUT}/renders/{n}.png', water=w, views=((40, 14), (215, 22)))
