@@ -42,10 +42,6 @@ bool vox_full(uint word) {
 }
 
 // (The level parameters below are left over from the copy's six detail levels: there is only level 0 now.)
-uint vox_solid_bit(int level) {
-    return VOX_SOLID;
-}
-
 uint vox_see_bit(int level) {
     return VOX_SEE;
 }
@@ -53,11 +49,6 @@ uint vox_see_bit(int level) {
 // A point in scene space (camera-relative) as blocks from the corner of the camera's block.
 vec3 vox_pos(vec3 scene_pos) {
     return scene_pos + cameraPositionFract;
-}
-
-// The block a point (from vox_pos) is in, counted from the camera's block.
-ivec3 vox_cell(vec3 p, int level) {
-    return ivec3(floor(p));
 }
 
 // The box's low corner in world blocks for a camera block: on a multiple of 8, as near as that allows to half the box

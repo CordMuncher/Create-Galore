@@ -21,7 +21,6 @@ layout(early_fragment_tests) in;
 
 uniform sampler2D gtexture;
 uniform vec4 entityColor; // the hurt and creeper flash: rgb its colour, a how much of it
-uniform int renderStage;
 uniform int isEyeInWater;
 
 in vec2 v_uv;

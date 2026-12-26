@@ -61,10 +61,6 @@ ivec2 far_texel(ivec2 cell) {
     return far_origin + ivec2(slot.x >> 1, slot.y);
 }
 
-int far_channel(ivec2 cell) {
-    return (cell.x & 1) * 2;
-}
-
 #if defined SUNLIGHT && !defined PROGRAM_SHADOW
 // How much of the light gets past the far ground to a point (scene space): x past all of it (a point the shadow map
 // doesn't reach), y past only what the map doesn't draw (one it does: the far mountain's shade on the valley you're
