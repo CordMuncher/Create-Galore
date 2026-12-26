@@ -201,12 +201,15 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
     vec2 far = vec2(0.0);   // the slow part of the light, and where it was looked up
     float far_at = -1e6;
     vec3 seen = vec3(0.0);  // the light last worked out
-    for (int i = 0; i < 80 && t < t1 && through > 0.03; i++) {
+    int skims = 0;          // for how many steps it has been skimming along a cloud
+    bool back = false;      // whether it went back for a closer look at a surface
+    for (int i = 0; i < 128 && t < t1 && through > 0.03; i++) {
         vec2 rel = from.xz + dir.xz * t;
         CloudMap map = cloud_map(rel);
         map.level -= 0.3 * smoothstep(1500.0, 5000.0, t);
         float y = y0 + dir.y * t;
         float cover = t * pixel; // what the pixel covers there (blocks)
+        float fine = 84.0 / float(CLOUD_STEPS) + 0.5 * cover; // the shortest stride inside
         float d = cloud_distance(rel, y, map);
         // Far off the clouds are broad, quiet shapes.
         float quiet = 1.0 - smoothstep(700.0, 3000.0, t);
@@ -230,28 +233,31 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
                 // Where a sheet thins out it can be nearer than it looks.
                 float sure = map.deck > 0.0 && map.deck < 1.0 ? 0.6 : d > 12.0 ? 1.0 : 0.7;
                 // A look that skims along a cloud for long lengthens its stride, so it gets to its end.
-                t += max(d * sure, max(2.5, 0.01 * t)) * (1.0 + 0.04 * float(max(i - CLOUD_STEPS + 8, 0)));
+                skims = d > 40.0 ? 0 : skims + 1;
+                back = back && d < 12.0;
+                t += back ? max(d * sure, 0.9 * fine)
+                        : max(d * sure, max(2.5, 0.006 * t)) * (1.0 + 0.06 * float(max(skims - CLOUD_STEPS / 2, 0)));
                 continue;
             }
             // Out the far side: up to where the surface was crossed.
             b = a + (t - a) * d_was / (d_was - d);
             inside = false;
         } else {
-            thick = cloud_thick(d);
             if (!inside) {
                 // In: from where the surface was crossed.
                 a = d_was > 0.0 ? a + (t - a) * d_was / (d_was - d) : t;
+                // A long stride may have come down well under the surface: back to about there, for a closer look. Two
+                // pixels side by side would find it at different depths otherwise, and the cloud break up into dots.
+                if (t - a > fine) {
+                    t = a;
+                    skims = 0;
+                    back = true;
+                    continue;
+                }
                 inside = true;
                 thick_was = 0.0;
-                // A long stride may have come down well under the surface, where it is dark: back to just inside.
-                float first = 84.0 / float(CLOUD_STEPS) + 0.5 * cover;
-                if (t - a > first) {
-                    d *= first / (t - a);
-                    t = a + first;
-                    b = t;
-                    thick = cloud_thick(d);
-                }
             }
+            thick = cloud_thick(d);
         }
         if (b > a) {
             float middle = 0.5 * (a + b);
@@ -274,7 +280,7 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
         t_was = t;
         d_was = d;
         thick_was = thick;
-        t += clamp(abs(d) * 0.8, 84.0 / float(CLOUD_STEPS) + 0.5 * cover, 24.0);
+        t += clamp(abs(d) * 0.8, fine, 24.0);
     }
     if (covered > 1e-4) {
         m.mid = mid_sum / covered;
