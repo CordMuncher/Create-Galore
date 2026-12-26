@@ -35,7 +35,9 @@ void lava_crust(vec3 scene_pos, float seconds, inout vec3 albedo, inout float gl
     float seam = smoothstep(0.62, 0.97, 1.0 - 1.6 * abs(1.2 * wide + 0.8 * fine - 1.0));
     float heat = mix(0.12 + 0.3 * fine, 1.0, seam);
     albedo = mix(albedo, mix(vec3(0.5, 0.11, 0.03), vec3(1.0, 0.66, 0.24), heat), share);
-    glow *= mix(1.0, 0.4 + 0.7 * heat, share);
+    // The glow leaves the texture behind as well (0.24 is its average over the texture): else every block's own flecks
+    // shine through the plates, and a lava sea is a grid of the same tile.
+    glow = mix(glow, 0.24 * (0.4 + 0.7 * heat), share);
 }
 
 #endif

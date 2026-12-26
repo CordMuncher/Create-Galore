@@ -180,11 +180,11 @@ vec3 fall_cover(vec3 scene_pos, vec3 face, float footprint) {
     // falling, not over the height, and stretches by itself.
     float falling = frameTimeCounter - sqrt((drop + 0.12) / 5.0);
     float across = dot(p.xz + vec2(cameraPositionInt.xz & 1023), vec2(abs(face.z), abs(face.x))) + 0.37 * (face.x + 2.0 * face.z);
-    vec4 wide = textureLod(cg_cloud_noise, vec3(across * 0.28, 0.17, falling * 0.35), 0.0);
+    vec4 wide = textureLod(cg_cloud_noise, vec3(across * 287.0 / 1024.0, 0.17, falling * 0.35), 0.0);
     float strand = wide.a;
     float fine = 1.0 - smoothstep(0.08, 0.3, footprint);
     if (fine > 0.0) {
-        strand = mix(strand, 0.45 * strand + 0.55 * textureLod(cg_cloud_noise, vec3(across * 0.9 + 0.3 * wide.r, 0.63, falling * 0.65), 0.0).g, fine);
+        strand = mix(strand, 0.45 * strand + 0.55 * textureLod(cg_cloud_noise, vec3(across * 922.0 / 1024.0 + 0.3 * wide.r, 0.63, falling * 0.65), 0.0).g, fine);
     }
     float hole = clamp((strand - 0.5) * 2.4 + 0.5, 0.0, 1.0);
     float amount = mix(0.12, 0.72, smoothstep(0.1, 5.0, drop));
