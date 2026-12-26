@@ -75,15 +75,18 @@ struct LightParts {
     float glow;   // the surface's own light, hot texels (display space)
 };
 
-// The light on a surface (linear), in its two halves. This one is all that isn't a lamp's: the sun or moon, the sky,
-// the faint light of the dark and the surface's own glow.
-vec3 day_light(LightParts p) {
+// The light on a surface (linear), in its parts. First the open's: the sun or moon, and the sky.
+vec3 open_light(LightParts p) {
     float shade = pow(p.shade, 2.2);
-    return max(p.sun, 0.0) * mix(1.0, shade, 0.35) + max(p.sky, 0.0) * shade + sqr(p.shade) * p.minimum
-            + pow(p.glow, 2.2);
+    return max(p.sun, 0.0) * mix(1.0, shade, 0.35) + max(p.sky, 0.0) * shade;
 }
 
-// The lamps' half, from the display-space scale it arrives on. A lamp's light is a pool with an edge: nearly even for
+// The faint light of the dark, and the surface's own glow.
+vec3 own_light(LightParts p) {
+    return sqr(p.shade) * p.minimum + pow(p.glow, 2.2);
+}
+
+// The lamps', from the display-space scale it arrives on. A lamp's light is a pool with an edge: nearly even for
 // the few blocks round it, then a soft step down to a faint skirt, where the light itself would only fade and fade
 // (lamp_edge: from where to where on that scale; for a lantern, 4 to 5 blocks off). Each lamp keeps its hue: round the
 // flame a pale version of it (an amber lamp's light goes to cream there), further out a deeper one, until the pool ends
@@ -110,7 +113,7 @@ vec3 lamp_beside(LightParts p, vec3 day) {
 
 // Both at once, for a surface whose colour is put on afterwards.
 vec3 mix_light(LightParts p) {
-    vec3 day = day_light(p);
+    vec3 day = open_light(p) + own_light(p);
     return day + lamp_beside(p, day);
 }
 
@@ -120,24 +123,40 @@ vec3 mix_light(LightParts p) {
 // does (lamp_softens), so an ore or a dyed wall keeps its colour under a lamp but a red carpet doesn't shout.
 const float lamp_paints = 0.8;
 const float lamp_softens = 0.28;
-// By moonlight the eye all but loses colour, reds first and blues last. This much of a surface's colour goes to grey
-// where the light on it is the night's blue; a lamp's bounce light in the same sum brings the colour back.
+// By moonlight the eye all but loses colour, reds first and blues last: this much of a surface's colour goes to grey in
+// the night's own light.
 const float night_greys = 0.75;
-// And beside a lamp the eye sees less of the night: this much of its blue goes from the lamp's pool, which stays amber.
-const float lamp_blinds = 0.65;
+// The colour of that light at its warmest (its blue is 1): what is redder in the open light at night is what the lamps'
+// light bounces back.
+#if defined WORLD_END
+const vec3 night_hue = vec3(0.65, 0.52, 1.0);
+#else
+const vec3 night_hue = vec3(0.34, 0.54, 1.0);
+#endif
 
 vec3 lit_color(LightParts p, vec3 albedo) {
-    vec3 day = day_light(p);
-    vec3 lamps = lamp_beside(p, day);
+    vec3 open = open_light(p);
+    vec3 own = own_light(p);
+    vec3 lamps = lamp_beside(p, open + own);
     float green = clamp(2.2 * (albedo.g - max(albedo.r, albedo.b)) / max(albedo.g, 1e-4), 0.0, 1.0);
     vec3 gold = luminance(albedo) * mix(vec3(1.0), vec3(1.25, 1.0, 0.55), green);
     vec3 under_lamp = mix(albedo, gold, mix(lamp_softens, lamp_paints, green));
-    // The night's own light, by how blue it is; where it is warm it is what the lamps' light bounces back.
-    float cool = g_night * clamp(1.5 * (day.b - day.r) / max(max(day.r, day.b), 1e-5), -1.0, 1.0);
-    vec3 by_night = mix(albedo, vec3(dot(albedo, vec3(0.15, 0.6, 0.25))), night_greys * max(cool, 0.0));
-    by_night = mix(by_night, under_lamp, max(-cool, 0.0));
-    day *= 1.0 - lamp_blinds * max(cool, 0.0) * smoothstep(0.0, 0.6, max3(lamps));
-    return by_night * day + under_lamp * lamps;
+    vec3 color = albedo * (open + own) + under_lamp * lamps;
+    if (g_night > 0.0) {
+        // Amber and blue light of the same strength add up to grey, over half a garden. So by night the stronger takes
+        // the ground, as a painter would lay it down: a gold island round the lamp, a narrow ember-coloured shore, then
+        // the night's blue. Indoors and in caves there is no blue to stand against, and lamplight runs out softly.
+        vec3 moonlit = min(open, open.b * night_hue);
+        vec3 warm = lamps + open - moonlit;
+        float amber = luminance(warm);
+        float blue = luminance(moonlit);
+        float won = pow(amber, 3.0) / max(pow(amber, 3.0) + pow(blue, 3.0), 1e-9);
+        vec3 grey = vec3(dot(albedo, vec3(0.15, 0.6, 0.25)));
+        vec3 by_night = mix(albedo, grey, night_greys) * moonlit * (1.0 - won)
+                + under_lamp * warm * won * mix(vec3(1.0, 0.62, 0.4), vec3(1.0), won) + albedo * own;
+        color = mix(color, by_night, g_night);
+    }
+    return color;
 }
 
 // The soft edge of a shadow burns a little: the sun's light through the thin air at an edge reads warm before it goes

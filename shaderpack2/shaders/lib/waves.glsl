@@ -49,7 +49,6 @@ const vec2 wave_shift[9] = vec2[](vec2(0.0, 0.0), vec2(0.37, 0.61), vec2(0.71, 0
 const float wave_rain[9] = float[](1.0, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 1.0, 1.0);
 const float wave_tex_peak = 4.0;     // tools/wave_noise.py's PEAK
 const float wave_curve_peak = 176.0; // and its CURVE_PEAK
-const float wave_sharp = 0.3;        // how much steeper than its troughs a wave's crest is
 
 struct Waves {
     vec2 slope;  // d height / dx, d height / dz
@@ -58,6 +57,7 @@ struct Waves {
     vec2 swell;  // the shown slope of the waves long enough to break (crests 3.5 blocks apart and more)
     float crest; // how far up its waves the point is, all shown waves together, the small ones a third (their height
                  // times their wave number, as steep as their slopes: about -0.2 in a trough .. 0.3 on a sharp crest)
+    float shape; // how much of that shape the water's own light shows (0 close by .. 1, see water_waves_seen)
 };
 
 // The moment of a band's swing (radians).
@@ -93,8 +93,9 @@ float wave_height(vec2 local, float strength, float swell) {
 // The surface's waves at a point. local: the point within 1024 blocks (water_local); strength: how strong the waves
 // are here (0 calm .. 1, more with wind and open sky); swell: how much room the long waves have to build (0..1);
 // rain: how hard it rains on it (0..1); footprint: how wide the spot one pixel covers there is (blocks); gust: how
-// much the wind roughens the small waves there (water_gust; 1 on average); bands: how many of the bands count.
-Waves water_waves(vec2 local, float strength, float swell, float rain, float footprint, float gust, int bands) {
+// much the wind roughens the small waves there (water_gust; 1 on average); sharp: how much steeper than its troughs a
+// wave's crest is (0 even waves); bands: how many of the bands count.
+Waves water_waves(vec2 local, float strength, float swell, float rain, float footprint, float gust, float sharp, int bands) {
     const vec2 way = vec2(wind_way);
     const float way_len = length(vec2(wind_way));
     // Along the wind and across it (to the wind's left), in blocks times the way's length.
@@ -105,6 +106,7 @@ Waves water_waves(vec2 local, float strength, float swell, float rain, float foo
     w.rough = 0.0;
     w.swell = vec2(0.0);
     w.crest = 0.0;
+    w.shape = 0.0;
     for (int k = 0; k < bands; k++) {
         float steep = wave_steep[k] * strength * mix(1.0, wave_rain[k], rain);
         if (k >= 7) {
@@ -135,7 +137,7 @@ Waves water_waves(vec2 local, float strength, float swell, float rain, float foo
         // Real waves aren't even: their crests are narrow and steep, their troughs long and flat. The pattern's other
         // half says where on its wave a point is (1 about a crest, -1 a trough), and the slope grows up there.
         float up = t.z * c - t.x * d;
-        s *= clamp(1.0 + wave_sharp * up, 0.3, 1.8);
+        s *= clamp(1.0 + sharp * up, 0.3, 1.8);
         w.crest += up * steep * fade * (k < 3 || k >= 7 ? 1.0 : 0.35);
         s.y *= flip;
         // Back to the world's x and z.
@@ -319,7 +321,7 @@ float caustic_focus(vec2 local, vec3 light_dir, float strength, float rain, floa
     strength = 0.6 * WATER_WAVES + 0.4 * strength;
     float reach = caustic_reach * (1.0 - exp(-below * 1.2)) * pow(footprint / caustic_fine, 0.8);
     vec2 flat_fall = caustic_fall(vec2(0.0), light_dir, reach);
-    vec2 over = caustic_fall(water_waves(local, strength, 1.0, rain, footprint, 1.0, wave_bands).slope, light_dir, reach);
+    vec2 over = caustic_fall(water_waves(local, strength, 1.0, rain, footprint, 1.0, 0.0, wave_bands).slope, light_dir, reach);
     WaveBend w = water_waves_bent(local - (over - flat_fall), strength, 1.0, rain, footprint);
     // How the landing spot moves with the slope (Snell's law has no short form for it: two small steps), times how
     // the slope changes with the place.

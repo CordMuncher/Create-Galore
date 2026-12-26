@@ -122,6 +122,10 @@ const float under_see = 48.0;
 // And where the surface mirrors less than this share (looking up through it, inside the bright window to the sky),
 // the dim floor in it can't be told from deep water.
 const float under_least = 0.06;
+// From above, looking steeply down, the surface mirrors a fiftieth to a thirtieth: there it is given the sky alone, and
+// what stands round it comes in between these two shares.
+const float down_least = 0.034;
+const float down_all = 0.05;
 
 void main() {
 #if WATER_QUALITY == 3
@@ -172,7 +176,8 @@ void main() {
         screen_look = look;
     }
     vec3 color = vec3(0.0);
-    if (look > 1.0) {
+    float round_it = isEyeInWater == 1 ? 1.0 : smoothstep(down_least, down_all, water.z);
+    if (look > 1.0 && round_it > 0.0) {
 #if WATER_QUALITY >= 2
         color = reflect_world(scene + flat_n * 0.02, r, distance_away * spread, spread, look, steps, dist);
         if (dist >= look) {
@@ -198,6 +203,9 @@ void main() {
             dist = mix(dist, sh.dist, sh.fade);
         }
 #endif
+    }
+    if (round_it < 1.0) {
+        color = mix(reflect_sky(r, scene, spread), color, round_it);
     }
     if (isEyeInWater == 1) {
         // From under the surface the mirror shows the water below, through all that water.

@@ -1,18 +1,22 @@
-// The clouds (lib/clouds.glsl), one look for every render pixel, every frame, from scratch: no turns taken between
-// pixels, no noise in where a look starts, and nothing kept from the last frame, so nothing crawls, trails or has to
-// settle. That is affordable because the clouds are stored as distances: a look strides through clear air as far as
-// the nearest cloud is away, lands on its surface, and goes on in steps that grow with the depth.
+// The clouds (lib/clouds.glsl) for every render pixel, every frame, from scratch: no turns taken between frames, no
+// noise in where a look starts, and nothing kept from the last frame, so nothing crawls, trails or has to settle. That
+// is affordable for two reasons. The clouds are stored as distances: a look strides through clear air as far as the
+// nearest cloud is away, lands on its surface, and goes on in steps that grow with the depth. And a look goes out only
+// where it can find something: first one at every other pixel, each way; where the four round a pixel get as far and agree,
+// in the open blue and on a cloud's quiet broad sides, it takes what lies between them; the rest (every edge, every
+// crease) get their own.
 // - Inside a cloud the thickness between two steps is taken as a straight line, and the surface as where the distance
 //   goes through 0, so the picture doesn't show where the steps fell.
 // - The light is worked out at each step that shows: what is near towards the light every time, what is further off
 //   and how open it is to the sky every 14 blocks (light_far).
-// - A look that skims a long way along a cloud lengthens its stride (CLOUD_STEPS), so it always gets to its end.
+// - A look that skims a long way along a cloud lengthens its stride (CLOUD_STEPS), so it always gets to its end. Where
+//   a stride comes down deep under a surface it goes back to the surface first: a cloud is whole from every look.
 // Then, a share each frame: the clouds' shadow map, and the sky as water mirrors it (lib/sky_mirror.glsl).
 #include "/lib/settings.glsl"
 #include "/lib/gbuffer_read.glsl"
 
 layout(local_size_x = 8, local_size_y = 8) in;
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(0.5, 0.5); // a group does 16 x 16 pixels
 
 layout(rgba16f) uniform image2D cg_cloud_img;
 layout(rgba16f) writeonly uniform image2D cg_sky_img; // the clouds' shadow map and the sky mirror go in it
@@ -25,7 +29,15 @@ uniform sampler2D dhDepthTex0;
 uniform mat4 dhProjectionInverse;
 #endif
 
-shared float s_mid[64];
+// A group's looks: first one for each invocation, 8 x 8 of them over the 16 x 16 pixels (every other pixel, the last
+// ones on the group's far edge, three from the ones before: so no group needs its neighbour's); then those that are
+// left, in a list the invocations share out among them.
+shared vec4 s_light[64];
+shared float s_far[64]; // where most of the cloud is
+shared int s_end[64];
+shared float s_mid[256];         // for each pixel: how far away most of the cloud is
+shared uint s_left[192];
+shared uint s_count;
 
 // One texel of the clouds' shadow map (cloud_shadow in lib/sky.glsl): what gets through the clouds along the line
 // towards the light from the floor of the layer under the texel's middle, from four heights on it to the top.
@@ -37,19 +49,17 @@ void shadow_texel(ivec2 cell) {
     vec2 rel = cloud_shadow_middle(cell);
     const int looks = 4;
     const float dy = cloud_depth / 4.0 / float(looks);
-    float step_len = dy * length(vec3(shift, 1.0));
     CloudMap map = cloud_map(rel + shift * (0.3 * cloud_depth));
-    vec4 tau = vec4(0.0); // each quarter's own
-    for (int q = 0; q < 4; q++) {
-        float sum = 0.0;
-        for (int i = 0; i < looks; i++) {
+    // How near the line comes to a cloud, or how deep it goes in, is how dark it is: an edge as soft as a broad brush's,
+    // some 50 blocks wide, that nothing on the land gives away as a map of texels.
+    float nearest = 1e6;
+    for (int q = 3; q >= 0; q--) {
+        for (int i = looks - 1; i >= 0; i--) {
             float up = (float(q * looks + i) + 0.5) * dy;
-            sum += clamp(-cloud_distance(rel + shift * up, bottom + up, map) / 20.0, 0.0, 1.0);
+            nearest = min(nearest, cloud_distance_like(rel + shift * up, bottom + up, map, true));
         }
-        tau[q] = sum * 0.1 * step_len;
+        through[q] = 1.0 - (1.0 - mix(0.1, 0.01, map.deck)) * smoothstep(26.0, -24.0, nearest);
     }
-    vec4 above = vec4(tau.x + tau.y + tau.z + tau.w, tau.y + tau.z + tau.w, tau.z + tau.w, tau.w);
-    through = max(exp(-above), vec4(mix(0.05, 0.01, map.deck)));
 #endif
     imageStore(cg_sky_img, cloud_shadow_slot(cell), through);
 }
@@ -71,6 +81,8 @@ float surface_distance(ivec2 texel) {
     return is_hand_depth(depth) ? cloud_far_sky : length(pixel_to_view(texel, depth));
 }
 
+const float CLOUD_ALIKE = 0.03;
+
 struct March {
     vec4 light; // rgb the light, a what gets through
     float mid;  // where most of it is
@@ -90,14 +102,22 @@ struct Look {
     vec3 air;        // the sky's colour behind it
 };
 
+// Whether a place is in the lower half of a closed sheet, where the sun and the open sky have no way in.
+bool cloud_buried(float z, CloudMap map) {
+    return map.deck > 0.95 && z < 0.45 * map.tall;
+}
+
 // What of a place's light changes slowly: how much cloud there is towards the light from 40 blocks on (x), and how
 // open it is to the sky (y).
 vec2 light_far(Look k, float t, CloudMap map) {
     vec2 rel = k.from.xz + k.dir.xz * t;
     float y = k.y0 + k.dir.y * t;
-    float d3 = cloud_distance(rel + k.l.xz * 60.0, y + k.l.y * 60.0, map);
-    float d4 = cloud_distance(rel + k.l.xz * 130.0, y + k.l.y * 130.0, map);
-    float over = cloud_distance(rel, y + 34.0, map);
+    if (cloud_buried(y - map.base, map)) {
+        return vec2(140.0, 0.2);
+    }
+    float d3 = cloud_distance_like(rel + k.l.xz * 60.0, y + k.l.y * 60.0, map, true);
+    float d4 = cloud_distance_like(rel + k.l.xz * 130.0, y + k.l.y * 130.0, map, true);
+    float over = cloud_distance_like(rel, y + 34.0, map, true);
     return vec2(clamp(-d3 / 25.0, 0.0, 1.0) * 50.0 + clamp(-d4 / 40.0, 0.0, 1.0) * 90.0, clamp(0.5 + 0.5 * over / 34.0, 0.0, 1.0));
 }
 
@@ -108,9 +128,14 @@ vec3 light_at(Look k, float t, float d, CloudMap map, vec2 far) {
     float z = y - map.base;
     vec3 l = k.l;
     float quiet = 1.0 - smoothstep(700.0, 3000.0, t);
-    float d1 = cloud_distance(rel + l.xz * 9.0, y + l.y * 9.0, map)
-            + cloud_worn(rel + l.xz * 9.0, y + l.y * 9.0, z + l.y * 9.0, 7.0, quiet); // the finest bubbles only shape the surface, not its light
-    float d2 = cloud_distance(rel + l.xz * 26.0, y + l.y * 26.0, map);
+    float d1 = d;
+    float d2 = d;
+    if (!cloud_buried(z, map)) {
+        // Without the finest bubbles: they shape the surface, not its light.
+        d1 = cloud_distance(rel + l.xz * 9.0, y + l.y * 9.0, map)
+                + cloud_worn(rel + l.xz * 9.0, y + l.y * 9.0, z + l.y * 9.0, 7.0, quiet);
+        d2 = cloud_distance(rel + l.xz * 26.0, y + l.y * 26.0, map);
+    }
     float tau = cloud_extinction * (cloud_thick(d1) * 18.0 + clamp(-d2 / 12.0, 0.0, 1.0) * 24.0 + far.x);
     // Shade is never one flat tone: it goes a little lighter and darker, as if laid on with a broad brush.
     float brushed = 1.0 + 0.75 * (g_cloud_soft - 0.5);
@@ -134,6 +159,22 @@ vec3 light_at(Look k, float t, float d, CloudMap map, vec2 far) {
     return mix(c, k.air, haze);
 }
 
+// Where a look from the height y0 (world Y) goes into the clouds' layer and out of it, as far as they reach (blocks
+// along it; out before in where it never does).
+vec2 layer_ends(float y0, vec3 dir) {
+    float bottom = cloud_bottom();
+    float top = bottom + cloud_depth;
+    vec2 ends = vec2(0.0, 1e9);
+    if (abs(dir.y) > 1e-5) {
+        float ta = (bottom - y0) / dir.y;
+        float tb = (top - y0) / dir.y;
+        ends = vec2(max(min(ta, tb), 0.0), max(ta, tb));
+    } else if (y0 < bottom || y0 > top) {
+        return vec2(0.0, -1.0);
+    }
+    return vec2(ends.x, min(ends.y, cloud_reach / max(length(dir.xz), 1e-4)));
+}
+
 March march(vec3 from, vec3 dir, float limit, float pixel) {
     March m;
     m.light = vec4(0.0, 0.0, 0.0, 1.0);
@@ -142,20 +183,10 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
         return m;
     }
     float y0 = cameraPosition.y + from.y;
-    float bottom = cloud_bottom();
-    float top = bottom + cloud_depth;
-    float t0 = 0.0;
-    float t1 = 1e9;
-    if (abs(dir.y) > 1e-5) {
-        float ta = (bottom - y0) / dir.y;
-        float tb = (top - y0) / dir.y;
-        t0 = max(min(ta, tb), 0.0);
-        t1 = max(ta, tb);
-    } else if (y0 < bottom || y0 > top) {
-        return m;
-    }
     float flat_len = length(dir.xz);
-    t1 = min(t1, cloud_reach / max(flat_len, 1e-4));
+    vec2 ends = layer_ends(y0, dir);
+    float t0 = ends.x;
+    float t1 = ends.y;
     m.mid = t1 > t0 ? min(0.5 * (t0 + t1), 4000.0) : m.mid;
     t1 = min(t1, limit);
     if (t1 <= t0) {
@@ -188,12 +219,15 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
     vec2 far = vec2(0.0);   // the slow part of the light, and where it was looked up
     float far_at = -1e6;
     vec3 seen = vec3(0.0);  // the light last worked out
-    for (int i = 0; i < 80 && t < t1 && through > 0.03; i++) {
+    int skims = 0;          // for how many steps it has been skimming along a cloud
+    bool back = false;      // whether it went back for a closer look at a surface
+    for (int i = 0; i < 128 && t < t1 && through > 0.03; i++) {
         vec2 rel = from.xz + dir.xz * t;
         CloudMap map = cloud_map(rel);
         map.level -= 0.3 * smoothstep(1500.0, 5000.0, t);
         float y = y0 + dir.y * t;
         float cover = t * pixel; // what the pixel covers there (blocks)
+        float fine = 84.0 / float(CLOUD_STEPS) + 0.5 * cover; // the shortest stride inside
         float d = cloud_distance(rel, y, map);
         // Far off the clouds are broad, quiet shapes.
         float quiet = 1.0 - smoothstep(700.0, 3000.0, t);
@@ -217,26 +251,37 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
                 // Where a sheet thins out it can be nearer than it looks.
                 float sure = map.deck > 0.0 && map.deck < 1.0 ? 0.6 : d > 12.0 ? 1.0 : 0.7;
                 // A look that skims along a cloud for long lengthens its stride, so it gets to its end.
-                t += max(d * sure, max(2.5, 0.006 * t)) * (1.0 + 0.04 * float(max(i - CLOUD_STEPS + 4, 0)));
+                skims = d > 40.0 ? 0 : skims + 1;
+                back = back && d < 12.0;
+                t += back ? max(d * sure, 0.9 * fine)
+                        : max(d * sure, max(2.5, 0.006 * t)) * (1.0 + 0.06 * float(max(skims - CLOUD_STEPS / 2, 0)));
                 continue;
             }
             // Out the far side: up to where the surface was crossed.
             b = a + (t - a) * d_was / (d_was - d);
             inside = false;
         } else {
-            thick = cloud_thick(d);
             if (!inside) {
                 // In: from where the surface was crossed.
                 a = d_was > 0.0 ? a + (t - a) * d_was / (d_was - d) : t;
+                // A long stride may have come down well under the surface: back to about there, for a closer look. Two
+                // pixels side by side would find it at different depths otherwise, and the cloud break up into dots.
+                if (t - a > fine) {
+                    t = a;
+                    skims = 0;
+                    back = true;
+                    continue;
+                }
                 inside = true;
                 thick_was = 0.0;
             }
+            thick = cloud_thick(d);
         }
         if (b > a) {
             float middle = 0.5 * (a + b);
             float taken = through * (1.0 - exp(-0.5 * (thick_was + thick) * cloud_extinction * (b - a)));
             // The light, wherever enough of the cloud shows to tell.
-            if (taken > 0.015 || far_at < 0.0) {
+            if (taken > 0.04 || far_at < 0.0) {
                 if (abs(middle - far_at) > 14.0) {
                     far = light_far(k, middle, map);
                     far_at = middle;
@@ -253,7 +298,7 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
         t_was = t;
         d_was = d;
         thick_was = thick;
-        t += clamp(abs(d) * 0.8, 84.0 / float(CLOUD_STEPS) + 0.5 * cover, 24.0);
+        t += clamp(abs(d) * 0.8, fine, 24.0);
     }
     if (covered > 1e-4) {
         m.mid = mid_sum / covered;
@@ -267,8 +312,48 @@ March march(vec3 from, vec3 dir, float limit, float pixel) {
     return m;
 }
 
+// What ends a look.
+const int END_BEFORE = 0; // a surface before the clouds' layer, or in it
+const int END_BEHIND = 1; // one behind it
+const int END_SKY = 2;
+
+vec3 look_dir(ivec2 texel) {
+    return normalize(mat3(gbufferModelViewInverse) * pixel_to_view(texel, 1.0));
+}
+
+int look_end(vec3 dir, float limit) {
+    return limit >= cloud_far_sky ? END_SKY : limit >= layer_ends(cameraPosition.y, dir).y ? END_BEHIND : END_BEFORE;
+}
+
+// The clouds a render pixel sees, and the brush strokes over them where it goes out to the sky.
+March look(ivec2 texel, out int end) {
+    float limit = surface_distance(texel);
+    vec3 dir = look_dir(texel);
+    end = look_end(dir, limit);
+    March m = march(vec3(0.0), dir, limit, pixel_angle());
+    if (end == END_SKY && m.light.a > 0.0) {
+        vec4 high = cirrus(dir, vec3(0.0));
+        m.light.rgb += m.light.a * high.rgb;
+        m.light.a *= high.a;
+    }
+    return m;
+}
+
+// Whether four looks see so nearly the same that what lies between them can be told from them: apart by less than the
+// eye makes out (on square roots, about as it sees light and dark).
+bool alike(vec4 a, vec4 b, vec4 c, vec4 d) {
+    vec4 low = min(min(a, b), min(c, d));
+    vec4 high = max(max(a, b), max(c, d));
+    vec3 apart = sqrt(max(high.rgb, 0.0)) - sqrt(max(low.rgb, 0.0));
+    return max3(apart) < CLOUD_ALIKE * sqrt(max(max3(g_cloud_light.rgb), 0.0)) && high.a - low.a < CLOUD_ALIKE;
+}
+
+// Where in its group the first look of a place in the 8 x 8 goes.
+ivec2 first_look(ivec2 place) {
+    return place * 2 + ivec2(equal(place, ivec2(7)));
+}
+
 void main() {
-    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
     cloud_begin();
 #ifdef CLOUD_SHADOWS
     if (clouds_here()) {
@@ -325,25 +410,68 @@ void main() {
     }
 #endif
 
-    March m;
-    m.light = vec4(0.0, 0.0, 0.0, 1.0);
-    m.mid = 4000.0;
-    bool inside = all(lessThan(vec2(p) + 0.5, render_size()));
-    if (inside) {
-        float limit = surface_distance(p);
-        vec3 dir = normalize(mat3(gbufferModelViewInverse) * pixel_to_view(p, 1.0));
-        m = march(vec3(0.0), dir, limit, pixel_angle());
-        if (limit >= cloud_far_sky && m.light.a > 0.0) {
-            vec4 high = cirrus(dir, vec3(0.0));
-            m.light.rgb += m.light.a * high.rgb;
-            m.light.a *= high.a;
+    ivec2 group = ivec2(gl_WorkGroupID.xy) * 16;
+    int me = int(gl_LocalInvocationIndex);
+    if (me == 0) {
+        s_count = 0u;
+    }
+    {
+        ivec2 at = group + first_look(ivec2(gl_LocalInvocationID.xy));
+        March m;
+        m.light = vec4(0.0, 0.0, 0.0, 1.0);
+        m.mid = 4000.0;
+        int end = END_BEFORE;
+        if (all(lessThan(vec2(at) + 0.5, render_size()))) {
+            m = look(at, end);
         }
-        imageStore(cg_cloud_img, p, m.light);
+        s_light[me] = m.light;
+        s_far[me] = m.mid;
+        s_end[me] = end;
     }
-    s_mid[gl_LocalInvocationIndex] = m.mid;
     barrier();
-    if (inside && ((p.x | p.y) & 1) == 0) {
-        uint i = gl_LocalInvocationIndex;
-        imageStore(cg_cloud_img, ivec2(0, int(viewHeight)) + p / 2, vec4(s_mid[i], s_mid[i + 1u], s_mid[i + 8u], s_mid[i + 9u]));
+
+    // This invocation's 2 x 2 pixels, each between four of the first looks.
+    ivec2 quad = ivec2(gl_LocalInvocationID.xy);
+    for (int i = 0; i < 4; i++) {
+        ivec2 at = quad * 2 + ivec2(i & 1, i >> 1);
+        int slot = at.y * 16 + at.x;
+        ivec2 texel = group + at;
+        if (any(greaterThanEqual(vec2(texel) + 0.5, render_size()))) {
+            s_mid[slot] = 4000.0;
+            continue;
+        }
+        ivec2 low = min(at >> 1, ivec2(6));
+        vec2 f = vec2(at - low * 2) / vec2(first_look(low + 1) - low * 2);
+        int k = low.y * 8 + low.x;
+        bvec2 on = equal(fract(f), vec2(0.0));
+        if (all(on)) {
+            k += int(f.x) + 8 * int(f.y);
+            s_mid[slot] = s_far[k];
+            imageStore(cg_cloud_img, texel, s_light[k]);
+            continue;
+        }
+        int end = s_end[k];
+        if (end != END_BEFORE && s_end[k + 1] == end && s_end[k + 8] == end && s_end[k + 9] == end
+                && alike(s_light[k], s_light[k + 1], s_light[k + 8], s_light[k + 9])
+                && look_end(look_dir(texel), surface_distance(texel)) == end) {
+            s_mid[slot] = mix(mix(s_far[k], s_far[k + 1], f.x), mix(s_far[k + 8], s_far[k + 9], f.x), f.y);
+            imageStore(cg_cloud_img, texel,
+                       mix(mix(s_light[k], s_light[k + 1], f.x), mix(s_light[k + 8], s_light[k + 9], f.x), f.y));
+        } else {
+            s_left[atomicAdd(s_count, 1u)] = uint(slot);
+        }
     }
+    barrier();
+    for (uint i = uint(me); i < s_count; i += 64u) {
+        int slot = int(s_left[i]);
+        ivec2 texel = group + ivec2(slot & 15, slot >> 4);
+        int end_here;
+        March m = look(texel, end_here);
+        s_mid[slot] = m.mid;
+        imageStore(cg_cloud_img, texel, m.light);
+    }
+    barrier();
+    int slot = quad.y * 32 + quad.x * 2;
+    imageStore(cg_cloud_img, ivec2(0, int(viewHeight)) + group / 2 + quad,
+               vec4(s_mid[slot], s_mid[slot + 1], s_mid[slot + 16], s_mid[slot + 17]));
 }

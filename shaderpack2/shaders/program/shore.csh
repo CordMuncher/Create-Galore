@@ -63,10 +63,12 @@ void main() {
     int y = surface_in(column, y_lo, y_hi);
     float dist = 6.0;
     float fall = 6.3;
-    uint open = 0u; // how open the water is, in fifteenths: half the square round it filled is as open as it gets
+    uint open = 0u; // how open the water is (0..3: three when half the square round it is water), and how much land is
+                    // in the square (four times 0..3: three from a sixth of it)
     if (y != -1000) {
         // Water: the nearest solid block at its own height, and the nearest column of water that stands higher (a fall).
         int wet = 0;
+        int dry = 0;
         for (int z = -look; z <= look; z++) {
             for (int x = -look; x <= look; x++) {
                 ivec2 o = ivec2(x, z);
@@ -75,6 +77,7 @@ void main() {
                 if ((w & VOX_WATER) == 0u) {
                     if ((w & VOX_SOLID) != 0u) {
                         dist = min(dist, to_box(o));
+                        dry++;
                     }
                 } else if ((word_at(ivec3(column.x + x, y + 1, column.y + z)) & VOX_WATER) != 0u) {
                     fall = min(fall, to_box(o));
@@ -84,7 +87,8 @@ void main() {
         // (The column under a fall itself has its surface up where the fall begins: it is the ones round it that see it.)
         dist = max(dist, 0.0);
         const float all = float((2 * look + 1) * (2 * look + 1));
-        open = uint(clamp(float(wet) / all * 2.0, 0.0, 1.0) * 15.0 + 0.5);
+        open = uint(clamp(float(wet) / all * 2.0, 0.0, 1.0) * 3.0 + 0.5)
+                | (uint(clamp(float(dry) / all * 6.0, 0.0, 1.0) * 3.0 + 0.5) << 2u);
     } else {
         // Land: the nearest water among the columns' own words (at most a map's age old).
         float best = 6.0;
