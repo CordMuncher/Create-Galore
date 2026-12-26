@@ -165,8 +165,10 @@ vec3 lit_color(LightParts p, vec3 albedo, float night) {
         float amber = sqr(sqr(luminance(warm)));
         float won = amber / max(amber + sqr(sqr(night)), 1e-12);
         vec3 grey = vec3(dot(albedo, vec3(0.15, 0.6, 0.25)));
+        // On the shore a shadow of the moon takes the lamp's rest with it, or that would stand there alone, in red.
+        float shore = mix(min(luminance(moonlit) / max(night, 1e-6), 1.0), 1.0, won) * sqr(won);
         vec3 by_night = mix(albedo, grey, night_greys) * moonlit * (1.0 - won)
-                + under_lamp * warm * sqr(won) * mix(vec3(1.0, 0.68, 0.5), vec3(1.0), won) + albedo * own;
+                + under_lamp * warm * shore * mix(vec3(1.0, 0.68, 0.5), vec3(1.0), won) + albedo * own;
         color = mix(color, by_night, g_night);
     }
     return color;
