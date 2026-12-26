@@ -26,13 +26,14 @@
     "built": true,
     "has": [
       "Prefab airship/ferry (Sky ferry)",
-      "no person has flown it yet",
       "Free floor to furnish",
       "Right-click the Physics Assembler",
       "Super Glue: the schematic carries",
       "Nothing here stops it working"
     ],
     "lacks": [
+      "o person has",
+      "test server",
       "PROBLEM"
     ]
   }

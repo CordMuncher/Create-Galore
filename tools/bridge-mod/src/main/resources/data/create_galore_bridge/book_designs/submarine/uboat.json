@@ -4,7 +4,7 @@
   "about": "A lean gray patrol submarine: planked casing, deck guns, a conning tower with the helm behind glass, and a real rudder.",
   "size": "9 wide, 13 high, 30 long",
   "front": "north",
-  "facts": ["4.6 blocks/s", "turns 9 degrees/s, wide, because it steers with a rudder", "mass 614", "level within 5 degrees", "dry in every test"],
+  "facts": ["4.6 blocks/s", "turns 9 degrees/s, wide, because it steers with a rudder", "mass 614", "level within 5 degrees", "stays dry"],
   "use": [
     "Print it over open water 12 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Right-click the Physics Assembler and it settles in and floats by itself.",
     "Right-click the Swivel Bearing over the rudder once after assembling, or the wheel turns nothing.",

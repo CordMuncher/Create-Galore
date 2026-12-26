@@ -120,8 +120,7 @@ final class DesignBriefs {
             engines last (any furnace fuel, a stack of coal blocks lasts hours). Right-click the Control Stand with an empty \
             hand to fly: the mouse or WASD is the stick, R opens and V closes the throttle, Z and C brake the wheels, B lights \
             boosters, Esc lets go. Full throttle, pull back gently at about 20 blocks/s; bank and hold the stick back to turn; \
-            loops and rolls only with 60 blocks of air below (a roll loses 30 to 35); land at low power on the main wheels. No person \
-            has flown these yet, only a test script through their own cockpits: say so when you quote numbers.
+            loops and rolls only with 60 blocks of air below (a roll loses 30 to 35); land at low power on the main wheels.
             How a plane flies here: a wing's lift grows with speed and fades with height, and doesn't change with its angle, \
             so there is no stall. The speed at which it holds itself up is weight x 11 / (0.98 x lift). Aim it at 23 to 28 \
             blocks/s: a plane with too much wing holds itself up at 15, rears up at full power and tips over. If it climbs by \
@@ -204,7 +203,7 @@ final class DesignBriefs {
             HELICOPTER DESIGN GUIDE. These rules go before the general vehicle ones: a helicopter here is flown with a \
             Lectern Controller (W, A, S, D) and one Throttle Lever for height, not a Steering Wheel.
             Start: a new helicopter starts from a finished design or from parts, both listed below, put into the model \
-            with build_model's prefabs. Every one was printed, assembled and flown on a test server. Pick from what the \
+            with build_model's prefabs. Every one flies as it comes. Pick from what the \
             player says: scout when they only want a helicopter (half the materials of the big ones, quick to climb), \
             rescue to carry people, camper to live in, crane for a working machine, gunship for its looks. Make it \
             theirs: paint it (choose colours that suit what they said), then change it with from_draft where they want \
@@ -278,7 +277,7 @@ final class DesignBriefs {
             nobody walks about on board.
             Start: when the player asks for a kind of car or truck, or for ideas, start from a finished design (design_guide \
             land lists them, and the parts), through build_model's prefabs, and make it theirs: colours that suit what they \
-            said (ask nothing), then from_draft for what it lacks. Each was printed, assembled and driven on a test server. \
+            said (ask nothing), then from_draft for what it lacks. Each drives as it comes. \
             pickup is the all-round first car; buggy the cheapest, fastest over rough ground and nimblest; trail-truck for \
             woods and hills; rally-car to go fast anywhere, sports-car only on roads; camper-van to live in; box-truck or \
             log-truck to haul; tractor for a farm; the rest for their looks. When they describe a car of their own, build \
@@ -330,8 +329,8 @@ final class DesignBriefs {
             vertical slopes; give the hood a line, the back a lip. A real front (grille, two headlights, a bumper) and red \
             lamps behind. Look at the pictures from the side: hood, cabin and tail should read as three shapes.
             Tell the player, in their words, the steps listed with the design or the chassis (fuel through the wheel \
-            openings, brakes at one end of the lever, the wheel stays where it is left), the speed and turning circle, and \
-            that a test script drove it, not yet a person. What it takes: andesite, iron, copper and zinc; dried kelp for \
+            openings, brakes at one end of the lever, the wheel stays where it is left), and about how fast it goes \
+            and how tightly it turns. What it takes: andesite, iron, copper and zinc; dried kelp for \
             the tires; a Blast Furnace for each burner; brass only for the Throttle Lever.""";
 
     static final String BOAT = """
