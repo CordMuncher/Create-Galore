@@ -195,10 +195,8 @@ void main() {
 #if defined VOLUME_CLOUDS
     // The clouds over the sky, and those before the land where you look from among them or over them.
     if (shows == 0 || cameraPosition.y > cloud_bottom() || cameraPosition.y + scene.y > cloud_bottom()) {
-        cloud_begin();
-        float mid;
         color = shows == 0 ? color : air_over(color, dir, dist, 1.0);
-        vec4 clouds = clouds_along(dir, vec3(0.0), shows == 0 ? 1e5 : dist, cloud_looks, mid);
+        vec4 clouds = clouds_seen(texel, dir, shows == 0 ? cloud_far_sky : dist);
         color = color * clouds.a + clouds.rgb;
         out_color.rgb = shows == 0 ? air_over(color, dir, dist, 0.0) : color;
         return;
