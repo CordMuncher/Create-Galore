@@ -148,7 +148,8 @@ void main() {
     float fogginess = murk();
     vec3 lamps_glow = vec3(0.0);
     // By day out in the open a lamp's glow is lost in the light.
-    float near_share = mix(1.0, 0.1, float(eyeBrightnessSmooth.y) / 240.0 * (1.0 - g_night));
+    float near_share = 1.0 - smoothstep(0.0, 0.9, float(eyeBrightnessSmooth.y) / 240.0 * (1.0 - g_night));
+    bool glowing = near_share + g_night > 0.0;
 #endif
     for (int i = 0; i < 4; i++) {
         vec2 o = vec2((i & 1) == 0 ? -1.0 : 1.0, (i & 2) == 0 ? -1.0 : 1.0);
@@ -169,7 +170,7 @@ void main() {
         float w = 1.0 / (1.0 + luminance(c) * 0.25);
         // The flames' own glow, counted beside the weights above, which would take a far lamp for a lone sparkle (it is
         // steady: never under a pixel and a half, lib/far_lights.glsl).
-        if (lum > 0.6) {
+        if (glowing && lum > 0.6) {
             // (A flame's: amber, or a soul flame's blue. A white lamp's light is wide enough by itself.)
             float flame = smoothstep(0.2, 0.6, 1.0 - min(c.r, c.b) / max(max(c.r, c.b), 1e-4));
             lamps_glow += c / luminance(c) * flame * smoothstep(0.6, 1.2, lum) * flame_glow(at, near_share);
