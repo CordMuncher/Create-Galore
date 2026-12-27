@@ -11,6 +11,10 @@
 #include "/lib/foliage.glsl"
 #endif
 #include "/lib/far_lights.glsl"
+#if defined PROGRAM_TERRAIN && defined WET_GROUND && SURFACE_DETAIL < 1
+#define WET_BY_VERTEX
+#include "/lib/globals.glsl"
+#endif
 
 out vec2 v_uv;
 out vec4 v_color;      // Minecraft's vertex colour: the biome tint, and for entities the hurt flash's base
@@ -235,6 +239,14 @@ void main() {
 #if defined PROGRAM_TERRAIN || defined PROGRAM_WATER
     v_block = int(mc_Entity.x + 0.5);
     v_emission = clamp(at_midBlock.w / 15.0, 0.0, 1.0);
+#if defined WET_BY_VERTEX
+    // Low: rain darkens the ground by its vertices, about as much as lib/surface_read.glsl does texel by texel. Under a
+    // roof Minecraft's sky light is less than full, which keeps it dry there.
+    bool sheds = v_block == BLOCK_METAL || v_block == BLOCK_GLAZED || v_block == BLOCK_ICE || v_block == BLOCK_SNOW;
+    if (!sheds && v_block != BLOCK_LEAVES && !is_plant(v_block)) {
+        v_color.rgb *= 1.0 - 0.28 * g_water.w * smoothstep(0.945, 0.99, v_light.y) * smoothstep(-0.3, 0.8, v_normal.y);
+    }
+#endif
 #elif defined COLORWHEEL
     v_block = int(mc_Entity.x + 0.5);
     v_block = v_block > 0 ? v_block : max(blockEntityId, 0);
