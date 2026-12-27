@@ -134,13 +134,14 @@ float light_lines(vec3 scene, float below) {
         return 1.0;
     }
     vec2 local = vec2(cameraPositionInt.xz & 1023) + cameraPositionFract.xz + scene.xz;
-    // The waves' own grid (lib/waves.glsl), which the tile repeats 16 steps of.
+    // The waves' own grid (lib/waves.glsl), which the tile repeats 16 steps of. Drawn twice as large, and four times deeper
+    // down: a net to look at has cells of a block and more, and the waves' own are half that.
     vec2 q = vec2(local.x - 2.0 * local.y, 2.0 * local.x + local.y) / 16.0;
-    q *= below > 5.0 ? 0.5 : 1.0;
+    q *= below > 5.0 ? 0.25 : 0.5;
     float focus = textureLod(cg_sky_tex, (vec2(lines_origin) + 1.0 + fract(q) * float(lines_size.x - 2)) / vec2(sky_atlas_size), 0.0).r;
     // (Where one net gives way to the other neither shows much.)
     shown *= smoothstep(0.0, 1.2, abs(below - 5.0));
-    return 1.0 + (focus - 1.0) * shown;
+    return max(1.0 + (focus - 1.0) * 1.3 * shown, 0.35);
 }
 
 #endif

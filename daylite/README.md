@@ -47,7 +47,9 @@ and foam; the hours, the sky, the haze and the grade are the painted daylight's.
 ## How a frame is built
 
 1. Small maps, a share a frame: the air's tables, the clouds' shadows and mirror image, the far land's shadows, the wakes, where
-   mist can lie; and after the shadow map, where the sun gets to in the air round you (High and Ultra).
+   mist can lie, and what all of the water shares (`lib/water_maps.glsl`): the sky and the land it mirrors, the wind on it, the
+   light lines under it. After the shadow map, where the sun gets to in the air round you (High and Ultra), and with coloured
+   light the sixteen lamps nearest you (`lib/near_lamps.glsl`).
    And a coarse map of how far the view goes before it meets a cloud, new every frame. Fly through a cloud and you leave a
    lane in it, on every level (`lib/cloud_lane.glsl`): a small map, only made while there is one.
 2. The sun's shadow map (not on Low).
