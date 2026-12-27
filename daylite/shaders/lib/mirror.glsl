@@ -49,12 +49,14 @@ float ahead_of(float ndc_z) {
     return gbufferProjection[3][2] / (ndc_z + gbufferProjection[2][2]);
 }
 
-// What the screen shows along dir from a point (both view space). a: how much that is to be believed (0..1).
+// What the screen shows along dir from a point (both view space). a: how much that is to be believed (0..1). lost: the look
+// ends behind something, where nobody knows what it meets: in a room a wall, hardly ever the open sky.
 //
 // On the screen the look is a straight line, and its depth, as the depth buffer keeps it, runs evenly along it. So the steps
 // are even on the screen, shorter near the start, and need no matrix. It has met something where the depth buffer lies
 // between the depths two steps had; what lies well before both is a thing the look goes on behind.
-vec4 screen_look(vec3 from, vec3 dir) {
+vec4 screen_look(vec3 from, vec3 dir, out bool lost) {
+    lost = false;
     float reach = look_far;
     if (dir.z > 0.0) {
         reach = min(reach, 0.9 * (-from.z - 0.05) / dir.z); // it stays before the camera
@@ -87,12 +89,14 @@ vec4 screen_look(vec3 from, vec3 dir) {
             met = true;
             break;
         }
+        lost = depth < 1.0 && there < now;
         was = now;
         before = t;
     }
     if (!met) {
         return vec4(0.0);
     }
+    lost = false;
     // To the spot itself, by halves.
     vec3 q = p + way * t;
     for (int i = 0; i < 4; i++) {
@@ -170,7 +174,11 @@ vec3 mirrored_light(Surface s, vec3 scene, vec3 v, vec3 around) {
     looked *= 1.0 - smoothstep(0.6 * 64.0, 64.0, length(scene));
     if (looked > 0.0) {
         vec3 from = (gbufferModelView * vec4(scene + s.face * 0.04, 1.0)).xyz;
-        vec4 seen = screen_look(from, mat3(gbufferModelView) * r);
+        bool lost;
+        vec4 seen = screen_look(from, mat3(gbufferModelView) * r, lost);
+        if (lost) {
+            seen = vec4(around * 0.4, 0.85);
+        }
         light = mix(light, seen.rgb, seen.a * looked);
     }
 #endif
