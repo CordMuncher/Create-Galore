@@ -191,6 +191,9 @@ void main() {
 #elif defined LIT_FORWARD
 
 #include "/lib/light.glsl"
+#if !defined PROGRAM_WATER && !defined PROGRAM_CLRWL_TRANSLUCENT
+#define AIR_NEAR // small and close by: only the haze goes over it
+#endif
 #include "/lib/air.glsl"
 #ifdef PROGRAM_HAND_WATER
 #include "/lib/hand_light.glsl"

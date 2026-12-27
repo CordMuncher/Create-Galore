@@ -46,6 +46,8 @@ add("begin3", {"csh": "far_shadow.csh"}, sky_only=True)
 add("begin4", {"csh": "clouds.csh"}, sky_only=True)
 # The lamps' coloured light, a step a frame (COLORED_LIGHT).
 add("begin5", {"csh": "colored_light.csh"})
+# Where mist can lie, an eighth of the map a frame (AIR_QUALITY 1).
+add("begin6", {"csh": "mist.csh"}, sky_only=True)
 
 # The sun's shadow map (SUN_SHADOWS).
 add("shadow", {"vsh": "shadow.vsh", "fsh": "shadow.fsh"})
@@ -53,6 +55,9 @@ for kind in ("solid", "cutout"):
     add("shadow_" + kind, {"vsh": "shadow.vsh", "fsh": "shadow.fsh"}, ["PROGRAM_SHADOW_TERRAIN"] + (["PROGRAM_SHADOW_SOLID"] if kind == "solid" else []))
 add("shadow_water", {"vsh": "shadow.vsh", "fsh": "shadow.fsh"}, ["PROGRAM_SHADOW_TERRAIN", "PROGRAM_SHADOW_WATER"])
 add("clrwl_shadow", {"vsh": "clrwl_shadow.vsh", "fsh": "clrwl_shadow.fsh"})
+
+# The sun in the air near you, from that map, an eighth of its box a frame (AIR_QUALITY 2).
+add("prepare", {"csh": "beams.csh"}, sky_only=True)
 
 # The shade in corners (AO_QUALITY), then every surface lit, with the sky, the clouds and the air.
 add("deferred", {"csh": "ao.csh"})
