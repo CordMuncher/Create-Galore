@@ -1,10 +1,13 @@
-// Coloured light from the lamps (Ultra, or COLORED_LIGHT at any level): it spreads from block to block like a warm mist
-// and thins out as it goes (program/colored_light.csh), through the Bridge's copy of the blocks round you. Whole blocks
-// stop it, so it stays in its room and comes round a corner softly; anything with holes or gaps lets it by, so a fence
-// casts nothing. It is no traced light: nothing here follows a ray.
+// Coloured light from the lamps (Ultra, or COLORED_LIGHT at any level). It spreads from block to block through the
+// Bridge's copy of the blocks round you (program/colored_light.csh says how): round pools that mix where they meet, a soft
+// edge behind a wall, a glow round a corner. Whole blocks stop it; a fence casts nothing.
 //
-// cg_glow_img holds two copies side by side along x (last frame's is read, this frame's written), fixed to the world: a
-// block keeps its slot (its place modulo the grid) as you move.
+// cg_glow_img holds it fixed to the world: a block keeps its slot (its place modulo the grid) as you move. Its first
+// half along x is the light there, linear, about 1 beside a lantern (a: 1 where light can be, 0 in a whole block or
+// where nothing is known); the second half what the walls send back, for the next step only.
+//
+// Everywhere else, and on the other levels, Minecraft's own block light stands in, in a torch's amber and with the same
+// falloff, so the two meet in the same brightness.
 
 #if !defined LIB_COLORED_LIGHT
 #define LIB_COLORED_LIGHT
@@ -18,49 +21,117 @@
 
 #ifdef COLORED_LIGHT
 #if defined READ_COLORED_LIGHT
+#define COLORED_LIGHT_HERE
+#endif
+#endif
 
+#if defined COLORED_LIGHT_HERE
 #include "/lib/world.glsl"
 
 uniform sampler3D cg_glow_tex;
 
-// The light in the air at a place (scene space), and in a how far the copy is to be trusted there (0 past its edge).
-vec4 colored_light_at(vec3 scene_pos) {
+// How far the volume is to be trusted at a place (blocks from the camera's block): it goes over into Minecraft's light
+// towards its edge.
+float colored_light_trust(vec3 p) {
+    vec3 room = vec3(grid_size) * 0.5 - 2.0 - abs(p);
+    return smoothstep(0.0, 12.0, min(room.x, min(room.y, room.z)));
+}
+
+// The light in the air at a place (scene space) between the eight blocks round it, in a how far it is to be trusted, and
+// towards: the way it comes from (not a unit vector: long where the light changes quickly, 0 where it is even).
+vec4 colored_light_at(vec3 scene_pos, out vec3 towards) {
+    towards = vec3(0.0);
     vec3 p = scene_pos + cameraPositionFract;
-    vec3 room = vec3(grid_size) * 0.5 - 3.0 - abs(p);
-    float fade = clamp(min(room.x, min(room.y, room.z)) / 8.0, 0.0, 1.0);
-    if (fade <= 0.0) {
+    float trust = colored_light_trust(p);
+    if (trust <= 0.0) {
         return vec4(0.0);
     }
     p -= 0.5;
     ivec3 base = ivec3(floor(p));
     vec3 f = p - vec3(base);
-    int side = (frameCounter & 1) * grid_size.x;
+    vec4 v[8];
+    for (int i = 0; i < 8; i++) {
+        v[i] = texelFetch(cg_glow_tex, grid_slot(cameraPositionInt + base + ivec3(i & 1, (i >> 1) & 1, i >> 2)), 0);
+    }
+    // The block the place is nearest to counts, and those that light can get to from it without passing a corner: two
+    // rooms that touch at an edge don't light each other.
+    int home = (f.x > 0.5 ? 1 : 0) | (f.y > 0.5 ? 2 : 0) | (f.z > 0.5 ? 4 : 0);
+    float open[8];
+    open[home] = v[home].a;
+    float x = v[home ^ 1].a;
+    float y = v[home ^ 2].a;
+    float z = v[home ^ 4].a;
+    open[home ^ 1] = x;
+    open[home ^ 2] = y;
+    open[home ^ 4] = z;
+    open[home ^ 3] = v[home ^ 3].a * max(x, y);
+    open[home ^ 5] = v[home ^ 5].a * max(x, z);
+    open[home ^ 6] = v[home ^ 6].a * max(y, z);
+    open[home ^ 7] = v[home ^ 7].a * max(open[home ^ 3], max(open[home ^ 5], open[home ^ 6]));
     vec3 sum = vec3(0.0);
     float total = 0.0;
+    float bright[8];
     for (int i = 0; i < 8; i++) {
-        ivec3 o = ivec3(i & 1, (i >> 1) & 1, i >> 2);
-        vec4 v = texelFetch(cg_glow_tex, grid_slot(cameraPositionInt + base + o) + ivec3(side, 0, 0), 0);
-        vec3 w = mix(1.0 - f, f, vec3(o));
-        float share = w.x * w.y * w.z * v.a; // a whole block holds no light and mustn't darken its neighbours
-        sum += v.rgb * share;
+        vec3 w = mix(1.0 - f, f, vec3(i & 1, (i >> 1) & 1, i >> 2));
+        float share = w.x * w.y * w.z * open[i];
+        sum += v[i].rgb * share;
         total += share;
     }
-    return total > 0.01 ? vec4(sum / total, fade) : vec4(0.0);
+    if (total < 0.01) {
+        return vec4(0.0);
+    }
+    sum /= total;
+    float mean = max3(sum);
+    if (mean > 1e-4) {
+        for (int i = 0; i < 8; i++) {
+            bright[i] = mix(mean, max3(v[i].rgb), open[i]);
+        }
+        towards = vec3(bright[1] + bright[3] + bright[5] + bright[7] - bright[0] - bright[2] - bright[4] - bright[6],
+                       bright[2] + bright[3] + bright[6] + bright[7] - bright[0] - bright[1] - bright[4] - bright[5],
+                       bright[4] + bright[5] + bright[6] + bright[7] - bright[0] - bright[1] - bright[2] - bright[3])
+                / (4.0 * mean);
+    }
+    return vec4(sum, trust);
 }
 #endif
-#endif
 
-// The lamps' light on a surface, on the scale lib/lighting.glsl takes it (LightParts.block). level: Minecraft's block
-// light there (0..1).
-vec3 lamps_on(vec3 scene_pos, vec3 n, float level) {
+// The lamps' light on a surface, on the scale lib/lighting.glsl takes it (LightParts.block). face: the way its block's
+// side looks, n: with its relief; level: Minecraft's block light there (0..1).
+vec3 lamps_on(vec3 scene_pos, vec3 face, vec3 n, float level) {
     vec3 light = vanilla_block_light(level);
-#ifdef COLORED_LIGHT
-#if defined READ_COLORED_LIGHT
-    vec4 colored = colored_light_at(scene_pos + n * 0.6);
-    light = mix(light, 4.0 * compress_light(colored.rgb), colored.a);
-#endif
+#if defined COLORED_LIGHT_HERE
+    vec3 towards;
+    vec4 colored = colored_light_at(scene_pos + face * 0.6, towards);
+    float sure = length(towards);
+    // A surface that faces the lamp gets all of its light, one that looks past it or away what has been round the room.
+    float facing = clamp((dot(n, towards) / max(sure, 1e-4) + 0.25) / 1.25, 0.0, 1.0);
+    float relief = mix(0.6, 0.2 + 0.85 * facing, smoothstep(0.02, 0.12, sure));
+    light = mix(light, 4.0 * compress_light(colored.rgb * relief), colored.a);
 #endif
     return light;
+}
+
+vec3 lamps_on(vec3 scene_pos, vec3 n, float level) {
+    return lamps_on(scene_pos, n, n, level);
+}
+
+// The lamps' light in the air at a place (scene space): linear, in their own colours, about 1 beside a lantern, 0 where
+// there is no volume (every level but Ultra) and softly towards its edge. One filtered read.
+vec3 lamps_in_air(vec3 scene_pos) {
+#if defined COLORED_LIGHT_HERE
+    vec3 p = scene_pos + cameraPositionFract;
+    float trust = colored_light_trust(p);
+    if (trust <= 0.0) {
+        return vec3(0.0);
+    }
+    vec3 size = vec3(grid_size);
+    vec3 slot = mod(p + vec3(grid_slot(cameraPositionInt)), size);
+    // (Where the slots wrap round, the two sides aren't mixed.)
+    slot = clamp(slot, vec3(0.5), size - 0.5);
+    return textureLod(cg_glow_tex, slot / (size * vec3(2.0, 1.0, 1.0)), 0.0).rgb * trust;
+#else
+    return vec3(0.0);
+#endif
 }
 
 #endif
