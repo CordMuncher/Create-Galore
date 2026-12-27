@@ -242,6 +242,7 @@ void main() {
 
 #elif defined LIT_FORWARD
 
+#define READ_SURROUNDINGS
 #include "/lib/light.glsl"
 #if !defined PROGRAM_WATER && !defined PROGRAM_CLRWL_TRANSLUCENT
 #define AIR_NEAR // small and close by: only the haze goes over it

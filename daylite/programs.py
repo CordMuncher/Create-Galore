@@ -70,6 +70,8 @@ add("clrwl_shadow", {"vsh": "clrwl_shadow.vsh", "fsh": "clrwl_shadow.fsh"})
 add("prepare", {"csh": "shafts.csh"}, sky_only=True)
 # The sun in the air near you, from that map, an eighth of its box a frame (AIR_QUALITY 2).
 add("prepare1", {"csh": "beams.csh"}, sky_only=True)
+# What lies round each place near you: the sky it sees, what the blocks there send it, the sun. A few of its groups a frame.
+add("prepare2", {"csh": "surroundings.csh"})
 
 # The shade in corners (AO_QUALITY), then every surface lit, with the sky, the clouds and the air.
 add("deferred", {"csh": "ao.csh"})
