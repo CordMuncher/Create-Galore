@@ -88,8 +88,8 @@ void main() {
         water /= weight;
         float by_day = g_light_dir.w * smoothstep(0.3, 0.6, g_light_dir.y);
         float cover = 0.41 + 0.41 * valley;
-        cover = mix(cover, mix(0.55, 0.1, max(smoothstep(0.7, 1.0, water), by_day)), smoothstep(0.1, 0.6, water));
-        float tall = mix(8.0 + 0.4 * min(relief, 40.0), 7.0, smoothstep(0.0, 0.25, water));
+        cover = mix(cover, mix(0.7, 0.1, max(smoothstep(0.7, 1.0, water), by_day)), smoothstep(0.1, 0.6, water));
+        float tall = mix(8.0 + 0.4 * min(relief, 40.0), 5.0, smoothstep(0.0, 0.25, water));
         result = vec4(floor_y, tall, cover * smoothstep(0.5, 0.95, weight / whole), 1.0);
     }
     vec3 at = vec3(vec2(middle * 4 - cameraPositionInt.xz) - cameraPositionFract.xz, 0.0).xzy;

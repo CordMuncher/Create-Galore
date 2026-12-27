@@ -88,7 +88,13 @@ bool stands_there(vec4 clip) {
 // past the corner between them (or the foam would break off square where the land turns). In a pond nothing runs up, and it
 // has only a trace. Nor does anything run up out of water that doesn't fill its block (a stream spreading over a field): its
 // thin end lies on the ground, and a line of foam round it is a white hem.
+// Round a floor that only lies on the water (a dock's deck between its posts, a raft) it is a trace too: a wave runs on
+// under it. That the block copy tells (what is past its edge a block lower), as from above the floor hides it.
 // (Vector keeps a map of the shore for this, out of its copy of the blocks.)
+bool water_under(vec3 scene_pos, ivec3 beside) {
+    uint w = grid_word(cameraPositionInt + ivec3(floor(cameraPositionFract + scene_pos - vec3(0.0, 0.01, 0.0))) + beside);
+    return w != 0u && (palette_word(w & 0xffffu, 0u) & PAL_WATER) != 0u;
+}
 #if WATER_QUALITY == 0
 const float shore_reach = 28.0;
 #else
@@ -109,13 +115,16 @@ float shore_edge(WaterSpot spot, float distance_away, float room) {
     vec4 past_z = gbufferProjection * vec4(gbufferModelView[2].xyz, 0.0) * ((gap.y + 0.1) * (f.y < 0.0 ? -1.0 : 1.0));
     float off = wide;
     vec4 across = vec4(0.0); // from here past the block's other side
+    ivec3 beside = ivec3(0); // the block past the side it is, one lower
     if (gap.x < wide && stands_there(here + past_x)) {
         off = gap.x;
         across = past_x * (-(1.1 - gap.x) / (gap.x + 0.1));
+        beside = ivec3(f.x < 0.0 ? -1 : 1, -1, 0);
     }
     if (gap.y < off && stands_there(here + past_z)) {
         off = gap.y;
         across = past_z * (-(1.1 - gap.y) / (gap.y + 0.1));
+        beside = ivec3(0, -1, f.y < 0.0 ? -1 : 1);
     }
     if (off < wide && stands_there(here + across)) {
         full *= 0.15; // a ditch: no wave comes up in it
@@ -123,6 +132,10 @@ float shore_edge(WaterSpot spot, float distance_away, float room) {
     float corner = length(gap);
     if (corner < off && stands_there(here + past_x + past_z)) {
         off = corner;
+        beside = ivec3(f.x < 0.0 ? -1 : 1, -1, f.y < 0.0 ? -1 : 1);
+    }
+    if (off < wide && water_under(spot.scene, beside)) {
+        full *= 0.25;
     }
     return full * (1.0 - off / wide) * (0.5 + 0.25 * lap) * mix(0.5, 1.0, room) * smoothstep(0.3, 0.7, spot.levels.y)
             * (1.0 - smoothstep(0.6 * shore_reach, shore_reach, distance_away));
