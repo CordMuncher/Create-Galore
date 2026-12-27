@@ -3,7 +3,8 @@
 the rig's order "vertices FILE N" (RigModels.java); stop the world first ("cmd tick freeze") when two files are compared.
 
     python3 shaderpack2/tools/rig/models.py same BEFORE AFTER    every face against its like, element by element
-    python3 shaderpack2/tools/rig/models.py motion FILE          whether cg_prev_pos is where that corner was a frame ago
+    python3 shaderpack2/tools/rig/models.py motion FILE          whether cg_prev_pos is where that corner was a frame ago,
+                                                                 and whether a corner without one stood still
 
 "same" takes the faces of a buffer in any order, since Sodium writes a cube's in another one than the game. Faces that are
 only a line on the screen or on the texture are counted apart: their normal or tangent is whatever the writer makes of it."""
@@ -76,23 +77,30 @@ def same(before, after):
 def motion(name):
     frames = collections.defaultdict(list)
     for x in read(name):
-        if "cg_prev_pos" in x.at:
+        if "cg_prev_pos" in x.at and "shadow" not in x.at: # the shadow map needs no motion
             frames[x.frame].append(x)
     for f in sorted(frames)[1:]:
         now, before = frames[f], frames[f - 1]
-        known = right = moved = left_out = 0
+        known = right = moved = left_out = still = missed = 0
+        worst = 0.0
         for x, y in zip(now, before):
             said = x.get("cg_prev_pos")
             on = said[:, 3] == 2
             if len(now) != len(before) or x.many != y.many:
-                left_out += int(on.sum())
+                left_out += x.many
                 continue
             was = y.get("Position") + y.camera - x.camera
+            # One that says nothing gets the camera's motion, which is right if it stood still in the world: how far it went.
+            went = np.linalg.norm(was - x.get("Position"), axis=1)[~on]
+            still += int((went < 1e-3).sum())
+            missed += int((went >= 1e-3).sum())
+            worst = max(worst, float(went.max(initial=0)))
             known += int(on.sum())
             right += int((np.linalg.norm(said[on, :3] - was[on], axis=1) < 1e-3).sum())
             moved += int((np.linalg.norm(said[on, :3] - x.get("Position")[on], axis=1) > 1e-3).sum())
-        print("frame %d: %d corners say where they were, %d are right, %d of them moved; the camera by %.3f; %d not compared"
-              % (f, known, right, moved, np.linalg.norm(now[0].camera - before[0].camera), left_out))
+        print("frame %d: %d corners say where they were, %d are right, %d of them moved; %d say nothing and stood still, %d "
+              "moved, by at most %.4f; the camera by %.3f; %d not compared"
+              % (f, known, right, moved, still, missed, worst, np.linalg.norm(now[0].camera - before[0].camera), left_out))
 
 
 if len(sys.argv) == 4 and sys.argv[1] == "same":

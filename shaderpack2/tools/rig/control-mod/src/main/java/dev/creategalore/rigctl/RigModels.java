@@ -15,7 +15,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The order "vertices FILE N": every buffer of vertices the game builds during the next N frames, as written, so two ways of
  * writing the same mobs can be compared corner by corner (models.py reads it). Per buffer: a line with the frame, the camera,
- * the length of a vertex, how many there are and where each element begins, then the bytes.
+ * the length of a vertex, how many there are and where each element begins ("shadow=1" if it is for the shadow map), then the
+ * bytes.
  */
 public final class RigModels {
     private static Path file;
@@ -67,6 +68,9 @@ public final class RigModels {
         for (VertexFormatElement e : format.getElements()) {
             line.append(' ').append(format.getElementName(e)).append('=').append(format.getOffset(e));
         }
+        if (shadows()) {
+            line.append(" shadow=1");
+        }
         ByteBuffer from = mesh.vertexBuffer().duplicate();
         byte[] bytes = new byte[from.remaining()];
         from.get(bytes);
@@ -76,6 +80,16 @@ public final class RigModels {
             to.write(bytes);
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** Whether Iris draws its shadow map now (asked by name: the control mod is built without Iris). */
+    private static boolean shadows() {
+        try {
+            return (boolean) Class.forName("net.irisshaders.iris.shadows.ShadowRenderingState")
+                    .getMethod("areShadowsCurrentlyBeingRendered").invoke(null);
+        } catch (ReflectiveOperationException e) {
+            return false;
         }
     }
 }
