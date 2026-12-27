@@ -103,9 +103,19 @@ vec3 sway(int number, inout vec4 view_pos, inout vec3 scene_pos, out vec3 scene_
     float sky = clamp(gl_MultiTexCoord1.y / 240.0, 0.0, 1.0);
     bool aboard = cg_object_motion[3][3] != 0.0;
     vec3 foot = plant_foot(number, rest, to_middle);
-    float before = frameTimeCounter - frameTime;
-    vec3 now = plant_offset(number, rest, to_middle, normal, sky, aboard, SWAY_REACH, frameTimeCounter, wash_at(foot), crowd_at(foot));
-    vec3 was = plant_offset(number, rest, to_middle, normal, sky, aboard, SWAY_REACH, before, wash_before(foot), crowd_before(foot));
+    // Nearly every plant stands where no machine blows and nobody walks: one read says so for this frame and the last.
+    vec3 blown_now = vec3(0.0), blown_was = vec3(0.0), crowd_now = vec3(0.0), crowd_was = vec3(0.0);
+    uint reached = wash_mask(foot);
+    if ((reached & wash_air) != 0u) {
+        blown_now = wash_at(foot);
+        blown_was = wash_before(foot);
+    }
+    if ((reached & wash_bodies) != 0u) {
+        crowd_now = crowd_at(foot);
+        crowd_was = crowd_before(foot);
+    }
+    vec3 now = plant_offset(number, rest, to_middle, normal, sky, aboard, SWAY_REACH, frameTimeCounter, blown_now, crowd_now);
+    vec3 was = plant_offset(number, rest, to_middle, normal, sky, aboard, SWAY_REACH, frameTimeCounter - frameTime, blown_was, crowd_was);
     scene_pos = rest + now;
     scene_was = rest + was;
     view_pos.xyz += mat3(gbufferModelView) * now;

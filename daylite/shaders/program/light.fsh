@@ -7,7 +7,10 @@
 #include "/lib/light.glsl"
 #include "/lib/hand_light.glsl"
 #include "/lib/foliage.glsl"
-#include "/lib/surface_light.glsl"
+#include "/lib/mirror.glsl"
+#if !defined SHADOW_MAP
+#include "/lib/body_shade.glsl"
+#endif
 #include "/lib/far_lights.glsl"
 #include "/lib/far_slope.glsl"
 #include "/lib/air.glsl"
@@ -24,7 +27,7 @@ layout(rgba32f) uniform image2D cg_globals_img; // only g_hand_sun is written he
 uniform float frameTime;
 #endif
 
-#ifdef WATER_REFRACTION
+#ifdef SCENE_KEPT
 /* RENDERTARGETS: 0,5 */
 layout(location = 0) out vec4 out_color;
 layout(location = 1) out vec4 out_scene; // before the air, for the water to look into (lib/water_pass.glsl)
@@ -107,6 +110,11 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
 #endif
     float ao = mix(1.0, s.ao, AO_STRENGTH);
     float corners = 1.0;
+#if !defined SHADOW_MAP
+    float stood_on = lod ? 0.0 : body_shade(scene, s.face);
+    parts.sun *= 1.0 - 0.9 * stood_on;
+    ao *= 1.0 - 0.35 * stood_on;
+#endif
 #if AO_QUALITY >= 1
     if (!lod && !thin && s.material != MAT_ENTITY) {
         corners = mix(1.0, texelFetch(cg_ao_tex, texel, 0).r, AO_STRENGTH);
@@ -136,7 +144,14 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     float soft_light = luminance(parts.sky) * pow(parts.shade, 2.2) + 0.004;
     float quiet = soft_light / (luminance(mix_light(parts)) + 0.004);
     vec3 paint = s.albedo * pow(s.drawing, -0.35 * clamp(quiet, 0.0, 1.0));
-    vec3 color = lit_color(parts, burning(paint * (1.0 - 0.25 * s.metal), s.emission), night_strength(s.sky, parts.sky));
+    // What a shiny surface mirrors is taken off its paint in the same measure (lib/mirror.glsl).
+    vec3 share = shines(s) ? mirror_share(s, v) : vec3(0.0);
+    paint *= 1.0 - mix(max3(share), 0.55, s.metal);
+    vec3 color = lit_color(parts, burning(paint, s.emission), night_strength(s.sky, parts.sky));
+    if (max3(share) > 0.0) {
+        vec3 around = parts.sky * parts.shade + lamp_light(parts.block);
+        color += share * mirrored_light(s, scene, v, around);
+    }
 #if defined SUNLIGHT
     if (thin) {
         color += g_light_color.rgb * shadow_edge(reach) * leaf_glow(s.albedo, v, l) * s.subsurface;
@@ -158,7 +173,7 @@ void main() {
     }
 #endif
     out_color = vec4(0.0, 0.0, 0.0, 1.0);
-#ifdef WATER_REFRACTION
+#ifdef SCENE_KEPT
     out_scene = out_color;
 #endif
     if (outside_render_area(gl_FragCoord.xy)) {
@@ -178,7 +193,7 @@ void main() {
         if (s.material == MAT_HAND && DEBUG_VIEW == 0) {
             color = burning(s.albedo * (1.0 - 0.25 * s.metal), s.emission) * hand_light(s.normal, vec2(s.block, s.sky), s.emission) + added;
             out_color.rgb = color;
-#ifdef WATER_REFRACTION
+#ifdef SCENE_KEPT
             out_scene.rgb = color;
 #endif
             return;
@@ -189,7 +204,7 @@ void main() {
     out_color.rgb = color;
     return;
 #endif
-#ifdef WATER_REFRACTION
+#ifdef SCENE_KEPT
     out_scene.rgb = color;
 #endif
 #if defined VOLUME_CLOUDS
