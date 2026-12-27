@@ -112,27 +112,29 @@ Mist mist_along(vec3 dir, float dist) {
         return m;
     }
     vec2 world = vec2(cameraPositionInt.xz & 8191) + cameraPositionFract.xz - cloud_drift();
-    // The parts grow away from the eye, as what they cover on the screen shrinks.
+    // The parts grow away from the eye, as what they cover on the screen shrinks. Where they lie doesn't hang on where the
+    // look ends, and the banks are read at their middles: so a bank runs on behind a tree's edge and in front of it.
     float first = max(t0, 10.0);
-    float grow = pow(max(t1, first + 1.0) / first, 1.0 / float(mist_looks));
+    float grow = pow(max(mist_reach, first + 1.0) / first, 1.0 / float(mist_looks));
     float a = t0;
-    float b = first;
+    float whole = first;
     float clear = 1.0;
-    for (int i = 0; i < mist_looks; i++) {
-        b = min(b * grow, t1);
-        if (b <= a) {
-            break;
-        }
+    for (int i = 0; i < mist_looks && a < t1; i++) {
+        float bank_at = min(0.5 * (a + whole * grow), t1);
+        whole *= grow;
+        float b = min(whole, t1);
         float t = 0.5 * (a + b);
         vec2 xz = dir.xz * t;
-        vec4 wide = textureLod(cg_cloud_noise, vec3((world + xz) / 1024.0, 0.21).xzy, 0.0);
-        vec4 fine = textureLod(cg_cloud_noise, vec3((world + xz) / 256.0, 0.63).xzy, 0.0);
+        vec2 spot = world + dir.xz * bank_at;
+        vec4 wide = textureLod(cg_cloud_noise, vec3(spot / 1024.0, 0.21).xzy, 0.0);
+        vec4 fine = textureLod(cg_cloud_noise, vec3(spot / 256.0, 0.63).xzy, 0.0);
         // Read a little beside the spot, now here, now there, so a bank's edge wanders and never runs along the map's places.
         vec4 ground = mist_map(xz + (fine.rg - 0.5) * 40.0);
         // Where the noise is high the mist stands well over the low ground, where it is low its top dips under it and the
-        // land is clear. A long part sees many banks at once: there they even out.
+        // land is clear. A long part sees many banks at once: there they even out, though never all the way, or the mist over
+        // a lake would be one band with a straight edge.
         float bank = smoothstep(0.42, 0.64, mix(wide.a, fine.a, 0.3) + ground.z - 0.5);
-        bank = mix(bank, ground.z, smoothstep(60.0, 200.0, b - a));
+        bank = mix(bank, min(ground.z, smoothstep(0.25, 0.75, ground.z)), 0.55 * smoothstep(60.0, 200.0, b - a));
         float top = ground.x + ground.y * (1.6 * bank - 0.6);
         float soft = 0.7 + 0.07 * ground.y + 0.002 * t;
         float ya = y0 + dir.y * a;

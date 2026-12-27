@@ -22,6 +22,7 @@
 #include "/lib/water_wash.glsl"
 #include "/lib/water_maps.glsl"
 #include "/lib/near_lamps.glsl"
+#include "/lib/world.glsl"
 
 uniform sampler2D depthtex1;  // the world without what is see-through
 #if defined DISTANT_HORIZONS || defined PROGRAM_DH_WATER
@@ -31,6 +32,9 @@ uniform mat4 dhProjectionInverse;
 #endif
 #ifdef WATER_REFRACTION
 uniform sampler2D colortex5;
+#endif
+#if defined COLORED_LIGHT && !defined COLORED_LIGHT_HERE
+uniform sampler3D cg_glow_tex; // the coloured light (lib/colored_light.glsl)
 #endif
 
 struct WaterSpot {
@@ -59,7 +63,7 @@ vec2 splash_ring(vec3 world) {
     return d / max(r, 1e-3) * cos(TAU * x / 0.2) * env * 0.6;
 }
 
-// Whether the block at a spot (its place on the screen, clip space) stands out of the water, as far as the screen can tell:
+// Whether something stands out of the water at a spot (its place on the screen, clip space), as far as the screen can tell:
 // what is drawn there is about as far off as the spot itself, not the bed behind it, nor something far before it.
 bool stands_there(vec4 clip) {
     vec2 at = clip.xy / clip.w;
@@ -71,11 +75,10 @@ bool stands_there(vec4 clip) {
     return shown < clip.w + 0.25 && shown > clip.w - 0.8;
 }
 
-// The soft pale edge water has where it meets the land, wider as each wave runs up and thin as it draws back. The land's
-// edges are the blocks', so it is enough to know which blocks beside a spot's own stand out of the water, and of those only
-// the three round the corner the spot is nearest to can be close enough. (The one across the corner counts too, or the edge
-// would break off square where the land turns.) A post or a lone rock, with water again behind it, has only a trace of it;
-// so has a pond, where nothing runs up.
+// The soft pale edge water has where it meets the land, a dock or a post, wider as each wave runs up and thin as it draws
+// back. Edges are the blocks', so it is enough to look just past the two sides of its block that a spot is nearest to, and
+// past the corner between them (or the foam would break off square where the land turns). In a pond nothing runs up, and it
+// has only a trace.
 // (Vector keeps a map of the shore for this, out of its copy of the blocks.)
 #if WATER_QUALITY == 0
 const float shore_reach = 28.0;
@@ -90,22 +93,22 @@ float shore_edge(WaterSpot spot, float distance_away, float room) {
     if (min(gap.x, gap.y) >= wide) {
         return 0.0;
     }
-    vec4 middle = gbufferProjection * (gbufferModelView * vec4(spot.scene + vec3(-f.x, 0.11, -f.y), 1.0));
-    vec4 along_x = gbufferProjection * vec4(gbufferModelView[0].xyz, 0.0) * (f.x < 0.0 ? -1.0 : 1.0);
-    vec4 along_z = gbufferProjection * vec4(gbufferModelView[2].xyz, 0.0) * (f.y < 0.0 ? -1.0 : 1.0);
-    float white = 0.0;
-    if (gap.x < wide && stands_there(middle + along_x)) {
-        white = (1.0 - gap.x / wide) * (stands_there(middle + 2.0 * along_x) ? 1.0 : 0.35);
+    // (Level with the block's top, where a floor over the water ends too, and a hand's breadth in.)
+    vec4 here = gbufferProjection * (gbufferModelView * vec4(spot.scene + vec3(0.0, 0.11, 0.0), 1.0));
+    vec4 past_x = gbufferProjection * vec4(gbufferModelView[0].xyz, 0.0) * ((gap.x + 0.1) * (f.x < 0.0 ? -1.0 : 1.0));
+    vec4 past_z = gbufferProjection * vec4(gbufferModelView[2].xyz, 0.0) * ((gap.y + 0.1) * (f.y < 0.0 ? -1.0 : 1.0));
+    float off = wide;
+    if (gap.x < wide && stands_there(here + past_x)) {
+        off = gap.x;
     }
-    if (gap.y < wide && stands_there(middle + along_z)) {
-        white = max(white, (1.0 - gap.y / wide) * (stands_there(middle + 2.0 * along_z) ? 1.0 : 0.35));
+    if (gap.y < off && stands_there(here + past_z)) {
+        off = gap.y;
     }
     float corner = length(gap);
-    if (white == 0.0 && corner < wide && stands_there(middle + along_x + along_z)) {
-        vec4 behind = middle + along_x + along_z + (gap.x > gap.y ? along_x : along_z);
-        white = (1.0 - corner / wide) * (stands_there(behind) ? 1.0 : 0.35);
+    if (corner < off && stands_there(here + past_x + past_z)) {
+        off = corner;
     }
-    return white * (0.6 + 0.25 * lap) * mix(0.5, 1.0, room) * smoothstep(0.3, 0.7, spot.levels.y)
+    return (1.0 - off / wide) * (0.5 + 0.25 * lap) * mix(0.5, 1.0, room) * smoothstep(0.3, 0.7, spot.levels.y)
             * (1.0 - smoothstep(0.6 * shore_reach, shore_reach, distance_away));
 }
 
@@ -226,6 +229,27 @@ float sun_on_water(vec3 scene, vec2 slope, float sky, bool near, float far_land)
     return beyond * far_land;
 }
 
+// The lamps' light on the water as a whole, its foam and what floats in it. With coloured light, theirs: read once, between the
+// blocks over the spot, where a wall would ask nine times (lib/colored_light.glsl). Water has no corners to get wrong.
+vec3 lamps_over_water(vec3 scene, float level) {
+    // (Half of what a floor would take: all of it turns the water round a lit dock to teal.)
+    vec3 light = 4.0 * compress_light(0.5 * lamp_by_level(level, vec3(0.0, 1.0, 0.0)));
+#if defined COLORED_LIGHT && WATER_QUALITY >= 2
+    vec3 p = scene + cameraPositionFract + vec3(0.0, 0.6, 0.0);
+    vec3 size = vec3(VOX_X, VOX_Y, VOX_X);
+    vec3 room = size * 0.5 - 2.0 - abs(p);
+    float trust = smoothstep(0.0, 12.0, min(room.x, min(room.y, room.z)));
+    if (trust > 0.0) {
+        // (Clamped, so the volume's two sides aren't mixed where its slots wrap round.)
+        vec3 slot = clamp(mod(p + vec3(grid_slot(cameraPositionInt)), size), vec3(0.5), size - 0.5);
+        vec4 near = textureLod(cg_glow_tex, slot / (size * vec3(2.0, 1.0, 1.0)), 0.0);
+        // (A whole block beside it holds no light: only the open ones count.)
+        light = mix(light, 3.5 * compress_light(near.rgb * (0.6 / clamp(near.a, 0.25, 1.0))), trust);
+    }
+#endif
+    return light;
+}
+
 #if defined COLORED_LIGHT
 // The near lamps' paths of light on it (lib/near_lamps.glsl): each one's mirror image, drawn out towards you by the waves,
 // worked out from how their slopes are spread (n: the surface's normal with the waves a pixel shows; rough: the variance
@@ -234,14 +258,16 @@ vec3 lamp_paths(vec3 scene, vec3 to_eye, vec3 n, float rough, float fresnel) {
     vec3 sum = vec3(0.0);
     vec2 slope = n.xz / max(n.y, 0.1);
     float spread = rough + 0.004;
-    for (int i = 0; i < near_lamps; i++) {
+    for (uint left = lamps_this_way(scene); left != 0u; left &= left - 1u) {
         vec3 lamp, light;
-        if (!near_lamp(i, lamp, light)) {
+        if (!near_lamp(findLSB(left), lamp, light)) {
             break;
         }
         vec3 to = lamp - scene;
         float d2 = dot(to, to);
-        if (to.y <= 0.0 || d2 > 1600.0) {
+        // How far aside of the way to the lamp this is, against how far its path can reach: at that it has run out.
+        float aside = abs(lamp.x * scene.z - lamp.z * scene.x) / max(length(lamp.xz) * length(scene.xz) * lamp_path_reach(lamp), 1e-3);
+        if (to.y <= 0.0 || d2 > 1600.0 || aside > 1.0) {
             continue;
         }
         vec3 h = normalize(to * inversesqrt(d2) + to_eye); // the tilt that mirrors the lamp to you
@@ -251,7 +277,7 @@ vec3 lamp_paths(vec3 scene, vec3 to_eye, vec3 n, float rough, float fresnel) {
         // Never brighter than the lamp's own mirror image, and in a deeper, yellower version of its colour: the water's
         // blue is under it, which would else turn amber to pink.
         light *= light / max(max3(light), 1e-4) * vec3(1.0, 1.6, 0.1);
-        sum += light * (1.0 - exp(-strength)) * (1.0 - smoothstep(900.0, 1600.0, d2));
+        sum += light * (1.0 - exp(-strength)) * (1.0 - smoothstep(900.0, 1600.0, d2)) * (1.0 - smoothstep(0.7, 1.0, aside));
     }
     // From afar, where water mirrors the most and a whole row of lamps falls into one spot, it stays under their own
     // brightness.
@@ -450,9 +476,13 @@ vec3 land_tone(vec3 c, float dist) {
     return mix(c, mix(vec3(luminance(c)), c, 0.6) * vec3(0.66, 0.74, 0.78), far_off);
 }
 
-float land_kept(vec3 r, float dist) {
+// Close before you, where each wave is a shape, only the sky is in its back, whatever stands beyond the bay: the long pale
+// strokes that makes are what the water lives by, and with the land's dark in them it lies there like blue paint.
+float land_kept(vec3 from, vec3 r, float dist) {
     float up = r.y / max(length(r.xz), 1e-3);
-    return 1.0 - 0.85 * smoothstep(0.22, 0.55, up) * smoothstep(12.0, 48.0, dist);
+    float down_on_it = max(-from.y, 0.0) / max(length(from.xz), 1e-3);
+    float lost = max(0.85 * smoothstep(0.22, 0.55, up), 0.95 * smoothstep(0.1, 0.24, down_on_it));
+    return 1.0 - lost * smoothstep(12.0, 48.0, dist);
 }
 
 // The land in the mirror: what of the look it hides (a) and its colour before the air.
@@ -463,7 +493,7 @@ vec4 mirrored_land(vec3 scene, WaterPlace place, vec3 r, float spread, out float
     float soft = 0.012 + 0.25 * spread;
     float cover = smoothstep(-soft, soft, land.rise - up);
     // Right behind the water the map's 4 blocks are too coarse to be a shore.
-    cover *= smoothstep(6.0, 20.0, land.far_off) * land_kept(r, land.far_off);
+    cover *= smoothstep(6.0, 20.0, land.far_off) * land_kept(scene, r, land.far_off);
     if (cover <= 0.0) {
         return vec4(0.0);
     }
@@ -507,7 +537,7 @@ vec3 mirrored(vec3 from, WaterPlace place, vec3 r, float spread, float fresnel) 
         c = mix(c, sky_there, seen.knows * (1.0 - seen.hit) * worth);
         if (seen.hit > 0.0) {
             vec3 there = mirrored_through_air(land_tone(seen.color, seen.dist), sky_there, seen.dist);
-            c = mix(c, mix(sky_there, there, land_kept(r, seen.dist)), seen.hit * worth);
+            c = mix(c, mix(sky_there, there, land_kept(from, r, seen.dist)), seen.hit * worth);
         }
     }
 #endif
@@ -601,7 +631,7 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
     land = spot.levels.y > 0.05 ? sun_on_water(spot.scene, w.slope, spot.levels.y, spot.near, weather.land) : 0.0;
     clouds = weather.clouds;
 #endif
-    vec3 light_here = forward_light(lit_face, spot.scene, spot.levels, 1.0, vec3(land * clouds));
+    vec3 light_here = forward_light(lit_face, spot.scene, lamps_over_water(spot.scene, spot.levels.x), spot.levels, 1.0, vec3(land * clouds));
 
     vec3 shown;
     if (inside) {
@@ -638,14 +668,13 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
 #endif
 
 #if defined COLORED_LIGHT
-    if (!inside && !side && spot.near) {
 #if defined SUNLIGHT
-        float by_day = 1.0 - 0.9 * (1.0 - g_night) * spot.levels.y;
+    float dark = 1.0 - (1.0 - g_night) * spot.levels.y; // (by day the light all round leaves nothing of them)
 #else
-        const float by_day = 1.0;
+    const float dark = 1.0;
 #endif
-        // (By day the light all round leaves next to nothing of them.)
-        road += lamp_paths(spot.scene, to_eye, n, surface.spread * surface.spread * 0.25, fresnel) * by_day;
+    if (!inside && !side && spot.near && dark > 0.02) {
+        road += lamp_paths(spot.scene, to_eye, n, surface.spread * surface.spread * 0.25, fresnel) * dark;
     }
 #endif
 
