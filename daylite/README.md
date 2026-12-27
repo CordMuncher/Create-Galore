@@ -37,7 +37,7 @@ come from the same way of estimating, and from timing both packs in the same sof
 | Clouds | the same clouds, few looks | shaded in depth | fine | every fold |
 | Water | waves, sky, wakes, foam, wash | bends what is under it | mirrors the shore | finer, further |
 | Surfaces | colour | gloss, wet ground | relief, puddles | shiny things mirror |
-| Air | haze of distance, evening gold | mist, curtains of rain, smog | sunbeams, shafts under water | the same |
+| Air | haze of distance, evening gold | mist, curtains of rain, smog | sunbeams | the same |
 
 On every level: grass, leaves and water move with the one wind, part for you and lie flat under a rotor; boats leave wakes
 and foam; the hours, the sky, the haze and the grade are the painted daylight's.

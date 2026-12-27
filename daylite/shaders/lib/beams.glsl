@@ -56,35 +56,6 @@ vec4 beam_at(vec3 scene_pos) {
     vec4 sun = coarse < 1.0 ? beam_box_at(scene_pos, 0) : vec4(0.0);
     return coarse > 0.0 ? mix(sun, beam_box_at(scene_pos, 1), coarse) : sun;
 }
-
-// The shafts the waves' lenses throw into the water round you, up to dist blocks along a look: how much of the sun comes
-// down them, as it dims on its way to you. Each look asks which bright patch of the surface the light at that place came
-// through. The further apart the looks fall on that pattern, the more it gives way to its average: the shafts are clear by
-// your side and towards the sun, run together further off, and never show the looks' steps.
-vec3 water_shafts(vec3 dir, float dist, vec3 dims) {
-    const int looks = 8;
-    const float reach = 30.0;
-    float most = min(dist, reach);
-    vec3 l = g_light_dir.xyz;
-    l = vec3(l.xz * 0.75, sqrt(1.0 - 0.5625 * dot(l.xz, l.xz))).xzy; // bent at the surface
-    vec2 lean = l.xz / l.y;
-    vec2 eye = vec2(cameraPositionInt.xz & 1023) + cameraPositionFract.xz - lean * (cameraPosition.y - 62.0);
-    vec2 across = dir.xz - lean * dir.y; // how fast a look runs over the pattern
-    float clock = frameTimeCounter / 3600.0;
-    vec3 sum = vec3(0.0);
-    float a = 0.0;
-    for (int i = 1; i <= looks; i++) {
-        float b = most * pow(float(i) / float(looks), 1.6);
-        float t = 0.5 * (a + b);
-        vec2 at = eye + across * t;
-        float n = textureLod(cg_cloud_noise, vec3(at.x / 16.0, 0.15 + clock * 90.0, at.y / 16.0), 0.0).a
-                + textureLod(cg_cloud_noise, vec3(at.y / 32.0, 0.65 - clock * 60.0, at.x / 32.0), 0.0).a;
-        float bright = mix(0.25, smoothstep(0.95, 1.5, n), exp(-0.12 * sqr(length(across) * (b - a))));
-        sum += beam_at(dir * t).rgb * exp(-dims * t) * (bright * (b - a));
-        a = b;
-    }
-    return sum;
-}
 #endif
 
 #endif

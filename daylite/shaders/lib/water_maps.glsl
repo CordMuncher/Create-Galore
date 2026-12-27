@@ -12,7 +12,7 @@
 //   Vector sends a ray through its copy of the world for each. (It is worked out as a strip, 256 round x 64 out.)
 // - The weather on the water (twice 128 x 128): the gusts, the calm and the choppy stretches, how much room the swell has (a
 //   pond or a river stays calm where the sea rolls), and what the clouds and the far land let through of the sun.
-// - The light lines on the bed (caustics; 188 x 188): the waves' own (lib/waves.glsl), the finest three bands of them, on a
+// - The light lines on the bed (caustics; 188 x 188): the waves' own (lib/waves.glsl), two bands of their ripples, on a
 //   tile that repeats every 16 blocks of their grid. What is under water reads it once.
 //
 // The strip and the tile keep a texel more at each side, the same as the one over at the other side, so the hardware can
@@ -36,6 +36,7 @@ const ivec2 land_disc_origin = ivec2(128, 2092);
 const ivec2 sun_disc_origin = ivec2(0, 2220);
 const ivec2 soft_disc_origin = ivec2(128, 2220);
 const int soft_disc_size = 64;
+const ivec2 shafts_origin = ivec2(0, 2348); // the sun's shafts under water (lib/under_water.glsl)
 const int disc_size = 128;
 
 // How far off the skyline's rows lie: 4 blocks apart at your feet, 45 at the end of it, about 1100 blocks off.

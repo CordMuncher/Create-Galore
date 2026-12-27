@@ -17,7 +17,7 @@
 #include "/lib/sky.glsl"
 #include "/lib/haze.glsl"
 #include "/lib/realm_air.glsl"
-#include "/lib/water.glsl"
+#include "/lib/under_water.glsl"
 #include "/lib/far_shadow.glsl"
 
 #if defined SUNLIGHT && AIR_QUALITY >= 1 && !defined AIR_NEAR
@@ -30,8 +30,6 @@
 #include "/lib/lamp_air.glsl"
 #endif
 
-uniform int isEyeInWater;
-uniform ivec2 eyeBrightnessSmooth;
 uniform float far; // Minecraft's render distance in blocks
 #ifdef DISTANT_HORIZONS
 uniform int dhRenderDistance;
@@ -55,7 +53,6 @@ const float GOLD = 0.0026;       // what floats in the evening air, per block
 const float BEAM = 0.005;        // what a beam shines on outdoors
 const float BEAM_INDOORS = 0.07; // and in a room
 const float SMOG = 0.022;
-const float SHAFTS = 0.22;       // what the sun's shafts shine on under water, per block
 
 // How much light air sends on that goes on nearly straight, for the cosine to where it came from.
 float forward_light_share(float cos_theta, float g) {
@@ -173,13 +170,7 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
 // All of it but the lamps' halos.
 vec3 air_alone(vec3 color, vec3 dir, float dist, float solid) {
     if (isEyeInWater == 1) {
-        color = water_inside(color, dir, min(dist, 96.0), water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
-#if AIR_QUALITY >= 2 && defined SHADOW_MAP && defined SUNLIGHT && !defined AIR_NEAR
-        float forward = 0.02 + 0.055 * forward_light_share(dot(dir, g_light_dir.xyz), 0.7);
-        color += water_shafts(dir, dist, water_extinction_inside) * g_light_color.rgb * vec3(0.55, 0.95, 1.0)
-                * (SHAFTS * forward * (1.0 - rainStrength));
-#endif
-        return color;
+        return through_water(color, dir, dist);
     }
     if (isEyeInWater == 2) {
         return mix(color, vec3(1.6, 0.35, 0.05), 1.0 - exp(-dist * 1.2));

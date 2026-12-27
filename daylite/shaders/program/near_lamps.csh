@@ -185,24 +185,28 @@ void main() {
     // Each thread goes over its share of the cells and keeps the three that count for the most.
     uint found[each_keeps] = uint[](0u, 0u, 0u);
     float score[each_keeps] = float[](0.0, 0.0, 0.0);
-    for (int i = me; i < cells.x * cells.y * cells.z; i += 64) {
+    for (int k = 0; k < cells.x * cells.y * cells.z / 64; k++) {
+        // (Mixed, or a whole row of lamps along a road or a dock would fall to the same thread.)
+        int i = k * 64 + ((me + k * 29) & 63);
         vec3 scene, light;
         if (!lamp_in(i, scene, light)) {
             continue;
         }
         float far_off = length(scene);
         float s = max3(light) * (1.0 - smoothstep(38.0, 46.0, far_off)) / (far_off * far_off + 20.0);
+        // What is behind you shows neither its path on the water nor its halo.
+        s *= dot(scene, vec3(gbufferModelView[0].z, gbufferModelView[1].z, gbufferModelView[2].z)) > 3.0 ? 0.05 : 1.0;
         // One that is in the list stays until another is clearly nearer.
-        for (int k = 0; k < near_lamps; k++) {
-            s *= (s_slot[k] & 0xffffu) == uint(i + 1) ? 1.3 : 1.0;
+        for (int m = 0; m < near_lamps; m++) {
+            s *= (s_slot[m] & 0xffffu) == uint(i + 1) ? 1.3 : 1.0;
         }
-        for (int k = 0; k < each_keeps; k++) {
-            if (s > score[k]) {
-                float s2 = score[k];
-                uint f2 = found[k];
-                score[k] = s;
-                found[k] = uint(i + 1);
-                for (int m = k + 1; m < each_keeps; m++) {
+        for (int at = 0; at < each_keeps; at++) {
+            if (s > score[at]) {
+                float s2 = score[at];
+                uint f2 = found[at];
+                score[at] = s;
+                found[at] = uint(i + 1);
+                for (int m = at + 1; m < each_keeps; m++) {
                     float s3 = score[m];
                     uint f3 = found[m];
                     score[m] = s2;

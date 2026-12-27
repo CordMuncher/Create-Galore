@@ -44,8 +44,9 @@ add("begin2", {"csh": "wakes.csh"})
 add("begin3", {"csh": "far_shadow.csh"}, sky_only=True)
 # The water's maps: the skyline it mirrors, the light lines on its bed, the sky in it and the wind on it.
 add("begin3_a", {"csh": "water_maps.csh"}, ["WATER_SKYLINE"], sky_only=True)
-add("begin3_b", {"csh": "water_maps.csh"}, ["WATER_LINES"], sky_only=True)
-add("begin3_c", {"csh": "water_maps.csh"}, ["WATER_DISCS"], sky_only=True)
+add("begin3_b", {"csh": "water_maps.csh"}, ["WATER_DISCS"], sky_only=True)
+# (Last of them: Iris stops looking for a pass's programs at the first one that is off, and Low has no light lines.)
+add("begin3_c", {"csh": "water_maps.csh"}, ["WATER_LINES"], sky_only=True)
 # The clouds' shadows and what water mirrors of them, a sixteenth a frame.
 add("begin4", {"csh": "clouds.csh"}, sky_only=True)
 # The lamps' coloured light, a step a frame (COLORED_LIGHT).
@@ -63,8 +64,10 @@ for kind in ("solid", "cutout"):
 add("shadow_water", {"vsh": "shadow.vsh", "fsh": "shadow.fsh"}, ["PROGRAM_SHADOW_TERRAIN", "PROGRAM_SHADOW_WATER"])
 add("clrwl_shadow", {"vsh": "clrwl_shadow.vsh", "fsh": "clrwl_shadow.fsh"})
 
+# The sun's shafts under water, for whoever swims (SUN_SHADOWS).
+add("prepare", {"csh": "shafts.csh"}, sky_only=True)
 # The sun in the air near you, from that map, an eighth of its box a frame (AIR_QUALITY 2).
-add("prepare", {"csh": "beams.csh"}, sky_only=True)
+add("prepare1", {"csh": "beams.csh"}, sky_only=True)
 
 # The shade in corners (AO_QUALITY), then every surface lit, with the sky, the clouds and the air.
 add("deferred", {"csh": "ao.csh"})

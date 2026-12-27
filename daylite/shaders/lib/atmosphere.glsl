@@ -32,7 +32,7 @@ const ivec2 skyview_size = ivec2(192, 108);
 // 128 x 128, cloud_map in lib/clouds.glsl), and the lane through the clouds (a map of 128 x 128 and its trail,
 // lib/cloud_lane.glsl); program/sky.csh makes these three each frame. Daylite's own come last (the one difference from
 // Vector's file): the skyline that water mirrors and the light lines on its bed (lib/water_maps.glsl), and more of the same kind, 768 rows.
-const ivec2 sky_atlas_size = ivec2(256, 2348);
+const ivec2 sky_atlas_size = ivec2(256, 2476);
 const ivec2 trans_origin = ivec2(0, 0);
 const ivec2 ms_origin = ivec2(0, 64);
 const ivec2 skyview_origin = ivec2(0, 96);

@@ -94,18 +94,20 @@ void main() {
 layout(local_size_x = 10, local_size_y = 10) in;
 const ivec3 workGroups = ivec3(19, 19, 1);
 
-const int lines_first = 4;     // the bands that draw them: ripples 0.9, 0.45 and 0.22 blocks from crest to crest
-const float lines_span = 16.0; // after which all three repeat (the waves' grid)
-const float lines_deep = 3.5;  // how far down the light is followed: where these waves draw their lines sharpest
+const int lines_first = 4;     // the two bands that draw them: ripples 0.9 and 0.45 blocks from crest to crest
+const int lines_last = 5;
+const float lines_weight[2] = float[](1.0, 0.6);
+const float lines_span = 16.0; // after which both repeat (the waves' grid)
+const float lines_deep = 4.0;  // how far down the light is followed: where these waves draw a net with few crossings
 
 // Those waves' slope at a point of their grid, along the wind and across it.
 vec2 lines_slope(vec2 q) {
     vec2 slope = vec2(0.0);
-    for (int k = lines_first; k < wave_bands; k++) {
+    for (int k = lines_first; k <= lines_last; k++) {
         vec4 t = (textureLod(cg_water_waves, wave_uv(q, k), 0.0) * 2.0 - 1.0) * wave_tex_peak;
         float swing = wave_swing(k);
         vec2 s = t.xy * cos(swing) + t.zw * sin(swing);
-        slope += vec2(s.x, (k & 1) == 0 ? s.y : -s.y) * wave_steep[k];
+        slope += vec2(s.x, (k & 1) == 0 ? s.y : -s.y) * (wave_steep[k] * lines_weight[k - lines_first]);
     }
     return slope * min(WATER_WAVES, 1.2);
 }
@@ -113,10 +115,10 @@ vec2 lines_slope(vec2 q) {
 // And how it changes from place to place: along-along, along-across, across-across (per block).
 vec3 lines_curve(vec2 q) {
     vec3 curve = vec3(0.0);
-    for (int k = lines_first; k < wave_bands; k++) {
+    for (int k = lines_first; k <= lines_last; k++) {
         float turn = fract(wave_swings[k] * (frameTimeCounter / 3600.0));
         vec3 c = (textureLod(cg_water_curve, vec3(wave_uv(q, k), turn + 0.5 / 16.0), 0.0).rgb * 2.0 - 1.0) * wave_curve_peak;
-        curve += vec3(c.x, (k & 1) == 0 ? c.y : -c.y, c.z) * (wave_steep[k] * length(vec2(wind_way)) / wave_span[k]);
+        curve += vec3(c.x, (k & 1) == 0 ? c.y : -c.y, c.z) * (wave_steep[k] * lines_weight[k - lines_first] * length(vec2(wind_way)) / wave_span[k]);
     }
     return curve * min(WATER_WAVES, 1.2);
 }
@@ -143,6 +145,7 @@ void main() {
     float focus = 1.0 / max(abs(determinant(spread)), 1e-4);
     float more = max(focus - 1.0, 0.0);
     focus = min(focus, 1.0) + more / (1.0 + more / (caustic_top - 1.0));
+    focus *= 1.07; // (what the bright lines' roll-off took)
     imageStore(cg_sky_img, lines_origin + texel, vec4(focus, 0.0, 0.0, 1.0));
 }
 
