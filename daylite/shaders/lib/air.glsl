@@ -72,8 +72,8 @@ vec3 lamps_glow(vec3 dir, float dist) {
 
 #if defined SUNLIGHT
 
-const float GOLD = 0.0022;       // what floats in the evening air, per block
-const float BEAM = 0.01;         // what a beam shines on outdoors
+const float GOLD = 0.0026;       // what floats in the evening air, per block
+const float BEAM = 0.005;        // what a beam shines on outdoors
 const float BEAM_INDOORS = 0.07; // and in a room
 const float SMOG = 0.022;
 
@@ -90,10 +90,10 @@ vec3 sun_in_mist(float cos_light, float low_sun) {
     return mix(g_light_color.rgb, luminance(g_light_color.rgb) * tone, 0.9 * low_sun);
 }
 
-// How many blocks of the evening's floating gold a look goes through: none close by, all of it at 240 blocks, a sum of
+// How many blocks of the evening's floating gold a look goes through: little close by, most of it at 240 blocks, a sum of
 // 144 that stops where the air is too far off to show it.
 float gold_run(float dist) {
-    return 144.0 * (1.0 - exp(-pow(dist / 130.0, 1.6)));
+    return 144.0 * (1.0 - exp(-pow(dist / 115.0, 1.25)));
 }
 
 // The Overworld's air. solid: 0 for the sky, which has the dry air in it already.
