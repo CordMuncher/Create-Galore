@@ -91,8 +91,8 @@ vec4 previous_clip_position(vec3 scene_pos, vec3 scene_was, vec4 clip) {
 
 #if defined PROGRAM_TERRAIN
 // The wind on this vertex (lib/plants.glsl): moves it, and says where it was last frame. Returns which way and how far
-// its plant leans at the vertex, for the light on it.
-vec3 sway(int number, inout vec4 view_pos, inout vec3 scene_pos, out vec3 scene_was) {
+// its plant leans at the vertex, for the light on it. gust: gust_pair's now and a frame ago, at plant_gust_place.
+vec3 sway(int number, inout vec4 view_pos, inout vec3 scene_pos, out vec3 scene_was, vec2 gust) {
     vec3 rest = scene_pos;
     scene_was = rest;
     if (dot(rest, rest) > SWAY_REACH * SWAY_REACH) {
@@ -104,8 +104,16 @@ vec3 sway(int number, inout vec4 view_pos, inout vec3 scene_pos, out vec3 scene_
     bool aboard = cg_object_motion[3][3] != 0.0;
     vec3 foot = plant_foot(number, rest, to_middle);
     float before = frameTimeCounter - frameTime;
-    vec3 now = plant_offset(number, rest, to_middle, normal, sky, aboard, SWAY_REACH, frameTimeCounter, wash_at(foot), crowd_at(foot));
-    vec3 was = plant_offset(number, rest, to_middle, normal, sky, aboard, SWAY_REACH, before, wash_before(foot), crowd_before(foot));
+    // Your machines' air and who stands here, now and a frame ago: one look says that there is neither, as nearly always.
+    vec3 wash = vec3(0.0), crowd = vec3(0.0), wash_was = vec3(0.0), crowd_was = vec3(0.0);
+    if (wash_mask(foot) != 0u) {
+        wash = wash_at(foot);
+        crowd = crowd_at(foot);
+        wash_was = wash_before(foot);
+        crowd_was = crowd_before(foot);
+    }
+    vec3 now = plant_offset(number, rest, to_middle, normal, sky, aboard, SWAY_REACH, frameTimeCounter, gust.x, wash, crowd);
+    vec3 was = plant_offset(number, rest, to_middle, normal, sky, aboard, SWAY_REACH, before, gust.y, wash_was, crowd_was);
     scene_pos = rest + now;
     scene_was = rest + was;
     view_pos.xyz += mat3(gbufferModelView) * now;
@@ -116,8 +124,11 @@ vec3 sway(int number, inout vec4 view_pos, inout vec3 scene_pos, out vec3 scene_
 void sway_and_shade(int number, inout vec4 view_pos, inout vec3 scene_pos, out vec3 scene_was) {
     vec3 rest = scene_pos;
     scene_was = rest;
-    vec3 lean = plant_moves(number) ? sway(number, view_pos, scene_pos, scene_was) : vec3(0.0);
     vec3 to_middle = at_midBlock.xyz / 64.0;
+    // (Turf doesn't move but shows the gust that runs over it, corner by corner.)
+    vec2 gust = gust_pair(number == BLOCK_TURF ? gust_place(rest) : plant_gust_place(number, rest, to_middle),
+                          frameTimeCounter, frameTimeCounter - frameTime);
+    vec3 lean = plant_moves(number) ? sway(number, view_pos, scene_pos, scene_was, gust) : vec3(0.0);
     vec2 place = gust_place(rest + to_middle);
     bool tinted = min(v_color.r, min(v_color.g, v_color.b)) < 0.99; // the biome's colour is on it: not dirt, not petals
     float open = plant_open(clamp(gl_MultiTexCoord1.y / 240.0, 0.0, 1.0));
@@ -134,25 +145,25 @@ void sway_and_shade(int number, inout vec4 view_pos, inout vec3 scene_pos, out v
         view_pos.xyz += mat3(gbufferModelView) * ruffle;
         if (tinted) {
             // Leaves turn over in a gust too and show their pale backs, so it can be followed on through a wood.
-            v_color.rgb = leaf_green(v_color.rgb, gust_place(rest)) * gust_sheen(0.7 * gust_at(gust_place(rest), frameTimeCounter) * open);
+            v_color.rgb = leaf_green(v_color.rgb, gust_place(rest)) * gust_sheen(0.7 * gust.x * open);
         }
         return;
     }
-    if (number == BLOCK_TURF) {
-        if (tinted) {
-            v_color.rgb = meadow_green(v_color.rgb, gust_place(rest)) * gust_sheen(gust_at(gust_place(rest), frameTimeCounter) * open);
-        }
-        return;
-    }
+    // Turf and what grows on it take one way through here, as the card works on neighbouring corners together and a branch
+    // that only some of them take costs all of them.
+    bool turf = number == BLOCK_TURF;
     bool rooted = number >= BLOCK_GRASS && number <= BLOCK_TALL_UPPER;
+    if (tinted && (turf || rooted)) {
+        v_color.rgb = meadow_green(v_color.rgb, turf ? gust_place(rest) : place) * gust_sheen(gust.x * open);
+    }
+    if (turf) {
+        return;
+    }
     if (rooted) {
         bool tall = number >= BLOCK_TALL_LOWER;
         float height = clamp(0.5 - to_middle.y + (number == BLOCK_TALL_UPPER ? 1.0 : 0.0), 0.0, 2.0) / (tall ? 2.0 : 1.0);
         // A blade that leans shows its upper side, which looks back up the wind.
         v_plant = vec4(normalize(vec3(0.0, 1.0, 0.0) - vec3(lean.x, 0.0, lean.z) * 0.9), 1.0 - height);
-        if (tinted) {
-            v_color.rgb = meadow_green(v_color.rgb, place) * gust_sheen(gust_at(place, frameTimeCounter) * open);
-        }
     } else {
         v_plant = vec4(0.0, 1.0, 0.0, 0.3);
     }
@@ -174,7 +185,9 @@ void main() {
     if (number == BLOCK_LEAVES || number == BLOCK_TURF || is_plant(number)) {
         sway_and_shade(number, view_pos, scene_pos, scene_was);
     } else if (plant_moves(number)) {
-        sway(number, view_pos, scene_pos, scene_was);
+        // Vines, water plants, lanterns on their hooks.
+        sway(number, view_pos, scene_pos, scene_was,
+             gust_pair(plant_gust_place(number, scene_pos, at_midBlock.xyz / 64.0), frameTimeCounter, frameTimeCounter - frameTime));
     }
 #endif
     vec4 clip = gl_ProjectionMatrix * view_pos;
