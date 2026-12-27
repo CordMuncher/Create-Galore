@@ -42,6 +42,24 @@ int surface_in(ivec2 column, int lo, int hi) {
     return -1000;
 }
 
+// Whether the water of a cell stands as high as still water does. What runs over the ground from a spring or a bucket, or
+// down a farm's ditch, is a sheet that thins out to nothing: no wave comes in on that, or it would run up a bank a block
+// over the water. (Its level is its palette box, as in water_level; next to each other they are nearly all the same.)
+uint full_entry = VOX_ENTRY;
+bool full_last = false;
+
+bool stands_full(uint w) {
+    uint entry = w & VOX_ENTRY;
+    if (entry != full_entry) {
+        full_entry = entry;
+        vec3 lo;
+        vec3 hi;
+        palette_box(entry, 0u, lo, hi);
+        full_last = hi.y > 0.8 || int(palette_word(entry, 0u) & 0xffffu) != BLOCK_WATER;
+    }
+    return full_last;
+}
+
 // How far a cell's middle is from another cell's box (blocks; 0.5 for a neighbour).
 float to_box(ivec2 o) {
     return length(max(abs(vec2(o)) - 0.5, 0.0));
@@ -63,7 +81,7 @@ void main() {
     int y = surface_in(column, y_lo, y_hi);
     float dist = 6.0;
     float fall = 6.3;
-    float open = 0.0; // how open the water is: all there is when half the square round it is water
+    float open = 0.0; // how open the water is: all there is when half the square round it is still water, none on a thin sheet
     float land = 0.0; // and how much land is in the square: all there is from a sixth of it
     float room = 1.0; // how much of 3 to 18 blocks up-wind is open water
     if (y != -1000) {
@@ -74,7 +92,7 @@ void main() {
             for (int x = -look; x <= look; x++) {
                 ivec2 o = ivec2(x, z);
                 uint w = word_at(ivec3(column.x + x, y, column.y + z));
-                wet += (w & VOX_WATER) != 0u ? 1 : 0;
+                wet += (w & VOX_WATER) != 0u && stands_full(w) ? 1 : 0;
                 if ((w & VOX_WATER) == 0u) {
                     if ((w & VOX_SOLID) != 0u) {
                         dist = min(dist, to_box(o));
@@ -98,6 +116,10 @@ void main() {
         for (int k = 0; k < 4; k++) {
             ivec3 c = ivec3(column.x, y, column.y) + ivec3(round(vec3(up_wind.x, 0.0, up_wind.y) * reach[k]));
             room += !vox_in_box(c, 0) || (vox_word(c) & VOX_WATER) != 0u ? 0.25 : 0.0;
+        }
+        if (!stands_full(word_at(ivec3(column.x, y, column.y)))) {
+            open = 0.0;
+            room = 0.0;
         }
     } else {
         // Land: the nearest water among the columns' own words (at most a map's age old) that has solid ground here at its

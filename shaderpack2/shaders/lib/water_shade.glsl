@@ -131,7 +131,7 @@ WaterSurface water_finish(Waves w, vec3 face, vec3 to_eye, bool inside) {
 // the air under it lifts the water to a pale blue-green. Foam rides the waves, so it is brighter up on them (form), and
 // it takes the light's colour half way: white by day, rose and gold in the evening.
 void water_foam(vec2 foam, vec3 form, vec3 light_here, inout vec3 glow, inout vec3 through) {
-    vec3 airy = light_here * vec3(0.1, 0.25, 0.3);
+    vec3 airy = light_here * vec3(0.1, 0.22, 0.3);
     glow = mix(glow, airy * form, 0.6 * foam.y);
     through *= 1.0 - 0.6 * foam.y;
     vec3 snow = 0.36 * mix(vec3(0.96, 1.0, 1.05) * luminance(light_here), light_here, 0.4);
@@ -228,7 +228,7 @@ vec3 water_crest_glow(WaterSurface s, vec3 to_eye, vec3 sun) {
     vec2 flat_look = -normalize(to_eye.xz + vec2(1e-5, 0.0));
     // In front of you and low: the light has to come through the wave towards you.
     float ahead = sqr(max(dot(flat_look, flat_sun), 0.0)) * (1.0 - smoothstep(0.25, 0.8, l.y));
-    return sun * vec3(0.02, 0.22, 0.2) * ahead * min(s.facing * 4.0, 1.0);
+    return sun * vec3(0.02, 0.17, 0.2) * ahead * min(s.facing * 4.0, 1.0);
 #else
     return vec3(0.0);
 #endif

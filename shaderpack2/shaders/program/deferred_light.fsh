@@ -56,24 +56,35 @@ layout(location = 0) out vec4 out_color;
 // it draws into it).
 layout(location = 1) out vec4 out_scene;
 
-// Screen-space ambient occlusion: eight looks into the half sphere over the surface, in view space, up to 0.6 of a
-// block out; a surface is shaded by how many land just behind something. Only something near counts: a look that
-// lands behind a surface far in front of it (the rim of a hole, seen from the side) says nothing about this point,
-// and counting it made a hole's floor darken or not with the angle you looked from. Returns what multiplies the
-// whole lit colour (linear): the open share to the power 0.88.
-float ssao(vec3 view, vec3 view_normal, ivec2 texel) {
+// Screen-space ambient occlusion: eight looks into the half sphere over a block's face, up to 0.6 of a block out; a
+// surface is shaded by how far they land behind something. Only something near counts: a look that lands behind a
+// surface far in front of it (the rim of a hole, seen from the side) says nothing about this point, and counting it made
+// a hole's floor darken or not with the angle you looked from. Returns what multiplies the whole lit colour (linear).
+// The eight are always the same and lie by the block's own face, not by the screen: no noise, so the shade in a corner
+// stays on the corner however fast you move. (Turned at random each frame, it was the one thing in a dark cave that
+// moved: a crawling dark fog wherever two blocks met.) Each counts softly, so no steps show between them.
+float ssao(vec3 view, vec3 face, ivec2 texel) {
 #ifdef SSAO
-    float noise = fract(ign(vec2(texel)) + float(frameCounter % 64) * GOLDEN);
-    vec3 t, b;
-    basis(view_normal, t, b);
-    float occluded = 0.0;
     const float radius = 0.6;
+    // Where that is only a few pixels, it would shimmer: the blocks' own corner shading does there.
+    float wide = radius * gbufferProjection[1][1] * 0.5 * render_size().y / max(-view.z, 0.05);
+    float show = smoothstep(5.0, 12.0, wide);
+    if (show <= 0.0) {
+        return 1.0;
+    }
+    mat3 to_view = mat3(gbufferModelView);
+    vec3 t, b;
+    basis(face, t, b);
+    t = to_view * t;
+    b = to_view * b;
+    vec3 n = to_view * face;
+    float occluded = 0.0;
     for (int i = 0; i < 8; i++) {
-        float a = (float(i) + noise) * (TAU * GOLDEN * 2.0);
+        float a = (float(i) + 0.35) * (TAU * GOLDEN * 2.0);
         float r = sqrt((float(i) + 0.5) / 8.0);
         float h = sqrt(1.0 - r * r);
-        vec3 dir = t * (cos(a) * r) + b * (sin(a) * r) + view_normal * h;
-        vec3 sp = view + dir * radius * mix(0.25, 1.0, fract(noise + float(i) * 0.37));
+        vec3 dir = t * (cos(a) * r) + b * (sin(a) * r) + n * h;
+        vec3 sp = view + dir * radius * mix(0.25, 1.0, fract(0.35 + float(i) * 0.37));
         vec4 clip = gbufferProjection * vec4(sp, 1.0);
         vec2 ndc = clip.xy / clip.w;
         vec2 pixel = (ndc * 0.5 + 0.5) * render_size() + vec2(cg_dlss_jitter_x, cg_dlss_jitter_y);
@@ -85,13 +96,10 @@ float ssao(vec3 view, vec3 view_normal, ivec2 texel) {
         if (is_hand_depth(d)) {
             continue;
         }
-        float surface_z = pixel_to_view(at, d).z;
-        float in_front = surface_z - sp.z;
-        if (in_front > 0.02) {
-            occluded += 1.0 - smoothstep(radius, radius * 1.5, in_front);
-        }
+        float in_front = pixel_to_view(at, d).z - sp.z;
+        occluded += smoothstep(0.0, 0.16, in_front) * (1.0 - smoothstep(radius, radius * 1.5, in_front));
     }
-    return pow(1.0 - occluded / 8.0, 0.88);
+    return 1.0 - show * occluded / 8.0;
 #else
     return 1.0;
 #endif
@@ -388,7 +396,7 @@ void main() {
     float ao = mix(1.0, s.ao, AO_STRENGTH);
     float screen_ao = 1.0;
     if (s.material != MAT_ENTITY && !thin && !lod) {
-        screen_ao = mix(1.0, ssao(view, mat3(gbufferModelView) * s.face, texel), AO_STRENGTH);
+        screen_ao = mix(1.0, ssao(view, s.face, texel), AO_STRENGTH);
     }
     parts.shade = ao * side_shade(n);
     parts.glow = s.emission * 4.0;
@@ -406,7 +414,7 @@ void main() {
         paint = mix(paint, luminance(paint) * vec3(1.08, 1.0, 0.9), 0.5 * pink);
     }
     vec3 diffuse_color = burning(paint * paint_share(s, v), s.emission);
-    vec3 color = lit_color(parts, diffuse_color, night_strength(s.sky, parts.sky));
+    vec3 color = lit_color(parts, diffuse_color, night_strength(s.sky, parts.sky), s.block);
 #if defined SUNLIGHT
     if (thin) {
         color += g_light_color.rgb * shadow_edge(sun_reach) * leaf_glow(s.albedo, v, l) * s.subsurface;

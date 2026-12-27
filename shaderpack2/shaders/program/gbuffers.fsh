@@ -457,7 +457,7 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
         vec3 spot = vox_pos(v_scene_pos) - vec3(0.0, 0.05, 0.0);
         ivec3 cell = ivec3(floor(spot));
         Shore shore = shore_at(cameraPositionInt.xz + cell.xz, spot.xz - vec2(cell.xz), cameraPositionInt.y + cell.y,
-                               distance_away);
+                               distance_away, false);
         room = shore.room;
 #endif
         Waves w = water_waves_seen(v_scene_pos, to_eye, open, room, rain, footprint, foam);
@@ -519,8 +519,11 @@ vec4 shade_water(vec4 base, out float reflected, out vec3 n, out float soft) {
         bool pane = grid_live() && vox_in_box(beside, 0) && (vox_word(beside) & VOX_ENTRY) != 0u;
         if (!pane) {
             vec3 fall = fall_cover(v_scene_pos, face, distance_away * pixel_angle());
-            cover = inside ? 0.5 * fall.xy : fall.xy;
-            surface.form = vec3(fall.z);
+            // The low edge of a sheet that runs out over the ground doesn't fall: it is clear.
+            ivec3 own = beside - ivec3(round(face));
+            float falls = grid_live() && vox_in_box(own, 0) ? smoothstep(0.55, 0.85, water_level(own)) : 1.0;
+            cover = fall.xy * falls * (inside ? 0.5 : 1.0);
+            surface.form = vec3(mix(1.0, fall.z, falls));
         }
 #else
         cover = vec2(0.4, 0.6);

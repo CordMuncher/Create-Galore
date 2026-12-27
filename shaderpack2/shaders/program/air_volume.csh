@@ -240,10 +240,12 @@ void main() {
         // A beam is light with shade round it: this place against the 16 blocks about it.
         float beam = 0.0;
         if (t < 128.0 && max3(light.rgb) > 0.0) {
-            float covered = (1.0 - smoothstep(0.5, 0.9, light.a)) * (1.0 - smoothstep(16.0, 40.0, t));
+            // (In a room or a cave with a way out: where no sky gets in, sunlight can only be some that a cell in the wall
+            // holds of the outside, and drew patches of fog on a cave's walls and corners that came and went as you moved.)
+            float covered = (1.0 - smoothstep(0.5, 0.9, light.a)) * smoothstep(0.04, 0.25, light.a) * (1.0 - smoothstep(16.0, 40.0, t));
             float broken = smoothstep(0.1, 0.8, 1.0 - luminance(air_light(p, 8.0).rgb));
             // (Indoors too: open air the Bridge has no light for counts as covered, and would glow all over.)
-            beam = broken * mix(BEAM * beam_hour, BEAM_INDOORS, covered) * (1.0 - smoothstep(32.0, 128.0, t));
+            beam = broken * mix(BEAM * beam_hour, BEAM_INDOORS, covered) * smoothstep(0.0, 0.15, light.a) * (1.0 - smoothstep(32.0, 128.0, t));
         }
 
         float all = mist + rain + smog;
