@@ -3,9 +3,7 @@
 
 #include "/lib/settings.glsl"
 #define READ_COLORED_LIGHT
-#if !defined WORLD_NETHER
 #define READ_SURROUNDINGS
-#endif
 #include "/lib/gbuffer_read.glsl"
 #include "/lib/light.glsl"
 #include "/lib/hand_light.glsl"
@@ -86,14 +84,12 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
         open_sky = mix(open_sky, g_sky_side.rgb, 0.5); // half of what lights a leaf comes through it
     }
     Around place = Around(0.0, 1.0, vec3(0.0), 1.0);
-#if defined READ_SURROUNDINGS
     if (!lod) {
         place = around_at(scene, s.face, n);
         if (thin) {
             place.sent *= 0.5; // a crown is mostly lit by its own leaves, and those before this one stand in the way
         }
     }
-#endif
     parts.sky = light_in_shade(open_sky, n, s.albedo, s.sky, place);
     parts.minimum = minimum_light(s.sky, dist);
     parts.sun = vec3(0.0);
@@ -111,6 +107,9 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     if (facing > 0.0) {
         reach = lod ? vec3(sun_through_far(scene, s.sky))
                     : sun_through(scene, s.face, s.sky, s.material == MAT_LEAVES ? 1.0 : s.material == MAT_PLANT ? 0.5 : 0.0);
+#if defined TRACED_SHADE && !defined SHADOW_MAP
+        reach = mix(reach, vec3(sun_by_place(place.sun, s.sky)), place.known);
+#endif
         reach *= cloud_shadow(scene);
         parts.sun = g_light_color.rgb * facing * shadow_edge(reach);
     }
@@ -150,6 +149,12 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     float soft_light = luminance(parts.sky) * pow(parts.shade, 2.2) + 0.004;
     float quiet = soft_light / (luminance(mix_light(parts)) + 0.004);
     vec3 paint = s.albedo * pow(s.drawing, -0.35 * clamp(quiet, 0.0, 1.0));
+    if (s.material == MAT_LEAVES) {
+        // Blossom in the shade: pink under blue light comes out violet, so there its own colour holds back and it stays
+        // blossom. In the sun it keeps all of it.
+        float pink = smoothstep(0.02, 0.1, paint.b - paint.g) * smoothstep(0.35, 0.9, quiet);
+        paint = mix(paint, luminance(paint) * vec3(1.08, 1.0, 0.9), 0.5 * pink);
+    }
     vec3 color = lit_color(parts, burning(paint * (1.0 - 0.25 * s.metal), s.emission), night_strength(s.sky, parts.sky));
 #if defined SUNLIGHT
     if (thin) {

@@ -190,6 +190,7 @@ void main() {
 
 #elif defined LIT_FORWARD
 
+#define READ_SURROUNDINGS
 #include "/lib/light.glsl"
 #include "/lib/air.glsl"
 #ifdef PROGRAM_HAND_WATER

@@ -1,17 +1,16 @@
-// What lies round a place, for the light in its shade: how much of the sky it sees and from which side, what the ground,
-// the walls and the leaves near it send its way, and whether the sun gets there. Vector traces all three finely; here a
-// small grid round you knows them (program/surroundings.csh, from the Bridge's copy of the blocks), and a pixel only blends
-// between the cells round it: three reads. It is the same at every level: Low has no other shadows near you than these.
+// What lies round a place, for the light in its shade: how much of the sky it sees and from which side, and what the ground,
+// the walls and the leaves near it send its way. Vector traces both; here a small grid round you knows them
+// (program/surroundings.csh), and a pixel only blends between the cells round it: one read on Low, three from Medium up.
 //
 // The grid is fixed to the world (48 x 24 x 48 cells of 2 blocks) and what is worked out for a cell doesn't depend on
 // where you look, so the light holds still as you turn and walk. A cell is wider than a wall, so a little of the light
 // outside reaches a wall's inner side; Minecraft's sky light, which knows every block, keeps that out (lib/light.glsl).
 //
 // cg_around_img: along x its parts, each 48 cells wide:
-//   0 the sky: xyz the way it is seen in, w how much of it is (the open: 0, 0.5, 0 and 1; 0: nothing worked out yet);
-//   1 what the things round here send, rgb, all of it, wherever it comes from; a how much of the sun (or the moon) gets here;
-//   2 where that comes from: xyz, as long as the light is bright and one-sided; a how often it has had its turn (1: often).
-// Along y this frame's copy and last frame's, taking turns.
+//   0 the sky: xyz the way it is seen in, w how much of it is (the open: 0, 0.5, 0 and 1; 0: nothing known);
+//   1 what the things round here send, rgb, all of it, wherever it comes from; a (TRACED_SHADE) how much of the sun gets here;
+//   2 where that comes from: xyz, as long as the light is bright and one-sided.
+// Along y this frame's copy and last frame's, taking turns. Without a shadow map only the first part is there.
 
 #if !defined LIB_SURROUNDINGS
 #define LIB_SURROUNDINGS
@@ -23,13 +22,21 @@
 
 const ivec3 around_cells = ivec3(48, 24, 48);
 const float around_cell = 2.0; // blocks
+#if defined SHADOW_MAP || defined TRACED_SHADE
 const int around_parts = 3;
+#else
+const int around_parts = 1;
+#endif
+
+// How a surface the sun shines on is marked in shadowcolor1's alpha: 1 to 6 its face (face_code's order), 7 for leaves
+// and plants, which send light out all round; 0 nothing there.
+#define SENDS_ROUND 7
 
 struct Around {
     float known; // how far the grid is to be trusted here, 0 past its edge
     float sky;   // how much of the sky's light this surface gets, of what it would in the open (0..1)
     vec3 sent;   // what the things round it send onto it
-    float sun;   // how much of the sun gets here, as well as cells of 2 blocks can say
+    float sun;   // with TRACED_SHADE, how much of the sun gets here, as well as cells of 2 blocks can say
 };
 
 #if defined READ_SURROUNDINGS
@@ -69,10 +76,11 @@ Around around_at(vec3 scene_pos, vec3 face, vec3 n) {
     int copy = frameCounter & 1;
     vec4 seen = around_part(at, 0, copy);
     if (seen.w <= 0.0) {
-        a.known = 0.0; // the Bridge doesn't keep its copy of the blocks
+        a.known = 0.0;
         return a;
     }
     a.sky = sky_on(seen, n);
+#if defined SHADOW_MAP || defined TRACED_SHADE
     vec4 light = around_part(at, 1, copy);
     vec3 from = around_part(at, 2, copy).xyz;
     // The same bands, but light that comes all from one side must leave a surface that looks away from it dark: Hazel,
@@ -84,6 +92,7 @@ Around around_at(vec3 scene_pos, vec3 face, vec3 n) {
     float p = 1.0 + 2.0 * one_sided;
     a.sent = light.rgb * (0.25 * (even + (1.0 - even) * (p + 1.0) * pow(clamp(q, 1e-3, 1.0), p)));
     a.sun = light.a;
+#endif
     return a;
 }
 #endif

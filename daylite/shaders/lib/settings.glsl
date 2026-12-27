@@ -24,6 +24,13 @@ const float shadowDistance = 64.0; // [48.0 64.0 80.0 96.0 128.0]
 #ifdef SHADOW_MACHINES
 #endif
 
+// The light in the shade near you worked out with rays through the Bridge's copy of the blocks (lib/surroundings_by_blocks.glsl):
+// it knows windows, eaves and what stands between two places. No level turns it on. Off, it comes from the land's heights
+// and the shadow map (lib/surroundings_by_land.glsl).
+//#define TRACED_SHADE
+#ifdef TRACED_SHADE
+#endif
+
 // How finely corners darken: 0 Minecraft's own smooth lighting, 1 the depth buffer at half the size, 2 finer.
 #define AO_QUALITY 1 // [0 1 2]
 
@@ -129,9 +136,15 @@ const float eyeBrightnessHalflife = 5.0;
 #define WATER_REFRACTION
 #endif
 
-// The Bridge's copy of the blocks round you (lib/world.glsl), as big as lib/surroundings.glsl and coloured light need it. The
-// Bridge fills its other maps (the air your machines push, the far heights, the weather) only for a pack that has one.
+// The Bridge's copy of the blocks round you (lib/world.glsl), only as big as something here needs it: for coloured light and
+// traced shade 96 x 64 x 96 blocks; else 16 each way, which the plants and your feet in water read. The Bridge fills its other
+// maps (the air your machines push, the far heights, the weather) only for a pack that has one at all.
+#if defined COLORED_LIGHT || defined TRACED_SHADE
 #define VOX_X 96
 #define VOX_Y 64
+#else
+#define VOX_X 16
+#define VOX_Y 16
+#endif
 
 #endif
