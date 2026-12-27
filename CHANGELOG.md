@@ -5,6 +5,20 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.104
+
+More groundwork for future shader packs. With the shader packs you have now, nothing changes.
+
+### Added
+- Create Galore Bridge 1.210.0.
+- More groundwork for future shader packs: a shader pack can ask the Bridge what moves the air and the water around you (propellers, thrusters, jets, fans, ships' screws, craft and trains that pass by, players and animals), so its plants and water can move with them, and how thick the smog around you is.
+
+### Fixed
+- The map of the far land's heights that the Bridge gives a shader pack could stop growing for the rest of a session when Distant Horizons lost a question. The Bridge now reads those heights itself, and much sooner.
+
+### Removed
+- Nothing.
+
 ## 0.6.103
 
 No more walls of block textures hanging in the air.
