@@ -8,6 +8,7 @@
 #include "/lib/gbuffer_read.glsl"
 #include "/lib/foliage.glsl"
 #include "/lib/lighting.glsl"
+#include "/lib/eyes.glsl"
 #include "/lib/surface_light.glsl"
 #include "/lib/voxel_sample.glsl"
 #include "/lib/shadow.glsl"
@@ -352,7 +353,7 @@ void main() {
     float warm = max(0.7 * inside, 0.45 * red * (1.0 - g_night));
     parts.sky = mix(parts.sky, luminance(parts.sky) * vec3(1.18, 0.99, 0.78), warm);
 #endif
-    parts.minimum = minimum_light(s.sky, length(scene));
+    parts.minimum = minimum_light(s.sky, length(scene)) + night_vision_light();
 
     // The sun (or the moon).
     vec3 sun = vec3(0.0);

@@ -35,7 +35,7 @@ vec3 reflect_hit_light(Hit h, vec3 albedo, float glow) {
 #else
     parts.sky = open_sky;
 #endif
-    parts.minimum = minimum_light(sky_light);
+    parts.minimum = minimum_light(sky_light) + night_vision_light();
     parts.shade = side_shade(n);
     parts.glow = glow * 4.0;
 
