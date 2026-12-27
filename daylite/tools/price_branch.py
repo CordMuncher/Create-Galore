@@ -8,7 +8,7 @@ each level, in milliseconds on an RTX 4080 SUPER at 1440p with DLSS Quality (fra
 Full-screen passes are priced for the whole picture, computes by the threads they start (their work groups, or what the
 rig counted for the pass), the world's for a picture that shows nothing else. Programs with several ways through them are priced by each way as well (gpu_stats.py
 --ways). A loop counts as eight turns, whatever it takes, and a branch as half of itself: a pass that mostly returns early
-costs less than this says. And shaders.properties may switch a program off on a level where this gives it a price."""
+costs less than this says."""
 import argparse, collections, pathlib, re, subprocess, tempfile
 import gpu_stats
 from frame_price import CARDS, ms
@@ -54,6 +54,7 @@ def main():
         ways = [gpu_stats.measure_ways(r, levels, {}) for r in roots]
         options = [gpu_stats.levels_of(r) for r in roots]
         print("%-26s%s" % ("ms, before > after", "".join("%16s" % l for l in levels)))
+        passes = dict.fromkeys(levels, 0.0)
         for name in sorted(set(found[0]) | set(found[1])):
             rows = collections.defaultdict(list)
             for level in levels:
@@ -73,6 +74,10 @@ def main():
                 if any(abs(p[1] - p[0]) > 0.0005 for _, p in cells):
                     row = dict(cells)
                     print("%-26s%s" % (name, "".join("%16s" % ("%.3f > %.3f" % tuple(row[l]) if l in row else "") for l in levels)))
+                if not re.match(r"(world1/|world-1/)?(gbuffers|dh|shadow)_?", name):
+                    for level, pair in cells:
+                        passes[level] += pair[1] - pair[0]
+        print("%-26s%s" % ("full-screen and computes", "".join("%16s" % ("%+.3f" % passes[l]) for l in levels)))
         for name in ways[1]:
             for way in next(iter(ways[1][name].values())):
                 cells = []

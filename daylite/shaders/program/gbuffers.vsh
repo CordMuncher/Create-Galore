@@ -106,10 +106,13 @@ vec3 sway(int number, inout vec4 view_pos, inout vec3 scene_pos, out vec3 scene_
     float before = frameTimeCounter - frameTime;
     // Your machines' air and who stands here, now and a frame ago: one look says that there is neither, as nearly always.
     vec3 wash = vec3(0.0), crowd = vec3(0.0), wash_was = vec3(0.0), crowd_was = vec3(0.0);
-    if (wash_mask(foot) != 0u) {
+    uint reached = wash_mask(foot);
+    if ((reached & wash_air) != 0u) {
         wash = wash_at(foot);
-        crowd = crowd_at(foot);
         wash_was = wash_before(foot);
+    }
+    if ((reached & wash_bodies) != 0u) {
+        crowd = crowd_at(foot);
         crowd_was = crowd_before(foot);
     }
     vec3 now = plant_offset(number, rest, to_middle, normal, sky, aboard, SWAY_REACH, frameTimeCounter, gust.x, wash, crowd);

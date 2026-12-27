@@ -92,9 +92,9 @@ def price(counts, stats, level, card, options, ways, night):
                 add("shadow map: programs", ms(vertices, {**stat["vert"], "Inverse Throughput": cycles}))
         else:
             stat = of_level(stats, name, level)
-            group = "bloom" if name.startswith("composite") and name != "composite2" else GROUPS.get(name, "maps" if name.startswith("begin") else "other")
+            group = "bloom" if name.startswith("composite") and name != "composite2" else GROUPS.get(name, "maps" if name.startswith(("begin", "prepare")) else "other")
             # Bloom's and the final pass's work goes with the window; the maps' is the same everywhere.
-            to = (window if name in WINDOW else 1.0 * COUNTED if name.startswith("begin") else render) / COUNTED
+            to = (window if name in WINDOW else 1.0 * COUNTED if name.startswith(("begin", "prepare")) else render) / COUNTED
             stage, runs = ("comp", threads) if "comp" in stat else ("frag", pixels)
             if runs and stage in stat:
                 stat = stat[stage]

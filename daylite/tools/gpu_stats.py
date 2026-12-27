@@ -79,6 +79,20 @@ def expand(root, path, options):
                      for line in text.splitlines())
 
 
+def switched_off(root, options):
+    """The programs shaders.properties turns off with these options (what no option decides, like Distant Horizons, is left out)."""
+    settings = with_options(next(root.rglob("settings.glsl")).read_text(), options)
+    # (an option's own name, not what the preprocessor makes of it)
+    text = re.sub(r"(\.enabled\s*=\s*)(?!true|false)(\w+)", r"\1option_\2", (root / "shaders.properties").read_text())
+    text = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#") or
+                     re.match(r"\s*#\s*(define|undef|if|ifdef|ifndef|elif|else|endif)\b", l))
+    run = lambda *flags, text: subprocess.run(["cpp", "-P", "-undef", "-w", *flags], input=text, capture_output=True, text=True).stdout
+    settings = re.sub(r"^#version.*", "", settings, flags=re.M)
+    on = set(re.findall(r"^#define (\w+)", run("-dM", text=settings), re.M))
+    return {name for name, how in re.findall(r"^\s*program\.([\w/-]+)\.enabled\s*=\s*(\w+)", re.sub(r" ([-/]) ", r"\1", run(text=settings + "\n" + text)), re.M)
+            if how == "false" or (how != "true" and how.removeprefix("option_") not in on)}
+
+
 def for_vulkan(text, stage, before=""):
     """The program with the old profile's names replaced by inputs and uniforms of its own."""
     text = text.split("\n", 1)[1]
@@ -260,6 +274,7 @@ def measure_all(root, wanted, levels, also, worlds=False):
         if p.suffix in (".vsh", ".fsh", ".csh")})
     names = [n for n in names if not n.split("/")[-1].startswith("clrwl") and (not wanted or any(w in n for w in wanted))]
     every = levels_of(root)
+    off = {level: switched_off(root, {**every.get(level, {}), **also}) for level in levels}
     tmp = tempfile.mkdtemp(prefix="daylite_stats_")
 
     def build(job):
@@ -272,7 +287,7 @@ def measure_all(root, wanted, levels, also, worlds=False):
     card = Card()
     out, known = {}, {}
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
-        for (name, level), spv, looks, error in pool.map(build, [(n, l) for n in names for l in levels]):
+        for (name, level), spv, looks, error in pool.map(build, [(n, l) for n in names for l in levels if n not in off[l]]):
             if error:
                 print(f"{name} [{level}]: {error}", file=sys.stderr)
                 continue
