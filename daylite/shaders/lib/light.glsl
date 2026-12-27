@@ -12,7 +12,7 @@
 #include "/lib/settings.glsl"
 #include "/lib/lighting.glsl"
 #include "/lib/shadow.glsl"
-#include "/lib/bounce.glsl"
+#include "/lib/surroundings.glsl"
 #include "/lib/sky.glsl"
 #include "/lib/colored_light.glsl"
 
@@ -20,27 +20,10 @@
 // undersides, the more the steeper it falls.
 vec3 ground_bounce(vec3 n, float sky) {
 #if defined SUNLIGHT
-    return g_light_color.rgb * vec3(1.0, 0.93, 0.78) * (0.12 * max(g_light_dir.y, 0.0) * (0.6 - 0.4 * n.y) * sqr(sky));
+    return g_light_color.rgb * vec3(1.0, 0.93, 0.6) * (0.09 * max(g_light_dir.y, 0.0) * (0.6 - 0.4 * n.y) * sqr(sky));
 #else
     return vec3(0.0);
 #endif
-}
-
-// The same from what the sun really shines on round a point (lib/bounce.glsl), in its colour and from its side.
-// open: how much of what lies round it is in the sun (1 where that isn't known).
-vec3 light_from_sunlit(vec3 scene_pos, vec3 face, vec3 n, float sky, out float open) {
-    vec3 light = ground_bounce(n, sky);
-    open = 1.0;
-#if defined SHADOW_MAP && defined READ_BOUNCE
-    float known;
-    vec4 sent = bounce_at(scene_pos, face, n, known);
-#if defined SUNLIGHT
-    sent.rgb *= smoothstep(0.1, 0.6, sky);
-#endif
-    light = mix(light, sent.rgb, known);
-    open = mix(1.0, sent.a, known);
-#endif
-    return light;
 }
 
 // The sky's light on a surface that looks along n, and what the ground bounces up to it. sky: Minecraft's sky light level.
@@ -49,15 +32,31 @@ vec3 ambient_light(vec3 n, float sky) {
 }
 
 // Daylight that has come in through a window or a door has been round the room before it gets here: the further in, the
-// more of the sky's blue it has left on the way, and on red and brown things the blue of the shade holds back, else they
-// turn to mauve.
-vec3 indoor_tint(vec3 light, vec3 albedo, float sky) {
+// more of the sky's blue it has left on the way. The same for what stands in for the sky under eaves, crowns and cliffs:
+// the light off the ground and the walls. Neither blue nor quite the colour of anything.
+const vec3 been_round = vec3(1.18, 0.99, 0.78);
+const float comes_back = 0.5; // how much of the light that something keeps from a place it sends there itself
+
+// All the light in the shade of a place: the sky, what stands in for the sky where something hides it, and what sunlit
+// things nearby send. open_sky: the sky's light on this surface out in the open.
+vec3 light_in_shade(vec3 open_sky, vec3 n, vec3 albedo, float sky, Around place) {
+    vec3 hidden = mix(luminance(open_sky) * been_round, open_sky, g_night) * comes_back;
+    vec3 light = mix(hidden, open_sky, mix(1.0, place.sky, place.known)) * vanilla_sky_share(sky);
 #if defined SUNLIGHT
+    // And on red and brown things the blue of the shade holds back, else they turn to mauve.
     float inside = (1.0 - smoothstep(0.4, 0.9, sky)) * (1.0 - g_night);
     float red = clamp((albedo.r - max(albedo.g, albedo.b)) / max(albedo.r, 1e-3) * 2.0, 0.0, 1.0);
-    return mix(light, luminance(light) * vec3(1.18, 0.99, 0.78), max(0.7 * inside, 0.45 * red * (1.0 - g_night)));
+    light = mix(light, luminance(light) * been_round, max(0.7 * inside, 0.45 * red * (1.0 - g_night)));
+#endif
+#if defined SHADOW_MAP
+    // (Where little sky gets in, what does come in from the sun goes round more than once.)
+    vec3 sent = place.sunlit * (1.0 + 0.8 * (1.0 - place.sky));
+#if defined SUNLIGHT
+    sent *= smoothstep(0.1, 0.6, sky);
+#endif
+    return light + mix(ground_bounce(n, sky), sent, place.known);
 #else
-    return light;
+    return light + ground_bounce(n, sky);
 #endif
 }
 

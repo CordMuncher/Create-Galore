@@ -3,7 +3,9 @@
 
 #include "/lib/settings.glsl"
 #define READ_COLORED_LIGHT
-#define READ_BOUNCE
+#if !defined WORLD_NETHER
+#define READ_SURROUNDINGS
+#endif
 #include "/lib/gbuffer_read.glsl"
 #include "/lib/light.glsl"
 #include "/lib/hand_light.glsl"
@@ -79,13 +81,17 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
 #ifdef HAND_LIGHT
     parts.block = max(parts.block, held_light_on(dist, n, v));
 #endif
-    vec3 ambient = sky_light_on(n);
+    vec3 open_sky = sky_light_on(n);
     if (thin) {
-        ambient = mix(ambient, g_sky_side.rgb, 0.5); // half of what lights a leaf comes through it
+        open_sky = mix(open_sky, g_sky_side.rgb, 0.5); // half of what lights a leaf comes through it
     }
-    float open = 1.0;
-    vec3 bounced = lod ? ground_bounce(n, s.sky) : light_from_sunlit(scene, s.face, n, s.sky, open);
-    parts.sky = indoor_tint(ambient * vanilla_sky_share(s.sky), s.albedo, s.sky) + bounced;
+    Around place = Around(0.0, 1.0, vec3(0.0), 1.0);
+#if defined READ_SURROUNDINGS
+    if (!lod) {
+        place = around_at(scene, s.face, n);
+    }
+#endif
+    parts.sky = light_in_shade(open_sky, n, s.albedo, s.sky, place);
     parts.minimum = minimum_light(s.sky, dist);
     parts.sun = vec3(0.0);
     vec3 reach = vec3(0.0);
@@ -131,9 +137,9 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
 #elif DEBUG_VIEW == 7
     return vec3(s.block, s.sky, s.emission);
 #elif DEBUG_VIEW == 8
-    return bounced;
+    return place.sunlit;
 #elif DEBUG_VIEW == 9
-    return vec3(open);
+    return vec3(place.sky, place.in_sun, place.known);
 #endif
 
     // Detail lives in the light (ART.md, rule 4): where only the sky's light reaches, a texture's light and dark come

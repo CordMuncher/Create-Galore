@@ -8,7 +8,7 @@
 #include "/lib/frame.glsl"
 #include "/lib/buffers.glsl"
 #include "/lib/blocks.glsl"
-#include "/lib/bounce.glsl"
+#include "/lib/surroundings.glsl"
 
 uniform mat4 shadowModelViewInverse;
 
@@ -32,7 +32,7 @@ out vec2 vs_uv;
 out vec4 vs_color;    // the vertex colour: the biome's tint (Sodium puts the corner shading in alpha)
 out vec3 vs_scene;    // scene space
 flat out int vs_block;
-flat out vec4 vs_sunlit; // what the bounce light has to know of the surface (lib/bounce.glsl): its colour (sRGB), and in
+flat out vec4 vs_sunlit; // what the bounce light has to know of the surface (lib/surroundings.glsl): its colour (sRGB), and in
                          // alpha which way it looks
 
 void main() {

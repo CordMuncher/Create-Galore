@@ -1,5 +1,5 @@
 // The shadow pass's fragments (see shadow.vsh): the shadow map's depth; for what light can't pass, its colour and turn, for
-// the bounce light (shadowcolor1, lib/bounce.glsl); for what it can, the colour it takes on (shadowcolor0). Each writes one
+// the bounce light (shadowcolor1, lib/surroundings.glsl); for what it can, the colour it takes on (shadowcolor0). Each writes one
 // of the two only.
 
 #define PROGRAM_SHADOW
