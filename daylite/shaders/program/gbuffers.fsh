@@ -23,6 +23,9 @@ in vec2 v_light;
 in float v_ao;
 flat in int v_block;
 flat in float v_emission;
+#if defined PROGRAM_WATER
+in float v_tall; // an upright face of water: how high it is (blocks)
+#endif
 #if defined PROGRAM_TERRAIN
 in vec4 v_plant; // plants and leaves: the way they are lit from, and how deep in the plant this is (see gbuffers.vsh)
 #endif
@@ -92,7 +95,7 @@ vec2 motion_out() {
 #include "/lib/surface_read.glsl"
 #endif
 
-/* RENDERTARGETS: 1,2,7 */
+/* RENDERTARGETS: 4,2,7 */
 layout(location = 0) out vec4 out_albedo;
 layout(location = 1) out vec4 out_surface;
 layout(location = 2) out vec2 out_motion;
@@ -287,6 +290,15 @@ float water_behind(ivec2 at, vec3 here, float fallback) {
     return fallback;
 }
 
+// How much of the water is there over what lies under it at a pixel (0 none, 1 all of it). Minecraft keeps the water out of
+// a boat with a mask over the boat's inside, but Iris holds that back under every pack: the boat's floor lies 0.15 to 0.2
+// blocks under the surface, and water stood in every boat. So where an entity lies as shallow as that, there is no water
+// over it. (A swimming animal's back comes out a little sooner for it.)
+float water_kept(ivec2 at, float under, float down) {
+    float deep = under * abs(down);
+    return deep < 0.36 && entity_at(at) ? smoothstep(0.26, 0.36, deep) : 1.0;
+}
+
 vec4 water_color() {
     WaterSpot spot;
     spot.scene = v_scene_pos;
@@ -297,11 +309,20 @@ vec4 water_color() {
     spot.levels = light_levels();
     spot.biome = v_color.rgb;
     spot.near = true;
+#if defined PROGRAM_WATER
+    spot.tall = v_tall;
+#else
+    spot.tall = 1.0;
+#endif
     ivec2 at = ivec2(gl_FragCoord.xy);
     vec3 here = (gbufferModelView * vec4(v_scene_pos, 1.0)).xyz;
     spot.under = water_behind(at, here, 64.0);
     vec3 through, n;
     vec3 dir = normalize(v_scene_pos);
+    float kept_water = isEyeInWater == 1 || spot.face.y < 0.5 ? 1.0 : water_kept(at, spot.under, dir.y);
+    if (kept_water <= 0.0) {
+        discard;
+    }
     float dist = length(v_scene_pos);
     vec3 own = shade_water(spot, through, n);
 #ifdef WATER_REFRACTION
@@ -316,11 +337,11 @@ vec4 water_color() {
         }
     }
     vec3 under = textureLod(colortex5, from / window_size(), 0.0).rgb;
-    return vec4(clouds_over(air_over(own + under * through, dir, dist, 1.0), ivec2(gl_FragCoord.xy), dir, dist), 1.0);
+    return vec4(clouds_over(air_over(own + under * through, dir, dist, 1.0), ivec2(gl_FragCoord.xy), dir, dist), 1.0) * kept_water;
 #else
     float kept = dot(through, vec3(0.3, 0.4, 0.3));
     vec3 shown = own / max(1.0 - kept, 1e-3);
-    return vec4(clouds_over(air_over(shown, dir, dist, 1.0), at, dir, dist) * (1.0 - kept), 1.0 - kept);
+    return vec4(clouds_over(air_over(shown, dir, dist, 1.0), at, dir, dist), 1.0) * ((1.0 - kept) * kept_water);
 #endif
 }
 #endif
@@ -375,7 +396,10 @@ void main() {
     color.a *= mix(1.0, 0.7, ink);
     // Flames, lava drips, sparks, portal and glow particles come at full brightness: they glow.
     if (light_levels().x > 0.99) {
-        light = max(light, vec3(4.6));
+        light = max(light, vec3(4.0));
+        // So far over white the grade takes the colour out of anything pale: a rocket's blue exhaust came out as a white
+        // wall. Its colour is deepened first, by as much as it has.
+        albedo *= albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 1e-3);
     }
 #endif
     vec3 dir = normalize(v_scene_pos);
@@ -403,7 +427,7 @@ void main() {
 
 #elif defined LIT_LINES
 
-/* RENDERTARGETS: 0,1 */
+/* RENDERTARGETS: 0,4 */
 layout(location = 0) out vec4 out_color;  // over the lit scene, premultiplied (see shaders.properties)
 layout(location = 1) out vec4 out_albedo; // over the G-buffer's colour, premultiplied; its alpha (the material) stays
 
@@ -449,7 +473,7 @@ void main() {
 
 #elif defined LIT_CRACKS
 
-/* RENDERTARGETS: 1 */
+/* RENDERTARGETS: 4 */
 layout(location = 0) out vec4 out_color;
 
 void main() {

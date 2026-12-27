@@ -25,6 +25,7 @@
 #include "/lib/world.glsl"
 
 uniform sampler2D depthtex1;  // the world without what is see-through
+uniform sampler2D colortex4;  // and what each thing in it is (lib/buffers.glsl)
 #if defined DISTANT_HORIZONS || defined PROGRAM_DH_WATER
 uniform sampler2D dhDepthTex1; // Distant Horizons' land without its water
 uniform mat4 dhProjection;
@@ -43,6 +44,7 @@ struct WaterSpot {
     vec2 levels;    // Minecraft's block and sky light
     vec3 biome;     // the biome's water colour (sRGB)
     float under;    // how much water lies behind it along the look (blocks)
+    float tall;     // an upright face: how high it is (blocks)
     bool near;      // Minecraft's own: within reach of the wakes and the shadow map
 };
 
@@ -63,22 +65,29 @@ vec2 splash_ring(vec3 world) {
     return d / max(r, 1e-3) * cos(TAU * x / 0.2) * env * 0.6;
 }
 
+// Whether what shows at a pixel, water and glass left out, is an entity: a mob, a boat.
+bool entity_at(ivec2 at) {
+    return (int(texelFetch(colortex4, at, 0).a * 255.0 + 0.5) & 15) == MAT_ENTITY;
+}
+
 // Whether something stands out of the water at a spot (its place on the screen, clip space), as far as the screen can tell:
-// what is drawn there is about as far off as the spot itself, not the bed behind it, nor something far before it.
+// what is drawn there is about as far off as the spot itself, not the bed behind it, nor something far before it. (Not a
+// mob or a boat: the foam below keeps to the blocks' edges, and by a boat that lies across one it is a white square.)
 bool stands_there(vec4 clip) {
     vec2 at = clip.xy / clip.w;
     if (clip.w < 0.1 || max(abs(at.x), abs(at.y)) > 0.995) {
         return false;
     }
-    float d = texelFetch(depthtex1, ivec2((at * 0.5 + 0.5) * render_size()), 0).r;
-    float shown = gbufferProjection[3][2] / (d * 2.0 - 1.0 + gbufferProjection[2][2]);
-    return shown < clip.w + 0.25 && shown > clip.w - 0.8;
+    ivec2 texel = ivec2((at * 0.5 + 0.5) * render_size());
+    float shown = gbufferProjection[3][2] / (texelFetch(depthtex1, texel, 0).r * 2.0 - 1.0 + gbufferProjection[2][2]);
+    return shown < clip.w + 0.25 && shown > clip.w - 0.8 && !entity_at(texel);
 }
 
 // The soft pale edge water has where it meets the land, a dock or a post, wider as each wave runs up and thin as it draws
 // back. Edges are the blocks', so it is enough to look just past the two sides of its block that a spot is nearest to, and
 // past the corner between them (or the foam would break off square where the land turns). In a pond nothing runs up, and it
-// has only a trace.
+// has only a trace. Nor does anything run up out of water that doesn't fill its block (a stream spreading over a field): its
+// thin end lies on the ground, and a line of foam round it is a white hem.
 // (Vector keeps a map of the shore for this, out of its copy of the blocks.)
 #if WATER_QUALITY == 0
 const float shore_reach = 28.0;
@@ -90,7 +99,8 @@ float shore_edge(WaterSpot spot, float distance_away, float room) {
     vec2 gap = 0.5 - abs(f); // from here to the block's nearer sides
     float lap = 0.5 + 0.5 * sin(TAU * frameTimeCounter / 6.0 + 0.35 * (spot.scene.x + cameraPosition.x) + 0.21 * (spot.scene.z + cameraPosition.z));
     float wide = 0.2 + 0.28 * lap;
-    if (min(gap.x, gap.y) >= wide) {
+    float full = smoothstep(0.7, 0.86, fract(cameraPositionFract.y + spot.scene.y - 0.01)); // (a full one stands 0.89 high)
+    if (min(gap.x, gap.y) >= wide || full <= 0.0) {
         return 0.0;
     }
     // (Level with the block's top, where a floor over the water ends too, and a hand's breadth in.)
@@ -98,17 +108,23 @@ float shore_edge(WaterSpot spot, float distance_away, float room) {
     vec4 past_x = gbufferProjection * vec4(gbufferModelView[0].xyz, 0.0) * ((gap.x + 0.1) * (f.x < 0.0 ? -1.0 : 1.0));
     vec4 past_z = gbufferProjection * vec4(gbufferModelView[2].xyz, 0.0) * ((gap.y + 0.1) * (f.y < 0.0 ? -1.0 : 1.0));
     float off = wide;
+    vec4 across = vec4(0.0); // from here past the block's other side
     if (gap.x < wide && stands_there(here + past_x)) {
         off = gap.x;
+        across = past_x * (-(1.1 - gap.x) / (gap.x + 0.1));
     }
     if (gap.y < off && stands_there(here + past_z)) {
         off = gap.y;
+        across = past_z * (-(1.1 - gap.y) / (gap.y + 0.1));
+    }
+    if (off < wide && stands_there(here + across)) {
+        full *= 0.15; // a ditch: no wave comes up in it
     }
     float corner = length(gap);
     if (corner < off && stands_there(here + past_x + past_z)) {
         off = corner;
     }
-    return (1.0 - off / wide) * (0.5 + 0.25 * lap) * mix(0.5, 1.0, room) * smoothstep(0.3, 0.7, spot.levels.y)
+    return full * (1.0 - off / wide) * (0.5 + 0.25 * lap) * mix(0.5, 1.0, room) * smoothstep(0.3, 0.7, spot.levels.y)
             * (1.0 - smoothstep(0.6 * shore_reach, shore_reach, distance_away));
 }
 
@@ -615,9 +631,16 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
         surface.cos_v = max(dot(spot.face, to_eye), 0.0);
         surface.fresnel = fresnel_dielectric(surface.cos_v, inside ? 1.0 / water_ior : water_ior);
         if (spot.near) {
-            vec3 fall = fall_strands(spot.scene, spot.face, distance_away * pixel_angle());
-            cover = inside ? 0.5 * fall.xy : fall.xy;
-            surface.form = vec3(fall.z);
+            // Water falls where it fills its block. The low sides of a stream that spreads over a field are only its thin end:
+            // white, they were a hem all round it.
+            float falls = smoothstep(0.65, 0.85, spot.tall);
+            if (falls > 0.0) {
+                vec3 fall = fall_strands(spot.scene, spot.face, distance_away * pixel_angle());
+                cover = (inside ? 0.5 : 1.0) * falls * fall.xy;
+                surface.form = vec3(mix(1.0, fall.z, falls));
+            } else {
+                surface.fresnel = min(surface.fresnel, 0.02);
+            }
         }
     }
     n = surface.n;

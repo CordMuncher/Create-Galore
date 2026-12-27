@@ -36,6 +36,11 @@ uniform float frameTime;
 in vec4 mc_Entity;
 in vec4 at_midBlock; // xyz towards the block's middle (in 1/64 blocks), w the light it gives (0..15)
 #endif
+#if defined PROGRAM_WATER
+in vec4 mc_midTexCoord; // the middle of the face on the texture sheet
+uniform sampler2D gtexture;
+out float v_tall;       // an upright face of water: how high it is (blocks)
+#endif
 
 #ifdef ENTITY_FORMAT
 // Where the Create Galore Bridge had this vertex last frame, in Iris's entity format: w 2 in the vertex's own space,
@@ -239,6 +244,10 @@ void main() {
 #if defined PROGRAM_TERRAIN || defined PROGRAM_WATER
     v_block = int(mc_Entity.x + 0.5);
     v_emission = clamp(at_midBlock.w / 15.0, 0.0, 1.0);
+#if defined PROGRAM_WATER
+    // Minecraft cuts it out of the flowing water's picture as high as the face is, 16 texels to the block.
+    v_tall = abs(gl_MultiTexCoord0.y - mc_midTexCoord.y) * float(textureSize(gtexture, 0).y) / 8.0;
+#endif
 #if defined WET_BY_VERTEX
     // Low: rain darkens the ground by its vertices, about as much as lib/surface_read.glsl does texel by texel. Under a
     // roof Minecraft's sky light is less than full, which keeps it dry there.

@@ -2,25 +2,27 @@
 // as writing and reading them is most of what a weak card does in a frame.
 //
 // colortex0  the scene: light, before exposure and tone mapping (RGBA16F)
-// colortex1  the surface's colour (sRGB), and in alpha what it is (MAT_, 4 bits) and which way its face looks (3 bits)
 // colortex2  x: the way it is lit from (its texture's normal, or its mass's), octahedral, 8 bits each; y: Minecraft's
 //            block light and sky light; z: the corner shading, and its glow or how its texel stands out (see below);
 //            w: how smooth it is, and how metallic, or for leaves and plants how much light goes through
+// colortex4  the surface's colour (sRGB), and in alpha what it is (MAT_, 4 bits) and which way its face looks (3 bits)
+//            (4 and not 1, because Iris lets the programs that draw the world read colortex4 and up only, and water asks
+//            what lies under it)
 // colortex5  the lit scene before anything see-through and before the air, for what water shows of what is under it
 // colortex7  motion vectors for DLSS: render pixels towards last frame, or one of the MOTION_ marks
 /*
 const int colortex0Format = RGBA16F;
-const int colortex1Format = RGBA8;
 const int colortex2Format = RGBA16;
+const int colortex4Format = RGBA8;
 const int colortex5Format = R11F_G11F_B10F;
 const int colortex7Format = RG16F;
 const bool colortex0Clear = true;
-const bool colortex1Clear = true;
 const bool colortex2Clear = false;
+const bool colortex4Clear = true;
 const bool colortex5Clear = false;
 const bool colortex7Clear = true;
 const vec4 colortex0ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
-const vec4 colortex1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const vec4 colortex4ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const vec4 colortex7ClearColor = vec4(30000.0, 0.0, 0.0, 0.0);
 const int shadowcolor0Format = RGBA8;
 const bool shadowcolor0Clear = true;

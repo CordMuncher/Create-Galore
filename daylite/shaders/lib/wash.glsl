@@ -25,6 +25,8 @@
 //   3, a body (its place is its feet): its radius, its height | how far it counts (0..1), - | its speed (x, z) | - | -, the
 //      kind.
 // The Bridge's AirWash marks the columns by the same reaches as below: a change here needs one there.
+//
+// Vector's file but for one line: how a plant turns over under somebody's feet (wash_body).
 
 #if !defined LIB_WASH
 #define LIB_WASH
@@ -149,9 +151,11 @@ vec3 wash_body(vec3 q, int e) {
     vec2 speed = unpackHalf2x16(wash_word(e + 5));
     float high = smoothstep(-1.2, -0.4, q.y) * (1.0 - smoothstep(0.0, 0.6, q.y - size.y));
     float d = length(q.xz);
-    // Walking draws the plants along a little, so they lean out of the way and on.
+    // Walking draws the plants along a little, so they lean out of the way and on. One that is walked over turns from
+    // lying ahead to lying behind across the whole body, trodden down meanwhile: at the very middle it would snap over
+    // between two frames.
     float part = counts * high * (1.0 - smoothstep(size.x + 0.1, size.x + 1.2, d));
-    vec2 dir = q.xz / max(d, 0.1) + 0.12 * speed / max(0.12 * length(speed), 1.0);
+    vec2 dir = q.xz / max(d, size.x + 0.2) + 0.12 * speed / max(0.12 * length(speed), 1.0);
     dir /= max(length(dir), 1.0);
     return vec3(dir.x * part, counts * high * (1.0 - smoothstep(0.5 * size.x, size.x + 0.35, d)), dir.y * part);
 }

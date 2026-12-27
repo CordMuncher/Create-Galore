@@ -63,6 +63,7 @@ void main() {
     spot.levels = v_light;
     spot.biome = v_color.rgb;
     spot.under = under;
+    spot.tall = 1.0;
     spot.near = false;
     vec3 through, n;
     vec3 dir = v_scene_pos / dist;
@@ -85,7 +86,7 @@ void main() {
 
 uniform float far; // the render distance in blocks
 
-/* RENDERTARGETS: 1,2 */
+/* RENDERTARGETS: 4,2 */
 layout(location = 0) out vec4 out_albedo;
 layout(location = 1) out vec4 out_surface;
 

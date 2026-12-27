@@ -202,7 +202,7 @@ vec3 plant_offset(int number, vec3 scene, vec3 to_middle, vec3 normal, float sky
         vec2 lean = open > 0.0 ? plant_lean(foot, dice, soft, open, seconds, gust) : vec2(0.0);
         lean += wash_lean(wash) * mix(1.0, soft, 0.5) + crowd.xz * 1.1;
         vec3 v = plant_bend(lean, height, tall ? 2.0 : 1.0);
-        v.y -= max(height + v.y, 0.0) * 0.55 * crowd.y;
+        v.y -= max(height + v.y, 0.0) * 0.8 * crowd.y;
         return v;
     }
     if (number == BLOCK_CANE) {
