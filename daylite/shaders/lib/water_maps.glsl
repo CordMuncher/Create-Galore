@@ -12,7 +12,7 @@
 //   Vector sends a ray through its copy of the world for each. (It is worked out as a strip, 256 round x 64 out.)
 // - The weather on the water (twice 128 x 128): the gusts, the calm and the choppy stretches, how much room the swell has (a
 //   pond or a river stays calm where the sea rolls), and what the clouds and the far land let through of the sun.
-// - The light lines on the bed (caustics; 188 x 188): the waves' own (lib/waves.glsl), the finest three bands of them, on a
+// - The light lines on the bed (caustics; 188 x 188): the waves' own (lib/waves.glsl), two bands of their ripples, on a
 //   tile that repeats every 16 blocks of their grid. What is under water reads it once.
 //
 // The strip and the tile keep a texel more at each side, the same as the one over at the other side, so the hardware can

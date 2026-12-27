@@ -59,18 +59,25 @@ vec2 splash_ring(vec3 world) {
     return d / max(r, 1e-3) * cos(TAU * x / 0.2) * env * 0.6;
 }
 
+// What lies under the water at a pixel of the screen (scene space).
+vec3 bed_at(vec2 pixel) {
+    pixel = clamp(pixel, vec2(0.5), render_size() - 0.5);
+    float depth = texelFetch(depthtex1, ivec2(pixel), 0).r;
+    vec4 v = gbufferProjectionInverse * vec4(pixel / render_size() * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+    return view_to_scene(v.xyz / v.w);
+}
+
 // The soft pale edge water has where it meets the land, wider as each wave runs up and thin as it draws back. Only where a
-// block further out it is still shallow: the posts of a dock and a ship's side stand in deep water, and stay clean.
+// block further out there is a shallow bed: the posts of a dock, a wall and a ship's side go straight down, and stay clean.
 float shore_edge(WaterSpot spot, vec3 to_eye, float distance_away) {
     float edge = spot.under * abs(to_eye.y);
     if (edge > 0.5) {
         return 0.0;
     }
-    vec2 out_there = gl_FragCoord.xy - vec2(0.0, 1.2 / max(distance_away * pixel_angle(), 1e-4) * max(abs(to_eye.y), 0.15));
-    float depth = texelFetch(depthtex1, ivec2(max(out_there, vec2(0.5))), 0).r;
-    vec4 bed = gbufferProjectionInverse * vec4(out_there / render_size() * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
-    float deep = spot.scene.y - view_to_scene(bed.xyz / bed.w).y;
-    float shallow = 1.0 - smoothstep(1.6, 3.2, deep);
+    float block = max(abs(to_eye.y), 0.15) / max(distance_away * pixel_angle(), 1e-4); // a block of water, on the screen
+    vec3 a = bed_at(gl_FragCoord.xy - vec2(0.0, 1.0 * block));
+    vec3 b = bed_at(gl_FragCoord.xy - vec2(0.0, 1.5 * block));
+    float shallow = (1.0 - smoothstep(1.6, 3.2, spot.scene.y - a.y)) * (1.0 - smoothstep(0.6, 1.2, abs(a.y - b.y) / (length(a.xz - b.xz) + 0.05)));
     float lap = 0.5 + 0.5 * sin(TAU * frameTimeCounter / 6.0 + 0.35 * (spot.scene.x + cameraPosition.x) + 0.21 * (spot.scene.z + cameraPosition.z));
     return (0.18 + 0.3 * lap) * (1.0 - smoothstep(0.04, 0.14 + 0.3 * lap, edge)) * smoothstep(0.3, 0.7, spot.levels.y)
             * shallow * (1.0 - smoothstep(24.0, 56.0, distance_away));
@@ -229,26 +236,6 @@ vec3 lamp_paths(vec3 scene, vec3 to_eye, vec3 n, float rough, float fresnel) {
 
 // --- What it mirrors -------------------------------------------------------------------------------------------------
 
-#if defined SUNLIGHT
-// The sky and its clouds along a mirrored look. spread: how far (radians) the waves too fine to see scatter it.
-vec3 mirrored_sky(vec3 r, vec3 from, float spread) {
-    // Followed from its own spot on the water up to the clouds' height, and the map read towards where it gets there: so
-    // each stretch of water mirrors the clouds over it, and they hold still on it as you climb or drop.
-    float h = cloud_layer() + 30.0 - from.y - cameraPosition.y;
-    vec3 d = h > 0.0 ? normalize(vec3(from.x, max(from.y + cameraPosition.y - 63.0, 0.0), from.z) + r * (h / max(r.y, 1e-3))) : r;
-    return sky_on_water(d, smoothstep(0.03, 0.25, spread));
-}
-
-// A thing in the mirror, dist blocks from the water, under the haze of that way (lib/haze.glsl's, with the sky that is
-// mirrored behind it for the air's colour).
-vec3 mirrored_through_air(vec3 color, vec3 behind, float dist) {
-    if (dist < 24.0) {
-        return color;
-    }
-    float thick = haze_run_level(dist) * haze_thickness();
-    return color * exp(-thick * haze_takes) + behind * (1.0 - exp(-thick * haze_gives));
-}
-
 #if WATER_QUALITY >= 1
 const float mirrored_most = 1.5; // nothing in the mirror is brighter than a lit wall: a lamp's few texels would sparkle
 
@@ -274,58 +261,6 @@ float scene_ahead(ivec2 at, out bool lod) {
     return 1e6;
 }
 #endif
-
-// The land in the mirror as a painter sets it down. A tone darker and quieter than the land itself, so the water stays one
-// thing: a sunlit meadow on a blue sea is a yellow stain. And under a high cliff the water keeps some of the sky over it,
-// the higher up the look goes: all of the cliff, true to the last block, would leave it dead. What stands close by (a
-// dock, a ship, the trees on the bank) is mirrored whole, in its own colours.
-vec3 land_tone(vec3 c, float dist) {
-    float far_off = smoothstep(12.0, 48.0, dist);
-    return mix(c, mix(vec3(luminance(c)), c, 0.6) * vec3(0.66, 0.74, 0.78), far_off);
-}
-
-float land_kept(vec3 r, float dist) {
-    float up = r.y / max(length(r.xz), 1e-3);
-    return 1.0 - 0.85 * smoothstep(0.22, 0.55, up) * smoothstep(12.0, 48.0, dist);
-}
-
-// The land in the mirror: what of the look it hides (a) and its colour before the air.
-vec4 mirrored_land(vec3 scene, WaterPlace place, vec3 r, float spread, out float far_off) {
-    Skyline land = skyline_behind(place, scene, r);
-    far_off = land.far_off;
-    float up = r.y / max(length(r.xz), 1e-3);
-    float soft = 0.012 + 0.25 * spread;
-    float cover = smoothstep(-soft, soft, land.rise - up);
-    // Right behind the water the map's 4 blocks are too coarse to be a shore.
-    cover *= smoothstep(6.0, 20.0, land.far_off) * land_kept(r, land.far_off);
-    if (cover <= 0.0) {
-        return vec4(0.0);
-    }
-    // Woods and rock as a painter lays them in from memory: a dark green low down, a paler stone high up, lit from the side
-    // you see.
-    float y = scene.y + cameraPosition.y + up * far_off;
-    vec3 paint = mix(vec3(0.046, 0.074, 0.040), vec3(0.115, 0.112, 0.108), smoothstep(100.0, 190.0, y));
-    float turned = 0.5 - 0.5 * dot(normalize(r.xz + vec2(1e-5)), normalize(g_light_dir.xz + vec2(1e-5)));
-    vec3 color = paint * (g_sky_side.rgb + g_light_color.rgb * (0.12 + 0.5 * turned) * smoothstep(0.0, 0.2, g_light_dir.y));
-#if WATER_QUALITY >= 1
-    // Its real colours, where it is in view: the look meets the land somewhat before the skyline. What stands there on the
-    // screen must be about as far off, else it is something in between.
-    vec3 q = scene + r * (0.8 * far_off / max(length(r.xz), 0.1));
-    vec4 clip = gbufferProjection * (gbufferModelView * vec4(q, 1.0));
-    vec2 ndc = clip.xy / max(clip.w, 1e-3);
-    float inside = clip.w > 0.0 ? 1.0 - smoothstep(0.85, 0.98, max(abs(ndc.x), abs(ndc.y))) : 0.0;
-    if (inside > 0.0) {
-        vec2 at = (ndc * 0.5 + 0.5) * render_size();
-        bool lod;
-        float ahead = scene_ahead(ivec2(at), lod);
-        inside *= smoothstep(0.3, 0.6, ahead / clip.w) * (ahead < 1e5 ? 1.0 : 0.0);
-        if (inside > 0.0) {
-            color = mix(color, no_sparkle(textureLod(colortex5, at / window_size(), 0.0).rgb), inside);
-        }
-    }
-#endif
-    return vec4(color, cover);
-}
 
 #if WATER_QUALITY >= 2
 
@@ -460,18 +395,94 @@ ScreenLook look_along_screen(vec3 scene, vec3 r, float spread, float far_water) 
 }
 #endif
 
-// All the water mirrors in the open air. from: scene space; r: the mirrored look.
-vec3 mirrored(vec3 from, WaterPlace place, vec3 r, float spread) {
+#if defined SUNLIGHT
+// The sky and its clouds along a mirrored look. spread: how far (radians) the waves too fine to see scatter it.
+vec3 mirrored_sky(vec3 r, vec3 from, float spread) {
+    // Followed from its own spot on the water up to the clouds' height, and the map read towards where it gets there: so
+    // each stretch of water mirrors the clouds over it, and they hold still on it as you climb or drop.
+    float h = cloud_layer() + 30.0 - from.y - cameraPosition.y;
+    vec3 d = h > 0.0 ? normalize(vec3(from.x, max(from.y + cameraPosition.y - 63.0, 0.0), from.z) + r * (h / max(r.y, 1e-3))) : r;
+    return sky_on_water(d, smoothstep(0.03, 0.25, spread));
+}
+
+// A thing in the mirror, dist blocks from the water, under the haze of that way (lib/haze.glsl's, with the sky that is
+// mirrored behind it for the air's colour).
+vec3 mirrored_through_air(vec3 color, vec3 behind, float dist) {
+    if (dist < 24.0) {
+        return color;
+    }
+    float thick = haze_run_level(dist) * haze_thickness();
+    return color * exp(-thick * haze_takes) + behind * (1.0 - exp(-thick * haze_gives));
+}
+
+// The land in the mirror as a painter sets it down. A tone darker and quieter than the land itself, so the water stays one
+// thing: a sunlit meadow on a blue sea is a yellow stain. And under a high cliff the water keeps some of the sky over it,
+// the higher up the look goes: all of the cliff, true to the last block, would leave it dead. What stands close by (a
+// dock, a ship, the trees on the bank) is mirrored whole, in its own colours.
+vec3 land_tone(vec3 c, float dist) {
+    float far_off = smoothstep(12.0, 48.0, dist);
+    return mix(c, mix(vec3(luminance(c)), c, 0.6) * vec3(0.66, 0.74, 0.78), far_off);
+}
+
+float land_kept(vec3 r, float dist) {
+    float up = r.y / max(length(r.xz), 1e-3);
+    return 1.0 - 0.85 * smoothstep(0.22, 0.55, up) * smoothstep(12.0, 48.0, dist);
+}
+
+// The land in the mirror: what of the look it hides (a) and its colour before the air.
+vec4 mirrored_land(vec3 scene, WaterPlace place, vec3 r, float spread, out float far_off) {
+    Skyline land = skyline_behind(place, scene, r);
+    far_off = land.far_off;
+    float up = r.y / max(length(r.xz), 1e-3);
+    float soft = 0.012 + 0.25 * spread;
+    float cover = smoothstep(-soft, soft, land.rise - up);
+    // Right behind the water the map's 4 blocks are too coarse to be a shore.
+    cover *= smoothstep(6.0, 20.0, land.far_off) * land_kept(r, land.far_off);
+    if (cover <= 0.0) {
+        return vec4(0.0);
+    }
+    // Woods and rock as a painter lays them in from memory: a dark green low down, a paler stone high up, lit from the side
+    // you see.
+    float y = scene.y + cameraPosition.y + up * far_off;
+    vec3 paint = mix(vec3(0.046, 0.074, 0.040), vec3(0.115, 0.112, 0.108), smoothstep(100.0, 190.0, y));
+    float turned = 0.5 - 0.5 * dot(normalize(r.xz + vec2(1e-5)), normalize(g_light_dir.xz + vec2(1e-5)));
+    vec3 color = paint * (g_sky_side.rgb + g_light_color.rgb * (0.12 + 0.5 * turned) * smoothstep(0.0, 0.2, g_light_dir.y));
+#if WATER_QUALITY >= 1
+    // Its real colours, where it is in view: the look meets the land somewhat before the skyline. What stands there on the
+    // screen must be about as far off, else it is something in between.
+    vec3 q = scene + r * (0.8 * far_off / max(length(r.xz), 0.1));
+    vec4 clip = gbufferProjection * (gbufferModelView * vec4(q, 1.0));
+    vec2 ndc = clip.xy / max(clip.w, 1e-3);
+    float inside = clip.w > 0.0 ? 1.0 - smoothstep(0.85, 0.98, max(abs(ndc.x), abs(ndc.y))) : 0.0;
+    if (inside > 0.0) {
+        vec2 at = (ndc * 0.5 + 0.5) * render_size();
+        bool lod;
+        float ahead = scene_ahead(ivec2(at), lod);
+        inside *= smoothstep(0.3, 0.6, ahead / clip.w) * (ahead < 1e5 ? 1.0 : 0.0);
+        if (inside > 0.0) {
+            color = mix(color, no_sparkle(textureLod(colortex5, at / window_size(), 0.0).rgb), inside);
+        }
+    }
+#endif
+    return vec4(color, cover);
+}
+
+// All the water mirrors in the open air. from: scene space; r: the mirrored look; fresnel: how much of a mirror it is there
+// (looked at from above it is next to none, and the look along the screen is saved).
+vec3 mirrored(vec3 from, WaterPlace place, vec3 r, float spread, float fresnel) {
     vec3 sky_there = mirrored_sky(r, from, spread);
     float far_off;
     vec4 land = mirrored_land(from, place, r, spread, far_off);
     vec3 c = mix(sky_there, mirrored_through_air(land_tone(land.rgb, far_off), sky_there, far_off), land.a);
 #if WATER_QUALITY >= 2
-    ScreenLook seen = look_along_screen(from, r, spread, smoothstep(96.0, 128.0, length(from)));
-    c = mix(c, sky_there, seen.knows * (1.0 - seen.hit));
-    if (seen.hit > 0.0) {
-        vec3 there = mirrored_through_air(land_tone(seen.color, seen.dist), sky_there, seen.dist);
-        c = mix(c, mix(sky_there, there, land_kept(r, seen.dist)), seen.hit);
+    float worth = smoothstep(0.0215, 0.026, fresnel);
+    if (worth > 0.0) {
+        ScreenLook seen = look_along_screen(from, r, spread, smoothstep(96.0, 128.0, length(from)));
+        c = mix(c, sky_there, seen.knows * (1.0 - seen.hit) * worth);
+        if (seen.hit > 0.0) {
+            vec3 there = mirrored_through_air(land_tone(seen.color, seen.dist), sky_there, seen.dist);
+            c = mix(c, mix(sky_there, there, land_kept(r, seen.dist)), seen.hit * worth);
+        }
     }
 #endif
     return c;
@@ -481,7 +492,7 @@ vec3 mirrored_sky(vec3 r, vec3 from, float spread) {
     return sky(r, false);
 }
 
-vec3 mirrored(vec3 from, WaterPlace place, vec3 r, float spread) {
+vec3 mirrored(vec3 from, WaterPlace place, vec3 r, float spread, float fresnel) {
     return sky(r, false);
 }
 #endif
@@ -568,16 +579,24 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
 
     vec3 shown;
     if (inside) {
-        // From under it, past the bright window to the sky, the surface mirrors the deep water below.
+        // From under it, past the bright window to the sky, the surface mirrors the deep water below and the bed in it.
         vec3 r = reflect(-to_eye, n);
-        shown = water_inside(vec3(0.0), vec3(r.x, -abs(r.y), r.z), 48.0, water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
+        r.y = -max(abs(r.y), 0.02);
+        vec3 lit_water = water_light_around(float(eyeBrightnessSmooth.y) / 240.0);
+        shown = water_inside(lit_water * vec3(0.10, 0.16, 0.12), r, min(9.0 / -r.y, 64.0), lit_water);
+#if WATER_QUALITY >= 2
+        ScreenLook seen = look_along_screen(spot.scene, r, surface.soft, 0.0);
+        if (seen.hit > 0.0) {
+            shown = mix(shown, water_inside(seen.color, r, seen.dist, lit_water), seen.hit);
+        }
+#endif
     } else {
         vec3 r = water_look(to_eye, n);
         r.y = max(abs(r.y), 0.01);
         shown = light_here * 0.05;
         float open = spot.near ? vanilla_sky_share(spot.levels.y) : smoothstep(0.1, 0.5, spot.levels.y);
         if (open > 0.0) {
-            shown = mix(shown, mirrored(spot.scene, place, normalize(r), surface.soft), open);
+            shown = mix(shown, mirrored(spot.scene, place, normalize(r), surface.soft, fresnel), open);
         }
     }
 
@@ -601,7 +620,17 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
     vec3 glow = water_body(surface, light_here, water_view_extinction(spot.biome), depth, through) + crests;
     water_foam(cover, surface.form, light_here, glow, through);
     through *= 1.0 - fresnel;
-    return glow * (1.0 - fresnel) + shown * fresnel + road;
+    vec3 own = glow * (1.0 - fresnel) + shown * fresnel + road;
+#if WATER_QUALITY == 0
+    // Low lays the water over what is under it, which can only hold back all the colours alike, and nothing there knows it is
+    // under water. So the light the water took on its way down goes here too, and what a bed of sand would show more of in
+    // the green and the blue than in the red is put on by hand.
+    through *= exp(-water_extinction * min(spot.under, 64.0) * abs(to_eye.y));
+    float kept = dot(through, vec3(0.3, 0.4, 0.3));
+    own = max(own + light_here * 0.18 * (through - kept), 0.0);
+    through = vec3(kept);
+#endif
+    return own;
 }
 
 #endif

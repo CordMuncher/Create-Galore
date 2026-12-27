@@ -192,6 +192,8 @@ void main() {
         }
         float far_off = length(scene);
         float s = max3(light) * (1.0 - smoothstep(38.0, 46.0, far_off)) / (far_off * far_off + 20.0);
+        // What is behind you shows neither its path on the water nor its halo.
+        s *= dot(scene, vec3(gbufferModelView[0].z, gbufferModelView[1].z, gbufferModelView[2].z)) > 3.0 ? 0.05 : 1.0;
         // One that is in the list stays until another is clearly nearer.
         for (int k = 0; k < near_lamps; k++) {
             s *= (s_slot[k] & 0xffffu) == uint(i + 1) ? 1.3 : 1.0;
