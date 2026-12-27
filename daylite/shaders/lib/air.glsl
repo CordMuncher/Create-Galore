@@ -51,7 +51,7 @@ float far_end() {
 
 const float GOLD = 0.0026;       // what floats in the evening air, per block
 const float BEAM = 0.005;        // what a beam shines on outdoors
-const float BEAM_INDOORS = 0.07; // and in a room
+const float BEAM_INDOORS = 0.14; // and in a room
 const float SMOG = 0.022;
 
 // How much light air sends on that goes on nearly straight, for the cosine to where it came from.
@@ -175,8 +175,8 @@ vec3 air_alone(vec3 color, vec3 dir, float dist, float solid) {
     if (isEyeInWater == 2) {
         return mix(color, vec3(1.6, 0.35, 0.05), 1.0 - exp(-dist * 1.2));
     }
-    if (isEyeInWater == 3) { // in powder snow
-        vec3 snow = (0.5 * g_sky_up.rgb + 0.02) * vec3(0.9, 0.97, 1.05);
+    if (isEyeInWater == 3) { // in powder snow: white with the day's light in it, a little cold
+        vec3 snow = (0.6 * luminance(g_sky_up.rgb) * float(eyeBrightnessSmooth.y) / 240.0 + 0.015) * vec3(0.93, 1.0, 1.12);
         return mix(color, snow, 1.0 - exp(-dist * 1.5));
     }
 #if defined SUNLIGHT
