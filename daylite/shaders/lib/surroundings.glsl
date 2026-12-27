@@ -4,14 +4,17 @@
 // between the cells round it: three reads. On Low, which has no shadow map, it gives the soft shade of trees and houses too.
 //
 // The grid is fixed to the world (48 x 24 x 48 cells of 2 blocks) and what is worked out for a cell doesn't depend on
-// where you look, so the light holds still as you turn and walk. A cell is wider than a wall, so a little of the light
-// outside reaches a wall's inner side; Minecraft's sky light, which knows every block, keeps that out (lib/light.glsl).
-// Past the grid's edge, and with SHADE_QUALITY 0, Minecraft's sky light is all there is.
+// where you look, so the light holds still as you turn and walk. A cell is wider than a wall, so at the foot of one a
+// little of the light outside would come in: cells that are partly wall count for less than open ones beside them, and
+// Minecraft's sky light, which knows every block, keeps out what is left (lib/light.glsl). Past the grid's edge, and with
+// SHADE_QUALITY 0, Minecraft's sky light is all there is.
 //
 // cg_around_img: along x its parts, each 48 cells wide:
-//   0 the sky: xyz the way it is seen in, w how much of it is (the open: 0, 0.5, 0 and 1; 0: nothing worked out yet);
+//   0 the sky: xyz the way it is seen in, w how much of it is (the open: 0, 0.5, 0 and 1);
 //   1 what the things round here send, rgb, all of it, wherever it comes from; a how much of the sun (or the moon) gets here;
-//   2 where that comes from: xyz, as long as the light is bright and one-sided; a how often it has had its turn (1: often).
+//   2 where that comes from: xyz, as long as the light is bright and one-sided; a how much the cell counts, which everything
+//     above is multiplied by: 0 nothing worked out yet, below around_new a new cell whose light is still going round, up to
+//     1 all of it open.
 // Along y this frame's copy and last frame's, taking turns.
 
 #if !defined LIB_SURROUNDINGS
@@ -25,6 +28,7 @@
 const ivec3 around_cells = ivec3(48, 24, 48);
 const float around_cell = 2.0; // blocks
 const int around_parts = 3;
+const float around_new = 1.0 / 64.0;
 
 struct Around {
     float known; // how far the grid is to be trusted here, 0 past its edge
@@ -69,19 +73,20 @@ Around around_at(vec3 scene_pos, vec3 face, vec3 n) {
         return a;
     }
     int copy = frameCounter & 1;
-    vec4 seen = around_part(at, 0, copy);
-    if (seen.w <= 0.0) {
+    vec4 from = around_part(at, 2, copy);
+    if (from.a <= 0.0) {
         a.known = 0.0; // the Bridge doesn't keep its copy of the blocks
         return a;
     }
-    a.sky = sky_on(seen, n);
-    vec4 light = around_part(at, 1, copy);
-    vec3 from = around_part(at, 2, copy).xyz;
+    a.known *= min(from.a / around_new, 1.0); // (comes in softly when you enter a world)
+    a.sky = sky_on(around_part(at, 0, copy) / from.a, n);
+    vec4 light = around_part(at, 1, copy) / from.a;
+    from.xyz /= from.a;
     // The same bands, but light that comes all from one side must leave a surface that looks away from it dark: Hazel,
     // "Reconstructing Diffuse Lighting from Spherical Harmonic Data", 2017.
-    float len = length(from);
+    float len = length(from.xyz);
     float one_sided = clamp(len / max(luminance(light.rgb), 1e-6), 0.0, 1.0);
-    float q = 0.5 + 0.5 * dot(n, from) / max(len, 1e-6);
+    float q = 0.5 + 0.5 * dot(n, from.xyz) / max(len, 1e-6);
     float even = (1.0 - one_sided) / (1.0 + one_sided);
     float p = 1.0 + 2.0 * one_sided;
     a.sent = light.rgb * (0.25 * (even + (1.0 - even) * (p + 1.0) * pow(clamp(q, 1e-3, 1.0), p)));

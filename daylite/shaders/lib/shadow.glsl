@@ -124,7 +124,7 @@ vec3 sun_through(vec3 scene_pos, vec3 n, float sky, float ignore) {
 // patch of shade under each tree and beside each house. The grid's cells are wider than a wall; Minecraft's sky light keeps
 // the sun out of the rooms behind it.
 float sun_by_place(float sun, float sky) {
-    return smoothstep(0.12, 0.88, sun) * smoothstep(0.55, 0.9, sky);
+    return smoothstep(0.3, 0.95, sun) * smoothstep(0.55, 0.9, sky);
 }
 
 // How much of the light gets to land the map never holds (Distant Horizons', and all of it without a map).

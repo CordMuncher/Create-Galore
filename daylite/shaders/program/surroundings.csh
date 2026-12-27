@@ -26,7 +26,8 @@ const ivec3 workGroups = ivec3(6, 3, 6);
 
 layout(rgba16f) uniform image3D cg_around_img;
 
-const float around_eases = 0.5; // how much of what is new a turn brings in
+const float eases = 0.3;        // how much of what is new a turn brings in, so a shade that moves on does so softly
+const float eases_new = 0.5;    // and a cell whose light is still going round
 #if SHADE_QUALITY >= 2
 const int turn_every = 8;       // frames
 #else
@@ -65,10 +66,10 @@ float stops(uint entry, uint facts, vec3 dir) {
     }
     float shown = float(palette_word(entry, 1u) >> 24u) / 255.0;
     if ((facts & PAL_TRANSLUCENT) != 0u) {
-        return 0.15;
+        return 0.08;
     }
     if ((facts & PAL_FULL_CUBE) != 0u) {
-        return shown > 0.95 ? 1.0 : shown;
+        return shown > 0.95 ? 1.0 : shown < 0.4 ? 0.3 * shown : shown; // (glass: mostly a frame that its neighbours don't draw)
     }
     float wide = 0.0;
     int boxes = int(min((palette_word(entry, 3u) >> 24u) & 15u, 3u));
@@ -116,9 +117,10 @@ vec3 light_there(vec3 scene_pos, vec3 n, float turned, float clouds, ivec3 moved
     if (any(lessThan(at, vec3(0.0))) || any(greaterThan(at, vec3(around_cells)))) {
         at = clamp(at, vec3(0.5), vec3(around_cells) - 0.5);
     }
-    vec4 seen = around_part(at, 0, was);
-    vec4 light = around_part(at, 1, was);
-    if (!usable(seen) || !usable(light)) {
+    float counts = around_part(at, 2, was).a;
+    vec4 seen = around_part(at, 0, was) / counts;
+    vec4 light = around_part(at, 1, was) / counts;
+    if (counts <= 0.0 || !usable(seen) || !usable(light)) {
         return vec3(0.0);
     }
     vec3 sum = sky_light_on(n) * sky_on(seen, n) + 0.25 * light.rgb;
@@ -128,13 +130,14 @@ vec3 light_there(vec3 scene_pos, vec3 n, float turned, float clouds, ivec3 moved
     return sum;
 }
 
-// The three parts of the grid (cg_around_img) for a cell with this middle. moved: how many cells the grid has moved since
+// The three parts of the grid (cg_around_img) for a cell with this middle, not yet multiplied by what it counts. moved: how many cells the grid has moved since
 // last frame's copy, was: which copy that is.
 void look_round(vec3 middle, ivec3 moved, int was, out vec4 fresh[3]) {
     // The cell's middle is the corner between eight blocks. The rays start among those of them that are open; from inside a
     // hill or a thick wall, from the nearest open side: a surface near an edge blends that cell in, too.
     vec3 start = vec3(0.0);
     float open = 0.0;
+    float counts = around_new;
     vec2 sun = vec2(0.0);
     for (int t = 0; t < 7 && open == 0.0; t++) {
         vec3 off = t == 0 ? vec3(0.0) : vec3(t > 4, t < 3, t == 3 || t == 4) * ((t & 1) == 1 ? 1.5 : -1.5);
@@ -149,8 +152,11 @@ void look_round(vec3 middle, ivec3 moved, int was, out vec4 fresh[3]) {
                 sun += vec2(sun_at(p), 1.0);
             }
         }
+        if (t == 0) {
+            counts = max(sqr(open / 8.0), around_new);
+        }
     }
-    fresh = vec4[](vec4(0.0, 0.0, 0.0, 0.01), vec4(0.0), vec4(0.0));
+    fresh = vec4[](vec4(0.0), vec4(0.0), vec4(0.0, 0.0, 0.0, around_new));
     if (open > 0.0) {
         start /= open;
         float clouds = 1.0;
@@ -205,9 +211,9 @@ void look_round(vec3 middle, ivec3 moved, int was, out vec4 fresh[3]) {
             sent += ray;
             from += dir * luminance(ray);
         }
-        fresh[0] = vec4(seen.xyz, max(seen.w, 0.005 * float(fan))) * (2.0 / float(fan));
+        fresh[0] = seen * (2.0 / float(fan));
         fresh[1] = vec4(sent * (4.0 / float(fan)), sun.x / max(sun.y, 1.0));
-        fresh[2] = vec4(from * (4.0 / float(fan)), 0.0);
+        fresh[2] = vec4(from * (4.0 / float(fan)), counts);
     }
 }
 
@@ -223,9 +229,12 @@ void main() {
         vec3 middle = vec3(group * 8 + 4 - around_cells / 2) * around_cell - vec3(cameraPositionInt & 1);
         int order = group.x + 6 * (group.y + 3 * group.z);
         // (Where you have just arrived, four times as often until the light has gone round.)
-        ivec3 old = min(cell + moved, around_cells - 1);
-        bool settled = all(greaterThanEqual(old, ivec3(0)))
-                && imageLoad(cg_around_img, old + ivec3(2 * around_cells.x, was * around_cells.y, 0)).w > 0.9;
+        bool settled = true;
+        for (int i = 0; i < 2; i++) {
+            ivec3 corner = cell + 7 * i + moved;
+            settled = settled && all(greaterThanEqual(corner, ivec3(0))) && all(lessThan(corner, around_cells))
+                    && imageLoad(cg_around_img, corner + ivec3(2 * around_cells.x, was * around_cells.y, 0)).w > 0.99 * around_new;
+        }
         int every = !settled ? 2 : in_view(middle, 8.0 * around_cell * 0.87, 4.0) ? turn_every : 4 * turn_every;
         s_turn = (order * 5 + frameCounter) % every == 0 ? 1u : 0u;
     }
@@ -239,18 +248,27 @@ void main() {
             part[i] = imageLoad(cg_around_img, old_cell + ivec3(i * around_cells.x, was * around_cells.y, 0));
             had = had && usable(part[i]);
         }
-        had = had && part[0].w > 0.0;
+        had = had && part[2].w > 0.0;
     }
     if (!grid_live()) {
         part[0] = part[1] = part[2] = vec4(0.0);
     } else if (s_turn != 0u || !had) {
         vec4 fresh[3];
         look_round((vec3(cell - around_cells / 2) + 0.5) * around_cell + to_scene, moved, was, fresh);
-        float turns = had ? min(part[2].w + 0.17, 1.0) : 0.0; // (part 2's a: how often it has had its turn)
-        for (int i = 0; i < around_parts; i++) {
-            part[i] = mix(part[i], fresh[i], had ? around_eases : 1.0);
+        // A new cell counts for next to nothing until the light has gone round; it takes six turns.
+        float held = had ? part[2].w : 0.0;
+        float counts = fresh[2].w;
+        bool settling = held < 0.99 * around_new;
+        if (settling) {
+            float next = held + around_new / 6.0;
+            counts = next < 0.99 * around_new ? next : counts;
+        } else {
+            counts = mix(held, counts, eases);
         }
-        part[2].w = turns;
+        for (int i = 0; i < around_parts; i++) {
+            part[i] = (had ? mix(part[i] / held, fresh[i], settling ? eases_new : eases) : fresh[i]) * counts;
+        }
+        part[2].w = counts;
     }
     for (int i = 0; i < around_parts; i++) {
         imageStore(cg_around_img, cell + ivec3(i * around_cells.x, now * around_cells.y, 0), part[i]);

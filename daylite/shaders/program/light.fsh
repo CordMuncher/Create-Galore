@@ -113,7 +113,8 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
 #else
         reach = vec3(lod ? sun_through_far(scene, s.sky) : mix(sun_through_far(scene, s.sky), sun_by_place(place.sun, s.sky), place.known));
         if (s.material == MAT_LEAVES) {
-            reach *= smoothstep(-0.2, 0.7, dot(n, l)); // a crown shades its own far side
+            // A crown shades its own far side, and most of its inside: cells of 2 blocks see too much of the sun there.
+            reach *= smoothstep(-0.2, 0.7, dot(n, l)) * mix(1.0, smoothstep(0.4, 1.0, place.sun), place.known);
         }
 #endif
         reach *= cloud_shadow(scene);
