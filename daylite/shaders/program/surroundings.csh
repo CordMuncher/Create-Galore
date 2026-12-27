@@ -86,7 +86,7 @@ void main() {
             part[i] = imageLoad(cg_around_img, old_cell + ivec3(i * around_cells.x, was * around_cells.y, 0));
             had = had && usable(part[i]);
         }
-        had = had && part[0].w > 0.0;
+        had = had && part[0].w != 0.0;
     }
 #ifdef TRACED_SHADE
     bool known = grid_live();
@@ -100,7 +100,8 @@ void main() {
         look_round((vec3(cell - around_cells / 2) + 0.5) * around_cell + to_scene, moved, was, fresh);
         float turns = had ? min(part[2].w + 0.17, 1.0) : 0.0; // (part 2's a: how often it has had its turn)
         for (int i = 0; i < around_parts; i++) {
-            part[i] = mix(part[i], fresh[i], had ? around_eases : 1.0);
+            bool turned = i == 0 && sign(part[i].w) != sign(fresh[i].w); // the heights have just come in
+            part[i] = mix(part[i], fresh[i], had && !turned ? around_eases : 1.0);
         }
         part[2].w = turns;
     }

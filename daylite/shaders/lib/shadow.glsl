@@ -120,12 +120,20 @@ vec3 sun_through(vec3 scene_pos, vec3 n, float sky, float ignore) {
 #endif
 }
 
-// The same near you where there is no map, from the grid of what lies round each place (lib/surroundings.glsl): a soft
-// patch of shade under each tree and beside each house. The grid's cells are wider than a wall; Minecraft's sky light keeps
-// the sun out of the rooms behind it.
+#if !defined SHADOW_MAP
+// The same without a shadow map, for what is near. in_crown: how a leaf's crown turns to the light, which shades its own far
+// side (1 for the rest); open: how much sky the place sees (lib/surroundings.glsl): where a roof lets Minecraft's sky light in
+// all the same, it is through glass, in patches nobody knows the places of, so half of the sun goes everywhere.
+vec3 sun_without_map(vec3 scene_pos, float sky, float in_crown, float open) {
+    return vec3(sun_by_sky_light(sky) * far_sun(scene_pos).x * in_crown * mix(0.45, 1.0, smoothstep(0.25, 0.5, open)));
+}
+
+// And with TRACED_SHADE, from the grid: a soft patch of shade under each tree and beside each house. The grid's cells are
+// wider than a wall; Minecraft's sky light keeps the sun out of the rooms behind it.
 float sun_by_place(float sun, float sky) {
     return smoothstep(0.12, 0.88, sun) * smoothstep(0.55, 0.9, sky);
 }
+#endif
 
 // The same for land the map never holds (Distant Horizons').
 float sun_through_far(vec3 scene_pos, float sky) {

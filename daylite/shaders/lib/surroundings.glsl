@@ -7,7 +7,8 @@
 // outside reaches a wall's inner side; Minecraft's sky light, which knows every block, keeps that out (lib/light.glsl).
 //
 // cg_around_img: along x its parts, each 48 cells wide:
-//   0 the sky: xyz the way it is seen in, w how much of it is (the open: 0, 0.5, 0 and 1; 0: nothing known);
+//   0 the sky: xyz the way it is seen in, w how much of it is (the open: 0, 0.5, 0 and 1; 0: not worked
+//     out yet; below 0: no heights to tell);
 //   1 what the things round here send, rgb, all of it, wherever it comes from; a (TRACED_SHADE) how much of the sun gets here;
 //   2 where that comes from: xyz, as long as the light is bright and one-sided.
 // Along y this frame's copy and last frame's, taking turns. Without a shadow map only the first part is there.
@@ -34,7 +35,7 @@ const int around_parts = 1;
 
 struct Around {
     float known; // how far the grid is to be trusted here, 0 past its edge
-    float sky;   // how much of the sky's light this surface gets, of what it would in the open (0..1)
+    float sky;   // how much of the sky's light this surface gets, of what it would in the open (0..1), -1: not known
     vec3 sent;   // what the things round it send onto it
     float sun;   // with TRACED_SHADE, how much of the sun gets here, as well as cells of 2 blocks can say
 };
@@ -67,6 +68,9 @@ float sky_on(vec4 seen, vec3 n) {
 // At a point (scene space) of a surface with this face, whose relief looks along n.
 Around around_at(vec3 scene_pos, vec3 face, vec3 n) {
     Around a = Around(0.0, 1.0, vec3(0.0), 1.0);
+#if defined WORLD_NETHER && !defined TRACED_SHADE
+    return a; // no sky over it, no heights and no sun: nothing to know
+#endif
     // A block out of the surface, or half of what is read would come from cells inside the wall.
     vec3 at = around_place(scene_pos + face);
     a.known = smoothstep(1.0, 6.0, min3(min(at, vec3(around_cells) - at)));
@@ -75,11 +79,11 @@ Around around_at(vec3 scene_pos, vec3 face, vec3 n) {
     }
     int copy = frameCounter & 1;
     vec4 seen = around_part(at, 0, copy);
-    if (seen.w <= 0.0) {
+    if (seen.w == 0.0) {
         a.known = 0.0;
         return a;
     }
-    a.sky = sky_on(seen, n);
+    a.sky = seen.w < 0.0 ? -1.0 : sky_on(seen, n);
 #if defined SHADOW_MAP || defined TRACED_SHADE
     vec4 light = around_part(at, 1, copy);
     vec3 from = around_part(at, 2, copy).xyz;

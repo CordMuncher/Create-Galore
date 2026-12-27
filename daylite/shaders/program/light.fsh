@@ -88,6 +88,8 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
         place = around_at(scene, s.face, n);
         if (thin) {
             place.sent *= 0.5; // a crown is mostly lit by its own leaves, and those before this one stand in the way
+        } else if (s.material == MAT_ENTITY) {
+            place.sky = place.sky < 0.0 ? place.sky : max(place.sky, 0.8); // the nook a mob stands in doesn't turn it into a silhouette
         }
     }
     parts.sky = light_in_shade(open_sky, n, s.albedo, s.sky, place);
@@ -105,10 +107,15 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
         facing = 0.25 + 0.75 * max(dot(n, l), 0.0);
     }
     if (facing > 0.0) {
+#if defined SHADOW_MAP
         reach = lod ? vec3(sun_through_far(scene, s.sky))
                     : sun_through(scene, s.face, s.sky, s.material == MAT_LEAVES ? 1.0 : s.material == MAT_PLANT ? 0.5 : 0.0);
-#if defined TRACED_SHADE && !defined SHADOW_MAP
+#else
+        float in_crown = s.material == MAT_LEAVES ? smoothstep(-0.2, 0.7, dot(n, l)) : 1.0;
+        reach = lod ? vec3(sun_through_far(scene, s.sky)) : sun_without_map(scene, s.sky, in_crown, mix(1.0, abs(place.sky), place.known));
+#ifdef TRACED_SHADE
         reach = mix(reach, vec3(sun_by_place(place.sun, s.sky)), place.known);
+#endif
 #endif
         reach *= cloud_shadow(scene);
         parts.sun = g_light_color.rgb * facing * shadow_edge(reach);

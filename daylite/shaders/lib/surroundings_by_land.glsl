@@ -26,11 +26,11 @@ float land_at(vec2 xz) {
 
 // The sky a place sees: xyz and w as cg_around_img's first part.
 vec4 sky_seen(vec3 scene_pos) {
-    const vec4 all = vec4(0.0, 0.5, 0.0, 1.0);
+    const vec4 unknown = vec4(0.0, 0.0, 0.0, -1.0); // (without Distant Horizons the Bridge has no heights)
 #if defined SUNLIGHT
     float over = land_at(scene_pos.xz) - scene_pos.y;
     if (over < -4000.0) {
-        return all;
+        return unknown;
     }
     vec4 sum = vec4(0.0);
     for (int i = 0; i < 8; i++) {
@@ -54,7 +54,7 @@ vec4 sky_seen(vec3 scene_pos) {
     float roof = smoothstep(1.5, 5.0, over);
     return sum / 8.0 * vec4(1.0, 1.0 - 0.6 * roof, 1.0, 1.0 - 0.6 * roof);
 #else
-    return all;
+    return unknown;
 #endif
 }
 
@@ -91,7 +91,7 @@ void gather_sunlit(vec3 scene_pos, out vec4 light, out vec4 from) {
             continue;
         }
         vec3 to = vec3(off, over);
-        float sends = 0.25;
+        float sends = 0.15; // (a leaf sends light all round, and more of it into its own crown than out)
         if (turn != SENDS_ROUND) {
             // The matrix's columns are the world's axes in the light's space. The surface counts as lying half a block
             // deeper than it does, so ground gives a cell right on it as much as one a little over it.
@@ -126,7 +126,7 @@ void gather_sunlit(vec3 scene_pos, out vec4 light, out vec4 from) {
 // The parts of the grid (cg_around_img) for a cell with this middle.
 void look_round(vec3 middle, ivec3 moved, int was, out vec4 fresh[3]) {
     vec4 seen = sky_seen(middle);
-    fresh = vec4[](vec4(seen.xyz, max(seen.w, 0.01)), vec4(0.0), vec4(0.0));
+    fresh = vec4[](seen.w < 0.0 ? seen : vec4(seen.xyz, max(seen.w, 0.01)), vec4(0.0), vec4(0.0));
 #if defined SHADOW_MAP
     gather_sunlit(middle, fresh[1], fresh[2]);
 #endif
