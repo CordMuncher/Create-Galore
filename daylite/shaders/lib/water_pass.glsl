@@ -72,8 +72,10 @@ bool stands_there(vec4 clip) {
 }
 
 // The soft pale edge water has where it meets the land, wider as each wave runs up and thin as it draws back. The land's
-// edges are the blocks', so it is enough to know which of the four blocks beside a spot's own stand out of the water. A post
-// or a lone rock, with water again behind it, has only a trace of it; so has a pond, where nothing runs up.
+// edges are the blocks', so it is enough to know which blocks beside a spot's own stand out of the water, and of those only
+// the three round the corner the spot is nearest to can be close enough. (The one across the corner counts too, or the edge
+// would break off square where the land turns.) A post or a lone rock, with water again behind it, has only a trace of it;
+// so has a pond, where nothing runs up.
 // (Vector keeps a map of the shore for this, out of its copy of the blocks.)
 #if WATER_QUALITY == 0
 const float shore_reach = 28.0;
@@ -81,21 +83,29 @@ const float shore_reach = 28.0;
 const float shore_reach = 48.0;
 #endif
 float shore_edge(WaterSpot spot, float distance_away, float room) {
-    vec2 f = fract(cameraPositionFract.xz + spot.scene.xz);
+    vec2 f = fract(cameraPositionFract.xz + spot.scene.xz) - 0.5;
+    vec2 gap = 0.5 - abs(f); // from here to the block's nearer sides
     float lap = 0.5 + 0.5 * sin(TAU * frameTimeCounter / 6.0 + 0.35 * (spot.scene.x + cameraPosition.x) + 0.21 * (spot.scene.z + cameraPosition.z));
-    float wide = 0.2 + 0.4 * lap;
-    vec4 middle = gbufferProjection * (gbufferModelView * vec4(spot.scene + vec3(0.5 - f.x, 0.11, 0.5 - f.y), 1.0));
-    vec4 across[2] = vec4[](gbufferProjection * vec4(gbufferModelView[0].xyz, 0.0), gbufferProjection * vec4(gbufferModelView[2].xyz, 0.0));
-    float white = 0.0;
-    for (int i = 0; i < 4; i++) {
-        float way = (i & 1) == 0 ? 1.0 : -1.0;
-        float in_block = i < 2 ? f.x : f.y;
-        float gap = (i & 1) == 0 ? 1.0 - in_block : in_block; // from here to that side of the block
-        if (gap < wide && stands_there(middle + across[i >> 1] * way)) {
-            white = max(white, (1.0 - smoothstep(0.35 * wide, wide, gap)) * (stands_there(middle + across[i >> 1] * (2.0 * way)) ? 1.0 : 0.3));
-        }
+    float wide = 0.2 + 0.28 * lap;
+    if (min(gap.x, gap.y) >= wide) {
+        return 0.0;
     }
-    return white * (0.7 + 0.4 * lap) * mix(0.5, 1.0, room) * smoothstep(0.3, 0.7, spot.levels.y)
+    vec4 middle = gbufferProjection * (gbufferModelView * vec4(spot.scene + vec3(-f.x, 0.11, -f.y), 1.0));
+    vec4 along_x = gbufferProjection * vec4(gbufferModelView[0].xyz, 0.0) * (f.x < 0.0 ? -1.0 : 1.0);
+    vec4 along_z = gbufferProjection * vec4(gbufferModelView[2].xyz, 0.0) * (f.y < 0.0 ? -1.0 : 1.0);
+    float white = 0.0;
+    if (gap.x < wide && stands_there(middle + along_x)) {
+        white = (1.0 - gap.x / wide) * (stands_there(middle + 2.0 * along_x) ? 1.0 : 0.35);
+    }
+    if (gap.y < wide && stands_there(middle + along_z)) {
+        white = max(white, (1.0 - gap.y / wide) * (stands_there(middle + 2.0 * along_z) ? 1.0 : 0.35));
+    }
+    float corner = length(gap);
+    if (white == 0.0 && corner < wide && stands_there(middle + along_x + along_z)) {
+        vec4 behind = middle + along_x + along_z + (gap.x > gap.y ? along_x : along_z);
+        white = (1.0 - corner / wide) * (stands_there(behind) ? 1.0 : 0.35);
+    }
+    return white * (0.6 + 0.25 * lap) * mix(0.5, 1.0, room) * smoothstep(0.3, 0.7, spot.levels.y)
             * (1.0 - smoothstep(0.6 * shore_reach, shore_reach, distance_away));
 }
 
