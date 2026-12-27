@@ -3,19 +3,18 @@
 
 #include "/lib/settings.glsl"
 #define READ_COLORED_LIGHT
+#define READ_BOUNCE
 #include "/lib/gbuffer_read.glsl"
 #include "/lib/light.glsl"
 #include "/lib/hand_light.glsl"
 #include "/lib/foliage.glsl"
 #include "/lib/surface_light.glsl"
+#include "/lib/corners.glsl"
 #include "/lib/far_lights.glsl"
 #include "/lib/far_slope.glsl"
 #include "/lib/air.glsl"
 
 uniform sampler2D colortex0; // light added before this pass (glowing eyes, the enchantment glint)
-#if AO_QUALITY >= 1
-uniform sampler2D cg_ao_tex; // program/ao.csh
-#endif
 #ifdef VOLUME_CLOUDS
 #include "/lib/clouds.glsl"
 #endif
@@ -80,11 +79,13 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
 #ifdef HAND_LIGHT
     parts.block = max(parts.block, held_light_on(dist, n, v));
 #endif
-    vec3 ambient = ambient_light(n, s.sky);
+    vec3 ambient = sky_light_on(n);
     if (thin) {
-        ambient = mix(ambient, g_sky_side.rgb * vanilla_sky_share(s.sky), 0.5);
+        ambient = mix(ambient, g_sky_side.rgb, 0.5); // half of what lights a leaf comes through it
     }
-    parts.sky = indoor_tint(ambient, s.albedo, s.sky);
+    float open = 1.0;
+    vec3 bounced = lod ? ground_bounce(n, s.sky) : light_from_sunlit(scene, s.face, n, s.sky, open);
+    parts.sky = indoor_tint(ambient * vanilla_sky_share(s.sky), s.albedo, s.sky) + bounced;
     parts.minimum = minimum_light(s.sky, dist);
     parts.sun = vec3(0.0);
     vec3 reach = vec3(0.0);
@@ -109,7 +110,7 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     float corners = 1.0;
 #if AO_QUALITY >= 1
     if (!lod && !thin && s.material != MAT_ENTITY) {
-        corners = mix(1.0, texelFetch(cg_ao_tex, texel, 0).r, AO_STRENGTH);
+        corners = mix(1.0, corners_at(texel, -(gbufferModelView * vec4(scene, 1.0)).z), AO_STRENGTH);
     }
 #endif
     parts.shade = ao * side_shade(n);
@@ -129,6 +130,10 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     return parts.sky;
 #elif DEBUG_VIEW == 7
     return vec3(s.block, s.sky, s.emission);
+#elif DEBUG_VIEW == 8
+    return bounced;
+#elif DEBUG_VIEW == 9
+    return vec3(open);
 #endif
 
     // Detail lives in the light (ART.md, rule 4): where only the sky's light reaches, a texture's light and dark come

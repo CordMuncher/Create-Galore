@@ -102,8 +102,8 @@ const float eyeBrightnessHalflife = 5.0;
 // --- Debug -----------------------------------------------------------------------------------------------------------
 
 // 0 off, 1 albedo, 2 normals, 3 how much sun gets there, 4 the lamps' light, 5 shade in the corners, 6 the sky's light,
-// 7 Minecraft's own light levels.
-#define DEBUG_VIEW 0 // [0 1 2 3 4 5 6 7]
+// 7 Minecraft's own light levels, 8 the bounce light, 9 how much of what lies round a place is in the sun.
+#define DEBUG_VIEW 0 // [0 1 2 3 4 5 6 7 8 9]
 #define BAD_FRAME_MARK
 
 // --- What follows ----------------------------------------------------------------------------------------------------

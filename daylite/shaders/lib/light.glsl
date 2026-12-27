@@ -12,18 +12,40 @@
 #include "/lib/settings.glsl"
 #include "/lib/lighting.glsl"
 #include "/lib/shadow.glsl"
+#include "/lib/bounce.glsl"
 #include "/lib/sky.glsl"
 #include "/lib/colored_light.glsl"
 
-// The sky's light on a surface that looks along n, and what the ground bounces up to it. sky: Minecraft's sky light level.
-vec3 ambient_light(vec3 n, float sky) {
-    vec3 light = sky_light_on(n) * vanilla_sky_share(sky);
+// What sunlit ground sends back up where nothing better is known: the sun's own colour on it, warm, onto walls and
+// undersides, the more the steeper it falls.
+vec3 ground_bounce(vec3 n, float sky) {
 #if defined SUNLIGHT
-    // The sun on the ground round here comes back up, warm, onto walls and undersides, the more the steeper it falls.
-    float bounced = 0.12 * max(g_light_dir.y, 0.0) * (0.6 - 0.4 * n.y) * sqr(sky);
-    light += g_light_color.rgb * vec3(1.0, 0.93, 0.78) * bounced;
+    return g_light_color.rgb * vec3(1.0, 0.93, 0.78) * (0.12 * max(g_light_dir.y, 0.0) * (0.6 - 0.4 * n.y) * sqr(sky));
+#else
+    return vec3(0.0);
+#endif
+}
+
+// The same from what the sun really shines on round a point (lib/bounce.glsl), in its colour and from its side.
+// open: how much of what lies round it is in the sun (1 where that isn't known).
+vec3 light_from_sunlit(vec3 scene_pos, vec3 face, vec3 n, float sky, out float open) {
+    vec3 light = ground_bounce(n, sky);
+    open = 1.0;
+#if defined SHADOW_MAP && defined READ_BOUNCE
+    float known;
+    vec4 sent = bounce_at(scene_pos, face, n, known);
+#if defined SUNLIGHT
+    sent.rgb *= smoothstep(0.1, 0.6, sky);
+#endif
+    light = mix(light, sent.rgb, known);
+    open = mix(1.0, sent.a, known);
 #endif
     return light;
+}
+
+// The sky's light on a surface that looks along n, and what the ground bounces up to it. sky: Minecraft's sky light level.
+vec3 ambient_light(vec3 n, float sky) {
+    return sky_light_on(n) * vanilla_sky_share(sky) + ground_bounce(n, sky);
 }
 
 // Daylight that has come in through a window or a door has been round the room before it gets here: the further in, the
