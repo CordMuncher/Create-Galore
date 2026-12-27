@@ -1,6 +1,8 @@
-// The bloom: six ever smaller blurred copies of the frame (BLOOM_DOWN 1..6, each from the one before), then back
-// up (BLOOM_UP 5..1), each adding the smaller one, softly spread, to its own. All in one image (cg_bloom_img, the way
-// down in its left half, the way up in its right), level k stacked above level k - 1 (see lib/bloom.glsl).
+// The bloom: five ever smaller blurred copies of the frame (BLOOM_DOWN 1..5, each from the one before), then back
+// up (BLOOM_UP 4..1), each adding the smaller one, softly spread, to its own. All in one image (cg_bloom_img, the way
+// down in its left half, the way up in its right), level k stacked above level k - 1 (see lib/bloom.glsl). The first copy
+// has a quarter of the frame's width: four blended looks see all of the 4 x 4 pixels under one of its texels, so nothing is
+// missed, and a copy of half the width, four times the work, would only add a rim two pixels wide.
 //
 // The first copy also takes in the bloom fog: far things count more in it the darker and murkier it is (none by
 // day out in the open; dusk, night, caves, under water, rain), so far lights and far surfaces turn into a soft glow
@@ -8,6 +10,9 @@
 // quarters at 128), so what is near stays clear. Bright pixels are weighed down in the first copy, so a single
 // sparkling pixel doesn't flicker into a blob, while big bright patches (lava, fire, glowstone) bloom more,
 // twice as much again in the Nether, where lava and fire light the world.
+//
+// And it is the glow of the lamps: every flame counts for more than its light, near by for a halo a few blocks wide, far
+// off, where it is a few pixels, for a small round light.
 
 #include "/lib/settings.glsl"
 #include "/lib/bloom.glsl"
@@ -27,14 +32,12 @@ layout(local_size_x = 8, local_size_y = 8) in;
 const int level = BLOOM_LEVEL;
 // A thread per texel of the level (Iris divides by the work group's size itself).
 #if BLOOM_LEVEL == 1
-const vec2 workGroupsRender = vec2(0.5, 0.5);
-#elif BLOOM_LEVEL == 2
 const vec2 workGroupsRender = vec2(0.25, 0.25);
-#elif BLOOM_LEVEL == 3
+#elif BLOOM_LEVEL == 2
 const vec2 workGroupsRender = vec2(0.125, 0.125);
-#elif BLOOM_LEVEL == 4
+#elif BLOOM_LEVEL == 3
 const vec2 workGroupsRender = vec2(0.0625, 0.0625);
-#elif BLOOM_LEVEL == 5
+#elif BLOOM_LEVEL == 4
 const vec2 workGroupsRender = vec2(0.03125, 0.03125);
 #else
 const vec2 workGroupsRender = vec2(0.015625, 0.015625);
@@ -66,11 +69,15 @@ float distance_at(vec2 uv) {
     return 2.0 * near * far / (far + near - (2.0 * d - 1.0) * (far - near));
 }
 
-// How much of a far lamp's flame there is at a window position: how much the surface glows by itself (a wall or a
+// How much more a flame blooms than its light: near by, and far off at night.
+const float near_glow = 5.0;
+const float far_glow = 100.0;
+
+// How much a lamp's flame at a window position adds to the bloom: how much the surface glows by itself (a wall or a
 // lantern's metal gets as bright in a crowd of lamps, and every small change in the light on it would be a flash) and how
 // far off it is. Blended between the pixels, without the upscaler's jitter: its picture stands still while the buffers
 // here shift under it, and a lamp before the sky would come and go with them.
-float far_flame(vec2 uv) {
+float flame_glow(vec2 uv, float near_share) {
     vec2 at = uv * render_size() + vec2(cg_dlss_jitter_x, cg_dlss_jitter_y) - 0.5;
     ivec2 low = ivec2(floor(at));
     vec2 f = at - vec2(low);
@@ -86,7 +93,8 @@ float far_flame(vec2 uv) {
         }
         if (glow > 0.0) {
             vec2 w = mix(1.0 - f, f, vec2(o));
-            sum += w.x * w.y * glow * smoothstep(30.0, 80.0, distance_at((vec2(q) + 0.5) / render_size()));
+            float far_off = smoothstep(30.0, 80.0, distance_at((vec2(q) + 0.5) / render_size()));
+            sum += w.x * w.y * glow * mix(near_glow * near_share, far_glow * g_night, far_off);
         }
     }
     return sum;
@@ -119,8 +127,6 @@ const float hot_bloom = 2.0;
 #else
 const float hot_bloom = 1.0;
 #endif
-// How much more a far lamp blooms at night.
-const float far_glow = 100.0;
 // How bright the sky can be in the bloom: the sun's disc blooms as a tight glow instead of searing a wide patch.
 const float sky_bloom_cap = 4.0;
 #endif
@@ -141,6 +147,9 @@ void main() {
 #if BLOOM_DOWN == 1
     float fogginess = murk();
     vec3 lamps_glow = vec3(0.0);
+    // By day out in the open a lamp's glow is lost in the light.
+    float near_share = 1.0 - smoothstep(0.0, 0.9, float(eyeBrightnessSmooth.y) / 240.0 * (1.0 - g_night));
+    bool glowing = near_share > 0.0 || g_night > 0.0;
 #endif
     for (int i = 0; i < 4; i++) {
         vec2 o = vec2((i & 1) == 0 ? -1.0 : 1.0, (i & 2) == 0 ? -1.0 : 1.0);
@@ -159,12 +168,12 @@ void main() {
             c *= min(1.0, sky_bloom_cap / max(luminance(c), 1e-4)); // the sun: its glow, not a glare
         }
         float w = 1.0 / (1.0 + luminance(c) * 0.25);
-        // A lamp far off at night is a few pixels (lib/far_lights.glsl): its glow makes it a small round light. Near ones
-        // have their halo in the air (lib/lamp_air.glsl), which hands over to this as you walk away. Counted beside the
-        // weights above, which would take it for a lone sparkle; its flame is steady (never under a pixel and a half).
-        if (g_night > 0.0 && lum > 0.6) {
-            float warm = smoothstep(0.2, 0.6, 1.0 - c.b / max(c.r, 1e-4));
-            lamps_glow += c / luminance(c) * g_night * warm * smoothstep(0.6, 1.2, lum) * far_flame(at);
+        // The flames' own glow, counted beside the weights above, which would take a far lamp for a lone sparkle (it is
+        // steady: never under a pixel and a half, lib/far_lights.glsl).
+        if (glowing && lum > 0.6) {
+            // (A flame's: amber, or a soul flame's blue. A white lamp's light is wide enough by itself.)
+            float flame = smoothstep(0.2, 0.6, 1.0 - min(c.r, c.b) / max(max(c.r, c.b), 1e-4));
+            lamps_glow += c / luminance(c) * flame * smoothstep(0.6, 1.2, lum) * flame_glow(at, near_share);
         }
 #else
         vec3 c = bloom_down_at(level - 1, at);
@@ -176,8 +185,8 @@ void main() {
     vec3 average = sum / weight;
 #if BLOOM_DOWN == 1
     average *= 1.0 + hot_bloom * smoothstep(2.5, 8.0, luminance(average));
-    average += 0.25 * far_glow * lamps_glow;
-#elif BLOOM_DOWN == 3
+    average += 0.25 * lamps_glow;
+#elif BLOOM_DOWN == 2
     // What is still this bright over 8 x 8 pixels is no far lamp: a lake of lava gets no more than its own glow.
     average *= min(1.0, 12.0 / max(luminance(average), 1e-4));
 #endif
@@ -194,6 +203,7 @@ void main() {
         }
     }
     vec3 own = bloom_down_at(level, uv);
-    imageStore(cg_bloom_img, bloom_texel(level, texel) + ivec2(imageSize(cg_bloom_img).x / 2, 0), vec4(own + smaller, 1.0));
+    float share = level == 1 ? 2.0 : 1.0; // (bloom_sum in lib/bloom.glsl)
+    imageStore(cg_bloom_img, bloom_texel(level, texel) + ivec2(imageSize(cg_bloom_img).x / 2, 0), vec4(share * own + smaller, 1.0));
 #endif
 }

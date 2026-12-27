@@ -40,14 +40,17 @@ drawing less (a shorter shadow distance, or no shadow map).
 | Clouds | the same clouds, shapes and light | surer outlines | finer heaps close by, each in the shade of the next | the surest outlines |
 | Water | waves, sky, wakes, foam, wash | bends what is under it | mirrors the shore | finer, further |
 | Surfaces | colour | gloss, wet ground | relief, puddles | shiny things mirror |
-| Air | haze of distance | mist | sunbeams | the same |
+| Air | haze of distance, evening gold | mist, curtains of rain, smog | sunbeams | the same |
 
 On every level: grass, leaves and water move with the one wind, part for you and lie flat under a rotor; boats leave wakes
 and foam; the hours, the sky, the haze and the grade are the painted daylight's.
 
 ## How a frame is built
 
-1. Small maps, a share a frame: the air's tables, the clouds' shadows and mirror image, the far land's shadows, the wakes.
+1. Small maps, a share a frame: the air's tables, the clouds' shadows and mirror image, the far land's shadows, the wakes, where
+   mist can lie, and what all of the water shares (`lib/water_maps.glsl`): the sky and the land it mirrors, the wind on it, the
+   light lines under it. After the shadow map, where the sun gets to in the air round you (High and Ultra), and with coloured
+   light the sixteen lamps nearest you (`lib/near_lamps.glsl`).
    And a coarse map of how far the view goes before it meets a cloud, new every frame. Fly through a cloud and you leave a
    lane in it, on every level (`lib/cloud_lane.glsl`): a small map, only made while there is one.
 2. The sun's shadow map (not on Low).

@@ -101,7 +101,13 @@ const float eyeBrightnessHalflife = 5.0;
 // --- Water -----------------------------------------------------------------------------------------------------------
 
 #define WATER_WAVES 1.0 // [0.0 0.25 0.5 0.75 1.0 1.25 1.5 2.0]
-#define SHAFT_STRENGTH 0.0 // no shafts under water: the water's own light says so (lib/water.glsl)
+// The sun's shafts under water; without a shadow map there are none, and the water's own light makes up for them
+// (lib/water.glsl).
+#ifdef SUN_SHADOWS
+#define SHAFT_STRENGTH 3.0
+#else
+#define SHAFT_STRENGTH 0.0
+#endif
 #define RAIN_RINGS
 
 // --- Debug -----------------------------------------------------------------------------------------------------------

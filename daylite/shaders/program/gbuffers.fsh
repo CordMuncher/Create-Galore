@@ -244,6 +244,11 @@ void main() {
 
 #define READ_SURROUNDINGS
 #include "/lib/light.glsl"
+#if !defined PROGRAM_WATER && !defined PROGRAM_CLRWL_TRANSLUCENT
+#define AIR_NEAR // small and close by: only the haze goes over it
+#else
+#define AIR_BRIEF // water and glass: half the looks for the sun's beams
+#endif
 #include "/lib/air.glsl"
 #ifdef PROGRAM_HAND_WATER
 #include "/lib/hand_light.glsl"
@@ -254,14 +259,6 @@ void main() {
 #include "/lib/clouds.glsl"
 #else
 #define clouds_over(color, texel, dir, dist) (color)
-#endif
-uniform sampler2D depthtex1;
-#ifdef DISTANT_HORIZONS
-uniform sampler2D dhDepthTex1; // Distant Horizons' terrain, drawn before Minecraft's chunks
-uniform mat4 dhProjectionInverse;
-#endif
-#ifdef WATER_REFRACTION
-uniform sampler2D colortex5;
 #endif
 #elif defined PROGRAM_PARTICLES && defined VOLUME_CLOUDS
 #include "/lib/clouds.glsl"
@@ -308,16 +305,17 @@ vec4 water_color() {
     float dist = length(v_scene_pos);
     vec3 own = shade_water(spot, through, n);
 #ifdef WATER_REFRACTION
+    vec2 from = gl_FragCoord.xy;
     // What lies under it, bent by the waves' tilt: further the deeper it lies, never onto something before the water.
     if (abs(spot.face.y) > 0.5) {
         vec3 tilt = mat3(gbufferModelView) * (n - spot.face);
-        vec2 shift = -tilt.xy * min(spot.under, 8.0) / max(dist, 1.0) * 0.1 * render_size().y;
-        ivec2 q = ivec2(clamp(gl_FragCoord.xy + shift, vec2(0.5), render_size() - 0.5));
-        if (texelFetch(depthtex1, q, 0).r > gl_FragCoord.z) {
-            at = q;
+        vec2 shift = -tilt.xy * min(spot.under, 8.0) / max(dist, 1.0) * 0.08 * render_size().y;
+        vec2 bent = clamp(gl_FragCoord.xy + shift, vec2(0.5), render_size() - 0.5);
+        if (texelFetch(depthtex1, ivec2(bent), 0).r > gl_FragCoord.z) {
+            from = bent;
         }
     }
-    vec3 under = texelFetch(colortex5, at, 0).rgb;
+    vec3 under = textureLod(colortex5, from / window_size(), 0.0).rgb;
     return vec4(clouds_over(air_over(own + under * through, dir, dist, 1.0), ivec2(gl_FragCoord.xy), dir, dist), 1.0);
 #else
     float kept = dot(through, vec3(0.3, 0.4, 0.3));
@@ -395,7 +393,7 @@ void main() {
     float open = vanilla_sky_share(light_levels().y) * smoothstep(-0.1, 0.15, r.y);
     vec3 seen = light * 0.15;
     if (open > 0.0) {
-        seen = mix(seen, reflect_sky(r, v_scene_pos, 0.05), open);
+        seen = mix(seen, mirrored_sky(r, v_scene_pos, 0.05), open);
     }
     out_color = vec4(mix(out_color.rgb, seen, mirrors), mix(color.a, 1.0, mirrors));
     out_color.rgb = clouds_over(out_color.rgb / out_color.a, ivec2(gl_FragCoord.xy), dir, dist) * out_color.a;

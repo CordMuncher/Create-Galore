@@ -44,10 +44,20 @@ add("begin1", {"csh": "frame.csh"})
 add("begin2", {"csh": "wakes.csh"})
 # The far sun shadows' heights, a sixteenth of the map a frame.
 add("begin3", {"csh": "far_shadow.csh"}, sky_only=True)
+# The water's maps: the skyline it mirrors, the light lines on its bed, the sky in it and the wind on it.
+add("begin3_a", {"csh": "water_maps.csh"}, ["WATER_SKYLINE"], sky_only=True)
+add("begin3_b", {"csh": "water_maps.csh"}, ["WATER_DISCS"], sky_only=True)
+# (Last of them: Iris stops looking for a pass's programs at the first one that is off, and Low has no light lines.)
+add("begin3_c", {"csh": "water_maps.csh"}, ["WATER_LINES"], sky_only=True)
 # The clouds' shadows and what water mirrors of them, a sixteenth a frame.
 add("begin4", {"csh": "clouds.csh"}, sky_only=True)
 # The lamps' coloured light, a step a frame (COLORED_LIGHT).
 add("begin5", {"csh": "colored_light.csh"})
+# The sixteen lamps nearest you, for their paths on the water and their halos (COLORED_LIGHT).
+add("begin5_a", {"csh": "near_lamps.csh"}, ["LAMPS_FIND"])
+add("begin6", {"csh": "near_lamps.csh"}, ["LAMPS_CHOOSE"])
+# Where mist can lie, an eighth of the map a frame (AIR_QUALITY 1).
+add("begin7", {"csh": "mist.csh"}, sky_only=True)
 
 # The sun's shadow map (SUN_SHADOWS).
 add("shadow", {"vsh": "shadow.vsh", "fsh": "shadow.fsh"})
@@ -56,8 +66,12 @@ for kind in ("solid", "cutout"):
 add("shadow_water", {"vsh": "shadow.vsh", "fsh": "shadow.fsh"}, ["PROGRAM_SHADOW_TERRAIN", "PROGRAM_SHADOW_WATER"])
 add("clrwl_shadow", {"vsh": "clrwl_shadow.vsh", "fsh": "clrwl_shadow.fsh"})
 
+# The sun's shafts under water, for whoever swims (SUN_SHADOWS).
+add("prepare", {"csh": "shafts.csh"}, sky_only=True)
+# The sun in the air near you, from that map, an eighth of its box a frame (AIR_QUALITY 2).
+add("prepare1", {"csh": "beams.csh"}, sky_only=True)
 # What lies round each place near you: the sky it sees, what the blocks there send it, the sun. A few of its groups a frame.
-add("prepare", {"csh": "surroundings.csh"})
+add("prepare2", {"csh": "surroundings.csh"})
 
 # The shade in corners (AO_QUALITY), then every surface lit, with the sky, the clouds and the air.
 add("deferred", {"csh": "ao.csh"})
@@ -65,10 +79,10 @@ add("deferred1", {"vsh": FULLSCREEN, "fsh": "light.fsh"})
 
 # The DLSS point, the bloom, the final pass. (composite2: create_galore_dlss.properties names it.)
 add("composite2", {"vsh": FULLSCREEN, "fsh": "dlss.fsh"})
-for level in range(1, 7):
+for level in range(1, 6):
     add("composite%d" % (2 + level), {"csh": "bloom.csh"}, ["BLOOM_DOWN %d" % level])
-for i, level in enumerate(range(5, 0, -1)):
-    add("composite%d" % (9 + i), {"csh": "bloom.csh"}, ["BLOOM_UP %d" % level])
+for i, level in enumerate(range(4, 0, -1)):
+    add("composite%d" % (8 + i), {"csh": "bloom.csh"}, ["BLOOM_UP %d" % level])
 add("final", {"vsh": FULLSCREEN, "fsh": "final.fsh"})
 
 # The world's programs.

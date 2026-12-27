@@ -82,6 +82,7 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
 #ifdef HAND_LIGHT
     parts.block = max(parts.block, held_light_on(dist, n, v));
 #endif
+    vec3 water_over_it = sky_down_to(scene, s.sky);
     vec3 open_sky = sky_light_on(n);
     if (thin) {
         open_sky = mix(open_sky, g_sky_side.rgb, 0.5); // half of what lights a leaf comes through it
@@ -96,7 +97,7 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
             place.sky = max(place.sky, 0.8); // the nook a mob stands in doesn't turn it into a silhouette
         }
     }
-    parts.sky = light_in_shade(open_sky, n, s.albedo, s.sky, place);
+    parts.sky = light_in_shade(open_sky, n, s.albedo, s.sky, place) * water_over_it;
     parts.minimum = minimum_light(s.sky, dist);
     parts.sun = vec3(0.0);
     vec3 reach = vec3(0.0);
@@ -123,6 +124,9 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
         }
 #endif
         reach *= cloud_shadow(scene);
+#if !defined SHADOW_MAP
+        reach *= water_over_it; // (the shadow map knows the water the sun comes through)
+#endif
         parts.sun = g_light_color.rgb * facing * shadow_edge(reach);
     }
 #endif

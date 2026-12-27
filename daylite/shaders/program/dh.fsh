@@ -17,6 +17,7 @@ flat in int v_material;
 
 #if defined PROGRAM_DH_WATER
 
+#define AIR_BRIEF // half the looks for the sun's beams (lib/air.glsl), as in program/gbuffers.fsh
 #include "/lib/water_pass.glsl"
 #if defined VOLUME_CLOUDS
 #include "/lib/clouds.glsl"
@@ -25,11 +26,6 @@ flat in int v_material;
 #endif
 
 uniform sampler2D depthtex0;
-uniform sampler2D dhDepthTex1; // its terrain without its water
-uniform mat4 dhProjectionInverse;
-#ifdef WATER_REFRACTION
-uniform sampler2D colortex5;
-#endif
 
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 out_color; // premultiplied by its alpha, as Minecraft's water (see gbuffers.fsh)
