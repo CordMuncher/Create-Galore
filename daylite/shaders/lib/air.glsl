@@ -162,8 +162,15 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
     color += sum * mix(1.0, 0.5, 1.0 - solid);
 #else
     if (gold > 0.0) {
+        // Whether the hills keep the sun out of it, at four places on the way: at one alone, a hill's shade stood in the air as a
+        // dark sheet with a sharp rim.
+        float reach = min(dist, 160.0);
+        float sunny = 0.0;
+        for (int i = 0; i < 4; i++) {
+            sunny += 0.25 * far_sun(dir * (reach * (float(i) + 0.5) / 4.0)).x;
+        }
         // (The sky has a glow of its own round a low sun: half of it is enough there.)
-        color += gold_light * (gold * gold_run(dist) * far_sun(dir * min(dist, 60.0)).x * mix(0.5, 1.0, solid));
+        color += gold_light * (gold * gold_run(dist) * sunny * mix(0.5, 1.0, solid));
     }
 #endif
     return color;
