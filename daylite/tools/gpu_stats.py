@@ -311,12 +311,24 @@ def kinds_of_blocks(root):
 # Other programs that hold several ways, of which a pixel takes one: {way: [(pattern, replacement)]}.
 SHOWS = r"int shows = pixel_shows\(texel, view\);"
 AFTER_UPSCALER = (r"frame_full_size\(\) \?", "true ?")  # DLSS or FSR has brought the frame up to the window's size
+NO_CLOUDS = (r"if \(max\(cameraPosition\.y, cameraPosition\.y \+ dir\.y \* dist\) <= cloud_bottom\(\)\)", "if (true)")  # seen from below them
 OTHER_WAYS = {
-    "deferred1": {way: [(SHOWS, f"pixel_shows(texel, view); const int shows = {n};")] for n, way in enumerate(("sky", "near", "far"))},
+    # (The land without clouds before it, as anywhere below them; and one pixel of the picture finds the hand's sun.)
+    "deferred1": {way: [(SHOWS, f"pixel_shows(texel, view); const int shows = {n};"), (r"bool cloudy = shows == 0 \|\|[^;]*;", "bool cloudy = shows == 0;"),
+                        (r"if \(texel == ivec2\(0\)\)", "if (false)"), (r"if \(dir\.y > -0\.02 && night > 0\.0\)", f"if ({str(way != 'sky').lower()})")]
+                  for n, way in ((0, "sky"), (1, "near"), (2, "far"), (0, "sky at night"))},
     "composite3": {"day": [AFTER_UPSCALER, (r"g_night > 0\.0", "false")], "night": [AFTER_UPSCALER]},
     "final": {"after the upscaler": [AFTER_UPSCALER]},
-    "gbuffers_water": {"water": [(r"flat in int v_block;", "const int v_block = 40000;"), (r"v_block == BLOCK_WATER\b", "true")],
-                       "glass": [(r"flat in int v_block;", "const int v_block = 0;")]},
+    "begin2": {"still": [(r"idle > wake_rest && cg_wake_count == 0", "true")]},  # nobody moved through water for a while
+    # The coloured light sleeps where nothing changes (program/colored_light.csh), which is nearly everywhere.
+    "begin5": {"asleep": [(r"if \(wakes == 0\)", "if (true)")], "awake": [(r"if \(wakes == 0\)", "if (false)")]},
+    # A group's turn to look round again (program/surroundings.csh), and all the other frames.
+    "prepare2": {"turn": [(r"s_turn != 0u \|\| !had", "true")], "rest": [(r"s_turn != 0u \|\| !had", "false")]},
+    "gbuffers_water": {"water": [(r"flat in int v_block;", "const int v_block = 40000;"), (r"v_block == BLOCK_WATER\b", "true"), NO_CLOUDS,
+                                 # As nearly all of it is: seen from the air, no rain on it, and nobody's wake or propeller.
+                                 (r"bool inside = isEyeInWater == 1;", "const bool inside = false;"), (r"if \(rain > 0\.0\)", "if (false)"),
+                                 (r"if \(wake_idle\(\) < wake_rest\)", "if (false)"), (r"= wash_on_water\(spot\.scene\);", "= WaterWash(vec2(0.0), 0.0, 0.0);")],
+                       "glass": [(r"flat in int v_block;", "const int v_block = 0;"), NO_CLOUDS]},
 }
 
 
@@ -332,6 +344,8 @@ def measure_ways(root, levels, also):
                      (r"return texelFetch\(cg_palette_tex, ivec2\(column[^;]*;", "return 0u;")]
               for kind, number in kinds_of_blocks(root).items()}
     for name, ways in {"gbuffers_terrain": chunks, "shadow_cutout": chunks, **OTHER_WAYS}.items():
+        if not any((root / (name + ext)).is_file() for ext in (".fsh", ".csh")):
+            continue
         for level in levels:
             stages = files_of(root, name, {**every.get(level, {}), **also})
             for way, changes in ways.items():

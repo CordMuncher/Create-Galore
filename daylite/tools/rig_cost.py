@@ -7,6 +7,8 @@ machine's speed drifts: read them against the upscaler's time, which does the sa
         --save FILE    and keep the numbers (JSON, for frame_price.py), with how many vertices, pixels and threads each pass
                        got (the rig's order "counts"), which are the same on a real card
         --turns N      go round all of it N times, the packs in turn, and take the middle of the turns
+    python3 daylite/tools/rig_cost.py draws "X Y Z YAW PITCH" PACK [PACK ...]   the processor's side there: what each pack asks
+                       of the driver, and the game's own time, by part (the game started with COUNT_GL=1; RigDraws.java)
     python3 daylite/tools/rig_cost.py shots DIR [DIR ...]                 the frames just before each picture in DIR"""
 import json, os, pathlib, re, statistics, subprocess, sys, time
 
@@ -56,6 +58,16 @@ def option(name, usual):
     return usual
 
 
+def part_of(name):
+    """The rows of "draws": the shadow map's parts apart, all full-screen passes together."""
+    if name.startswith(("many:", "shadow:", "gbuffers:entities", "gbuffers:block_entities")) or name == "other":
+        return name
+    if name.startswith(("gbuffers:terrain", "gbuffers:tripwire")):
+        return "chunks, far land"
+    return "shadow:chunks" if name == "shadow" else "sky and the like" if name.startswith("gbuffers:") else \
+        "upscaler" if name in ("fsr", "dlss") else "full-screen passes"
+
+
 a = sys.argv[1:]
 save, turns = option("--save", None), int(option("--turns", "1"))
 if len(a) >= 3 and a[0] == "run":
@@ -64,11 +76,12 @@ if len(a) >= 3 and a[0] == "run":
     order("meter on", "hud off", "cmd gamemode spectator")
     every, counts = {}, {}
     for pack in a[2:] * turns:
-        order("pack " + pack, "chunks 60")
+        # (Distant Horizons starts its land anew with every pack and takes a while.)
+        order("pack " + pack, "view " + places[a[1].split(",")[0]]["view"], "chunks 60", "frames 50")
         for scene in a[1].split(","):
             s = places[scene]
             order(*["cmd " + c for c in s.get("cmds", [])], *(["cmd time set %d" % s["time"]] if "time" in s else []),
-                  "view " + s["view"], "frames 12")
+                  "view " + s["view"], "frames 3", "chunks 120", "frames 10")  # (or a place far off is timed half built)
             before = LOG.stat().st_size
             order("frames 10")
             time.sleep(1)
@@ -85,6 +98,27 @@ if len(a) >= 3 and a[0] == "run":
     for scene, rows in every.items():
         print("\n== " + scene)
         show({pack: middle([(0, one) for one in runs]) for pack, runs in rows.items()})
+elif len(a) >= 3 and a[0] == "draws":
+    order = lambda *o: subprocess.run([sys.executable, str(RIG / "rig.py"), "do", *o], check=True, stdout=subprocess.PIPE, text=True).stdout
+    for pack in a[2:]:
+        order("meter on", "hud off", "cmd gamemode spectator", "pack " + pack, "view " + a[1], "frames 3", "chunks 100", "frames 45")
+        # (The driver idle: a frame then takes what the processor needs for it, so there is time for many. The first ones settle.)
+        told = order("idle on", "frames 60", "draws 120", "idle off")
+        rows = {}
+        for line in told.splitlines():
+            if line.startswith("draws ") and len(line.split()) > 5:
+                name, *values = line.split()[1:]
+                row = rows.setdefault(part_of(name), [0.0] * len(values))
+                row[:] = [x + float(v) for x, v in zip(row, values)]
+        print("\n== %-24s%8s%8s%9s%9s%9s%8s%10s%10s" % (pack, "draws", "inside", "programs", "targets", "uploads", "threads", "game ms", "driver ms"))
+        all_of = [0.0] * 14
+        for name, r in rows.items():
+            if name.startswith("many:"):
+                print("   %-24s%8.0f" % (name[5:], r[0]))
+            else:
+                all_of = [x + y for x, y in zip(all_of, r)]
+                print("   %-24s" % name + "%8.0f%8.0f%9.0f%9.0f%9.0f%8.0f%10.2f%10.2f" % (*r[:6], r[-2], r[-1]))
+        print("   %-24s%62.2f%10.2f" % ("the frame", all_of[-2], all_of[-1]))
 elif len(a) >= 2 and a[0] == "shots":
     every = frames(LOG.read_text().splitlines())
     found = {}

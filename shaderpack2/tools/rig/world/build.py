@@ -5,6 +5,7 @@
     build.py workshop X Y Z      # a Create workshop: cogs, brass, copper, a water wheel, windows
     build.py dock X Y Z          # a jetty with lanterns and a boathouse (Y: the water's top block)
     build.py cave X Y Z          # a hollow with a stair, ores, a lamp, a torch and a pool
+    build.py base X Y Z          # what makes the processor sweat: storage, machines, pens and torches on 60 x 56 blocks
 
 The spots the scenes use are in world/README.md."""
 import pathlib, subprocess, sys
@@ -191,11 +192,47 @@ def cave(s):
     s.fill((6, 1, 0), (6, 6, 0), 'dripstone_block')
 
 
+def base(s):
+    """A base somebody has played in for weeks: everything Minecraft and Create draw one by one, and plenty of it."""
+    s.level((0, 0), (59, 55), 'stone_bricks', up=14, down=3, edge='stone_bricks')
+    for z in (6, 9, 12, 15, 18):
+        s.fill((4, 1, z), (43, 1, z), 'chest[facing=south]')
+    for x in range(4, 44, 2):
+        s.set((x, 1, 21), 'oak_sign[rotation=0]')
+        s.set((x, 1, 23), 'white_banner[rotation=8]')
+    for x in range(4, 24, 3):
+        s.set((x, 1, 26), 'red_bed[facing=south,part=foot]')
+        s.set((x, 1, 27), 'red_bed[facing=south,part=head]')
+    # The machines: shafts and cogs that turn, and presses, mixers, basins and depots, which have a renderer each.
+    for z in range(30, 46, 2):
+        s.set((3, 1, z), 'create:creative_motor[facing=east]')
+        s.fill((4, 1, z), (23, 1, z), 'create:cogwheel[axis=x]' if z % 4 else 'create:shaft[axis=x]')
+        s.fill((4, 3, z), (15, 3, z), 'create:mechanical_press' if z % 4 else 'create:mechanical_mixer')
+        s.fill((4, 2, z + 1), (15, 2, z + 1), 'create:basin' if z % 4 else 'create:depot')
+    # Pens, with as many beasts as such pens have.
+    for n, kind in enumerate(('cow', 'sheep', 'pig', 'chicken', 'villager')):
+        x = 27 + n * 6
+        s.fill((x, 1, 30), (x + 5, 1, 45), 'oak_fence')
+        s.fill((x + 1, 1, 31), (x + 4, 1, 44), 'air')
+        for i in range(16):
+            s.cmds.append('summon %s %s {NoAI:1b,PersistenceRequired:1b}' % (kind, s.p(x + 1 + i % 3, 1, 31 + i // 3 * 2)))
+    for x in range(46, 58, 2):
+        for z in range(6, 24, 3):
+            s.cmds.append('summon armor_stand %s' % s.p(x, 1, z))
+    s.fill((2, 1, 2), (57, 5, 2), 'oak_planks')
+    for x in range(4, 56, 2):
+        for y in (2, 4):
+            s.cmds.append('summon item_frame %s {Facing:3b,Item:{id:"minecraft:clock",count:1}}' % s.p(x, y, 3))
+    for x in range(2, 58, 5):
+        for z in (4, 11, 20, 25, 29, 47, 52):
+            s.set((x, 1, z), 'torch')
+
+
 def main():
     if len(sys.argv) != 5:
         sys.exit(__doc__)
     site = Site(*map(int, sys.argv[2:5]))
-    {'homestead': homestead, 'workshop': workshop, 'dock': dock, 'cave': cave}[sys.argv[1]](site)
+    {'homestead': homestead, 'workshop': workshop, 'dock': dock, 'cave': cave, 'base': base}[sys.argv[1]](site)
     orders = ['cmd gamemode spectator', 'view %d %d %d 0 60' % (site.at[0], site.at[1] + 30, site.at[2] - 10), 'chunks 200']
     subprocess.run([sys.executable, str(RIG), 'do', *orders, *('cmd ' + c for c in site.cmds)], check=True)
 
