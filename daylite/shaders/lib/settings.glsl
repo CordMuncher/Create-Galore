@@ -27,16 +27,17 @@ const float shadowDistance = 80.0; // [48.0 64.0 80.0 96.0 128.0]
 // How finely corners darken: 0 Minecraft's own smooth lighting, 1 the depth buffer at half the size, 2 finer.
 #define AO_QUALITY 1 // [0 1 2]
 
-// The clouds: 0 soft and few looks (Low) .. 3 every fold.
+// The clouds: the same shapes and light on every level. 0 to 3 is how surely a look finds their outline; from 2 on the heaps
+// close by are finer and each lies in the shade of the next.
 #define CLOUD_QUALITY 1 // [0 1 2 3]
 
 // The water: 0 it mirrors the sky and is laid over what is under it; 1 it bends what is under it; 2 it mirrors what is
 // on the screen too; 3 the same, finer and further.
 #define WATER_QUALITY 1 // [0 1 2 3]
 
-// What the blocks are made of: 0 their colours only; 1 gloss and wetness; 2 relief and puddles as well.
+// What the blocks are made of: 0 their colours, and the shine of metal; 1 gloss and wetness; 2 relief and puddles as well.
 #define SURFACE_DETAIL 1 // [0 1 2]
-// Shiny surfaces mirror what is on the screen and the sky.
+// Every shiny surface mirrors what is on the screen (without it only puddles and the like do; the rest mirror the sky).
 //#define SURFACE_REFLECTIONS
 #ifdef SURFACE_REFLECTIONS
 #endif
@@ -133,6 +134,15 @@ const float eyeBrightnessHalflife = 5.0;
 #endif
 #if WATER_QUALITY >= 1
 #define WATER_REFRACTION
+#endif
+// The lit scene is kept in colortex5: for what lies under the water, and for what shiny things mirror (lib/mirror.glsl).
+#if defined WATER_REFRACTION || SURFACE_DETAIL >= 2
+#define SCENE_KEPT
+#endif
+#ifdef SURFACE_REFLECTIONS
+#if !defined SCENE_KEPT
+#define SCENE_KEPT
+#endif
 #endif
 
 // The Bridge's copy of the blocks round you (lib/world.glsl), only as big as something here needs it: for coloured light

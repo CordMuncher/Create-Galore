@@ -22,6 +22,7 @@
 #include "/lib/water_wash.glsl"
 #include "/lib/water_maps.glsl"
 #include "/lib/near_lamps.glsl"
+#include "/lib/world.glsl"
 
 uniform sampler2D depthtex1;  // the world without what is see-through
 #if defined DISTANT_HORIZONS || defined PROGRAM_DH_WATER
@@ -31,6 +32,9 @@ uniform mat4 dhProjectionInverse;
 #endif
 #ifdef WATER_REFRACTION
 uniform sampler2D colortex5;
+#endif
+#if defined COLORED_LIGHT && !defined COLORED_LIGHT_HERE
+uniform sampler3D cg_glow_tex; // the coloured light (lib/colored_light.glsl)
 #endif
 
 struct WaterSpot {
@@ -226,6 +230,26 @@ float sun_on_water(vec3 scene, vec2 slope, float sky, bool near, float far_land)
     return beyond * far_land;
 }
 
+// The lamps' light on the water as a whole, its foam and what floats in it. With coloured light, theirs: read once, between the
+// blocks over the spot, where a wall would ask nine times (lib/colored_light.glsl). Water has no corners to get wrong.
+vec3 lamps_over_water(vec3 scene, float level) {
+    vec3 light = 4.0 * compress_light(lamp_by_level(level, vec3(0.0, 1.0, 0.0)));
+#if defined COLORED_LIGHT && WATER_QUALITY >= 2
+    vec3 p = scene + cameraPositionFract + vec3(0.0, 0.6, 0.0);
+    vec3 size = vec3(VOX_X, VOX_Y, VOX_X);
+    vec3 room = size * 0.5 - 2.0 - abs(p);
+    float trust = smoothstep(0.0, 12.0, min(room.x, min(room.y, room.z)));
+    if (trust > 0.0) {
+        // (Clamped, so the volume's two sides aren't mixed where its slots wrap round.)
+        vec3 slot = clamp(mod(p + vec3(grid_slot(cameraPositionInt)), size), vec3(0.5), size - 0.5);
+        vec4 near = textureLod(cg_glow_tex, slot / (size * vec3(2.0, 1.0, 1.0)), 0.0);
+        // (A whole block beside it holds no light: only the open ones count.)
+        light = mix(light, 3.5 * compress_light(near.rgb * (0.75 / clamp(near.a, 0.25, 1.0))), trust);
+    }
+#endif
+    return light;
+}
+
 #if defined COLORED_LIGHT
 // The near lamps' paths of light on it (lib/near_lamps.glsl): each one's mirror image, drawn out towards you by the waves,
 // worked out from how their slopes are spread (n: the surface's normal with the waves a pixel shows; rough: the variance
@@ -234,14 +258,16 @@ vec3 lamp_paths(vec3 scene, vec3 to_eye, vec3 n, float rough, float fresnel) {
     vec3 sum = vec3(0.0);
     vec2 slope = n.xz / max(n.y, 0.1);
     float spread = rough + 0.004;
-    for (int i = 0; i < near_lamps; i++) {
+    for (uint left = lamps_this_way(scene); left != 0u; left &= left - 1u) {
         vec3 lamp, light;
-        if (!near_lamp(i, lamp, light)) {
+        if (!near_lamp(findLSB(left), lamp, light)) {
             break;
         }
         vec3 to = lamp - scene;
         float d2 = dot(to, to);
-        if (to.y <= 0.0 || d2 > 1600.0) {
+        // How far aside of the way to the lamp this is, against how far its path can reach: at that it has run out.
+        float aside = abs(lamp.x * scene.z - lamp.z * scene.x) / max(length(lamp.xz) * length(scene.xz) * lamp_path_reach(lamp), 1e-3);
+        if (to.y <= 0.0 || d2 > 1600.0 || aside > 1.0) {
             continue;
         }
         vec3 h = normalize(to * inversesqrt(d2) + to_eye); // the tilt that mirrors the lamp to you
@@ -251,7 +277,7 @@ vec3 lamp_paths(vec3 scene, vec3 to_eye, vec3 n, float rough, float fresnel) {
         // Never brighter than the lamp's own mirror image, and in a deeper, yellower version of its colour: the water's
         // blue is under it, which would else turn amber to pink.
         light *= light / max(max3(light), 1e-4) * vec3(1.0, 1.6, 0.1);
-        sum += light * (1.0 - exp(-strength)) * (1.0 - smoothstep(900.0, 1600.0, d2));
+        sum += light * (1.0 - exp(-strength)) * (1.0 - smoothstep(900.0, 1600.0, d2)) * (1.0 - smoothstep(0.7, 1.0, aside));
     }
     // From afar, where water mirrors the most and a whole row of lamps falls into one spot, it stays under their own
     // brightness.
@@ -601,7 +627,7 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
     land = spot.levels.y > 0.05 ? sun_on_water(spot.scene, w.slope, spot.levels.y, spot.near, weather.land) : 0.0;
     clouds = weather.clouds;
 #endif
-    vec3 light_here = forward_light(lit_face, spot.scene, spot.levels, 1.0, vec3(land * clouds));
+    vec3 light_here = forward_light(lit_face, lamps_over_water(spot.scene, spot.levels.x), spot.levels, 1.0, vec3(land * clouds));
 
     vec3 shown;
     if (inside) {
@@ -638,14 +664,13 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
 #endif
 
 #if defined COLORED_LIGHT
-    if (!inside && !side && spot.near) {
 #if defined SUNLIGHT
-        float by_day = 1.0 - 0.9 * (1.0 - g_night) * spot.levels.y;
+    float dark = 1.0 - (1.0 - g_night) * spot.levels.y; // (by day the light all round leaves nothing of them)
 #else
-        const float by_day = 1.0;
+    const float dark = 1.0;
 #endif
-        // (By day the light all round leaves next to nothing of them.)
-        road += lamp_paths(spot.scene, to_eye, n, surface.spread * surface.spread * 0.25, fresnel) * by_day;
+    if (!inside && !side && spot.near && dark > 0.02) {
+        road += lamp_paths(spot.scene, to_eye, n, surface.spread * surface.spread * 0.25, fresnel) * dark;
     }
 #endif
 

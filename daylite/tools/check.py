@@ -120,6 +120,9 @@ values_in = {name: {world: values("".join(f"#define {d}\n" for d in [*defines, w
                     for world in ("", "WORLD_NETHER", "WORLD_END")} for name, defines, _, _ in VARIANTS}
 
 
+SETTINGS_HERE = "// <the settings>"
+
+
 def expand(path, setting):
     out = []
     for line in (setting if path.name == "settings.glsl" else path.read_text()).splitlines():
@@ -192,16 +195,19 @@ for folder in (root, root / "world-1", root / "world1"):
         rel = prog.relative_to(root)
         if args.only and args.only not in str(rel):
             continue
-        bare = expand(prog, "")
+        # Expanded once, with a mark where the settings go: only those differ from variant to variant.
+        whole = expand(prog, SETTINGS_HERE)
+        bare = whole.replace(SETTINGS_HERE, "")
+        named_here = set(re.findall(r"\w+", bare))
+        reserved = re.search(r"\b(?:u?int|float|bool|[iu]?vec[234]|mat[234])\s+(" + RESERVED + r")\b", bare)
+        if reserved:
+            fail(f"== {rel}\na reserved word as a name: {reserved.group(1)}")
+        if re.search(r"#\s*(el)?if.*__VERSION__", bare):
+            fail(f"== {rel}\nan #if on __VERSION__, which Iris's preprocessor doesn't define")
         for vname, defines, _, _ in VARIANTS if folder == root else OTHER_WORLDS:
             if str(rel.with_suffix("")) in makes[vname][2]:
                 continue
-            src = expand(prog, settings_of[vname])
-            reserved = re.search(r"\b(?:u?int|float|bool|[iu]?vec[234]|mat[234])\s+(" + RESERVED + r")\b", src)
-            if reserved:
-                fail(f"== {rel} [{vname}]\na reserved word as a name: {reserved.group(1)}")
-            if re.search(r"#\s*(el)?if.*__VERSION__", src):
-                fail(f"== {rel} [{vname}]\nan #if on __VERSION__, which Iris's preprocessor doesn't define")
+            src = whole.replace(SETTINGS_HERE, settings_of[vname])
             version, body = src.split("\n", 1)
             assert version.startswith("#version"), prog
             extra = IRIS + "".join(f"#define {d}\n" for d in defines)
@@ -217,7 +223,6 @@ for folder in (root, root / "world-1", root / "world1"):
             count += 1
             # A variant that changes nothing this program names is compiled once.
             world = {"world-1": "WORLD_NETHER", "world1": "WORLD_END"}.get(folder.name, "")
-            named_here = set(re.findall(r"\w+", bare))
             seen_values = tuple(sorted((k, v) for k, v in values_in[vname][world].items() if k in named_here))
             key = (str(rel), tuple(d for d in defines if d in named_here), seen_values, tuple(sorted(makes[vname][0] & named_here)))
             jobs.setdefault(key, []).append((rel, vname, stage, version + "\n" + extra + body))

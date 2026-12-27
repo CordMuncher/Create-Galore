@@ -126,6 +126,8 @@ shared uint s_slot[near_lamps];    // the list as it was: a cell's index + 1 (14
 shared uint s_chosen[near_lamps];  // by rank
 shared uint s_seen[near_lamps];
 shared uint s_first[near_lamps];   // where each comes in the finished list
+shared vec4 s_lamp[near_lamps];    // the finished list: where each is, and 1 (0 past its end)
+shared float s_wedge[64];          // which of them can lay a path into each wedge round you
 
 ivec3 slot_of(int i) {
     return ivec3(i % cells.x, (i / cells.x) % cells.y, i / (cells.x * cells.y));
@@ -286,6 +288,10 @@ void main() {
 
     // The list with its gaps closed, so whoever reads it can stop at its end.
     if (me < near_lamps) {
+        s_lamp[me] = vec4(0.0);
+    }
+    barrier();
+    if (me < near_lamps) {
         int place = 0;
         int all = 0;
         for (int k = 0; k < near_lamps; k++) {
@@ -294,12 +300,29 @@ void main() {
         }
         if (s_first[me] == 1u) {
             float lit = uintBitsToFloat(s_slot[me]);
+            s_lamp[place] = vec4(scene, 1.0);
             imageStore(cg_globals_img, ivec2(GLOBALS_FRAME + 2 * place, 0), vec4(scene, 1.0));
             imageStore(cg_globals_img, ivec2(GLOBALS_FRAME + 2 * place + 1, 0), vec4(light * lit * lit * (3.0 - 2.0 * lit), lit));
         }
         if (me >= all) {
             imageStore(cg_globals_img, ivec2(GLOBALS_FRAME + 2 * me, 0), vec4(0.0));
         }
+    }
+    barrier();
+
+    // A wedge a thread: which lamps' paths can reach into it.
+    vec2 way = wedge_middle(me);
+    uint paths = 0u;
+    for (int k = 0; k < near_lamps && s_lamp[k].w > 0.0; k++) {
+        vec3 to = s_lamp[k].xyz;
+        float widest = asin(min(lamp_path_reach(to), 1.0)) + 0.07; // (half a wedge more)
+        bool reaches = widest > 1.55 || dot(way, to.xz) > cos(widest) * length(to.xz);
+        paths |= reaches ? 1u << uint(k) : 0u;
+    }
+    s_wedge[me] = float(paths);
+    barrier();
+    if (me < 16) {
+        imageStore(cg_globals_img, ivec2(LAMP_WEDGES + me, 0), vec4(s_wedge[4 * me], s_wedge[4 * me + 1], s_wedge[4 * me + 2], s_wedge[4 * me + 3]));
     }
 #endif
 }

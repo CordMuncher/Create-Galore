@@ -36,6 +36,8 @@ FULLSCREEN = "fullscreen.vsh"
 add("setup", {"csh": "sky.csh"}, ["SKY_TRANSMITTANCE"], sky_only=True)
 add("setup1", {"csh": "sky.csh"}, ["SKY_MULTIPLE"], sky_only=True)
 add("begin", {"csh": "sky.csh"}, ["SKY_VIEW"], sky_only=True)
+# The tone curve and the grade as a table, once.
+add("setup2", {"csh": "grade.csh"})
 # The frame's light.
 add("begin1", {"csh": "frame.csh"})
 # The wakes' ripples, a step a frame.
