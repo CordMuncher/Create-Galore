@@ -627,14 +627,19 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
     }
 #endif
 
-    float lit = smoothstep(0.02, 0.4, luminance(light_here));
 #if defined COLORED_LIGHT
     if (!inside && !side && spot.near) {
+#if defined SUNLIGHT
+        float by_day = 1.0 - 0.9 * (1.0 - g_night) * spot.levels.y;
+#else
+        const float by_day = 1.0;
+#endif
         // (By day the light all round leaves next to nothing of them.)
-        road += lamp_paths(spot.scene, to_eye, n, surface.spread * surface.spread * 0.25, fresnel) * (1.0 - 0.9 * lit);
+        road += lamp_paths(spot.scene, to_eye, n, surface.spread * surface.spread * 0.25, fresnel) * by_day;
     }
 #endif
 
+    float lit = smoothstep(0.02, 0.4, luminance(light_here));
     float depth = inside ? 0.0 : max(spot.under, mix(2.0, 1.0, lit));
     vec3 glow = water_body(surface, light_here, water_view_extinction(spot.biome), depth, through) + crests;
     water_foam(cover, surface.form, light_here, glow, through);

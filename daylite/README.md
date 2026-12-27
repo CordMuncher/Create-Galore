@@ -44,7 +44,9 @@ and foam; the hours, the sky, the haze and the grade are the painted daylight's.
 
 ## How a frame is built
 
-1. Small maps, a share a frame: the air's tables, the clouds' shadows and mirror image, the far land's shadows, the wakes.
+1. Small maps, a share a frame: the air's tables, the clouds' shadows and mirror image, the far land's shadows, the wakes, and
+   what all of the water shares (`lib/water_maps.glsl`): the sky and the land it mirrors, the wind on it, the light lines
+   under it. On Ultra also the sixteen lamps nearest you (`lib/near_lamps.glsl`).
 2. The sun's shadow map (not on Low).
 3. The world once, into a G-buffer of 16 bytes a pixel (`lib/buffers.glsl`): colour, normal, light levels, gloss, motion.
 4. One full-screen pass (`program/light.fsh`): light on every surface, the sky, the clouds and the air, in one go.
