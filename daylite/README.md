@@ -64,6 +64,31 @@ is round and has the lamp's true distance in it, and what walls send back in the
 each frame, and those round which nothing changes sleep. `lib/colored_light.glsl` is what the other passes ask:
 `lamps_on()` for a surface, `lamps_in_air()` for a point in the air.
 
+## What a frame costs
+
+By day over a meadow, in milliseconds, the upscaler left out. **These are estimates: nobody has timed the pack on a real card.**
+
+| | Low | Medium | High | Ultra |
+|---|---|---|---|---|
+| RTX 4080 SUPER, 1440p, DLSS Quality | 2.5 | 3.4 | 4.0 | 4.5 |
+| RTX 3070 laptop, 1080p, DLSS Quality | 4.8 | 6.4 | 7.4 | 8.5 |
+| GTX 1650, 1080p, FSR Performance | 13 | 17 | 20 | 23 |
+| On top where water fills much of the view (4080 SUPER) | 0.2 | 0.3 | 0.4 | 0.5 |
+| Time in the software renderer, of Vector's: meadow, sea, night | 37, 34, 43% | 51, 45, 52% | 54, 62, 59% | 59, 74, 69% |
+| Memory on the card at 1440p (Vector: 1177 MB) | 331 MB | 361 MB | 434 MB | 574 MB |
+
+How sure this is:
+
+- **Drawing the world and the shadow map is most of it** (2.1 of Low's 2.5 ms). Those two were measured on a 4080 SUPER, but in
+  Vector 0.7.5, and swing by a quarter either way. A shorter shadow map is taken to cost less by its reach; how much less is a guess.
+- **The pack's own programs** come from how long AMD's compiler makes them, set against Vector 0.7.5's measured passes. Any one of
+  them may be a third off, and a loop counts as eight turns whatever it takes.
+- **The two smaller cards** are the big one's numbers times what they are slower by. Read them as "half to twice".
+- **The software renderer** is the real game, timed, on a processor. It makes too much of vertices, so it says
+  which of two packs is dearer and not by how many milliseconds.
+
+Loading the pack takes about half as long as Vector.
+
 ## What is shared with Vector
 
 `shared.py` lists the files that are the same in both packs (sky, wind, plants, waves, wakes, foam, the tone curve and so on)
@@ -78,6 +103,10 @@ A file that Daylite needs otherwise leaves the list and becomes its own.
   settles, what walking changes, whether many lamps stay steady, whether a wall lets light through.
 - `python3 daylite/tools/cloud_tester.py` draws the clouds without the game, beside Vector's: any hour, height and weather, with the
   texture reads a pixel, the time and how much jumps when you move. `daylite/tools/cloud_bake.py` bakes their light and small heaps.
+- `python3 daylite/tools/price_branch.py BRANCH` says what a branch adds to a frame, per program and level, without the game;
+  `gpu_stats.py --ways` how long each program is, `memory.py` what a level keeps on the card.
+- `python3 daylite/tools/rig_cost.py run SCENE PACK ...` times packs in the rig, and with `--save` counts what each pass has
+  to do; `frame_price.py` makes milliseconds on three real cards of the two. The top of each file says what its numbers rest on.
 - `daylite/build.sh` makes the zip.
 - The rig that runs the real game without a screen is Vector's: `shaderpack2/tools/rig`
   (`OPTS="..." ./sync.sh Daylite ../../../daylite/shaders`).
