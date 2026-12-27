@@ -1,0 +1,201 @@
+// How plants move in the wind (lib/gust.glsl), for the vertex stages: program/gbuffers.vsh asks for now and for last
+// frame (their motion vectors), program/shadow.vsh for now (their shadows).
+//
+// - Grass, flowers and crops bend over from the root, the whole plant as one, both halves of a tall one too: everything
+//   is worked out for the middle of the plant's foot, so all its corners agree.
+// - Leaves move with the crown they are in: a wide slow lean and roll of whole limbs, and a small stir of the twigs over
+//   it. It is worked out from each corner's place alone, so blocks that touch stay joined.
+// - Vines lift off their wall, water plants wave in the current, a hanging lantern swings from its hook.
+// - What is sheltered is still: the sky light says how much wind gets there, so nothing moves in a cave or a house.
+// Slow and wide, never a shiver: the wind arrives with the gusts and the rest of the time things barely breathe.
+
+#if !defined LIB_PLANTS
+#define LIB_PLANTS
+
+#include "/lib/common.glsl"
+#include "/lib/blocks.glsl"
+#include "/lib/view.glsl"
+#include "/lib/gust.glsl"
+#include "/lib/wash.glsl"
+#include "/lib/world.glsl"
+
+// A clock that goes round a whole number of times in an hour (frameTimeCounter's own repeat), as an angle.
+float plant_swing(float seconds, float rounds_an_hour, float start) {
+    return TAU * fract(seconds * (rounds_an_hour / 3600.0) + start);
+}
+
+// How much of the wind gets to a place, from Minecraft's sky light there (0..1): none under a roof or deep in a wood.
+float plant_open(float sky) {
+    return smoothstep(0.3, 0.72, sky);
+}
+
+// Two random numbers for the plant standing in a column of blocks.
+vec2 plant_dice(ivec2 column) {
+    uint h = uint(column.x & 2047) * 0x9E3779B1u ^ uint(column.y & 2047) * 0x85EBCA77u;
+    h = (h ^ (h >> 15u)) * 0x2C1B3C6Du;
+    h ^= h >> 13u;
+    return vec2(float(h & 0xffffu), float(h >> 16u)) / 65535.0;
+}
+
+// The air your machines push (lib/wash.glsl), as a lean: a working propeller lays grass nearly flat.
+vec2 wash_lean(vec3 wash) {
+    float speed = length(wash);
+    return wash.xz * (1.25 / (speed + 8.0));
+}
+
+// How far a rooted plant leans (radians at its tip, towards x and z). foot: its place (gust_place); soft: how easily
+// it bends (1 grass).
+vec2 plant_lean(vec2 foot, vec2 dice, float soft, float open, float seconds) {
+    float g = gust_at(foot, seconds);
+    // Waves that run through the standing grass inside a gust, with it: fourteen blocks from crest to crest, so one
+    // passes in a second and a half, and never quite straight.
+    vec2 q = gust_frame(foot, seconds, 7.0);
+    float wave = sin(TAU * (fract(q.x / 32.0) + 0.12 * dice.x) + 0.9 * sin(TAU * fract(q.y / 128.0)));
+    // Each plant's own slow sway across it, once in two or three seconds: all there is in a lull.
+    float own = sin(plant_swing(seconds, 1150.0 + floor(dice.y * 500.0), dice.x));
+    float lean = 0.05 + g * (0.50 + 0.15 * wave);
+    vec2 v = gust_way * lean + (gust_across + gust_way * 0.5) * (own * (0.045 + 0.05 * g));
+    float force = wind_force();
+    return v * (force * soft * open);
+}
+
+// Where that lean takes a corner of the plant height blocks over its foot, for a plant tall blocks high: a stalk that
+// bends more and more towards its tip and keeps its length.
+vec3 plant_bend(vec2 lean, float height, float tall) {
+    float angle = length(lean);
+    if (angle < 1e-4 || height <= 0.0) {
+        return vec3(0.0);
+    }
+    vec2 way = lean / angle;
+    angle = angle / sqrt(1.0 + sqr(angle / 1.45)); // never past lying down
+    float up = height / tall;
+    float side = height * sqrt(up) * sin(angle);
+    float drop = height * (cos(angle * sqrt(up)) - 1.0);
+    return vec3(way.x * side, drop, way.y * side);
+}
+
+// Leaves: the corner's place in the world (gust_place, and its height).
+vec3 leaf_sway(vec3 at, float open, float seconds) {
+    float g = gust_at(at.xz, seconds) * wind_force();
+    const float turn = TAU / gust_wrap;
+    // Limbs: rolls some eleven blocks across, a breath of four or five seconds.
+    float a = at.x * (turn * 131.0) + at.z * (turn * 97.0) + at.y * 0.21 - plant_swing(seconds, 830.0, 0.0);
+    float b = at.x * (turn * -89.0) + at.z * (turn * 149.0) + at.y * 0.16 - plant_swing(seconds, 710.0, 0.3);
+    // Twigs: three blocks across, once in a second and a half.
+    float c = at.x * (turn * 611.0) + at.z * (turn * 367.0) + at.y * 1.1 - plant_swing(seconds, 2310.0, 0.0);
+    float d = at.x * (turn * -401.0) + at.z * (turn * 653.0) + at.y * 1.3 - plant_swing(seconds, 2730.0, 0.6);
+    vec3 limb = vec3(sin(a), 0.45 * sin(a + b), sin(b)) * (0.028 + 0.055 * g);
+    vec3 twig = vec3(sin(c), 0.6 * sin(c + d), sin(d)) * (0.008 + 0.022 * g);
+    return (vec3(gust_way.x, -0.15, gust_way.y) * (0.16 * g) + limb + twig) * open;
+}
+
+// Leaves that stick out: each face of a leaf block grows a quarter past the block and tilts a little its own way, so a
+// crown's outline is frayed with leaves instead of cut along the blocks. No corner is added for it. dice: the block's.
+vec3 leaf_ruffle(vec3 to_middle, vec3 normal, vec3 dice, float away) {
+    float show = 1.0 - smoothstep(110.0, 170.0, away);
+    if (show <= 0.0) {
+        return vec3(0.0);
+    }
+    vec3 along = -to_middle - normal * dot(-to_middle, normal); // from the face's middle to this corner
+    vec3 spin = fract(dice + dot(normal, vec3(0.37, 0.61, 0.83))) * 2.0 - 1.0;
+    float tilt = dot(along, spin - normal * dot(spin, normal));
+    return (along * 0.28 + normal * (0.45 * tilt + 0.06 * spin.x)) * show;
+}
+
+// Where the wind moves a corner of a block. number: the block's (block.properties); scene: the corner (scene space);
+// to_middle: from it to its block's middle (at_midBlock / 64); normal: its face's; sky: the sky light there (0..1);
+// aboard: it is part of a ship, whose blocks don't stand on the world's grid; far: from how far off (blocks) it stands still;
+// seconds: the clock; wash and crowd: lib/wash.glsl's at the foot of the plant (plant_foot).
+bool plant_moves(int number) {
+    return number == BLOCK_LEAVES || (number >= BLOCK_GRASS && number <= BLOCK_CANE)
+            || number == BLOCK_LIGHT + KIND_HANGING_LANTERN || number == BLOCK_LIGHT + KIND_HANGING_SOUL_LANTERN;
+}
+
+// How many blocks of its own kind a stalk's block stands on (up to 3), from the Bridge's block grid; -1 where that
+// doesn't reach.
+int stalk_under(vec3 middle) {
+    ivec3 block = cameraPositionInt + ivec3(floor(middle + cameraPositionFract));
+    if (grid_word(block) == 0u) {
+        return -1;
+    }
+    for (int k = 0; k < 3; k++) {
+        uint entry = grid_word(block - ivec3(0, k + 1, 0)) & 0xffffu;
+        if (entry == 0u || int(palette_word(entry, 0u) & 0xffffu) != BLOCK_CANE) {
+            return k;
+        }
+    }
+    return 3;
+}
+
+// The middle of the plant's foot, scene space (a tall plant's upper half stands on its lower one's).
+vec3 plant_foot(int number, vec3 scene, vec3 to_middle) {
+    return scene + to_middle - vec3(0.0, number == BLOCK_TALL_UPPER ? 1.5 : 0.5, 0.0);
+}
+
+vec3 plant_offset(int number, vec3 scene, vec3 to_middle, vec3 normal, float sky, bool aboard, float far, float seconds,
+                  vec3 wash, vec3 crowd) {
+    float away = length(scene);
+    float open = plant_open(sky) * (1.0 - smoothstep(0.6 * far, far, away));
+    vec3 middle = scene + to_middle;
+    vec2 foot = gust_place(middle);
+    vec2 dice = aboard ? vec2(0.5) : plant_dice(ivec2(floor(foot)));
+
+    if (number == BLOCK_LEAVES) {
+        if (open <= 0.0) {
+            return vec3(0.0);
+        }
+        vec3 at = vec3(gust_place(scene), float(cameraPositionInt.y) + cameraPositionFract.y + scene.y).xzy;
+        vec3 v = leaf_sway(at, open, seconds);
+        v.xz += wash_lean(wash) * 0.2;
+        return v;
+    }
+    if (number <= BLOCK_TALL_UPPER) {
+        bool tall = number >= BLOCK_TALL_LOWER;
+        float soft = number == BLOCK_FLOWER ? 0.55 : tall ? 0.8 : 1.0;
+        float height = 0.5 - to_middle.y + (number == BLOCK_TALL_UPPER ? 1.0 : 0.0);
+        vec2 lean = open > 0.0 ? plant_lean(foot, dice, soft, open, seconds) : vec2(0.0);
+        lean += wash_lean(wash) * mix(1.0, soft, 0.5) + crowd.xz * 1.1;
+        vec3 v = plant_bend(lean, height, tall ? 2.0 : 1.0);
+        v.y -= max(height + v.y, 0.0) * 0.55 * crowd.y;
+        return v;
+    }
+    if (number == BLOCK_CANE) {
+        int under = aboard ? -1 : stalk_under(middle);
+        if (under < 0 || open <= 0.0) {
+            return vec3(0.0);
+        }
+        return plant_bend(plant_lean(foot, dice, 0.5, open, seconds) + wash_lean(wash) * 0.7 + crowd.xz * 0.3,
+                          0.5 - to_middle.y + float(under), 3.0);
+    }
+    if (number == BLOCK_VINE) {
+        // Off the wall it hangs on, towards its block's middle, never into it.
+        vec3 out_of = normal * dot(to_middle, normal);
+        float depth = length(out_of);
+        if (open <= 0.0 || depth < 0.2) {
+            return vec3(0.0);
+        }
+        vec2 at = gust_place(scene);
+        float g = gust_at(at, seconds) * wind_force();
+        float y = float(cameraPositionInt.y) + cameraPositionFract.y + scene.y;
+        float wave = sin((at.x + at.y) * (TAU / gust_wrap * 283.0) + y * 0.9 + plant_swing(seconds, 1900.0, 0.0));
+        return out_of / depth * ((0.02 + 0.10 * g) * (0.55 + 0.45 * wave) * open);
+    }
+    if (number == BLOCK_WATER_PLANT) {
+        // The current: slow, the same everywhere, and it takes a stalk's blocks one after the other.
+        float y = float(cameraPositionInt.y) + cameraPositionFract.y + scene.y;
+        float still = 1.0 - smoothstep(0.6 * far, far, away);
+        float a = plant_swing(seconds, 640.0, 0.0) - y * 0.75 + foot.x * (TAU / gust_wrap * 71.0);
+        float b = plant_swing(seconds, 490.0, 0.4) - y * 0.6 + foot.y * (TAU / gust_wrap * 83.0);
+        return vec3(sin(a), 0.0, sin(b)) * (0.075 * still);
+    }
+    // A hanging lantern: a pendulum on its hook.
+    vec3 arm = vec3(-to_middle.x, -to_middle.y - 0.5, -to_middle.z);
+    vec2 lean = gust_way * (0.30 * gust_at(foot, seconds) * wind_force())
+            + vec2(sin(plant_swing(seconds, 1500.0, dice.x)), sin(plant_swing(seconds, 1610.0, dice.y)))
+              * (0.03 + 0.07 * gust_at(foot, seconds - 1.0));
+    lean = lean * open + wash_lean(wash) * 0.7;
+    vec3 turn = vec3(-lean.y, 0.0, lean.x);
+    return cross(turn, arm) - arm * (0.5 * dot(turn, turn));
+}
+
+#endif
