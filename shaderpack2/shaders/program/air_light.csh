@@ -28,9 +28,9 @@ vec4 map_light(vec3 p) {
     }
     float bias = 0.5 * shadow_depth_scale / float(shadowMapResolution);
     vec3 at = vec3(c.xy, c.z - bias);
-    float solid = texture(shadowtex1HW, at);
     float all_of = texture(shadowtex0HW, at);
     vec3 light = vec3(all_of);
+    float solid = all_of < 0.99 ? texture(shadowtex1HW, at) : all_of; // (nothing at all in the way, as mostly up here)
     if (solid - all_of > 0.01) {
         vec4 tint = texture(shadowcolor0, c.xy);
         light += (solid - all_of) * (tint.a < 0.5 ? vec3(1.0) : srgb_to_linear(tint.rgb));
@@ -82,12 +82,26 @@ void main() {
     float size = air_cell(level);
     vec3 middle = (vec3(cell - cam) + 0.5 - part) * size;
     vec3 light = vec3(0.0);
-    if (max3(g_light_color.rgb) > 0.0) {
+    // Most of the big grids lies under the ground or over the clouds. In the ground, where nobody sees the air, one point
+    // does for a cell; over the clouds nothing stands in the light.
+    float middle_y = cameraPosition.y + middle.y;
+    float deep = -64.0;
+    if (level < 6) { // (cells no wider than a place of the ground map)
+        ivec2 place = (level == 0 ? cell.xz >> 1 : cell.xz << (level - 1)) >> 4;
+        vec4 ground = texelFetch(colortex13, air_heights_at + (place & (air_map_side - 1)), 0);
+        deep = ground.zw == place_mark(place) ? ground.y - 8.0 : -64.0;
+    }
+    int points = middle_y + 0.5 * size < deep ? 1 : (level < 5 ? 8 : 4);
+    const int even[4] = int[4](0, 3, 5, 6); // every other corner
+    if (max3(g_light_color.rgb) > 0.0 && level >= 5 && middle_y - 0.5 * size > cloud_bottom() + cloud_depth) {
+        light = vec3(1.0);
+    } else if (max3(g_light_color.rgb) > 0.0) {
         bool fine = level < 4;
         vec2 far_here = fine ? far_sun(middle) : vec2(1.0);
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < points; i++) {
             // The corners of a cube half the cell's size, turned a little, so no two points line up with the world.
-            vec3 corner = vec3(i & 1, (i >> 1) & 1, i >> 2) - 0.5;
+            int k = points == 4 ? even[i] : i;
+            vec3 corner = points == 1 ? vec3(0.0) : vec3(k & 1, (k >> 1) & 1, k >> 2) - 0.5;
             vec3 p = middle + (corner * 0.5 + corner.yzx * vec3(0.17, -0.17, 0.17)) * size;
             vec2 far = fine ? far_here : far_sun(p);
             vec3 through = vec3(far.x);
@@ -97,7 +111,7 @@ void main() {
             }
             light += fine ? through : through * cloud_shadow(p);
         }
-        light *= 0.125;
+        light /= float(points);
         if (fine) {
             light *= cloud_shadow(middle);
         }

@@ -1,4 +1,4 @@
-// The air along 192 x 108 looks, 64 stretches each (lib/air.glsl): what it adds in front of whatever lies at the end of
+// The air along 160 x 90 looks, 56 stretches each (lib/air.glsl): what it adds in front of whatever lies at the end of
 // a stretch, and what its mist hides of it. Each stretch is summed exactly for air that is even along it, and each
 // kind of air is averaged over the heights the stretch runs through by formula, so a thin layer of mist can't fall
 // between two stretches.
@@ -27,7 +27,7 @@
 #include "/lib/air.glsl"
 
 layout(local_size_x = 8, local_size_y = 8) in;
-const ivec3 workGroups = ivec3(24, 14, 1);
+const ivec3 workGroups = ivec3(20, 12, 1);
 
 layout(rgba16f) writeonly uniform image2D colorimg13;
 uniform sampler2D colortex13; // the ground map (program/air_ground.csh)
@@ -103,6 +103,15 @@ Mist mist_at(vec2 xz, float hour, float span) {
     m.sheet = ground.w + 1.0 + 2.5 * wisp;
     m.sheet_density = MIST_WISP * hour * wisp * known;
     return m;
+}
+
+// The highest any mist can stand round a place (program/air_ground.csh), past the map's edge over the open sea.
+float mist_top(vec2 xz) {
+    if (max(abs(xz.x), abs(xz.y)) > 46.0 * air_map_cell) {
+        return 1000.0;
+    }
+    ivec2 place = (cameraPositionInt.xz + ivec2(floor(xz + cameraPositionFract.xz))) >> 4;
+    return texelFetch(colortex13, air_tops_at + (place & (air_map_side - 1)), 0).x;
 }
 
 // The layer's average thickness along a line between two heights: full under its top, gone over it, by a smooth step
@@ -190,17 +199,26 @@ void main() {
         vec4 light = air_light(p, max(span * 0.5, look_wide * t));
         float open = smoothstep(0.1, 0.7, light.a);
         float outside = smoothstep(0.6, 1.0, light.a);
+        if (light.a <= 0.1 && t > 40.0) { // in the ground, or deep in a cave: nothing in the air there shows
+            imageStore(colorimg13, air_sum_tile(i) + look, vec4(added, clear));
+            t0 = t1;
+            continue;
+        }
 
         // The dry air.
         vec3 dry = (haze_run(dir, t1) - haze_run(dir, t0)) * dry_density * haze_share(y0, y1) * open * haze_gives;
         vec3 dry_light = dry_color * (1.0 - dry_sun + dry_sun * light.rgb);
 
-        // The mist.
-        Mist m = Mist(0.0, 1.0, 0.0, 0.0, 0.0);
-        if (looks_low) {
-            m = mist_at(p.xz, hour, span);
-        }
+        // The mist, and how high over the land's low ground this is, for what floats in the evening air: only where
+        // either can be, which is far from everywhere.
+        Mist m = Mist(0.0, 1.0, 0.0, -1000.0, 0.0);
         float wide = look_wide * t * 0.4;
+        if (looks_low && outside > 0.0 && t < 1500.0) {
+            float over = min(y0, y1) - mist_top(p.xz);
+            if ((hour > 0.0 && over < 8.0 * (2.5 + wide)) || (gold > 0.0 && t < 240.0 && over < 90.0)) {
+                m = mist_at(p.xz, hour, span);
+            }
+        }
         m.soft = sqrt(m.soft * m.soft + wide * wide);
         float sheet_soft = sqrt(1.4 + wide * wide);
         float mist = (layer_between(m.top, m.soft, y0, y1) * m.density
@@ -212,7 +230,7 @@ void main() {
 
         // The rain's veils and the smog, both only under the clouds.
         float under_clouds = 1.0 - smoothstep(150.0, 215.0, 0.5 * (y0 + y1));
-        float rain = rainStrength > 0.0 ? RAIN_VEIL * rainStrength * rain_veil(p.xz, span) * outside * under_clouds : 0.0;
+        float rain = rainStrength * under_clouds * outside > 0.0 ? RAIN_VEIL * rainStrength * rain_veil(p.xz, span) * outside * under_clouds : 0.0;
         float smog = SMOG * cg_smog * open * under_clouds * smoothstep(0.0, 24.0, t);
 
         // What only shows with the sun in it.

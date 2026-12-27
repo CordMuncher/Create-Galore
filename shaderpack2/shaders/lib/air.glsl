@@ -8,7 +8,7 @@
 //   grids round the camera, one inside the other, 64 cells each way, the finest with cells of half a block (the 16
 //   blocks round you), each next one twice as coarse (the coarsest reaches 2048 blocks). Fixed to the world: a cell is the average over its
 //   own piece of the world, so a beam stands still however you move and turn, and is as soft as the cells are wide.
-// - The sum (program/air_volume.csh): along 192 x 108 looks spread over the screen, 64 stretches each from the eye to
+// - The sum (program/air_volume.csh): along 160 x 90 looks spread over the screen, 56 stretches each from the eye to
 //   4096 blocks, what the air adds and what the mist hides up to there. Each stretch reads the grid whose cells are
 //   about as wide as itself, so nothing falls between two looks and nothing crawls.
 // Then every pixel reads the sum at its own direction and distance (air_seen), whatever it shows: land, Distant
@@ -16,7 +16,7 @@
 //
 // colortex12  the light grids (written as colorimg12): rgb how much of the sun gets there, tinted by glass, a how
 //             open to the sky it is
-// colortex13  the sum: a tile of 192 x 108 per stretch, rgb what the air adds, a what gets through the mist; the tile
+// colortex13  the sum: a tile of 160 x 90 per stretch, rgb what the air adds, a what gets through the mist; the tile
 //             after them is for the sky behind it all; above the tiles the ground map
 /*
 const int colortex12Format = RGBA8;
@@ -96,6 +96,7 @@ const int air_map_side = 128;   // places across it
 const float air_map_cell = 16.0; // blocks
 const ivec2 air_heights_at = ivec2(0, 972);  // in colortex13: each place's own mean and lowest height
 const ivec2 air_map_at = ivec2(136, 972);    // and the map: where mist lies
+const ivec2 air_tops_at = ivec2(272, 972);   // and how high it can stand round each place, whatever its noise does
 
 // Which place a slot's heights are of (its number divided by 128, small enough to keep exactly). Never 0: that is what an
 // image holds that nothing was written to yet.
@@ -105,11 +106,11 @@ vec2 place_mark(ivec2 place) {
 
 // --- The sum ---------------------------------------------------------------------------------------------------------
 
-const ivec2 air_looks = ivec2(192, 108);
-const int air_stretches = 64;
+const ivec2 air_looks = ivec2(160, 90);
+const int air_stretches = 56;
 const ivec2 air_sum_size = ivec2(1536, 1104);
-const float air_first = 2.0;              // the stretches grow from about a quarter of a block ...
-const float air_grow = 0.1191421;         // ... by an eighth each, to 4096 blocks
+const float air_first = 4.0;              // the stretches grow from half a block ...
+const float air_grow = 0.1238004;         // ... by an eighth each, to 4096 blocks
 
 // Where a stretch starts (blocks from the eye).
 float air_start(float stretch) {
