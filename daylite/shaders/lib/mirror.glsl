@@ -21,6 +21,7 @@
 #include "/lib/surface_light.glsl"
 #include "/lib/sky_mirror.glsl"
 #include "/lib/motion.glsl"
+#include "/lib/near_lamps.glsl"
 
 // The sky a surface mirrors along r: its air and its clouds. The sun and the moon are the surface's highlight, and the
 // stars are too faint to show in anything but water. spread: how far (radians) a rough surface scatters the look.
@@ -128,24 +129,34 @@ bool shines(Surface s) {
     return (s.smoothness > 0.3 || s.metal > 0.0) && !mat_thin(s.material) && s.emission <= 0.0;
 }
 
-// The lamps that light a place, as a shiny surface shows them, for a surface that gets this much of their light in all: each
-// of them (lib/lamp_list.glsl) stands for its part of it, and shines off the surface from where it is.
+// The lamps, as a shiny surface shows them, for a surface that gets this much of their light in all: each of the near ones
+// (lib/near_lamps.glsl) stands for its part of it, in its own colour, and shines off the surface from where it is. (Not the
+// ones a block knows, lib/lamp_list.glsl: those are four, and change from block to block, which would cut a glint in two.)
+// Off the block's side, not its texture's relief: that would break the glint into single bright texels. And no sharper than
+// a lamp is big.
 vec3 lamp_highlights(Surface s, vec3 scene, vec3 v, vec3 light) {
-#if defined COLORED_LIGHT_HERE && defined LIB_LAMP_LIST
-    vec3 p = scene + s.face * 0.3 + cameraPositionFract;
-    if (colored_light_trust(p) <= 0.0 || max3(light) <= 0.0) {
+#if defined COLORED_LIGHT
+    light *= max(smoothstep(0.3, 0.55, s.smoothness), s.metal);
+    if (max3(light) < 0.01) {
         return vec3(0.0);
     }
-    vec3 block = floor(p);
-    uvec4 lamps = texelFetch(cg_lamps_tex, grid_slot(cameraPositionInt + ivec3(block)), 0);
-    vec2 sum = vec2(0.0, 0.004);
-    for (int k = 0; k < 4 && lamps[k] != 0u; k++) {
-        vec3 to_lamp = vec3(lamp_offset(lamps[k])) + block + 0.5 - p;
+    s.normal = s.face;
+    s.smoothness = min(s.smoothness, 0.82);
+    vec3 shine = vec3(0.0);
+    vec3 all = vec3(0.002);
+    // (On a floor a lamp's glint lies towards the lamp, as its path does on the water.)
+    for (uint left = s.face.y > 0.9 ? lamps_this_way(scene) : 0xffffu; left != 0u; left &= left - 1u) {
+        vec3 lamp, color;
+        if (!near_lamp(findLSB(left), lamp, color)) {
+            break;
+        }
+        vec3 to_lamp = lamp - scene;
         float far2 = max(dot(to_lamp, to_lamp), 0.01);
-        float gives = sort_strength(lamp_sort_of(lamps[k])) * float(lamp_share(lamps[k])) / 255.0 / (far2 + light_soft_core);
-        sum += gives * vec2(highlight_of(s, v, to_lamp / sqrt(far2)), 1.0);
+        color /= far2 + light_soft_core;
+        shine += color * highlight_of(s, v, to_lamp / sqrt(far2));
+        all += color;
     }
-    return light * (sum.x / sum.y * colored_light_trust(p));
+    return light * (shine / all);
 #else
     return vec3(0.0);
 #endif

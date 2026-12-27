@@ -80,7 +80,7 @@ uint lamp_sort(vec4 lamp, uint facts) {
         return SORT_WHITE;
     }
     return c.r >= c.g && c.r >= c.b ? (c.b > 0.6 ? SORT_PURPLE : c.g < 0.25 ? SORT_RED : SORT_WARM)
-         : c.g > c.b ? SORT_GREEN : SORT_BLUE;
+         : c.g > c.b ? SORT_GREEN : c.r > c.g ? SORT_PURPLE : SORT_BLUE;
 }
 
 // About how strong a sort of lamp is, to weigh lamps against each other without looking each of them up.
@@ -112,6 +112,14 @@ uint glass_tint(uint entry) {
         }
     }
     return best;
+}
+
+// About the colour of a sort of lamp, to tell which of a place's lamps a surface shows without looking each of them up.
+const vec3 sort_hues[8] = vec3[](vec3(1.0, 0.5, 0.2), vec3(0.9, 0.85, 0.9), vec3(0.04, 0.72, 1.0), vec3(0.6, 1.0, 0.3),
+        vec3(0.8, 0.25, 1.0), vec3(1.0, 0.05, 0.05), vec3(1.0, 0.85, 0.7), vec3(1.0, 0.5, 0.16));
+
+vec3 lamp_hue(uint word) {
+    return sort_hues[lamp_sort_of(word)] * glass_colors[lamp_tint(word)];
 }
 
 #endif
