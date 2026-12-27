@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Builds the test rooms of scenes.json's room_* scenes into the running rig's world, on a levelled plot west of the
-homestead: the places where a lamp's shadow, bounced light and what lies off the screen decide the picture. They are
-written as one function of a small datapack, so building takes seconds. Run it once per world, and again to repair it.
+"""Builds the test rooms of scenes.json's room_* scenes into the running rig's world: the places where a lamp's shadow,
+bounced light and what lies off the screen decide the picture. They lie under the meadow west of the homestead, out of
+the other scenes' sight; only the one with the window stands above it, at the wood's edge. They are written as one
+function of a small datapack, so building takes seconds. Run it once per world, and again to repair it.
 
     rooms.py [WORLD]          # after rig.py start"""
 import json, math, os, pathlib, random, subprocess, sys
@@ -20,17 +21,26 @@ def put(x, y, z, block):
 
 
 def room(x0, z0, x1, z1, top, wall, floor, roof):
-    """A closed box on the plot: the floor in the ground's top layer (108), the roof at the height top."""
+    """A closed box: the floor at 108, the roof at the height top."""
     fill(x0, 109, z0, x1, top, z1, wall)
     fill(x0 + 1, 109, z0 + 1, x1 - 1, top - 1, z1 - 1, 'air')
     fill(x0 + 1, 108, z0 + 1, x1 - 1, 108, z1 - 1, floor)
     fill(x0, top, z0, x1, top, z1, roof)
 
 
-# The plot
-fill(330, 109, 250, 366, 125, 290, 'air')
-fill(330, 95, 250, 366, 107, 290, 'dirt')
-fill(330, 108, 250, 366, 108, 290, 'grass_block')
+# A white room with one window to the east, a red wall and a blue one, in a wooden house on a small level plot
+fill(344, 109, 248, 362, 120, 262, 'air')
+fill(344, 98, 249, 358, 107, 261, 'dirt')
+fill(344, 108, 249, 358, 108, 261, 'grass_block')
+fill(345, 109, 250, 357, 115, 260, 'spruce_planks')
+room(346, 251, 356, 259, 114, 'white_concrete', 'birch_planks', 'white_concrete')
+fill(346, 109, 251, 356, 113, 251, 'red_concrete')
+fill(346, 109, 259, 356, 113, 259, 'light_blue_concrete')
+fill(356, 110, 254, 356, 112, 256, 'air')
+fill(357, 110, 254, 357, 112, 256, 'air')
+
+# The rest is written as if it stood on the meadow and put DOWN blocks lower
+above = len(out)
 
 # One lantern behind a fence, an open trapdoor, iron bars and stairs
 room(331, 251, 343, 261, 114, 'birch_planks', 'spruce_planks', 'dark_oak_planks')
@@ -41,12 +51,6 @@ fill(338, 109, 259, 338, 109, 260, 'oak_stairs[facing=east]')
 fill(338, 110, 259, 338, 110, 260, 'oak_slab[type=top]')
 put(341, 109, 256, 'oak_fence')
 put(341, 110, 256, 'lantern')
-
-# A white room with one window to the east, a red wall and a blue one
-room(346, 251, 356, 259, 114, 'white_concrete', 'birch_planks', 'white_concrete')
-fill(346, 109, 251, 356, 113, 251, 'red_concrete')
-fill(346, 109, 259, 356, 113, 259, 'light_blue_concrete')
-fill(356, 110, 254, 356, 112, 256, 'air')
 
 # Four lamps of four colours round four pillars
 room(331, 264, 343, 274, 114, 'white_concrete', 'smooth_quartz', 'white_concrete')
@@ -81,6 +85,10 @@ for x in (351, 356, 360):
         fill(x, 115, z, x, 116, z, 'chain')
         put(x, 114, z, 'lantern')
 
+DOWN = 38
+out[above:] = [' '.join(str(int(w) - DOWN) if n in ((2, 5) if c.startswith('fill') else (2,)) else w
+                        for n, w in enumerate(c.split(' '))) for c in out[above:]]
+
 # A cave with one torch
 fill(330, 38, 250, 352, 58, 274, 'stone')
 rock = random.Random(4)
@@ -101,4 +109,4 @@ where.mkdir(parents=True, exist_ok=True)
 (pack / 'pack.mcmeta').write_text(json.dumps({'pack': {'pack_format': 48, 'description': 'Test rooms for the rig'}}))
 (where / 'rooms.mcfunction').write_text('\n'.join(out) + '\n')
 subprocess.run([sys.executable, str(HERE / 'rig.py'), 'do', 'cmd gamemode spectator', 'view 348 130 262 0 90', 'frames 3', 'chunks 100',
-                'cmd reload', 'frames 10', 'cmd datapack enable "file/rig_rooms"', 'frames 5', 'cmd function rig:rooms', 'frames 5', 'chunks 100'], check=True)
+                'cmd forceload add 330 249 362 290', 'cmd reload', 'frames 10', 'cmd datapack enable "file/rig_rooms"', 'frames 5', 'cmd function rig:rooms', 'cmd forceload remove all', 'frames 5', 'chunks 100'], check=True)
