@@ -149,7 +149,6 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
     float grow = pow(max(reach, 2.0) / 1.5, 1.0 / float(looks));
     float a = 0.0;
     float b = 1.5;
-    float lit = 0.0;
     vec3 sum = vec3(0.0);
     for (int i = 0; i < looks; i++) {
         b *= grow;
@@ -159,13 +158,8 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
         float beam = sun.a * mix(BEAM * beam_hour, BEAM_INDOORS, indoors * (1.0 - smoothstep(16.0, 40.0, t)))
                 * (1.0 - smoothstep(32.0, beam_reach, t));
         sum += (gold_light * share + beam_light * beam) * sun.rgb * (b - a);
-        lit += sun.g * (b * b - a * a);
         a = b;
     }
-    // By day a good part of the haze's own light is the sun's: in the shade under a cliff it is darker, and the shade behind
-    // it keeps its depth. (Weighed by the distance, as most of the haze lies in the far part.)
-    float shade = 0.4 * g_light_dir.w * smoothstep(0.3, 0.75, g_light_dir.y) * (1.0 - lit / (reach * reach));
-    color -= solid * shade * air * (1.0 - exp(-haze_run(dir, reach) * density * haze_gives));
     // Past the box, the rest of the gold, by the hills' shade alone.
     sum += gold > 0.0 ? gold_light * gold * max(gold_run(dist) - gold_run(beam_reach), 0.0) * far_sun(dir * min(dist, 150.0)).x : vec3(0.0);
     color += sum * mix(1.0, 0.5, 1.0 - solid);
@@ -207,8 +201,11 @@ vec3 air_over(vec3 color, vec3 dir, float dist, float solid) {
     float share = 1.0;
     float least = 0.05;
 #if defined SUNLIGHT
-    share = mix(1.0, 0.12, float(eyeBrightnessSmooth.y) / 240.0 * (1.0 - g_night));
-    least = mix(0.25, 0.05, share); // (by day the wide faint skirt of a halo is lost in the light anyway)
+    float eye_sky = float(eyeBrightnessSmooth.y) / 240.0;
+    share = mix(1.0, 0.12, eye_sky * (1.0 - g_night));
+    // By day the wide faint skirt of a halo is lost in the light anyway, and in a cave or a room the skirts of all its lamps
+    // would lie over the darkest corner as one veil: there a halo stays close round its lamp.
+    least = mix(0.3, 0.05, eye_sky * g_night);
     share *= 1.0 + rainStrength;
 #endif
     share = isEyeInWater >= 2 ? 0.0 : share; // (none in lava or powder snow)
