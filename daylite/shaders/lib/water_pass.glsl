@@ -85,7 +85,8 @@ bool stands_there(vec4 clip) {
 // The soft pale edge water has where it meets the land, a dock or a post, wider as each wave runs up and thin as it draws
 // back. Edges are the blocks', so it is enough to look just past the two sides of its block that a spot is nearest to, and
 // past the corner between them (or the foam would break off square where the land turns). In a pond nothing runs up, and it
-// has only a trace.
+// has only a trace. Nor does anything run up out of water that doesn't fill its block (a stream spreading over a field): its
+// thin end lies on the ground, and a line of foam round it is a white hem.
 // (Vector keeps a map of the shore for this, out of its copy of the blocks.)
 #if WATER_QUALITY == 0
 const float shore_reach = 28.0;
@@ -97,7 +98,8 @@ float shore_edge(WaterSpot spot, float distance_away, float room) {
     vec2 gap = 0.5 - abs(f); // from here to the block's nearer sides
     float lap = 0.5 + 0.5 * sin(TAU * frameTimeCounter / 6.0 + 0.35 * (spot.scene.x + cameraPosition.x) + 0.21 * (spot.scene.z + cameraPosition.z));
     float wide = 0.2 + 0.28 * lap;
-    if (min(gap.x, gap.y) >= wide) {
+    float full = smoothstep(0.7, 0.86, fract(cameraPositionFract.y + spot.scene.y - 0.01)); // (a full one stands 0.89 high)
+    if (min(gap.x, gap.y) >= wide || full <= 0.0) {
         return 0.0;
     }
     // (Level with the block's top, where a floor over the water ends too, and a hand's breadth in.)
@@ -115,7 +117,7 @@ float shore_edge(WaterSpot spot, float distance_away, float room) {
     if (corner < off && stands_there(here + past_x + past_z)) {
         off = corner;
     }
-    return (1.0 - off / wide) * (0.5 + 0.25 * lap) * mix(0.5, 1.0, room) * smoothstep(0.3, 0.7, spot.levels.y)
+    return full * (1.0 - off / wide) * (0.5 + 0.25 * lap) * mix(0.5, 1.0, room) * smoothstep(0.3, 0.7, spot.levels.y)
             * (1.0 - smoothstep(0.6 * shore_reach, shore_reach, distance_away));
 }
 
