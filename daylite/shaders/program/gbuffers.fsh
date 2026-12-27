@@ -245,6 +245,8 @@ void main() {
 #include "/lib/light.glsl"
 #if !defined PROGRAM_WATER && !defined PROGRAM_CLRWL_TRANSLUCENT
 #define AIR_NEAR // small and close by: only the haze goes over it
+#else
+#define AIR_BRIEF // water and glass: half the looks for the sun's beams
 #endif
 #include "/lib/air.glsl"
 #ifdef PROGRAM_HAND_WATER

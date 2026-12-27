@@ -140,7 +140,11 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
     float beam_hour = mix(0.25, 1.0, g_light_dir.w * (1.0 - smoothstep(0.3, 0.75, g_light_dir.y))) * (1.0 - 0.7 * rainStrength);
     float indoors = 1.0 - smoothstep(0.5, 0.9, eye_sky);
     vec3 beam_light = sun_in_mist(cos_light, low_sun) * (0.09 + 0.09 * forward_light_share(cos_light, 0.55));
+#if defined AIR_BRIEF
+    const int looks = 4; // (over water the ripples hide how coarse that is, and a pixel of it is dear already)
+#else
     const int looks = 8;
+#endif
     float reach = min(dist, beam_reach);
     float grow = pow(max(reach, 2.0) / 1.5, 1.0 / float(looks));
     float a = 0.0;
