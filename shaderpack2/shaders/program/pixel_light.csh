@@ -138,8 +138,9 @@ void main() {
     vec3 spec = vec3(0.0);
     uint jitter = pcg3d(uvec3(uvec2(pixel), uint(frameCounter) * 3u + 2u)).x;
     vec4 normals = texelFetch(colortex2, pixel, 0);
-    uint lean_code = packUnorm2x16(normals.xy);
-    uint face_code = has_relief(s.material) ? packUnorm2x16(normals.zw) : lean_code;
+    // (Highlights too: a joint between two stones that catches a lamp would spark over all its neighbours.)
+    uint lean_code = packUnorm2x16(has_relief(s.material) ? normals.zw : normals.xy);
+    uint face_code = lean_code;
     vec2 slope = vec2(0.0);
     float dropped = 0.0;
     float day_let_go = light_let_go_sky * max3(g_sky_up.rgb) * s.sky * s.sky;
