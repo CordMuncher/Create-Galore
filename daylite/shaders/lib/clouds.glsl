@@ -15,7 +15,7 @@
 // to settle, and the upscaler gets how the clouds move (program/dlss.fsh).
 // Colours are the hour's own (lib/sky_paint.glsl), as in Vector. What the weather does is a map (cloud_place, made by
 // program/sky.csh). A closed sky is a sheet with long rolls underneath and heads on top. Program/clouds.csh also keeps the
-// clouds' shadows on the land and what water mirrors of them.
+// clouds' shadows on the land and what water mirrors of them. What flies through them leaves a lane (lib/cloud_lane.glsl).
 
 #if !defined LIB_CLOUDS
 #define LIB_CLOUDS
@@ -24,6 +24,7 @@
 #include "/lib/sky.glsl"
 #include "/lib/wind.glsl"
 #include "/lib/weather.glsl"
+#include "/lib/cloud_lane.glsl"
 
 uniform sampler3D cg_cloud_field;
 uniform sampler3D cg_cloud_light;
@@ -73,6 +74,8 @@ void cloud_begin() {
     g_cloud_anchor = vec2(cameraPositionInt.xz & 8191) + cameraPositionFract.xz - cloud_drift();
     float f = float(cloud_ticks() % 192000) / 192000.0;
     g_cloud_churn = vec3(0.0, -512.0 * f, 256.0 * f);
+    g_lane = 0.0;
+    g_by_lane = -1e3;
 }
 
 // --- The weather -------------------------------------------------------------------------------------------------------
@@ -213,6 +216,12 @@ float cloud_distance(vec2 rel, float y, CloudPlace p, bool roughly) {
         float f = clamp(0.5 + 0.5 * (d - sheet) / 16.0, 0.0, 1.0);
         d = mix(d, sheet, f) - 16.0 * f * (1.0 - f);
     }
+    if (g_lane > 0.5) {
+        // What you flew through is out of it.
+        g_by_lane = lane_inside(rel, y - cloud_layer());
+        float f = clamp(0.5 + 0.5 * (g_by_lane - d) / 12.0, 0.0, 1.0);
+        d = mix(d, g_by_lane, f) + 12.0 * f * (1.0 - f);
+    }
     return d;
 }
 
@@ -303,8 +312,12 @@ vec3 cloud_color(vec3 dir, vec2 rel, float y, float t, vec4 heads, float blur, f
     // Inside a cloud it is the darker the deeper in. (On its base, within only says how thick it is there.)
     float deep = max(within - 6.0, 0.0) * (1.0 - under_base);
     tau += 0.14 * deep;
-    // The silver edge: seen towards the light, an outline is thin enough for it to come through.
-    float rim = (1.0 - smoothstep(0.0, 0.6, thick)) * smoothstep(0.0, 0.8, cos_theta) * smoothstep(-0.7, 0.0, past);
+    // The silver edge: seen towards the light, an outline is thin enough for it to come through. It runs along the light's side
+    // (and a base, which a low sun gets under), here and there broken by a heap that turns away; all the way round only where
+    // the light stands right behind.
+    float sunward = mix(mix(side, 0.47, under_base), 0.5, smoothstep(0.88, 0.98, cos_theta)) + 0.55 * max(turned, -0.5);
+    float rim = (1.0 - smoothstep(0.0, 0.5, thick)) * smoothstep(0.0, 0.8, cos_theta) * smoothstep(-0.7, 0.0, past)
+            * smoothstep(-0.2, 0.47, sunward);
     tau *= 1.0 - 0.85 * rim;
     facing = max(facing, 0.8 * rim);
     // Shade is never one flat tone: it goes a little lighter and darker, as if laid on with a broad brush, and the creases
@@ -429,6 +442,7 @@ vec4 clouds_along(vec3 from, vec3 dir, float start, float most, float pixel, int
     float nearest = 1e3;
     float nearest_at = t;
     float within = 0.0;
+    bool in_lane = false;
     for (int i = 0; i < looks; i++) {
         vec2 rel = from.xz + dir.xz * t;
         if (abs(t - asked) > 100.0) {
@@ -441,6 +455,7 @@ vec4 clouds_along(vec3 from, vec3 dir, float start, float most, float pixel, int
         float late = float(i) / float(looks);
         float broad = cloud_distance(rel, y, p, false) + 0.6 * wide - 2.0 * late * late * late;
         float d = broad; // with the small heaps
+        in_lane = in_lane || g_by_lane > 0.0;
         bool rough = broad >= heads_reach;
         if (!rough) {
 #if CLOUD_QUALITY >= 2
@@ -495,8 +510,8 @@ vec4 clouds_along(vec3 from, vec3 dir, float start, float most, float pixel, int
         bool done = through < 0.04 || edge >= 1.0 || i == looks - 1 || t >= t1;
         float cover = through < 0.04 ? 1.0 : max(1.0 - through, edge);
         if (done && most > ends.y && (y0 < p.base ? dir.y > 0.0 : dir.y < 0.0 && y0 > p.base + p.tall)) {
-            // No look finds its way through a closed sheet: it ends about where the sheet is.
-            float shut = smoothstep(0.8, 1.0, p.deck);
+            // No look finds its way through a closed sheet but by the lane: it ends about where the sheet is.
+            float shut = in_lane ? 0.0 : smoothstep(0.8, 1.0, p.deck);
             float sheet = (y0 < p.base ? p.base - y0 : p.base + p.tall - y0) / dir.y;
             nearest_at = cover < 0.5 ? min(max(t_was, sheet), ends.y) : nearest_at;
             cover = max(cover, shut);
@@ -564,9 +579,9 @@ vec4 cirrus(vec3 dir, vec3 from, float amount) {
 
 // --- What a pixel sees -------------------------------------------------------------------------------------------------
 
-// The tiles: 256 x 128 of them over the view, in the sky's tables where Vector keeps the lane through its clouds. x how far
-// a tile's looks go before they may meet a cloud (blocks; less than 0: never), y how much of the high streaks there is, z
-// about how far off the cloud is.
+// The tiles: 256 x 128 of them over the view, in the sky's tables. x how far a tile's looks go before they may meet a cloud
+// (blocks; less than 0: never), y how much of the high streaks there is, z about how far off the cloud is, w 1 while there is
+// a lane through the clouds (lib/cloud_lane.glsl), and 2 more where the tile's middle look does end in a cloud.
 const ivec2 cloud_tiles = ivec2(256, 128);
 const ivec2 cloud_tiles_origin = ivec2(0, 1452);
 
@@ -589,6 +604,7 @@ vec4 clouds_seen(ivec2 texel, vec3 dir, float most) {
         return seen;
     }
     cloud_begin();
+    g_lane = mod(ahead.w, 2.0);
     if (heaps) {
         float mid;
         seen = clouds_along(vec3(0.0), dir, ahead.x, most, pixel_angle(), cloud_looks, mid);
@@ -609,6 +625,16 @@ vec3 clouds_over(vec3 color, ivec2 texel, vec3 dir, float dist) {
     }
     vec4 clouds = clouds_seen(texel, dir, dist);
     return color * clouds.a + clouds.rgb;
+}
+
+// How much of a puff of smoke or a spark dist blocks off along dir the clouds before it leave to be seen. These are too many,
+// too small and too soft for looks of their own: the tile's one says it, and only up there it is even asked.
+float clouds_leave(ivec2 texel, vec3 dir, float dist) {
+    if (max(cameraPosition.y, cameraPosition.y + dir.y * dist) <= cloud_bottom() || !clouds_here()) {
+        return 1.0;
+    }
+    vec4 ahead = cloud_ahead(texel);
+    return ahead.w > 1.5 ? 1.0 - smoothstep(ahead.z, ahead.z + 8.0, dist) : 1.0;
 }
 
 #endif
