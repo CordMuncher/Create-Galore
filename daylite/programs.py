@@ -42,12 +42,19 @@ add("begin1", {"csh": "frame.csh"})
 add("begin2", {"csh": "wakes.csh"})
 # The far sun shadows' heights, a sixteenth of the map a frame.
 add("begin3", {"csh": "far_shadow.csh"}, sky_only=True)
+# The water's maps: the skyline it mirrors, the light lines on its bed, the sky in it and the wind on it.
+add("begin3_a", {"csh": "water_maps.csh"}, ["WATER_SKYLINE"], sky_only=True)
+add("begin3_b", {"csh": "water_maps.csh"}, ["WATER_LINES"], sky_only=True)
+add("begin3_c", {"csh": "water_maps.csh"}, ["WATER_DISCS"], sky_only=True)
 # The clouds' shadows and what water mirrors of them, a sixteenth a frame.
 add("begin4", {"csh": "clouds.csh"}, sky_only=True)
 # The lamps' coloured light, a step a frame (COLORED_LIGHT).
 add("begin5", {"csh": "colored_light.csh"})
+# The sixteen lamps nearest you, for their paths on the water and their halos (COLORED_LIGHT).
+add("begin5_a", {"csh": "near_lamps.csh"}, ["LAMPS_FIND"])
+add("begin6", {"csh": "near_lamps.csh"}, ["LAMPS_CHOOSE"])
 # Where mist can lie, an eighth of the map a frame (AIR_QUALITY 1).
-add("begin6", {"csh": "mist.csh"}, sky_only=True)
+add("begin7", {"csh": "mist.csh"}, sky_only=True)
 
 # The sun's shadow map (SUN_SHADOWS).
 add("shadow", {"vsh": "shadow.vsh", "fsh": "shadow.fsh"})

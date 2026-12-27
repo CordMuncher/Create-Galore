@@ -6,7 +6,8 @@
 // - the sun's beams, from a few looks at a small box of the world (lib/beams.glsl): AIR_QUALITY 2;
 // - the Nether's smoke and the End's mist (lib/realm_air.glsl), water, lava and powder snow round you.
 //
-// Flames get their glow from the bloom (program/bloom.csh). What is close by and small (particles, the rain's drops) defines
+// Lamps have a halo in the air with the coloured light (lib/lamp_air.glsl), and all flames a glow from the bloom
+// (program/bloom.csh). What is close by and small (particles, the rain's drops) defines
 // AIR_NEAR and has only the haze: there is next to nothing else between you and it.
 
 #if !defined LIB_AIR
@@ -26,6 +27,7 @@
 #endif
 #if !defined AIR_NEAR
 #include "/lib/beams.glsl"
+#include "/lib/lamp_air.glsl"
 #endif
 
 uniform int isEyeInWater;
@@ -168,8 +170,8 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
 
 #endif
 
-// A colour seen dist blocks off along dir (from the camera, scene space). solid: 0 for the sky.
-vec3 air_over(vec3 color, vec3 dir, float dist, float solid) {
+// All of it but the lamps' halos.
+vec3 air_alone(vec3 color, vec3 dir, float dist, float solid) {
     if (isEyeInWater == 1) {
         color = water_inside(color, dir, min(dist, 96.0), water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
 #if AIR_QUALITY >= 2 && defined SHADOW_MAP && defined SUNLIGHT && !defined AIR_NEAR
@@ -191,6 +193,24 @@ vec3 air_over(vec3 color, vec3 dir, float dist, float solid) {
 #else
     return realm_air(color, dir, dist, solid, far_end());
 #endif
+}
+
+// A colour seen dist blocks off along dir (from the camera, scene space). solid: 0 for the sky.
+vec3 air_over(vec3 color, vec3 dir, float dist, float solid) {
+    color = air_alone(color, dir, dist, solid);
+#if defined COLORED_LIGHT && !defined AIR_NEAR
+    // At night, indoors and underground in full, faint by day in the open, more in rain.
+    float share = 1.0;
+    float least = 0.05;
+#if defined SUNLIGHT
+    share = mix(1.0, 0.12, float(eyeBrightnessSmooth.y) / 240.0 * (1.0 - g_night));
+    least = mix(0.25, 0.05, share); // (by day the wide faint skirt of a halo is lost in the light anyway)
+    share *= 1.0 + rainStrength;
+#endif
+    share = isEyeInWater >= 2 ? 0.0 : share; // (none in lava or powder snow)
+    color += lamp_halos(dir, dist, least) * (isEyeInWater == 1 ? vec3(0.07, 0.15, 0.18) : vec3(0.18)) * (LIGHT_FOG * share);
+#endif
+    return color;
 }
 
 #endif

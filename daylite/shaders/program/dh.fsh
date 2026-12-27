@@ -20,11 +20,6 @@ flat in int v_material;
 #include "/lib/water_pass.glsl"
 
 uniform sampler2D depthtex0;
-uniform sampler2D dhDepthTex1; // its terrain without its water
-uniform mat4 dhProjectionInverse;
-#ifdef WATER_REFRACTION
-uniform sampler2D colortex5;
-#endif
 
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 out_color; // premultiplied by its alpha, as Minecraft's water (see gbuffers.fsh)
