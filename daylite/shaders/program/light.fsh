@@ -15,7 +15,6 @@
 #endif
 #include "/lib/far_lights.glsl"
 #include "/lib/far_slope.glsl"
-#include "/lib/far_roof.glsl"
 #include "/lib/air.glsl"
 
 uniform sampler2D colortex0; // light added before this pass (glowing eyes, the enchantment glint)
@@ -98,8 +97,7 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
             place.sky = max(place.sky, 0.8); // the nook a mob stands in doesn't turn it into a silhouette
         }
     }
-    float roofed = place.known < 1.0 ? mix(far_roof(scene, s.face), 1.0, place.known) : 1.0;
-    parts.sky = light_in_shade(open_sky, n, s.albedo, s.sky * roofed, place) * water_over_it;
+    parts.sky = light_in_shade(open_sky, n, s.albedo, s.sky, place) * water_over_it;
     parts.minimum = minimum_light(s.sky, dist);
     parts.sun = vec3(0.0);
     vec3 reach = vec3(0.0);

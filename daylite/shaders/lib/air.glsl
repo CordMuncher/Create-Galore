@@ -203,8 +203,8 @@ vec3 air_over(vec3 color, vec3 dir, float dist, float solid) {
 #if defined SUNLIGHT
     float eye_sky = float(eyeBrightnessSmooth.y) / 240.0;
     share = mix(1.0, 0.12, eye_sky * (1.0 - g_night));
-    // By day the wide faint skirt of a halo is lost in the light anyway, and in a cave or a room the skirts of all its lamps
-    // would lie over the darkest corner as one veil: there a halo stays close round its lamp.
+    // By day the wide faint skirt of a halo is lost in the light anyway, and in a cave or a room it would only dull the dark
+    // corners: there a halo stays close round its lamp.
     least = mix(0.3, 0.05, eye_sky * g_night);
     share *= 1.0 + rainStrength;
 #endif
