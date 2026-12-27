@@ -1,13 +1,14 @@
 // Spreads the lamps' coloured light from block to block, a step a frame (what it looks like and who reads it:
 // lib/colored_light.glsl).
 //
-// Every block knows up to four lamps (lib/lamp_list.glsl) and how much of each one's light finds its way there: all of it
-// at the lamp, and from there on what the blocks on the lamp's side of this one have, each weighed by how much of the way
-// lies along it. In the open that is all of it, however far, so a lamp's pool is as round and as bright as its distance
-// says (light_falloff). A whole block passes nothing, so what is behind a wall gets only what comes round its edges,
-// softer the further on; part of it goes by the ways towards the lamp alike, however little of the way lies along them
-// (round_corners), for light to go on round a corner. Fences and leaves let it all by; a slab, a stair or a shut door stops what would go through the side it fills
-// (closed_sides), so a roof of stairs is tight. There is no ray in it.
+// Every block knows up to four lamps (lib/lamp_list.glsl) and how much of each one's light finds its way there: all of
+// it at the lamp, and from there on what the blocks on the lamp's side of this one have, each weighed by how much of the
+// way lies along it. In the open that is all of it, however far, so a lamp's pool is as round and as bright as its
+// distance says (light_falloff). A whole block passes nothing, so what is behind a wall gets only what comes round its
+// edges, softer the further on; part of it goes by the ways towards the lamp alike, however little of the way lies along
+// them (round_corners), for light to go on round a corner. Fences and leaves let it all by; a slab, a stair or a shut
+// door stops what would go through the side it fills (closed_sides), so a roof of stairs is tight. There is no ray in
+// it.
 //
 // So the light at a place is right as soon as word of a lamp has got there, a block a frame, and nothing adds up from
 // frame to frame that could drift. A lamp that is taken away is missing at its place, which every block that knows of it
@@ -18,8 +19,9 @@
 //
 // Where nothing changes nothing is worked out: a block that is placed, taken or opened, or a lamp the box has just
 // reached, wakes the blocks round it, and the waking goes on from neighbour to neighbour for wake_frames, then all of it
-// sleeps with the light it has. (Any other block the box reaches wakes hardly more than itself, so walking stays cheap.) It saves most of the cost, and among dozens of lamps in a few rooms, where four places are too
-// few and the blocks can't agree for good which four count, the light still comes to rest.
+// sleeps with the light it has. (Any other block the box reaches wakes hardly more than itself, so walking stays cheap.)
+// It saves most of the cost, and among dozens of lamps in a few rooms, where four places are too few and the blocks
+// can't agree for good which four count, the light still comes to rest.
 //
 // Half the blocks are worked out each frame, black and white squares of a chessboard in turn. All six neighbours of one
 // are of the other colour, so the pass reads nothing that it writes, and one copy is enough.
@@ -288,20 +290,20 @@ void main() {
             float reach = light_reach(light.a);
             uint tint;
             uint share = uint(share_here(lamp, tint) * 255.0 + 0.5);
-            // Half way there at a time, for the same reason. A lamp that is new here starts a little short of its share, which
-            // adds up from block to block: so one that is placed, or that the box reaches, glows up in under a second.
+            // Up most of the way, down half way at a time, for the same reason: neighbours that take turns come to rest. What
+            // is missing adds up from block to block, so a lamp that is placed glows up in half a second.
             uint before = 0u;
             for (int k = 0; k < 4; k++) {
                 before = ((had[k] ^ lamp) & names) == 0u ? lamp_share(had[k]) : before;
             }
-            share = before == 0u ? (share * 7u + 7u) / 8u : (share + before + (share > before ? 1u : 0u)) / 2u;
+            share = share > before ? (share * 7u + before + 7u) / 8u : (share + before) / 2u;
             if (far >= reach || share < least_share) {
                 continue;
             }
             tint = pane != 0u ? pane : tint;
             lamps[count] = lamp_word(offset, share, tint, lamp_sort_of(lamp));
             count++;
-            direct += light.rgb * glass_colors[tint] * light_brightness(light.a) * light_falloff(far, reach) * float(share) / 255.0;
+            direct += light.rgb * glass_colors[tint] * light_brightness(light.a) * light_falloff(far, reach) * share_seen(share);
         }
     }
     vec3 back = (around * spreads_on + walls * direct * wall_gives) / 6.0;

@@ -35,6 +35,13 @@ uint lamp_share(uint word) {
     return (word >> 18u) & 255u;
 }
 
+// The share as light is laid down by it. Going from block to block smears it: under a beam or beside a corner a good part
+// is missing where the lamp is in full view, and a little gets far behind a wall. So much of it counts as more, and little
+// of it as less.
+float share_seen(uint share) {
+    return smoothstep(0.0, 1.0, float(share) / 255.0);
+}
+
 uint lamp_tint(uint word) {
     return (word >> 26u) & 7u;
 }
