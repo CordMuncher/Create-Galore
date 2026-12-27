@@ -225,6 +225,11 @@ void main() {
         glow = space.a;
     }
 #endif
+    if (v_block >= BLOCK_LIGHT && v_block < BLOCK_LIGHT + LIGHT_KINDS) {
+        // Minecraft gives a lantern's iron and a torch's stick the full light of the flame inside, though it shines away
+        // from them: they would glow like the flame. What does glow keeps all of it.
+        s.block *= mix(0.5, 1.0, min(glow * 4.0, 1.0));
+    }
     s.emission = clamp(glow, 0.0, 1.0);
 #if defined TEXTURE_SURFACE
     if (!mat_thin(s.material) && glow <= 0.0) {

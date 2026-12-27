@@ -3,9 +3,9 @@ profile.LOW.comment=For laptops and weak cards: Minecraft's own light in Daylite
 profile.MEDIUM=Medium
 profile.MEDIUM.comment=The sun casts shadows, corners darken, clouds have depth and water shows what is under it.
 profile.HIGH=High
-profile.HIGH.comment=Sharper shadows, sunbeams in the mist, water that mirrors the shore, relief on blocks and puddles in the rain.
+profile.HIGH.comment=Lamps light the world in their own colours. Sharper shadows, sunbeams in the mist, water and shiny blocks that mirror what is around, relief on blocks and puddles in the rain.
 profile.ULTRA=Ultra
-profile.ULTRA.comment=Lamps light the world in their own colours, shiny blocks mirror what is around, and everything reaches further. For strong cards.
+profile.ULTRA.comment=The same light, finer everywhere: the sharpest shadows, clouds with every fold, mirrors and plants that reach further. For strong cards.
 
 screen.LIGHT=Light
 screen.LIGHT.comment=Lamps and the shade in corners.

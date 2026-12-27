@@ -23,7 +23,7 @@ drawing less (a shorter shadow distance, or no shadow map).
 | The world drawn once | 2.0 | 2.0 | 2.1 | 2.1 |
 | Sun shadow map | none | 0.8 | 1.0 | 1.2 |
 | Corners | none | 0.05 | 0.1 | 0.2 |
-| Coloured light | none | none | none | 0.3 |
+| Coloured light | none | none | 0.2 | 0.3 |
 | Lighting, sky, clouds, air: one pass | 0.3 | 0.45 | 0.85 | 1.4 |
 | Maps, bloom, final | 0.2 | 0.2 | 0.25 | 0.3 |
 | Water that fills the view, on top | 0.1 | 0.3 | 0.7 | 1.1 |
@@ -35,7 +35,7 @@ drawing less (a shorter shadow distance, or no shadow map).
 | For | laptops, weak cards | most players | a good card | a strong card |
 | Sun | the lie of the land, clouds, Minecraft's sky light | shadow map, 80 blocks | sharper, 96 blocks, soft edges | finest, 128 blocks |
 | Corners | Minecraft's smooth lighting | from the depth buffer | the same | finer |
-| Lamps | Minecraft's light in amber | the same | the same | each lamp's own colour, mixing, round corners |
+| Lamps | Minecraft's light in amber | the same | each lamp's own colour, mixing, round corners | the same, on water too |
 | Clouds | the same clouds, shapes and light | surer outlines | finer heaps close by, each in the shade of the next | the surest outlines |
 | Water | waves, sky, wakes, foam, wash | bends what is under it | mirrors the shore | finer, further |
 | Surfaces | colour | gloss, wet ground | relief, puddles | shiny things mirror |
@@ -54,7 +54,7 @@ and foam; the hours, the sky, the haze and the grade are the painted daylight's.
 5. What is see-through over it. Everything puts the air in front of itself, so no pass comes after it for that.
 6. The hand-off to DLSS or FSR (`program/dlss.fsh`), then bloom and the final grade.
 
-No light is traced through blocks. The Bridge's copy of the world is kept at its smallest, except for Ultra's coloured light,
+No light is traced through blocks. The Bridge's copy of the world is kept at its smallest, except for the coloured light of High and Ultra,
 which spreads from block to block: whole blocks stop it, a fence doesn't.
 
 That coloured light (`program/colored_light.csh`) is a box of 96 x 64 x 96 blocks round the camera. Each block keeps its four
