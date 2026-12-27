@@ -31,7 +31,8 @@ const float shadowDistance = 64.0; // [48.0 64.0 80.0 96.0 128.0]
 // How finely corners darken: 0 Minecraft's own smooth lighting, 1 the depth buffer at half the size, 2 finer.
 #define AO_QUALITY 1 // [0 1 2]
 
-// The clouds: 0 soft and few looks (Low) .. 3 every fold.
+// The clouds: the same shapes and light on every level. 0 to 3 is how surely a look finds their outline; from 2 on the heaps
+// close by are finer and each lies in the shade of the next.
 #define CLOUD_QUALITY 1 // [0 1 2 3]
 
 // The water: 0 it mirrors the sky and is laid over what is under it; 1 it bends what is under it; 2 it mirrors what is

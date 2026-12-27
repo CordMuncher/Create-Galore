@@ -1,7 +1,7 @@
 // The air's tables (see lib/atmosphere.glsl): SKY_TRANSMITTANCE and SKY_MULTIPLE once, when the pack loads (setup,
 // setup1: they only depend on the air), and SKY_VIEW a share at the start of each frame (begin), from where the sun is, with the
-// sky as it is seen, painted from the hours' colours (lib/sky_paint.glsl). Vector's file, less its clouds' tables and with
-// the work spread over frames.
+// sky as it is seen, painted from the hours' colours (lib/sky_paint.glsl). Vector's file, less the lane through its
+// clouds and with the work spread over frames.
 
 #include "/lib/atmosphere.glsl"
 
@@ -115,14 +115,16 @@ void main() {
 #elif defined SKY_VIEW
 
 // In rows: the sun's sky (0..107) and the moon's (108..215), an eighth of them a frame (only the light on surfaces comes
-// from them, and the sun is slow), then the painted sky (108), a quarter a frame.
+// from them, and the sun is slow), then the painted sky (108), a quarter a frame, then the weather's map for the clouds
+// (128, lib/clouds.glsl), every frame.
 layout(local_size_x = 8, local_size_y = 1) in;
-const ivec3 workGroups = ivec3(25, 54, 1);
+const ivec3 workGroups = ivec3(25, 182, 1);
 
 uniform vec3 sunPosition;
 layout(rgba16f) writeonly uniform image2D cg_sky_img;
 
 #include "/lib/sky.glsl"
+#include "/lib/clouds.glsl"
 #include "/lib/sky_paint.glsl"
 
 // Where the sun is among the hours: the hour before (whole) and how far to the next.
@@ -198,6 +200,18 @@ void paint(ivec2 texel, vec3 sun) {
 
 void main() {
     ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    if (texel.y >= 54) {
+#if defined VOLUME_CLOUDS
+        if (texel.x < cloud_map_size.y) {
+            texel.y -= 54;
+            cloud_begin();
+            CloudPlace p = cloud_weather(cloud_map_point(texel));
+            imageStore(cg_sky_img, cloud_map_origin + texel, vec4(p.level, p.size, p.base, p.deck));
+            imageStore(cg_sky_img, cloud_map_origin + texel + ivec2(cloud_map_size.y, 0), vec4(p.tall, p.shade, p.rift, 0.0));
+        }
+#endif
+        return;
+    }
     if (texel.y >= 27) {
         paint(ivec2(texel.x, (texel.y - 27) * 4 + (frameCounter & 3)), normalize(mat3(gbufferModelViewInverse) * sunPosition));
         if (texel.y == 27 && texel.x == paint_size.x) {

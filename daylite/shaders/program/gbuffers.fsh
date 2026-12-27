@@ -198,6 +198,11 @@ void main() {
 #endif
 #if defined PROGRAM_WATER || defined PROGRAM_HAND_WATER
 #include "/lib/water_pass.glsl"
+#if defined VOLUME_CLOUDS && defined PROGRAM_WATER
+#include "/lib/clouds.glsl"
+#else
+#define clouds_over(color, texel, dir, dist) (color)
+#endif
 uniform sampler2D depthtex1;
 #ifdef DISTANT_HORIZONS
 uniform sampler2D dhDepthTex1; // Distant Horizons' terrain, drawn before Minecraft's chunks
@@ -259,11 +264,11 @@ vec4 water_color() {
         }
     }
     vec3 under = texelFetch(colortex5, at, 0).rgb;
-    return vec4(air_over(own + under * through, dir, dist, 1.0), 1.0);
+    return vec4(clouds_over(air_over(own + under * through, dir, dist, 1.0), ivec2(gl_FragCoord.xy), dir, dist), 1.0);
 #else
     float kept = dot(through, vec3(0.3, 0.4, 0.3));
     vec3 shown = own / max(1.0 - kept, 1e-3);
-    return vec4(air_over(shown, dir, dist, 1.0) * (1.0 - kept), 1.0 - kept);
+    return vec4(clouds_over(air_over(shown, dir, dist, 1.0), at, dir, dist) * (1.0 - kept), 1.0 - kept);
 #endif
 }
 #endif
@@ -336,6 +341,7 @@ void main() {
         seen = mix(seen, reflect_sky(r, v_scene_pos, 0.05), open);
     }
     out_color = vec4(mix(out_color.rgb, seen, mirrors), mix(color.a, 1.0, mirrors));
+    out_color.rgb = clouds_over(out_color.rgb / out_color.a, ivec2(gl_FragCoord.xy), dir, dist) * out_color.a;
 #endif
     out_motion = motion_out();
 }
