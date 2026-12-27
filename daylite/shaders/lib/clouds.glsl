@@ -230,9 +230,9 @@ vec4 cloud_heads(vec2 rel, float y, float close) {
 }
 
 // How far they and the unevenness of the flat base move the surface in, z blocks over the base. Far off the clouds are broad
-// quiet shapes: blur says how much of them a pixel covers (blocks).
-float heads_carve(vec4 heads, float z, float blur) {
-    return mix((heads.w - 0.5) * 20.0 + 0.15 * heads.x, heads.x, smoothstep(2.0, 26.0, z)) * (1.0 - smoothstep(4.0, 12.0, blur));
+// quiet shapes: blur says how much of them a pixel covers (blocks). deck: a closed sheet's rolls are long and calm.
+float heads_carve(vec4 heads, float z, float blur, float deck) {
+    return mix(((heads.w - 0.5) * 20.0 + 0.15 * heads.x) * (1.0 - 0.6 * deck), heads.x, smoothstep(2.0, 26.0, z)) * (1.0 - smoothstep(4.0, 12.0, blur));
 }
 
 // --- The light ---------------------------------------------------------------------------------------------------------
@@ -282,7 +282,7 @@ vec3 cloud_color(vec3 dir, vec2 rel, float y, float t, vec4 heads, float blur, f
     heads.xyz *= 1.0 - smoothstep(3.0, 9.0, blur);
     heads.yz *= mix(0.6, 1.0, smoothstep(0.0, 40.0, z));
     float turned = dot(heads.yz, way);
-    float lit = smoothstep(-0.2, 0.25, past + 0.3 * turned);
+    float lit = smoothstep(-0.2, 0.25, past + mix(0.3, 0.12, p.deck) * turned);
     float facing = smoothstep(-0.4, 1.0, side + 0.9 * turned);
     float tau = 6.0 * (1.0 - lit) + 0.9 * (1.0 - facing);
     // The silver edge: seen towards the light, an outline is thin enough for it to come through.
@@ -431,18 +431,20 @@ vec4 clouds_along(vec3 from, vec3 dir, float start, float most, float pixel, int
 #else
             vec4 heads = cloud_heads(rel, y, 0.0);
 #endif
-            d += heads_carve(heads, y - p.base, wide);
+            // (They swell a cloud's skin and leave nothing hanging in the air beside it.)
+            d += heads_carve(heads, y - p.base, wide, p.deck) * (1.0 - smoothstep(4.0, heads_reach, broad));
         }
         float soft = 0.9 + 0.3 * wide;
         float dense = 0.55 + 6.0 * wide * wide;
-        if (d_in == 0.0 && d < -1.5 - wide && d_was > soft && i > 0) {
+        if (d_in == 0.0 && d < -1.5 - wide && d_was > soft && i > 0 && i < looks - 1) {
             // Well past the surface: back to about where it went in, for a second look.
             t_in = t;
             d_in = d;
             t = mix(t_was, t, d_was / (d_was - d));
             continue;
         }
-        if (!back && d > d_was && d_was > 0.0 && t - t_was > 0.9 * (d_was + d) && d_was < 10.0 + 3.0 * wide && i > 0) {
+        if (!back && d > d_was && d_was > 0.0 && t - t_was > 0.9 * (d_was + d) && d_was < 10.0 + 3.0 * wide && i > 0
+                && i < looks - 1) {
             // It went further than was sure to be free, and is on its way out already: there may have been an edge between.
             back = true;
             t = mix(t_was, t, d_was / (d_was + d));
@@ -469,11 +471,19 @@ vec4 clouds_along(vec3 from, vec3 dir, float start, float most, float pixel, int
         d_was = d;
         rough_was = rough;
         // Coming closer it goes as far as the last two places say the surface is, on its way out from beside a cloud a
-        // little further than is sure.
-        t += max(d * (closer > 0.0 ? 1.0 / max(closer, cloud_care) : 1.2), (0.6 * wide + 0.5) * (1.0 + 0.14 * float(i)));
+        // little further than is sure. Up to the gentle underside of a closed sheet it can trust them more.
+        float care = p.deck > 0.99 && y < p.base ? clamp(0.7 * dir.y + 0.15, 0.2, cloud_care) : cloud_care;
+        t += max(d * (closer > 0.0 ? 1.0 / max(closer, care) : 1.2), (0.6 * wide + 0.5) * (1.0 + 0.1 * float(i) + 0.015 * float(i * i)));
 
         bool done = through < 0.04 || edge >= 1.0 || i == looks - 1 || t >= t1;
         float cover = through < 0.04 ? 1.0 : max(1.0 - through, edge);
+        if (done && most > ends.y && (y0 < p.base ? dir.y > 0.0 : dir.y < 0.0 && y0 > p.base + p.tall)) {
+            // No look finds its way through a closed sheet: it ends about where the sheet is.
+            float shut = smoothstep(0.8, 1.0, p.deck);
+            float sheet = (y0 < p.base ? p.base - y0 : p.base + p.tall - y0) / dir.y;
+            nearest_at = cover < 0.5 ? min(max(t_was, sheet), ends.y) : nearest_at;
+            cover = max(cover, shut);
+        }
         if (cover > 0.02 && (done || (closer < 0.0 && d > soft + 1.5 * wide))) {
             // Through this piece, or no further: its light.
             float at = through < 0.9 ? stopped / (1.0 - through) : nearest_at;
