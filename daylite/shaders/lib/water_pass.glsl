@@ -63,7 +63,7 @@ vec2 splash_ring(vec3 world) {
     return d / max(r, 1e-3) * cos(TAU * x / 0.2) * env * 0.6;
 }
 
-// Whether the block at a spot (its place on the screen, clip space) stands out of the water, as far as the screen can tell:
+// Whether something stands out of the water at a spot (its place on the screen, clip space), as far as the screen can tell:
 // what is drawn there is about as far off as the spot itself, not the bed behind it, nor something far before it.
 bool stands_there(vec4 clip) {
     vec2 at = clip.xy / clip.w;
@@ -75,11 +75,10 @@ bool stands_there(vec4 clip) {
     return shown < clip.w + 0.25 && shown > clip.w - 0.8;
 }
 
-// The soft pale edge water has where it meets the land, wider as each wave runs up and thin as it draws back. The land's
-// edges are the blocks', so it is enough to know which blocks beside a spot's own stand out of the water, and of those only
-// the three round the corner the spot is nearest to can be close enough. (The one across the corner counts too, or the edge
-// would break off square where the land turns.) A post or a lone rock, with water again behind it, has only a trace of it;
-// so has a pond, where nothing runs up.
+// The soft pale edge water has where it meets the land, a dock or a post, wider as each wave runs up and thin as it draws
+// back. Edges are the blocks', so it is enough to look just past the two sides of its block that a spot is nearest to, and
+// past the corner between them (or the foam would break off square where the land turns). In a pond nothing runs up, and it
+// has only a trace.
 // (Vector keeps a map of the shore for this, out of its copy of the blocks.)
 #if WATER_QUALITY == 0
 const float shore_reach = 28.0;
@@ -94,22 +93,22 @@ float shore_edge(WaterSpot spot, float distance_away, float room) {
     if (min(gap.x, gap.y) >= wide) {
         return 0.0;
     }
-    vec4 middle = gbufferProjection * (gbufferModelView * vec4(spot.scene + vec3(-f.x, 0.11, -f.y), 1.0));
-    vec4 along_x = gbufferProjection * vec4(gbufferModelView[0].xyz, 0.0) * (f.x < 0.0 ? -1.0 : 1.0);
-    vec4 along_z = gbufferProjection * vec4(gbufferModelView[2].xyz, 0.0) * (f.y < 0.0 ? -1.0 : 1.0);
-    float white = 0.0;
-    if (gap.x < wide && stands_there(middle + along_x)) {
-        white = (1.0 - gap.x / wide) * (stands_there(middle + 2.0 * along_x) ? 1.0 : 0.35);
+    // (Level with the block's top, where a floor over the water ends too, and a hand's breadth in.)
+    vec4 here = gbufferProjection * (gbufferModelView * vec4(spot.scene + vec3(0.0, 0.11, 0.0), 1.0));
+    vec4 past_x = gbufferProjection * vec4(gbufferModelView[0].xyz, 0.0) * ((gap.x + 0.1) * (f.x < 0.0 ? -1.0 : 1.0));
+    vec4 past_z = gbufferProjection * vec4(gbufferModelView[2].xyz, 0.0) * ((gap.y + 0.1) * (f.y < 0.0 ? -1.0 : 1.0));
+    float off = wide;
+    if (gap.x < wide && stands_there(here + past_x)) {
+        off = gap.x;
     }
-    if (gap.y < wide && stands_there(middle + along_z)) {
-        white = max(white, (1.0 - gap.y / wide) * (stands_there(middle + 2.0 * along_z) ? 1.0 : 0.35));
+    if (gap.y < off && stands_there(here + past_z)) {
+        off = gap.y;
     }
     float corner = length(gap);
-    if (white == 0.0 && corner < wide && stands_there(middle + along_x + along_z)) {
-        vec4 behind = middle + along_x + along_z + (gap.x > gap.y ? along_x : along_z);
-        white = (1.0 - corner / wide) * (stands_there(behind) ? 1.0 : 0.35);
+    if (corner < off && stands_there(here + past_x + past_z)) {
+        off = corner;
     }
-    return white * (0.6 + 0.25 * lap) * mix(0.5, 1.0, room) * smoothstep(0.3, 0.7, spot.levels.y)
+    return (1.0 - off / wide) * (0.5 + 0.25 * lap) * mix(0.5, 1.0, room) * smoothstep(0.3, 0.7, spot.levels.y)
             * (1.0 - smoothstep(0.6 * shore_reach, shore_reach, distance_away));
 }
 
@@ -244,7 +243,7 @@ vec3 lamps_over_water(vec3 scene, float level) {
         vec3 slot = clamp(mod(p + vec3(grid_slot(cameraPositionInt)), size), vec3(0.5), size - 0.5);
         vec4 near = textureLod(cg_glow_tex, slot / (size * vec3(2.0, 1.0, 1.0)), 0.0);
         // (A whole block beside it holds no light: only the open ones count.)
-        light = mix(light, 3.5 * compress_light(near.rgb * (0.75 / clamp(near.a, 0.25, 1.0))), trust);
+        light = mix(light, 3.5 * compress_light(near.rgb * (0.6 / clamp(near.a, 0.25, 1.0))), trust);
     }
 #endif
     return light;
