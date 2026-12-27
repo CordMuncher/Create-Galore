@@ -57,6 +57,7 @@ W(void,glCopyTexImage2D,(U a,I b,U c,I d,I e,I f,I g,I h),(a,b,c,d,e,f,g,h),COPI
 W(void,glTexSubImage2D,(U a,I b,I c,I d,I e,I f,U g,U h,V i),(a,b,c,d,e,f,g,h,i),COPIES,0)
 W(void,glTexSubImage3D,(U a,I b,I c,I d,I e,I f,I g,I h,U i,U j,V k),(a,b,c,d,e,f,g,h,i,j,k),COPIES,0)
 W(void,glGenerateMipmap,(U a),(a),PICTURES,0)
+W(void,glGenerateTextureMipmap,(U a),(a),PICTURES,0)
 W(void,glClearTexImage,(U a,I b,U c,U d,V e),(a,b,c,d,e),PICTURES,0)
 W(void,glClearBufferfv,(U a,I b,V c),(a,b,c),PICTURES,0)
 W(void,glClearBufferSubData,(U a,U b,P c,P d,U e,U f,V g),(a,b,c,d,e,f,g),STATES,0)
@@ -82,7 +83,7 @@ T(glDrawElementsIndirect)T(glMultiDrawArrays)T(glMultiDrawElements)T(glMultiDraw
 T(glMultiDrawArraysIndirect)T(glUseProgram)T(glBindFramebuffer)T(glDispatchCompute)T(glDispatchComputeIndirect)T(glBufferData)
 T(glBufferSubData)T(glNamedBufferSubData)T(glNamedBufferData)T(glBindTexture)T(glBindTextureUnit)T(glUniformMatrix4fv)T(glUniform1i)
 T(glUniform3fv)T(glUniform4fv)T(glBindVertexArray)T(glClear)T(glMemoryBarrier)T(glFinish)T(glFlush)T(glBlitFramebuffer)T(glBlitNamedFramebuffer)T(glCopyImageSubData)T(glCopyTexSubImage2D)
-T(glCopyTextureSubImage2D)T(glCopyTexImage2D)T(glTexSubImage2D)T(glTexSubImage3D)T(glGenerateMipmap)T(glClearTexImage)T(glClearBufferfv)
+T(glCopyTextureSubImage2D)T(glCopyTexImage2D)T(glTexSubImage2D)T(glTexSubImage3D)T(glGenerateMipmap)T(glGenerateTextureMipmap)T(glClearTexImage)T(glClearBufferfv)
 T(glClearBufferSubData)T(glCopyBufferSubData)T(glCopyNamedBufferSubData)T(glBeginQuery)T(glEndQuery)T(glQueryCounter)T(glReadPixels)
 {"glClientWaitSync",(void*)w_wait,(void**)&r_wait},{"glMapBufferRange",(void*)w_map,(void**)&r_map},{"glUnmapBuffer",(void*)w_unmap,(void**)&r_unmap},
 {"glGetQueryObjectui64v",(void*)w_result,(void**)&r_result},{"glGetIntegerv",(void*)w_get,(void**)&r_get},{0,0,0}};
