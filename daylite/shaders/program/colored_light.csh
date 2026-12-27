@@ -6,7 +6,8 @@
 // lies along it. In the open that is all of it, however far, so a lamp's pool is as round and as bright as its distance
 // says (light_falloff). A whole block passes nothing, so what is behind a wall gets only what comes round its edges,
 // softer the further on; a part of what all six neighbours have is mixed in (round_corners), for light to go on round a
-// corner. Fences, slabs, stairs and leaves let it all by. There is no ray in it and no shape.
+// corner. Fences and leaves let it all by; a slab, a stair or a shut door stops what would go through the side it fills
+// (closed_sides), so a roof of stairs is tight. There is no ray in it.
 //
 // So the light at a place is exact as soon as the word of a lamp has got there, a block a frame; a lamp that is taken
 // away is missing at its place, which every block that knows of it looks up, so it goes out everywhere at once; and
@@ -33,12 +34,13 @@ uniform int frameCounter;
 const float round_corners = 0.25; // how much of a lamp's share comes from all sides instead of the lamp's
 const float wall_gives = 0.7;     // how much of the light on a wall comes back
 const float spreads_on = 0.93;    // how much of the walls' light goes on, a block
+const vec3 part_block = vec3(0.25, 0.18, 0.12); // the colour of a slab or a door as a wall
 const uint least_share = 2u;      // of 255: less isn't kept
 
 const ivec3 sides[6] = ivec3[](ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0), ivec3(0, -1, 0), ivec3(0, 0, 1), ivec3(0, 0, -1));
 
 uvec4 known[6];  // the neighbours' lamps
-bool open[6];    // light gets into the neighbour
+bool open[6];    // light gets from the neighbour to here
 bool there[6];   // the neighbour is in the box and filled
 
 // Two lamps of a sort side by side count as one, and so do the blocks of a lava lake up to three apart: else the
@@ -139,6 +141,7 @@ void main() {
         return;
     }
 
+    uint closed = closed_sides(entry, facts);
     vec3 around = vec3(0.0);
     vec3 walls = vec3(0.0);
     bool any_lamp = false;
@@ -152,8 +155,13 @@ void main() {
             continue;
         }
         ivec3 s = grid_slot(at);
-        vec4 b = imageLoad(cg_glow_img, s + half_x);
+        vec4 b = imageLoad(cg_glow_img, s + half_x); // a: -1 nothing known, 0 a whole block, else 1 + its closed sides
         there[i] = b.a >= 0.0;
+        uint theirs = b.a > 0.0 ? uint(b.a) - 1u : 0u;
+        if (((closed >> uint(i)) & 1u) != 0u || ((theirs >> uint(i ^ 1)) & 1u) != 0u) {
+            walls += part_block;
+            continue;
+        }
         known[i] = imageLoad(cg_lamps_img, s);
         // (A lamp that fills its block passes its own light and no other's: its list holds nothing else.)
         open[i] = b.a > 0.0 || known[i].x != 0u;
@@ -229,6 +237,7 @@ void main() {
     vec3 back = (around * spreads_on + walls * direct * wall_gives) / 6.0;
     back *= pane != 0u ? glass_colors[pane] : vec3(1.0);
     imageStore(cg_lamps_img, slot, lamps);
-    imageStore(cg_glow_img, slot, vec4(direct + back, 1.0));
-    imageStore(cg_glow_img, slot + half_x, vec4(back, 1.0));
+    float from_walls = max3(back) / max(max3(direct + back), 1e-5);
+    imageStore(cg_glow_img, slot, vec4(direct + back, 1.0 + from_walls));
+    imageStore(cg_glow_img, slot + half_x, vec4(back, 1.0 + float(closed)));
 }

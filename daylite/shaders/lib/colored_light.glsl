@@ -3,8 +3,8 @@
 // edge behind a wall, a glow round a corner. Whole blocks stop it; a fence casts nothing.
 //
 // cg_glow_img holds it fixed to the world: a block keeps its slot (its place modulo the grid) as you move. Its first
-// half along x is the light there, linear, about 1 beside a lantern (a: 1 where light can be, 0 in a whole block or
-// where nothing is known); the second half what the walls send back, for the next step only.
+// half along x is the light there, linear, about 1 beside a lantern (a: 0 in a whole block or where nothing is known, else
+// 1 + the share of it that comes from the walls); the second half what the walls send back, for the next step only.
 //
 // Everywhere else, and on the other levels, Minecraft's own block light stands in, in a torch's amber and with the same
 // falloff, so the two meet in the same brightness.
@@ -27,8 +27,10 @@
 
 #if defined COLORED_LIGHT_HERE
 #include "/lib/world.glsl"
+#include "/lib/lamp_list.glsl"
 
 uniform sampler3D cg_glow_tex;
+uniform usampler3D cg_lamps_tex;
 
 // How far the volume is to be trusted at a place (blocks from the camera's block): it goes over into Minecraft's light
 // towards its edge.
@@ -37,10 +39,10 @@ float colored_light_trust(vec3 p) {
     return smoothstep(0.0, 12.0, min(room.x, min(room.y, room.z)));
 }
 
-// The light in the air at a place (scene space) between the eight blocks round it, in a how far it is to be trusted, and
-// towards: the way it comes from (not a unit vector: long where the light changes quickly, 0 where it is even).
-vec4 colored_light_at(vec3 scene_pos, out vec3 towards) {
-    towards = vec3(0.0);
+// The light at a place (scene space) between the eight blocks round it, in a how far it is to be trusted;
+// from_walls: how much of it the walls send back (0..1).
+vec4 colored_light_at(vec3 scene_pos, out float from_walls) {
+    from_walls = 0.0;
     vec3 p = scene_pos + cameraPositionFract;
     float trust = colored_light_trust(p);
     if (trust <= 0.0) {
@@ -57,41 +59,48 @@ vec4 colored_light_at(vec3 scene_pos, out vec3 towards) {
     // rooms that touch at an edge don't light each other.
     int home = (f.x > 0.5 ? 1 : 0) | (f.y > 0.5 ? 2 : 0) | (f.z > 0.5 ? 4 : 0);
     float open[8];
-    open[home] = v[home].a;
-    float x = v[home ^ 1].a;
-    float y = v[home ^ 2].a;
-    float z = v[home ^ 4].a;
+    open[home] = min(v[home].a, 1.0);
+    float x = min(v[home ^ 1].a, 1.0);
+    float y = min(v[home ^ 2].a, 1.0);
+    float z = min(v[home ^ 4].a, 1.0);
     open[home ^ 1] = x;
     open[home ^ 2] = y;
     open[home ^ 4] = z;
-    open[home ^ 3] = v[home ^ 3].a * max(x, y);
-    open[home ^ 5] = v[home ^ 5].a * max(x, z);
-    open[home ^ 6] = v[home ^ 6].a * max(y, z);
-    open[home ^ 7] = v[home ^ 7].a * max(open[home ^ 3], max(open[home ^ 5], open[home ^ 6]));
+    open[home ^ 3] = min(v[home ^ 3].a, 1.0) * max(x, y);
+    open[home ^ 5] = min(v[home ^ 5].a, 1.0) * max(x, z);
+    open[home ^ 6] = min(v[home ^ 6].a, 1.0) * max(y, z);
+    open[home ^ 7] = min(v[home ^ 7].a, 1.0) * max(open[home ^ 3], max(open[home ^ 5], open[home ^ 6]));
     vec3 sum = vec3(0.0);
     float total = 0.0;
-    float bright[8];
     for (int i = 0; i < 8; i++) {
         vec3 w = mix(1.0 - f, f, vec3(i & 1, (i >> 1) & 1, i >> 2));
         float share = w.x * w.y * w.z * open[i];
         sum += v[i].rgb * share;
+        from_walls += (v[i].a - 1.0) * share;
         total += share;
     }
     if (total < 0.01) {
         return vec4(0.0);
     }
-    sum /= total;
-    float mean = max3(sum);
-    if (mean > 1e-4) {
-        for (int i = 0; i < 8; i++) {
-            bright[i] = mix(mean, max3(v[i].rgb), open[i]);
-        }
-        towards = vec3(bright[1] + bright[3] + bright[5] + bright[7] - bright[0] - bright[2] - bright[4] - bright[6],
-                       bright[2] + bright[3] + bright[6] + bright[7] - bright[0] - bright[1] - bright[4] - bright[5],
-                       bright[4] + bright[5] + bright[6] + bright[7] - bright[0] - bright[1] - bright[2] - bright[3])
-                / (4.0 * mean);
+    from_walls /= total;
+    return vec4(sum / total, trust);
+}
+
+// How a surface at a place lies to the lamps that light it (their words in the block there, each weighed by what it
+// gives): 1 facing them, 0 with its back to them, about a half where no lamp's own light gets.
+float facing_lamps(vec3 scene_pos, vec3 n) {
+    vec3 p = scene_pos + cameraPositionFract;
+    vec3 block = floor(p);
+    uvec4 lamps = texelFetch(cg_lamps_tex, grid_slot(cameraPositionInt + ivec3(block)), 0);
+    vec2 sum = vec2(0.002, 0.004);
+    for (int k = 0; k < 4 && lamps[k] != 0u; k++) {
+        vec3 to_lamp = vec3(lamp_offset(lamps[k])) + block + 0.5 - p;
+        float far2 = max(dot(to_lamp, to_lamp), 0.01);
+        float gives = sort_strength(lamp_sort_of(lamps[k])) * float(lamp_share(lamps[k])) / 255.0 / (far2 + light_soft_core);
+        float side = dot(n, to_lamp) / sqrt(far2);
+        sum += gives * vec2(clamp((side + 0.25) / 1.25, 0.0, 1.0), 1.0);
     }
-    return vec4(sum, trust);
+    return sum.x / sum.y;
 }
 #endif
 
@@ -100,13 +109,15 @@ vec4 colored_light_at(vec3 scene_pos, out vec3 towards) {
 vec3 lamps_on(vec3 scene_pos, vec3 face, vec3 n, float level) {
     vec3 light = vanilla_block_light(level);
 #if defined COLORED_LIGHT_HERE
-    vec3 towards;
-    vec4 colored = colored_light_at(scene_pos + face * 0.6, towards);
-    float sure = length(towards);
-    // A surface that faces the lamp gets all of its light, one that looks past it or away what has been round the room.
-    float facing = clamp((dot(n, towards) / max(sure, 1e-4) + 0.25) / 1.25, 0.0, 1.0);
-    float relief = mix(0.6, 0.2 + 0.85 * facing, smoothstep(0.02, 0.12, sure));
-    light = mix(light, 4.0 * compress_light(colored.rgb * relief), colored.a);
+    vec3 at = scene_pos + face * 0.6;
+    float from_walls;
+    vec4 colored = colored_light_at(at, from_walls);
+    if (colored.a > 0.0) {
+        // What comes from the lamps themselves falls by the way the surface faces them, what has been round the room
+        // everywhere alike.
+        float relief = mix(1.05 * facing_lamps(at, n), 0.9, from_walls);
+        light = mix(light, 4.0 * compress_light(colored.rgb * relief), colored.a);
+    }
 #endif
     return light;
 }
