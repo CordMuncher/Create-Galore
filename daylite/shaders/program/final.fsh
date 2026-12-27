@@ -56,7 +56,7 @@ void main() {
     out_color = vec4(linear_to_srgb(clamp(c, 0.0, 1.0)), 1.0);
     return;
 #endif
-    vec3 bloom = bloom_up_at(1, uv) / float(bloom_levels);
+    vec3 bloom = bloom_up_at(1, uv) / bloom_sum;
     // The glow round bright things, a touch warmer than they are: light that goes through the eye's own warm edges.
     c = mix(c, bloom * vec3(1.08, 1.0, 0.9), clamp(0.08 * BLOOM_STRENGTH, 0.0, 1.0));
 

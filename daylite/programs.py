@@ -65,10 +65,10 @@ add("deferred1", {"vsh": FULLSCREEN, "fsh": "light.fsh"})
 
 # The DLSS point, the bloom, the final pass. (composite2: create_galore_dlss.properties names it.)
 add("composite2", {"vsh": FULLSCREEN, "fsh": "dlss.fsh"})
-for level in range(1, 7):
+for level in range(1, 6):
     add("composite%d" % (2 + level), {"csh": "bloom.csh"}, ["BLOOM_DOWN %d" % level])
-for i, level in enumerate(range(5, 0, -1)):
-    add("composite%d" % (9 + i), {"csh": "bloom.csh"}, ["BLOOM_UP %d" % level])
+for i, level in enumerate(range(4, 0, -1)):
+    add("composite%d" % (8 + i), {"csh": "bloom.csh"}, ["BLOOM_UP %d" % level])
 add("final", {"vsh": FULLSCREEN, "fsh": "final.fsh"})
 
 # The world's programs.
