@@ -67,8 +67,8 @@ bool stands_there(vec4 clip) {
         return false;
     }
     float d = texelFetch(depthtex1, ivec2((at * 0.5 + 0.5) * render_size()), 0).r;
-    float shown = gbufferProjection[3][2] / (1.0 - 2.0 * d - gbufferProjection[2][2]);
-    return shown < clip.w + 0.35 && shown > clip.w - 1.6;
+    float shown = gbufferProjection[3][2] / (d * 2.0 - 1.0 + gbufferProjection[2][2]);
+    return shown < clip.w + 0.25 && shown > clip.w - 0.8;
 }
 
 // The soft pale edge water has where it meets the land, wider as each wave runs up and thin as it draws back. The land's
@@ -95,7 +95,7 @@ float shore_edge(WaterSpot spot, float distance_away, float room) {
             white = max(white, (1.0 - smoothstep(0.35 * wide, wide, gap)) * (stands_there(middle + across[i >> 1] * (2.0 * way)) ? 1.0 : 0.3));
         }
     }
-    return white * (0.25 + 0.35 * lap) * mix(0.3, 1.0, room) * smoothstep(0.3, 0.7, spot.levels.y)
+    return white * (0.7 + 0.4 * lap) * mix(0.5, 1.0, room) * smoothstep(0.3, 0.7, spot.levels.y)
             * (1.0 - smoothstep(0.6 * shore_reach, shore_reach, distance_away));
 }
 
@@ -265,13 +265,13 @@ float scene_ahead(ivec2 at, out bool lod) {
     lod = false;
     float d = texelFetch(depthtex1, at, 0).r;
     if (d < 1.0) {
-        return gbufferProjection[3][2] / (d * 2.0 - 1.0 + gbufferProjection[2][2]) * -1.0;
+        return gbufferProjection[3][2] / (d * 2.0 - 1.0 + gbufferProjection[2][2]);
     }
 #ifdef DISTANT_HORIZONS
     d = texelFetch(dhDepthTex1, at, 0).r;
     if (d < 1.0) {
         lod = true;
-        return dhProjection[3][2] / (d * 2.0 - 1.0 + dhProjection[2][2]) * -1.0;
+        return dhProjection[3][2] / (d * 2.0 - 1.0 + dhProjection[2][2]);
     }
 #endif
     return 1e6;
