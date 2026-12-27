@@ -3,8 +3,7 @@
 // - the dry haze of distance (lib/haze.glsl), and at sundown and sunrise the gold that floats in it on the sun's side:
 //   on every level;
 // - mist in the low ground (lib/mist.glsl), curtains of rain, and the Create: Smog mod's smog: AIR_QUALITY 1;
-// - the sun's beams, from a few looks at a small box of the world (lib/beams.glsl): AIR_QUALITY 2; and with COLORED_LIGHT the
-//   lamps' own light in the air, from the same looks;
+// - the sun's beams, from a few looks at a small box of the world (lib/beams.glsl): AIR_QUALITY 2;
 // - the Nether's smoke and the End's mist (lib/realm_air.glsl), water, lava and powder snow round you.
 //
 // Flames get their glow from the bloom (program/bloom.csh). What is close by and small (particles, the rain's drops) defines
@@ -19,7 +18,6 @@
 #include "/lib/realm_air.glsl"
 #include "/lib/water.glsl"
 #include "/lib/far_shadow.glsl"
-#include "/lib/colored_light.glsl"
 
 #if defined SUNLIGHT && AIR_QUALITY >= 1 && !defined AIR_NEAR
 #define AIR_WEATHER
@@ -49,33 +47,13 @@ float far_end() {
 #endif
 }
 
-#if defined COLORED_LIGHT_HERE && !defined AIR_NEAR
-// The soft skirt of light lamps have in the air, for the first forty blocks: a few looks at the coloured light along the
-// way. Right beside a lamp it is held down (that part of the glow is the bloom's): a peak narrower than the looks are
-// apart would flicker as you go by.
-vec3 lamps_glow(vec3 dir, float dist) {
-    const int looks = 8;
-    const float reach = 40.0;
-    float most = min(dist, reach);
-    vec3 sum = vec3(0.0);
-    float a = 0.0;
-    for (int i = 1; i <= looks; i++) {
-        float b = most * pow(float(i) / float(looks), 1.5);
-        float t = 0.5 * (a + b);
-        vec3 light = lamps_in_air(dir * t);
-        sum += light * pow(max(max3(light), 1e-4), -0.4) * ((b - a) * (1.0 - smoothstep(0.6, 1.0, t / reach)));
-        a = b;
-    }
-    return sum * 0.012 * LIGHT_FOG;
-}
-#endif
-
 #if defined SUNLIGHT
 
 const float GOLD = 0.0026;       // what floats in the evening air, per block
 const float BEAM = 0.005;        // what a beam shines on outdoors
 const float BEAM_INDOORS = 0.07; // and in a room
 const float SMOG = 0.022;
+const float SHAFTS = 0.06;       // what the sun's shafts shine on under water, per block
 
 // How much light air sends on that goes on nearly straight, for the cosine to where it came from.
 float forward_light_share(float cos_theta, float g) {
@@ -136,10 +114,11 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
         for (int i = 0; i < 2; i++) {
             float r = i == 0 ? 70.0 : 190.0;
             float n = textureLod(cg_cloud_noise, vec3((world + dir.xz * r) / 1024.0, 0.44).xzy, 0.0).a;
-            veil += (i == 0 ? 0.35 : 0.7) * smoothstep(0.35, 0.75, n) * smoothstep(0.5 * r, 1.5 * r, min(dist, roof));
+            veil += (i == 0 ? 0.25 : 0.6) * smoothstep(0.42, 0.75, n) * smoothstep(0.5 * r, 1.5 * r, min(dist, roof));
         }
-        // And the spray it throws up over the ground, seen along it.
-        float spray = solid * eye_sky * 0.012 * min(1.2 / max(-dir.y, 0.03), 0.5 * dist) * step(dir.y, 0.0);
+        veil *= exp(-3.0 * max(dir.y, 0.0));
+        // And the spray it throws up over the ground, a block or so deep, seen along it.
+        float spray = solid * eye_sky * 0.012 * min(1.2 / (abs(dir.y) + 0.04), 0.5 * dist) * smoothstep(-0.12, 0.0, -dir.y);
         vec3 silver = luminance(g_sky_up.rgb) * vec3(0.9, 1.0, 1.16) * (0.85 + 0.45 * smoothstep(-0.1, 0.4, dir.y));
         color = mix(color, silver, 1.0 - exp(-rainStrength * (veil + spray)));
     }
@@ -148,10 +127,6 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
         vec3 murk = luminance(g_sky_up.rgb + 0.3 * g_light_color.rgb) * vec3(0.235, 0.205, 0.13);
         color = mix(color, murk, 1.0 - exp(-SMOG * cg_smog * max(min(dist, roof) - 12.0, 0.0)));
     }
-#endif
-
-#if defined COLORED_LIGHT_HERE && !defined AIR_NEAR
-    color += lamps_glow(dir, dist) * (1.0 + rainStrength) * mix(1.0, 0.12, eye_sky * (1.0 - g_night));
 #endif
 
     // What only shows with the sun in it: the evening's gold, near you and over the horizon more than over the land below; and
@@ -196,7 +171,13 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
 // A colour seen dist blocks off along dir (from the camera, scene space). solid: 0 for the sky.
 vec3 air_over(vec3 color, vec3 dir, float dist, float solid) {
     if (isEyeInWater == 1) {
-        return water_inside(color, dir, min(dist, 96.0), water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
+        color = water_inside(color, dir, min(dist, 96.0), water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
+#if AIR_QUALITY >= 2 && defined SHADOW_MAP && defined SUNLIGHT && !defined AIR_NEAR
+        float forward = 0.02 + 0.055 * forward_light_share(dot(dir, g_light_dir.xyz), 0.7);
+        color += water_shafts(dir, dist, water_extinction_inside) * g_light_color.rgb * vec3(0.55, 0.95, 1.0)
+                * (SHAFTS * forward * (1.0 - rainStrength));
+#endif
+        return color;
     }
     if (isEyeInWater == 2) {
         return mix(color, vec3(1.6, 0.35, 0.05), 1.0 - exp(-dist * 1.2));
@@ -208,11 +189,7 @@ vec3 air_over(vec3 color, vec3 dir, float dist, float solid) {
 #if defined SUNLIGHT
     return open_air(color, dir, dist, solid, far_end());
 #else
-    color = realm_air(color, dir, dist, solid, far_end());
-#if defined COLORED_LIGHT_HERE && !defined AIR_NEAR
-    color += lamps_glow(dir, dist);
-#endif
-    return color;
+    return realm_air(color, dir, dist, solid, far_end());
 #endif
 }
 

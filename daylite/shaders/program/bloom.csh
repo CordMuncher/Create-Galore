@@ -170,8 +170,9 @@ void main() {
         // The flames' own glow, counted beside the weights above, which would take a far lamp for a lone sparkle (it is
         // steady: never under a pixel and a half, lib/far_lights.glsl).
         if (lum > 0.6) {
-            float warm = smoothstep(0.2, 0.6, 1.0 - c.b / max(c.r, 1e-4));
-            lamps_glow += c / luminance(c) * warm * smoothstep(0.6, 1.2, lum) * flame_glow(at, near_share);
+            // (A flame's: amber, or a soul flame's blue. A white lamp's light is wide enough by itself.)
+            float flame = smoothstep(0.2, 0.6, 1.0 - min(c.r, c.b) / max(max(c.r, c.b), 1e-4));
+            lamps_glow += c / luminance(c) * flame * smoothstep(0.6, 1.2, lum) * flame_glow(at, near_share);
         }
 #else
         vec3 c = bloom_down_at(level - 1, at);
