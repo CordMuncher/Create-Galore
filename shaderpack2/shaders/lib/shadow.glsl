@@ -104,6 +104,9 @@ float g_water_path = -1.0;
 // The waves' focus there when the caller has it already (program/caustics.csh: once per 2 x 2 pixels; -1: not known,
 // worked out here). Set just before shadow_light too, and back to -1.
 float g_caustic = -1.0;
+// Whether the point lies inside a ship's hull (in_hull in lib/movers.glsl): the sea the map has over it isn't there. Set
+// just before shadow_light, and back to false.
+bool g_in_hull = false;
 
 // How much of the light reaches a point (0..1), and its colour through glass and water.
 // - radius: the filter's width in texels at the middle of the map (wider far out, where texels are bigger).
@@ -141,7 +144,9 @@ vec3 shadow_light(vec3 scene_pos, float radius, float ignore, float beyond, bool
     vec3 result;
     vec4 tint = texture(shadowcolor0, c.xy);
     bool water_read = tint.a < 0.5;
-    if (g_water_path > 0.0 || (water_read && solid - all_of >= 0.01)) {
+    if (g_in_hull && water_read) {
+        result = vec3(solid);
+    } else if (g_water_path > 0.0 || (water_read && solid - all_of >= 0.01)) {
         // Through water: what its depth soaks up on the light's way down (the block copy's walk when the caller has
         // it, so it never depends on which side of an edge the map's texel fell; else the map's depth), and how its
         // waves focus the light (only where the map shows the water itself over the point).

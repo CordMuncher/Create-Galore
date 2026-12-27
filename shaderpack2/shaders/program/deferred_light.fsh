@@ -140,7 +140,9 @@ void find_hand_sun() {
     if (gate > 0.0) {
         vec3 t, b;
         basis(l, t, b);
-        g_water_path = water_path(vox_pos(vec3(0.0)), l, 48);
+        float sea;
+        g_in_hull = in_hull(vec3(0.0), sea) > 0.5;
+        g_water_path = g_in_hull ? 0.0 : water_path(vox_pos(vec3(0.0)), l, 48);
         for (int i = 0; i < 9; i++) {
             // Across the light: the middle, four close by and four further out; the lower ones at chest height.
             float a = TAU * float(i) / 4.0 + (i > 4 ? TAU / 8.0 : 0.0);
@@ -149,6 +151,7 @@ void find_hand_sun() {
             reach += shadow_light(at, 2.0, 0.0, beyond, true);
         }
         g_water_path = -1.0;
+        g_in_hull = false;
         reach *= gate / 9.0;
 #if defined SUNLIGHT
         reach *= cloud_shadow(vec3(0.0));
@@ -278,8 +281,15 @@ void main() {
         parts.block = max(parts.block, vanilla_block); // a lamp is never darker than Minecraft says on its own face
     }
 
+    // Inside a ship's hull it is dry (lib/movers.glsl), whatever the block copy and the shadow map have there. What light
+    // the sky and the world send in is taken from just over the sea.
+    float sea = 0.0;
+    float dry = lod ? 0.0 : in_hull(scene + s.face * 0.3, sea);
+    bool aboard = dry > 0.5;
+    float lifted = dry * max(sea + 0.6 - scene.y, 0.0);
+
     // Sky and bounce light.
-    vec4 gi = fade > 0.0 ? sample_block_table(cg_gi_tex, in_front) : vec4(0.0);
+    vec4 gi = fade > 0.0 ? sample_block_table(cg_gi_tex, in_front + vec3(0.0, lifted, 0.0)) : vec4(0.0);
     if (relief) {
         // And what leans up takes more of the sky than what leans down, in the shade too.
         float turned = luminance(sky_light_on(normalize(s.face + 1.4 * lean))) / max(luminance(sky_light_on(s.face)), 1e-5);
@@ -300,6 +310,8 @@ void main() {
             light_water = water_path(p + s.face * 0.05, l, 48);
         }
         water_above = light_water >= 0.0 ? light_water * l.y : water_path(p + s.face * 0.05, vec3(0.0, 1.0, 0.0), 48);
+        water_above *= 1.0 - dry;
+        light_water = aboard ? 0.0 : light_water;
     }
     vec3 through_above = vec3(1.0);
     if (water_above > 0.0) {
@@ -375,6 +387,7 @@ void main() {
             g_caustic = textureLod(colortex9, at / window_size(), 0.0).r;
         }
 #endif
+        g_in_hull = aboard;
         sun_reach = shadow_light(shadow_offset_point(scene, s.face, l), radius, ignore, sun_beyond_map(sky_level))
                 * sky_gate;
         if (max3(sun_reach) > 0.0) { // the clouds only matter where the ground lets the sun through
@@ -382,6 +395,7 @@ void main() {
         }
         g_water_path = -1.0;
         g_caustic = -1.0;
+        g_in_hull = false;
         sun = g_light_color.rgb * facing * shadow_edge(sun_reach);
     } else if (lod) {
         sun_reach = vec3(sun_beyond_map(s.sky) * far_sun(scene).x * cloud_shadow(scene));
@@ -492,5 +506,6 @@ void main() {
     color += texelFetch(colortex0, texel, 0).rgb;
     // The clouds in front of a surface (seen from above them, or round a mountain in them) come later, over the water
     // and glass in front of it too (program/fog.fsh).
-    out_color = vec4(color, 1.0); out_scene = out_color;
+    out_color = vec4(color, 1.0);
+    out_scene = vec4(color, s.material == MAT_ENTITY ? SCENE_ENTITY : 1.0);
 }

@@ -13,6 +13,7 @@
 #include "/lib/gbuffer_read.glsl"
 #include "/lib/reflect.glsl"
 #include "/lib/surface_light.glsl"
+#include "/lib/movers.glsl"
 
 layout(local_size_x = 8, local_size_y = 8) in;
 const vec2 workGroupsRender = vec2(1.0, 1.0);
@@ -69,9 +70,15 @@ vec3 mirrored(ivec2 texel) {
     }
     vec3 from = scene + s.face * 0.04;
     float traced = smoothstep(0.5, 0.9, s.smoothness) * (1.0 - smoothstep(0.6 * see_far, see_far, away));
+    // A look that ends on the ship it comes from sees the broad light in there, taken from over the sea.
+    float sea;
+    float aboard = ends_aboard(from, r, sea);
+    traced *= 1.0 - aboard;
     vec3 light = vec3(0.0);
     if (traced < 1.0) {
-        light = light_around(vox_pos(from), from, r, s.sky) * (1.0 - traced);
+        vec3 around = from;
+        around.y += aboard * max(sea + 0.6 - (from.y + 2.0 * r.y), 0.0);
+        light = light_around(vox_pos(around), from, r, s.sky) * (1.0 - traced);
     }
     if (traced > 0.0) {
         float rough = sqr(1.0 - s.smoothness);

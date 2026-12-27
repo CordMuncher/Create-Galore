@@ -393,12 +393,14 @@ float distance_under(vec2 at, float depth, vec3 here, float fallback) {
 }
 
 #if defined PROGRAM_WATER || defined PROGRAM_HAND_WATER
+#if defined PROGRAM_WATER
+uniform sampler2D colortex5; // the lit scene under the water (program/deferred_light.fsh), and where a mob or a boat is
+#endif
 #ifdef WATER_REFRACTION
 #if defined PROGRAM_WATER
-// The water draws what lies under it itself, bent by its waves, from the lit scene's copy (colortex5, written by
-// program/deferred_light.fsh): its alpha is 1. (An #ifdef of its own, so Iris sees the option.)
+// The water draws what lies under it itself, bent by its waves, from the lit scene's copy: its alpha is 1. (An #ifdef of
+// its own, so Iris sees the option.)
 #define WATER_SEES_UNDER
-uniform sampler2D colortex5;
 #endif
 #endif
 #include "/lib/sky_mirror.glsl"
@@ -425,6 +427,22 @@ vec2 splash_ring(vec3 world) {
     float env = exp(-x * x / (0.15 * 0.15)) * (1.0 - age / 1.75);
     return d / max(r, 1e-3) * cos(TAU * x / 0.2) * env * 0.6;
 }
+
+#if defined PROGRAM_WATER
+// How much of the water there is at this pixel (0 none .. 1 all of it). Minecraft keeps the water out of a rowing boat
+// with a mask over its inside, but Iris holds back every program that isn't the pack's, and the boat's floor lies 0.15 to
+// 0.2 blocks under the surface: a film of water stood in every boat. So where a boat lies as shallow as that, there is no
+// water over it. (Nor over the back of an animal that swims at the surface.)
+float water_kept() {
+    ivec2 at = ivec2(gl_FragCoord.xy);
+    if (isEyeInWater == 1 || abs(v_normal.y) <= 0.5 || abs(texelFetch(colortex5, at, 0).a - SCENE_ENTITY) > 0.1) {
+        return 1.0;
+    }
+    vec3 here = (gbufferModelView * vec4(v_scene_pos, 1.0)).xyz;
+    float under = distance_under(gl_FragCoord.xy, texelFetch(depthtex1, at, 0).r, here, 64.0);
+    return smoothstep(0.26, 0.36, under * abs(normalize(v_scene_pos).y));
+}
+#endif
 
 // The water's surface (lib/water_shade.glsl): what lies under it (dimmed and tinted by the water between, bent by the
 // waves), the light the water scatters back towards you on the way, the sun through the crests and the sun's glint;
@@ -662,10 +680,20 @@ void main() {
             discard;
         }
 #endif
+#if defined PROGRAM_WATER
+        float kept_water = water_kept();
+        if (kept_water <= 0.0) {
+            discard;
+        }
+#endif
         float reflected;
         vec3 wave;
         float soft;
         out_color = shade_water(color, reflected, wave, soft);
+#if defined PROGRAM_WATER
+        out_color *= kept_water;
+        reflected *= kept_water;
+#endif
         out_motion = motion_out();
 #if defined PROGRAM_WATER
         out_water = vec4(encode_normal(wave), reflected, 1.0 - 0.49 * clamp(soft / 0.5, 0.0, 1.0));

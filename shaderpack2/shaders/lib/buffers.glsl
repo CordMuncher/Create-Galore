@@ -6,7 +6,8 @@
 // colortex3  Minecraft's block light (x) and sky light (y), the corner shading (z), how much it glows (w)
 // colortex4  how smooth (x) and how metallic (y) it is, how much light goes through it (z), and how much lighter or
 //            darker the texel is than its texture on average (w, see drawing_code)
-// colortex5  the lit scene before anything see-through is drawn, for the water's refraction (RGBA16F)
+// colortex5  the lit scene before anything see-through is drawn, for the water's refraction (RGBA16F); its alpha says
+//            where a mob or a boat is (SCENE_ENTITY)
 // colortex6  the water's surface, for its reflection: its normal (xy, octahedral), how much it reflects (z), 1 (w)
 // colortex7  motion vectors for DLSS: rg render pixels towards last frame, b what drew it, a whether it takes over
 // colortex8  the water's reflection (program/water_reflect.csh, written as colorimg8): what each water pixel reflects
@@ -67,6 +68,10 @@ const vec4 shadowcolor1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 #define MAT_SELF_LIT 7 // particles and the like: lit by their own program, colortex0 holds the result
 #define MAT_MACHINE 8  // Create's machines through Colorwheel
 #define MAT_SNOW 9
+
+// colortex5's alpha where a mob or a boat is (1 on anything else, 0 on the sky): the programs that draw the world can't
+// read the G-buffer's first four buffers under Iris, and water asks what lies right under it.
+#define SCENE_ENTITY 0.5
 
 struct Surface {
     vec3 albedo;    // linear
