@@ -18,7 +18,7 @@
 #ifdef SUN_SHADOWS
 #endif
 const int shadowMapResolution = 1024; // [1024 1536 2048 3072]
-const float shadowDistance = 80.0; // [48.0 64.0 80.0 96.0 128.0]
+const float shadowDistance = 64.0; // [48.0 64.0 80.0 96.0 128.0]
 #define SHADOW_TAPS 5 // [5 9]
 #define SHADOW_MACHINES // Create's machines and contraptions (see colorwheel.properties)
 #ifdef SHADOW_MACHINES
@@ -129,15 +129,9 @@ const float eyeBrightnessHalflife = 5.0;
 #define WATER_REFRACTION
 #endif
 
-// The Bridge's copy of the blocks round you (lib/world.glsl), only as big as something here needs it: for coloured light
-// 96 x 64 x 96 blocks; else 16 each way, which the plants and your feet in water read. The Bridge fills its other maps
-// (the air your machines push, the far heights, the weather) only for a pack that has one at all.
-#ifdef COLORED_LIGHT
+// The Bridge's copy of the blocks round you (lib/world.glsl), as big as lib/surroundings.glsl and coloured light need it. The
+// Bridge fills its other maps (the air your machines push, the far heights, the weather) only for a pack that has one.
 #define VOX_X 96
 #define VOX_Y 64
-#else
-#define VOX_X 16
-#define VOX_Y 16
-#endif
 
 #endif

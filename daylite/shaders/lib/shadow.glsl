@@ -13,7 +13,9 @@
 #include "/lib/common.glsl"
 #include "/lib/view.glsl"
 
-const float shadow_warp = 0.85;
+// How strongly it is squeezed: at 1024 texels for 64 blocks, 27 texels a block at your feet, 6 halfway out and 2.4 at the
+// edge. (Harder, and what is a stone's throw off, most of what one sees, has the edge's.)
+const float shadow_warp = 0.7;
 const float shadow_depth_scale = 0.25;
 
 vec3 shadow_warp_clip(vec3 clip) {

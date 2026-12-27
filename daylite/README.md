@@ -33,7 +33,7 @@ drawing less (a shorter shadow distance, or no shadow map).
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|
 | For | laptops, weak cards | most players | a good card | a strong card |
-| Sun | the lie of the land, clouds, Minecraft's sky light | shadow map, 80 blocks | sharper, 96 blocks, soft edges | finest, 128 blocks |
+| Sun | the lie of the land, clouds, Minecraft's sky light | shadow map, 64 blocks | sharper, 80 blocks, soft edges | finest, 96 blocks |
 | Corners | Minecraft's smooth lighting | from the depth buffer | the same | finer |
 | Lamps | Minecraft's light in amber | the same | the same | coloured light that spreads |
 | Clouds | the same clouds, few looks | shaded in depth | fine | every fold |

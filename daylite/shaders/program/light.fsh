@@ -90,7 +90,7 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     if (!lod) {
         place = around_at(scene, s.face, n);
         if (thin) {
-            place.sunlit *= 0.5; // a crown is mostly lit by its own leaves, and those before this one stand in the way
+            place.sent *= 0.5; // a crown is mostly lit by its own leaves, and those before this one stand in the way
         }
     }
 #endif
@@ -140,9 +140,9 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
 #elif DEBUG_VIEW == 7
     return vec3(s.block, s.sky, s.emission);
 #elif DEBUG_VIEW == 8
-    return place.sunlit;
+    return place.sent;
 #elif DEBUG_VIEW == 9
-    return vec3(place.sky, place.in_sun, place.known);
+    return vec3(place.sky, place.sun, place.known);
 #endif
 
     // Detail lives in the light (ART.md, rule 4): where only the sky's light reaches, a texture's light and dark come

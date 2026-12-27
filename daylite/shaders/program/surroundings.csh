@@ -1,18 +1,22 @@
-// Works out the grid of what lies round each place (see lib/surroundings.glsl).
-// - The sky: from a cell, the far heights are looked at in eight directions, out to some 28 blocks: how high the land,
-//   the trees and the roofs stand there says how far down the sky reaches.
-// - Sunlit things: the shadow map is looked at in a fixed pattern of places round the cell, up to sunlit_reach blocks off
-//   across the light. Each shows the surface the sun hits there, how high it lies and its colour, and what it sends towards
-//   the cell follows (reflective shadow maps: Dachsbacher and Stamminger, 2005; here for cells and not for pixels, so
-//   there is time for enough looks that no noise is left).
+// Works out the grid of what lies round each place (see lib/surroundings.glsl), from the Bridge's copy of the blocks round you
+// (lib/world.glsl).
+//
+// From the middle of a cell a fixed fan of rays goes out, twelve blocks far, a block at a time. A ray that gets out sees the
+// sky, or what the far heights say stands before it further off. A ray that meets a block finds how that block is lit, from
+// what the grid held for the place before it a frame ago, times the block's colour. So light goes on from surface to surface,
+// one a turn, and a sunlit floor lights its walls and those the ceiling. And a few steps towards the sun say whether it gets
+// to the cell.
 //
 // Every frame all cells take their place in the new copy (the grid moves with you by whole cells), and the groups of 8 x 8
-// x 8 cells whose turn it is are worked out anew and eased in. Only groups in view take turns, all of them within 8
-// frames: Iris draws into the shadow map only what can throw a shadow into the view, so what lies behind you isn't in it,
-// and its light is best left as it was. A cell that never had its turn is worked out at once.
+// x 8 cells whose turn it is are worked out anew and eased in: one in view every 8 frames, any other every 32. A cell that
+// never had its turn is worked out at once. The fan is the same for every cell and every turn: nothing here is noise.
 
 #include "/lib/settings.glsl"
+#define READ_SURROUNDINGS
 #include "/lib/surroundings.glsl"
+#include "/lib/world.glsl"
+#include "/lib/blocks.glsl"
+#include "/lib/lighting.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/sky.glsl"
 
@@ -22,186 +26,223 @@ const ivec3 workGroups = ivec3(6, 3, 6);
 layout(rgba16f) uniform image3D cg_around_img;
 
 const float around_eases = 0.5; // how much of what is new a turn brings in
-
-// Where a cell of the grid has its middle (scene space).
-vec3 cell_middle(ivec3 cell) {
-    return (vec3(cell - around_cells / 2) + 0.5) * around_cell - vec3(cameraPositionInt & 1) - cameraPositionFract;
-}
+const int fan = 24;             // rays
+const int fan_steps = 12;       // blocks
+const int sun_steps = 40;       // blocks
 
 shared uint s_turn;
 
+// The top of the ground in the cell of the far heights (4 x 4 blocks) over a world block, or below -4000. (The word:
+// program/far_shadow.csh.)
+float height_at(ivec2 block) {
 #if defined SUNLIGHT
-#if !defined CG_PALETTE_TEX
-#define CG_PALETTE_TEX
-uniform usampler2D cg_palette_tex;
-#endif
-
-// The top of the ground in a cell of the far heights (4 x 4 blocks; the word: program/far_shadow.csh), or below -4000.
-float height_of(ivec2 cell) {
+    ivec2 cell = block >> 2;
     int i = (cell.y & 511) * 512 + (cell.x & 511);
     uint w = texelFetch(cg_palette_tex, ivec2(i & 4095, 816 + (i >> 12)), 0).r;
     uint place = uint((cell.x >> 9) & 15) | (uint((cell.y >> 9) & 15) << 4u);
     return (w & 0x80000000u) == 0u || ((w >> 16u) & 255u) != place ? -9999.0 : float(w & 0xffffu) - 4096.0;
-}
-
-// The same at a point (xz, scene space) over the camera, blended between the cells round it; -9999 where one isn't known.
-float height_at(vec2 xz) {
-    vec2 at = (vec2(cameraPositionInt.xz & 3) + cameraPositionFract.xz + xz) / 4.0 - 0.5;
-    ivec2 base = ivec2(floor(at));
-    vec2 f = at - vec2(base);
-    base += cameraPositionInt.xz >> 2;
-    vec4 h = vec4(height_of(base), height_of(base + ivec2(1, 0)), height_of(base + ivec2(0, 1)), height_of(base + ivec2(1, 1)));
-    if (min(min(h.x, h.y), min(h.z, h.w)) < -4000.0) {
-        return -9999.0;
-    }
-    return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y) - cameraPosition.y;
-}
-#endif
-
-// The sky a place sees: xyz and w as cg_around_img's first part.
-vec4 sky_seen(vec3 scene_pos) {
-    const vec4 all = vec4(0.0, 0.5, 0.0, 1.0);
-#if defined SUNLIGHT
-    float over = height_at(scene_pos.xz) - scene_pos.y;
-    if (over < -4000.0) {
-        return all;
-    }
-    vec4 sum = vec4(0.0);
-    for (int i = 0; i < 8; i++) {
-        float a = TAU * (float(i) + 0.5) / 8.0;
-        vec2 way = vec2(cos(a), sin(a));
-        // The steepest line from here over what stands that way. (The heights are the highest of a few columns, so the
-        // first block or two over a place may be its own grass.)
-        float rise = 0.0;
-        float d = 3.0;
-        for (int k = 0; k < 5; k++) {
-            float up = height_at(scene_pos.xz + way * d) - scene_pos.y - 1.0;
-            rise = max(rise, up > -4000.0 ? up / d : 0.0);
-            d *= 1.75;
-        }
-        // The sky over that line, in the first two bands of spherical harmonics.
-        float s = rise / sqrt(1.0 + rise * rise);
-        float e = atan(rise);
-        sum += vec4(way * (0.25 * PI - 0.5 * e - 0.25 * sin(2.0 * e)), 0.5 - 0.5 * s * s, 1.0 - s).xzyw;
-    }
-    // Under a roof or a crown the sky comes in from the sides alone, flat.
-    float roof = smoothstep(1.5, 5.0, over);
-    return sum / 8.0 * vec4(1.0, 1.0 - 0.6 * roof, 1.0, 1.0 - 0.6 * roof);
 #else
-    return all;
+    return -9999.0;
 #endif
 }
 
-#if defined SHADOW_MAP
-
-uniform sampler2D shadowtex1;
-uniform sampler2D shadowcolor1;
-
-const int sunlit_looks = 128;
-const float sunlit_reach = 12.0; // blocks
-
-// light and from: as cg_around_img's other parts.
-void gather_sunlit(vec3 scene_pos, out vec4 light, out vec4 from) {
-    // All in the light's own space: x and y across it, z towards it.
-    vec3 here = (shadowModelView * vec4(scene_pos, 1.0)).xyz;
-    vec3 clip = (shadowProjection * vec4(here, 1.0)).xyz;
-    vec2 across = vec2(shadowProjection[0][0], shadowProjection[1][1]);
-    vec3 sum = vec3(0.0);
-    vec3 way = vec3(0.0);
-    float open = 0.0;
-    float opens = 0.0;
-    for (int i = 0; i < sunlit_looks; i++) {
-        // A spiral with as many looks near as far, each standing for the more ground the further out it is.
-        float r = sunlit_reach * (float(i) + 0.5) / float(sunlit_looks);
-        float a = TAU * GOLDEN * float(i);
-        vec2 off = r * vec2(cos(a), sin(a));
-        vec3 c = shadow_warp_clip(vec3(clip.xy + off * across, clip.z));
-        ivec2 texel = ivec2((c.xy * 0.5 + 0.5) * float(shadowMapResolution));
-        float depth = texelFetch(shadowtex1, texel, 0).r;
-        // How much nearer the light than the cell what the sun hits there is (blocks).
-        float z = ((depth * 2.0 - 1.0) / shadow_depth_scale - shadowProjection[3][2]) / shadowProjection[2][2];
-        float over = z - here.z;
-        float near = 1.0 - smoothstep(0.35 * sunlit_reach, 0.7 * sunlit_reach, r);
-        open += near * (1.0 - smoothstep(1.0, 3.0, over));
-        opens += near;
-        vec4 surface = texelFetch(shadowcolor1, texel, 0);
-        int turn = int(surface.a * 255.0 + 0.5);
-        if (turn == 0 || abs(over) > 2.0 * sunlit_reach) {
-            continue;
-        }
-        vec3 to = vec3(off, over);
-        float sends = 0.25;
-        if (turn != SENDS_ROUND) {
-            // The matrix's columns are the world's axes in the light's space. The surface counts as lying half a block
-            // deeper than it does, so ground gives a cell right on it as much as one a little over it.
-            int axis = (turn - 1) >> 1;
-            vec3 n = mat3(shadowModelView)[axis] * ((turn & 1) == 1 ? 1.0 : -1.0);
-            to -= n * 0.6;
-            sends = max(-dot(n, normalize(to)), 0.0);
-            if (sends <= 0.0) {
-                continue;
-            }
-        }
-        // What of the sun on this look's share of the ground gets here.
-        float ground = TAU * r * sunlit_reach / float(sunlit_looks);
-        vec3 sent = srgb_to_linear(surface.rgb) * (sends * ground / (PI * (dot(to, to) + 1.0)));
-        // Under water the light has gone down through it, and comes up through it again.
-        float surface_depth = texelFetch(shadowtex0, texel, 0).r;
-        if (surface_depth < depth) {
-            vec4 tint = texelFetch(shadowcolor0, texel, 0);
-            float under = (depth - surface_depth) * 2.0 / (shadow_depth_scale * -shadowProjection[2][2]);
-            sent *= tint.a < 0.5 ? exp(-1.6 * (water_absorption_for(tint.rgb) + water_scatter) * under) * 0.5
-                                 : srgb_to_linear(tint.rgb);
-        }
-        sum += sent;
-        way += normalize(to) * luminance(sent);
+// How much of the light going along dir a kind of block stops (0..1): by how wide its boxes stand across it, so a wall of
+// stairs or slabs is a wall and a fence hardly there, and by how much of its texture shows.
+float stops(uint entry, uint facts, vec3 dir) {
+    if ((facts & PAL_WATER) != 0u) {
+        return 0.12;
     }
-    vec3 sun = g_light_color.rgb * cloud_shadow(scene_pos);
-    light = vec4(sum * sun, open / max(opens, 1e-3));
-    from = vec4(transpose(mat3(shadowModelView)) * way * luminance(sum * sun) / max(luminance(sum), 1e-6), 1.0);
+    if ((facts & PAL_NO_COLLISION) != 0u) {
+        return 0.0; // grass, torches, signs
+    }
+    float shown = float(palette_word(entry, 1u) >> 24u) / 255.0;
+    if ((facts & PAL_TRANSLUCENT) != 0u) {
+        return 0.15;
+    }
+    if ((facts & PAL_FULL_CUBE) != 0u) {
+        return shown > 0.95 ? 1.0 : shown;
+    }
+    float wide = 0.0;
+    int boxes = int(min((palette_word(entry, 3u) >> 24u) & 15u, 3u));
+    for (int i = 0; i < boxes; i++) {
+        uint b = palette_word(entry, 4u + uint(i));
+        vec3 size = vec3((uvec3(b) >> uvec3(15, 20, 25)) & 31u) - vec3((uvec3(b) >> uvec3(0, 5, 10)) & 31u);
+        wide += dot(abs(dir), size.yxx * size.zzy) / 256.0;
+    }
+    return clamp(wide, 0.0, 1.0) * shown;
 }
+
+// What a world block stops of the light along dir. entry: its place in the palette (0: air, or nothing known).
+float stops_at(ivec3 block, vec3 dir, out uint entry) {
+    entry = grid_word(block) & 0xffffu;
+    return entry == 0u ? 0.0 : stops(entry, palette_word(entry, 0u), dir);
+}
+
+ivec3 block_of(vec3 scene_pos) {
+    return cameraPositionInt + ivec3(floor(scene_pos + cameraPositionFract));
+}
+
+// How much of the sun's (the moon's) light comes down to a point past the blocks near it and the land further off.
+float sun_at(vec3 from) {
+#if defined SUNLIGHT || defined WORLD_END
+    vec3 l = g_light_dir.xyz;
+    float through = 1.0;
+    ivec3 last = block_of(from);
+    for (int k = 1; k <= sun_steps && through > 0.05; k++) {
+        ivec3 block = block_of(from + l * float(k));
+        if (block != last) {
+            uint entry;
+            through *= 1.0 - stops_at(block, l, entry);
+            last = block;
+        }
+    }
+    return through > 0.05 ? through * far_sun(from + l * float(sun_steps)).x : 0.0;
+#else
+    return 0.0;
 #endif
+}
 
 bool usable(vec4 v) {
     return all(greaterThanEqual(v, vec4(-1e3))) && all(lessThanEqual(v, vec4(1e3)));
 }
 
+// The light on a surface looking along n in front of which a ray came to a stand at a point, from last frame's grid.
+vec3 light_there(vec3 scene_pos, vec3 n, float turned, float clouds, ivec3 moved, int was) {
+    vec3 at = around_place(scene_pos) + vec3(moved);
+    if (any(lessThan(at, vec3(0.0))) || any(greaterThan(at, vec3(around_cells)))) {
+        at = clamp(at, vec3(0.5), vec3(around_cells) - 0.5);
+    }
+    vec4 seen = around_part(at, 0, was);
+    vec4 light = around_part(at, 1, was);
+    if (!usable(seen) || !usable(light)) {
+        return vec3(0.0);
+    }
+    vec3 sum = sky_light_on(n) * sky_on(seen, n) + 0.25 * light.rgb;
+#if defined SUNLIGHT || defined WORLD_END
+    sum += g_light_color.rgb * (clamp(light.a, 0.0, 1.0) * clouds * mix(0.3, max(dot(n, g_light_dir.xyz), 0.0), turned));
+#endif
+    return sum;
+}
+
 void main() {
     ivec3 cell = ivec3(gl_GlobalInvocationID);
     ivec3 group = ivec3(gl_WorkGroupID);
+    vec3 to_scene = -vec3(cameraPositionInt & 1) - cameraPositionFract;
+    int now = frameCounter & 1;
+    int was = 1 - now;
+    // How far the grid has moved since: where a cell lay in last frame's copy.
+    ivec3 moved = (cameraPositionInt >> 1) - (previousCameraPositionInt >> 1);
     if (gl_LocalInvocationIndex == 0u) {
-        vec3 middle = (cell_middle(group * 8 + 3) + cell_middle(group * 8 + 4)) * 0.5;
+        vec3 middle = vec3(group * 8 + 4 - around_cells / 2) * around_cell - vec3(cameraPositionInt & 1);
         int order = group.x + 6 * (group.y + 3 * group.z);
-        s_turn = in_view(middle + cameraPositionFract, 8.0 * around_cell * 0.87, 2.0) && ((order * 5 + frameCounter) & 7) == 0 ? 1u : 0u;
+        // (Where you have just arrived, four times as often until the light has gone round.)
+        ivec3 old = min(cell + moved, around_cells - 1);
+        bool settled = all(greaterThanEqual(old, ivec3(0)))
+                && imageLoad(cg_around_img, old + ivec3(2 * around_cells.x, was * around_cells.y, 0)).w > 0.9;
+        int every = !settled ? 2 : in_view(middle, 8.0 * around_cell * 0.87, 4.0) ? 8 : 32;
+        s_turn = (order * 5 + frameCounter) % every == 0 ? 1u : 0u;
     }
     barrier();
 
-    int now = (frameCounter & 1) * around_cells.y;
-    int was = around_cells.y - now;
-    // Where the cell lay in last frame's copy.
-    ivec3 old_cell = cell + (cameraPositionInt >> 1) - (previousCameraPositionInt >> 1);
+    ivec3 old_cell = cell + moved;
     vec4 part[3] = vec4[](vec4(0.0), vec4(0.0), vec4(0.0));
     bool had = all(greaterThanEqual(old_cell, ivec3(0))) && all(lessThan(old_cell, around_cells));
     if (had) {
         for (int i = 0; i < around_parts; i++) {
-            part[i] = imageLoad(cg_around_img, old_cell + ivec3(i * around_cells.x, was, 0));
+            part[i] = imageLoad(cg_around_img, old_cell + ivec3(i * around_cells.x, was * around_cells.y, 0));
             had = had && usable(part[i]);
         }
-        had = had && part[0].w > 0.0; // (0: never worked out)
+        had = had && part[0].w > 0.0;
     }
-    if (s_turn != 0u || !had) {
-        float share = had ? around_eases : 1.0;
-        vec3 here = cell_middle(cell);
-        vec4 seen = sky_seen(here);
-        part[0] = mix(part[0], vec4(seen.xyz, max(seen.w, 0.01)), share);
-#if defined SHADOW_MAP
-        vec4 light, from;
-        gather_sunlit(here, light, from);
-        part[1] = mix(part[1], light, share);
-        part[2] = mix(part[2], from, share);
+    if (!grid_live()) {
+        part[0] = part[1] = part[2] = vec4(0.0);
+    } else if (s_turn != 0u || !had) {
+        // The cell's middle is the corner between eight blocks. The rays start among those of them that are open; from inside a
+        // hill or a thick wall, from the nearest open side: a surface near an edge blends that cell in, too.
+        vec3 middle = (vec3(cell - around_cells / 2) + 0.5) * around_cell + to_scene;
+        vec3 start = vec3(0.0);
+        float open = 0.0;
+        vec2 sun = vec2(0.0);
+        for (int t = 0; t < 7 && open == 0.0; t++) {
+            vec3 off = t == 0 ? vec3(0.0) : vec3(t > 4, t < 3, t == 3 || t == 4) * ((t & 1) == 1 ? 1.5 : -1.5);
+            for (int i = 0; i < 8; i++) {
+                vec3 p = middle + off + vec3(i & 1, (i >> 1) & 1, i >> 2) - 0.5;
+                uint entry;
+                float room = step(stops_at(block_of(p), vec3(0.577), entry), 0.5);
+                start += p * room;
+                open += room;
+                // Four of the eight, no two of them side by side, look for the sun.
+                if (room > 0.0 && ((i ^ (i >> 1) ^ (i >> 2)) & 1) == 0) {
+                    sun += vec2(sun_at(p), 1.0);
+                }
+            }
+        }
+        vec4 fresh[3] = vec4[](vec4(0.0, 0.0, 0.0, 0.01), vec4(0.0), vec4(0.0));
+        if (open > 0.0) {
+            start /= open;
+            float clouds = 1.0;
+#if defined SUNLIGHT
+            clouds = cloud_shadow(start);
 #endif
+            vec4 seen = vec4(0.0);
+            vec3 sent = vec3(0.0);
+            vec3 from = vec3(0.0);
+            // What lies beyond the rays' reach, where they don't get out into the sky: grass and earth.
+            vec3 land = vec3(0.10, 0.12, 0.05) * (g_sky_up.rgb + g_light_color.rgb * (max(g_light_dir.y, 0.0) * clouds));
+            for (int r = 0; r < fan; r++) {
+                float y = 1.0 - (2.0 * float(r) + 1.0) / float(fan);
+                float a = TAU * GOLDEN * float(r);
+                vec3 dir = vec3(sqrt(1.0 - y * y) * vec2(cos(a), sin(a)), y).xzy;
+                float through = 1.0;
+                vec3 ray = vec3(0.0);
+                vec3 before = start;
+                ivec3 last = block_of(start);
+                for (int k = 1; k <= fan_steps && through > 0.05; k++) {
+                    vec3 p = start + dir * float(k);
+                    ivec3 block = block_of(p);
+                    if (block == last) {
+                        continue;
+                    }
+                    uint entry;
+                    float stopped = stops_at(block, dir, entry);
+                    if (stopped > 0.0) {
+                        // The side it came in by: of those it crossed, the one it goes most straight through.
+                        vec3 across = abs(dir) * vec3(notEqual(block, last));
+                        vec3 n = -sign(dir) * vec3(across.x >= max(across.y, across.z), across.y > across.x && across.y >= across.z,
+                                                   across.z > max(across.x, across.y));
+                        uint c = palette_word(entry, 1u);
+                        vec3 paint = srgb_to_linear(vec3(uvec3(c, c >> 8u, c >> 16u) & 255u) / 255.0);
+                        ray += paint * light_there(before, n, stopped, clouds, moved, was) * (through * stopped);
+                        through *= 1.0 - stopped;
+                    }
+                    before = p;
+                    last = block;
+                }
+                if (through > 0.05) {
+                    // What stands further off, by the ground's heights.
+                    float sky = dir.y > 0.0 ? 1.0 : 0.0;
+                    for (float d = 16.0; d < 60.0 && sky > 0.0; d *= 1.6) {
+                        vec3 p = start + dir * d;
+                        float over = height_at(block_of(p).xz) - (p.y + cameraPosition.y);
+                        sky *= 1.0 - smoothstep(-2.0, 2.0, over);
+                    }
+                    seen += vec4(dir, 1.0) * (sky * through);
+                    ray += land * ((1.0 - sky) * through);
+                }
+                sent += ray;
+                from += dir * luminance(ray);
+            }
+            fresh[0] = vec4(seen.xyz, max(seen.w, 0.005 * float(fan))) * (2.0 / float(fan));
+            fresh[1] = vec4(sent * (4.0 / float(fan)), sun.x / max(sun.y, 1.0));
+            fresh[2] = vec4(from * (4.0 / float(fan)), 0.0);
+        }
+        float turns = had ? min(part[2].w + 0.17, 1.0) : 0.0;
+        for (int i = 0; i < around_parts; i++) {
+            part[i] = mix(part[i], fresh[i], had ? around_eases : 1.0);
+        }
+        part[2].w = turns;
     }
     for (int i = 0; i < around_parts; i++) {
-        imageStore(cg_around_img, cell + ivec3(i * around_cells.x, now, 0), part[i]);
+        imageStore(cg_around_img, cell + ivec3(i * around_cells.x, now * around_cells.y, 0), part[i]);
     }
 }

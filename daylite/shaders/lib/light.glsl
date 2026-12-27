@@ -26,36 +26,31 @@ vec3 ground_bounce(vec3 n, float sky) {
 #endif
 }
 
-// Daylight that has come in through a window or a door has been round the room before it gets here, off planks, bricks and
-// earth: the further in, the more of the sky's blue it has left there. So the shade is blue out of doors and warm indoors.
+// The colour daylight takes on indoors, off planks, bricks and earth.
 const vec3 been_round = vec3(1.18, 0.99, 0.78);
 
-// All the light in the shade of a place: the sky, and what sunlit things nearby send. open_sky: the sky's light on this
+// All the light in the shade of a place: the sky, and what the things round it send. open_sky: the sky's light on this
 // surface out in the open; sky: Minecraft's sky light level; place: lib/surroundings.glsl.
 vec3 light_in_shade(vec3 open_sky, vec3 n, vec3 albedo, float sky, Around place) {
-    float shut_in = place.known * (1.0 - place.sky);
-    // Where hills, crowns and roofs stand before the sky, they send some of the light back that they keep: shade stays a
-    // place you can see into. (Even the open is no hilltop, there is always something round it.)
-    vec3 light = open_sky * (vanilla_sky_share(sky) * mix(0.9, 0.58, shut_in));
+    float share = vanilla_sky_share(sky);
+    // (Even the open is no hilltop, there is always something round it.)
+    vec3 light = open_sky * (0.9 * share) + ground_bounce(n, sky);
+    if (place.known > 0.0) {
+        // Minecraft's sky light keeps the daylight outside from showing through a wall; and a little of the open sky goes
+        // everywhere it calls open, so shade stays a place you can see into.
+        float inside = smoothstep(0.0, 0.5, sky);
+        vec3 here = (open_sky * place.sky + place.sent) * inside + open_sky * (0.15 * share);
+        light = mix(light, here, place.known);
+    }
 #if defined SUNLIGHT
-    // Minecraft calls every corner under a glass roof open: there the heights know better.
-    float inside = max(1.0 - smoothstep(0.4, 0.9, sky), 0.8 * smoothstep(0.45, 0.75, shut_in)) * (1.0 - g_night);
-    // And a brick in blue shade is still a brick: on red and brown things the blue holds back, else they turn to mauve.
-    // Greens take all of it, that is what makes a meadow's shade cool.
+    // Daylight that has come in through a window or a door has been round the room: the further in, the more of the sky's
+    // blue it has left there. And a brick in blue shade is still a brick: on red and brown things the blue holds back, else
+    // they turn to mauve. Greens take all of it, that is what makes a meadow's shade cool.
+    float inside = 1.0 - smoothstep(0.4, 0.9, sky);
     float red = clamp((albedo.r - max(albedo.g, albedo.b)) / max(albedo.r, 1e-3) * 2.0, 0.0, 1.0);
-    light = mix(light, luminance(light) * been_round, max(0.7 * inside, 0.45 * red * (1.0 - g_night)));
+    light = mix(light, luminance(light) * been_round, max(0.4 * inside, 0.45 * red) * (1.0 - g_night));
 #endif
-#if defined SHADOW_MAP
-    // Between walls and a roof what comes in from the sun goes round more than once, most of it over the floor and the
-    // walls: a ceiling keeps its dusk.
-    vec3 sent = place.sunlit * (1.0 + 3.0 * shut_in * smoothstep(-1.0, 0.2, n.y));
-#if defined SUNLIGHT
-    sent *= smoothstep(0.1, 0.6, sky);
-#endif
-    return light + mix(ground_bounce(n, sky), sent, place.known);
-#else
-    return light + ground_bounce(n, sky);
-#endif
+    return light;
 }
 
 // The same where nothing is known of the place.
