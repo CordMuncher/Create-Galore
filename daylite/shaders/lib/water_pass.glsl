@@ -232,7 +232,8 @@ float sun_on_water(vec3 scene, vec2 slope, float sky, bool near, float far_land)
 // The lamps' light on the water as a whole, its foam and what floats in it. With coloured light, theirs: read once, between the
 // blocks over the spot, where a wall would ask nine times (lib/colored_light.glsl). Water has no corners to get wrong.
 vec3 lamps_over_water(vec3 scene, float level) {
-    vec3 light = 4.0 * compress_light(lamp_by_level(level, vec3(0.0, 1.0, 0.0)));
+    // (Half of what a floor would take: all of it turns the water round a lit dock to teal.)
+    vec3 light = 4.0 * compress_light(0.5 * lamp_by_level(level, vec3(0.0, 1.0, 0.0)));
 #if defined COLORED_LIGHT && WATER_QUALITY >= 2
     vec3 p = scene + cameraPositionFract + vec3(0.0, 0.6, 0.0);
     vec3 size = vec3(VOX_X, VOX_Y, VOX_X);
