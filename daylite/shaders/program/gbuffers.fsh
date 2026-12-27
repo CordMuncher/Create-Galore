@@ -262,6 +262,8 @@ uniform mat4 dhProjectionInverse;
 #ifdef WATER_REFRACTION
 uniform sampler2D colortex5;
 #endif
+#elif defined PROGRAM_PARTICLES && defined VOLUME_CLOUDS
+#include "/lib/clouds.glsl"
 #endif
 
 /* RENDERTARGETS: 0,7 */
@@ -379,6 +381,9 @@ void main() {
 #endif
     vec3 dir = normalize(v_scene_pos);
     float dist = length(v_scene_pos);
+#if defined PROGRAM_PARTICLES && defined VOLUME_CLOUDS
+    color.a *= clouds_leave(ivec2(gl_FragCoord.xy), dir, dist);
+#endif
     vec3 shown = air_over(albedo * light, dir, dist, 1.0);
     out_color = vec4(shown * color.a, color.a);
 #if defined PROGRAM_WATER
