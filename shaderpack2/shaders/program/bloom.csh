@@ -44,9 +44,7 @@ layout(rgba16f) writeonly uniform image2D cg_bloom_img;
 #if defined BLOOM_DOWN
 #if BLOOM_DOWN == 1
 uniform sampler2D depthtex0;
-#ifdef DISTANT_HORIZONS
-uniform sampler2D dhDepthTex0;
-#endif
+uniform sampler2D colortex3; // how much a surface glows, in w
 uniform float near;
 uniform float far;
 uniform float rainStrength;
@@ -59,20 +57,32 @@ uniform ivec2 eyeBrightnessSmooth;
 // How far off the point at a window position (0..1) is, from the depth buffer (render size).
 float distance_at(vec2 uv) {
     ivec2 texel = ivec2(uv * render_size());
-    float d = texelFetch(depthtex0, min(texel, ivec2(render_size()) - 1), 0).r;
+    float d = texelFetch(depthtex0, clamp(texel, ivec2(0), ivec2(render_size()) - 1), 0).r;
     if (d >= 1.0) {
         return far;
     }
     return 2.0 * near * far / (far + near - (2.0 * d - 1.0) * (far - near));
 }
 
-// Whether what is past the block world there is Distant Horizons' land, not the sky.
-bool on_far_land(vec2 uv) {
-#ifdef DISTANT_HORIZONS
-    return texelFetch(dhDepthTex0, min(ivec2(uv * render_size()), ivec2(render_size()) - 1), 0).r < 1.0;
-#else
-    return false;
-#endif
+// How much of a far lamp's flame there is at a window position: how much the surface glows by itself (a wall or a
+// lantern's metal gets as bright in a crowd of lamps, and every small change in the light on it would be a flash) and how
+// far off it is. Blended between the pixels, without the upscaler's jitter: its picture stands still while the buffers
+// here shift under it, and a lamp before the sky would come and go with them.
+float far_flame(vec2 uv) {
+    vec2 at = uv * render_size() + vec2(cg_dlss_jitter_x, cg_dlss_jitter_y) - 0.5;
+    ivec2 low = ivec2(floor(at));
+    vec2 f = at - vec2(low);
+    float sum = 0.0;
+    for (int i = 0; i < 4; i++) {
+        ivec2 o = ivec2(i & 1, i >> 1);
+        ivec2 q = clamp(low + o, ivec2(0), ivec2(render_size()) - 1);
+        float glow = smoothstep(0.1, 0.4, texelFetch(colortex3, q, 0).w); // (the sky has none, Distant Horizons' lamps do)
+        if (glow > 0.0) {
+            vec2 w = mix(1.0 - f, f, vec2(o));
+            sum += w.x * w.y * glow * smoothstep(30.0, 80.0, distance_at((vec2(q) + 0.5) / render_size()));
+        }
+    }
+    return sum;
 }
 
 // How strong the bloom fog is: 0 by day in the open, 1.5 as the sun sets rising to 3 at night, more in rain and
@@ -134,7 +144,7 @@ void main() {
             c = vec3(0.0); // one such pixel would spread over the whole bloom
             note_bad(BAD_AFTER_DLSS);
         }
-        float distance = distance_at(at);
+        float distance = distance_at(at + vec2(cg_dlss_jitter_x, cg_dlss_jitter_y) / render_size());
         float lum = luminance(c);
         float boost = 1.0 + fogginess * fog_share(distance);
         c *= boost;
@@ -145,9 +155,9 @@ void main() {
         // A lamp far off at night is a few pixels (lib/far_lights.glsl): its glow makes it a small round light. Near ones
         // have their halo in the air (lib/lamp_air.glsl), which hands over to this as you walk away. Counted beside the
         // weights above, which would take it for a lone sparkle; its flame is steady (never under a pixel and a half).
-        if (g_night > 0.0 && distance > 30.0 && lum > 0.6 && (distance < far || on_far_land(at))) {
+        if (g_night > 0.0 && lum > 0.6) {
             float warm = smoothstep(0.2, 0.6, 1.0 - c.b / max(c.r, 1e-4));
-            lamps_glow += c / luminance(c) * g_night * warm * smoothstep(30.0, 80.0, distance) * smoothstep(0.6, 1.2, lum);
+            lamps_glow += c / luminance(c) * g_night * warm * smoothstep(0.6, 1.2, lum) * far_flame(at);
         }
 #else
         vec3 c = bloom_down_at(level - 1, at);
