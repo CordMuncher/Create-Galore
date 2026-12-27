@@ -24,7 +24,7 @@ block.properties item.properties entity.properties dimension.properties create_g
 lib/common.glsl lib/view.glsl lib/frame.glsl lib/motion.glsl lib/blocks.glsl lib/globals.glsl lib/lighting.glsl
 lib/post.glsl lib/bad_frame.glsl
 lib/gust.glsl lib/wind.glsl lib/wash.glsl lib/plants.glsl lib/foliage.glsl
-lib/sky.glsl lib/sky_mirror.glsl lib/sky_paint.glsl lib/atmosphere.glsl lib/weather.glsl lib/haze.glsl lib/realm_air.glsl
+lib/sky.glsl lib/sky_mirror.glsl lib/sky_paint.glsl lib/weather.glsl lib/haze.glsl lib/realm_air.glsl
 lib/waves.glsl lib/water_shade.glsl lib/water_color.glsl lib/water.glsl lib/foam.glsl lib/wakes.glsl lib/water_wash.glsl
 lib/far_shadow.glsl lib/far_slope.glsl lib/far_lights.glsl lib/lava_crust.glsl lib/surface.glsl lib/surface_light.glsl
 

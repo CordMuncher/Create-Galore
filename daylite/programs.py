@@ -42,6 +42,10 @@ add("begin1", {"csh": "frame.csh"})
 add("begin2", {"csh": "wakes.csh"})
 # The far sun shadows' heights, a sixteenth of the map a frame.
 add("begin3", {"csh": "far_shadow.csh"}, sky_only=True)
+# The water's maps: the skyline it mirrors, the light lines on its bed, the sky in it and the wind on it.
+add("begin3_a", {"csh": "water_maps.csh"}, ["WATER_SKYLINE"], sky_only=True)
+add("begin3_b", {"csh": "water_maps.csh"}, ["WATER_LINES"], sky_only=True)
+add("begin3_c", {"csh": "water_maps.csh"}, ["WATER_DISCS"], sky_only=True)
 # The clouds' shadows and what water mirrors of them, a sixteenth a frame.
 add("begin4", {"csh": "clouds.csh"}, sky_only=True)
 # The lamps' coloured light, a step a frame (COLORED_LIGHT).

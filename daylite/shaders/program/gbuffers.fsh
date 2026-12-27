@@ -197,14 +197,6 @@ void main() {
 #endif
 #if defined PROGRAM_WATER || defined PROGRAM_HAND_WATER
 #include "/lib/water_pass.glsl"
-uniform sampler2D depthtex1;
-#ifdef DISTANT_HORIZONS
-uniform sampler2D dhDepthTex1; // Distant Horizons' terrain, drawn before Minecraft's chunks
-uniform mat4 dhProjectionInverse;
-#endif
-#ifdef WATER_REFRACTION
-uniform sampler2D colortex5;
-#endif
 #endif
 
 /* RENDERTARGETS: 0,7 */
