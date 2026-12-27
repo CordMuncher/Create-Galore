@@ -348,6 +348,12 @@ void main() {
 #else
     vec3 light = forward_light(n, v_scene_pos, light_levels(), 1.0);
 #endif
+#if defined PROGRAM_WATER && defined SUNLIGHT
+    // A pane's frame stands between a room and the open, and the light on it is mostly what the walls and the ground round
+    // it send back: greyer than the sky's own blue. (Lamplight and the sun are warm already and stay so.)
+    float bluer = clamp((light.b - light.r) / max(light.b, 1e-4), 0.0, 1.0);
+    light = mix(light, luminance(light) * vec3(1.04, 1.0, 0.94), 0.75 * bluer * (1.0 - g_night));
+#endif
 #if defined PROGRAM_WEATHER
     // Minecraft's rain is painted ink blue. A drop has no colour, it shows the light round it: silver threads, thinner
     // than the texture has them (snow is white already and stays as it is).
