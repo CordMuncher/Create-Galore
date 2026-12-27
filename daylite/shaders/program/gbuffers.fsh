@@ -58,7 +58,10 @@ vec2 light_levels() {
 }
 
 vec4 base_color() {
-#ifdef TEXTURED
+#if defined PROGRAM_TERRAIN_SOLID && SURFACE_DETAIL < 1
+    // Further off the drawing quietens towards the texture's broad colour, here by reading it a little softer.
+    vec4 c = texture(gtexture, v_uv, cg_mip_bias + 1.2 * smoothstep(14.0, 70.0, length(v_scene_pos))) * v_color;
+#elif defined TEXTURED
     vec4 c = texture(gtexture, v_uv, cg_mip_bias) * v_color;
 #else
     vec4 c = v_color;
@@ -84,9 +87,8 @@ vec2 motion_out() {
 
 #include "/lib/far_lights.glsl"
 #include "/lib/lava_crust.glsl"
-#if (defined PROGRAM_TERRAIN || defined COLORWHEEL) && SURFACE_DETAIL >= 1
+#if defined PROGRAM_TERRAIN || defined COLORWHEEL
 #define TEXTURE_SURFACE
-#include "/lib/globals.glsl"
 #include "/lib/surface_read.glsl"
 #endif
 
@@ -97,6 +99,43 @@ layout(location = 2) out vec2 out_motion;
 
 #if defined PROGRAM_BLOCK
 uniform int blockEntityId; // block.properties' number of the block entity being drawn
+
+// The end portal and gateway: a window onto deep space, five layers of stars at different depths drifting slowly
+// past each other (as Minecraft's own does), in the portal's pale teal and green. rgb its colour (sRGB, as albedo),
+// a how much of it glows. Looked at across the face, so it has depth as you move.
+vec4 end_portal_look(vec3 dir, vec3 n) {
+    vec3 t = normalize(abs(n.y) > 0.9 ? cross(n, vec3(1.0, 0.0, 0.0)) : cross(n, vec3(0.0, 1.0, 0.0)));
+    vec3 b = cross(n, t);
+    vec2 across = vec2(dot(dir, t), dot(dir, b)) / max(abs(dot(dir, n)), 0.15);
+    vec3 c = vec3(0.03, 0.07, 0.08);
+    float glow = 0.2;
+    for (int k = 0; k < 5; k++) {
+        float depth = 1.0 + float(k) * 0.8;
+        float a = float(k) * 1.7;
+        vec2 uv = mat2(cos(a), sin(a), -sin(a), cos(a)) * across * (3.0 * depth)
+                + vec2(0.0, frameTimeCounter * 0.03 * (1.0 + float(k)));
+        ivec2 cell = ivec2(floor(uv));
+        vec3 h = hash33(uvec3(uvec2(cell + 32768), uint(k) + 3u));
+        if (h.x > 0.82) {
+            vec2 f = fract(uv) - (0.2 + 0.6 * h.yz);
+            float star = (1.0 - smoothstep(0.0, 0.16, length(f))) / depth;
+            vec3 tint = h.y < 0.35 ? vec3(0.45, 1.0, 0.85) : h.y < 0.6 ? vec3(0.6, 1.0, 0.55)
+                      : h.y < 0.8 ? vec3(0.4, 0.65, 1.0) : vec3(0.9, 1.0, 1.0);
+            c += tint * star;
+            glow = max(glow, star);
+        }
+    }
+    return vec4(min(c, 1.0), glow);
+}
+#endif
+
+#if defined PROGRAM_ENTITIES && !defined SHADOW_MAP
+// Minecraft's own black disc under a mob, which it draws where a pack has no shadow map: half-clear, which the G-buffer
+// can't keep, so it would lie there solid. lib/body_shade.glsl shades the ground instead. Known by its looks: pure
+// black, flat on the ground, at full brightness.
+bool is_mob_disc(vec4 color) {
+    return color.a < 0.99 && max3(color.rgb) <= 0.0 && v_normal.y > 0.99 && min(v_light.x, v_light.y) > 0.99;
+}
 #endif
 
 void main() {
@@ -110,6 +149,11 @@ void main() {
 #endif
 #if !defined PROGRAM_TERRAIN_SOLID
     if (color.a < 0.1 && !end_portal) {
+        discard;
+    }
+#endif
+#if defined PROGRAM_ENTITIES && !defined SHADOW_MAP
+    if (is_mob_disc(color)) {
         discard;
     }
 #endif
@@ -174,9 +218,17 @@ void main() {
         glow = lava_glow;
     }
 #endif
+#if defined PROGRAM_BLOCK
     if (end_portal) {
-        albedo = vec3(0.05, 0.16, 0.17);
-        glow = 0.3;
+        vec4 space = end_portal_look(normalize(v_scene_pos), s.face);
+        albedo = space.rgb;
+        glow = space.a;
+    }
+#endif
+    if (v_block >= BLOCK_LIGHT && v_block < BLOCK_LIGHT + LIGHT_KINDS) {
+        // Minecraft gives a lantern's iron and a torch's stick the full light of the flame inside, though it shines away
+        // from them: they would glow like the flame. What does glow keeps all of it.
+        s.block *= mix(0.5, 1.0, min(glow * 4.0, 1.0));
     }
     s.emission = clamp(glow, 0.0, 1.0);
 #if defined TEXTURE_SURFACE
@@ -211,6 +263,8 @@ uniform mat4 dhProjectionInverse;
 #ifdef WATER_REFRACTION
 uniform sampler2D colortex5;
 #endif
+#elif defined PROGRAM_PARTICLES && defined VOLUME_CLOUDS
+#include "/lib/clouds.glsl"
 #endif
 
 /* RENDERTARGETS: 0,7 */
@@ -328,6 +382,9 @@ void main() {
 #endif
     vec3 dir = normalize(v_scene_pos);
     float dist = length(v_scene_pos);
+#if defined PROGRAM_PARTICLES && defined VOLUME_CLOUDS
+    color.a *= clouds_leave(ivec2(gl_FragCoord.xy), dir, dist);
+#endif
     vec3 shown = air_over(albedo * light, dir, dist, 1.0);
     out_color = vec4(shown * color.a, color.a);
 #if defined PROGRAM_WATER

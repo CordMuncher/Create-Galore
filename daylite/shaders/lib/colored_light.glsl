@@ -87,22 +87,29 @@ vec4 colored_light_at(vec3 scene_pos, out float from_walls) {
 }
 
 // How a surface at a place lies to the lamps that light it (their words in the block there, each weighed by what it
-// gives): 1 facing them, 0 with its back to them, about a half where no lamp's own light gets.
-float facing_lamps(vec3 scene_pos, vec3 n) {
+// gives): 1 facing them, 0 with its back to them, about a half where no lamp's own light gets. in_front: a place in the
+// block before the surface. What faces away as a whole gets no light on its relief either: a post under its lantern stays
+// dark.
+float facing_lamps(vec3 scene_pos, vec3 in_front, vec3 face, vec3 n) {
     vec3 p = scene_pos + cameraPositionFract;
-    vec3 block = floor(p);
+    vec3 block = floor(in_front + cameraPositionFract);
     uvec4 lamps = texelFetch(cg_lamps_tex, grid_slot(cameraPositionInt + ivec3(block)), 0);
+    float solid = dot(face, n) > 0.5 ? 0.0 : 2.0; // (a plant's normal is its mass's and has no such side)
     vec2 sum = vec2(0.002, 0.004);
     for (int k = 0; k < 4 && lamps[k] != 0u; k++) {
         vec3 to_lamp = vec3(lamp_offset(lamps[k])) + block + 0.5 - p;
         float far2 = max(dot(to_lamp, to_lamp), 0.01);
-        float gives = sort_strength(lamp_sort_of(lamps[k])) * float(lamp_share(lamps[k])) / 255.0 / (far2 + light_soft_core);
-        float side = dot(n, to_lamp) / sqrt(far2);
-        sum += gives * vec2(clamp((side + 0.25) / 1.25, 0.0, 1.0), 1.0);
+        float gives = sort_strength(lamp_sort_of(lamps[k])) * share_seen(lamp_share(lamps[k])) / (far2 + light_soft_core);
+        float side = min(dot(n, to_lamp), 1.5 * dot(face, to_lamp) + solid * sqrt(far2)) / sqrt(far2);
+        sum += gives * vec2(clamp((side + 0.1) / 1.1, 0.0, 1.0), 1.0);
     }
     return sum.x / sum.y;
 }
 #endif
+
+// How bright the coloured light is laid down: 4 would be Vector's for a lamp in full view. A little less, for the walls'
+// share of it is in here too, and shapes cast no shade in it.
+const float lamps_level = 3.5;
 
 // Minecraft's own block light (0..1) as a lamp would give it. It counts its way along the blocks' sides, never across, so a
 // lamp it puts nine blocks off is six or seven away in most directions: with its own count, rooms are dark in their corners
@@ -127,8 +134,8 @@ vec3 lamps_on(vec3 scene_pos, vec3 face, vec3 n, float level) {
     if (colored.a > 0.0) {
         // What comes from the lamps themselves falls by the way the surface faces them, what has been round the room
         // everywhere alike.
-        float relief = mix(facing_lamps(at, n), 0.85, from_walls);
-        light = mix(light, 4.0 * compress_light(colored.rgb * relief), colored.a);
+        float relief = mix(facing_lamps(scene_pos, at, face, n), 0.85, from_walls);
+        light = mix(light, lamps_level * compress_light(colored.rgb * relief), colored.a);
     }
 #endif
     return light;
