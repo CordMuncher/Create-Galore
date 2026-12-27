@@ -278,13 +278,25 @@ vec3 cloud_color(vec3 dir, vec2 rel, float y, float t, vec4 heads, float blur, f
     float past = side - (baked.b * 2.0 - 1.0);
     // Light has no way up through a base but where it is thin, near the cloud's edge; and from below it, at dusk.
     float under_base = (1.0 - smoothstep(14.0, 34.0, z)) * (1.0 - p.deck);
-    past = mix(past, max(mix(-0.8, past, exp(-within / 14.0)), -1.5 * way.y), under_base);
+    past = mix(past, max(mix(-0.8, past, exp(-within / 14.0)), -1.0 * way.y), under_base);
     heads.xyz *= 1.0 - smoothstep(3.0, 9.0, blur);
-    heads.yz *= mix(0.6, 1.0, smoothstep(0.0, 40.0, z));
+    heads.yz *= mix(0.3, 1.0, smoothstep(4.0, 40.0, z));
     float turned = dot(heads.yz, way);
     float lit = smoothstep(-0.2, 0.25, past + mix(0.3, 0.12, p.deck) * turned);
     float facing = smoothstep(-0.4, 1.0, side + 0.9 * turned);
-    float tau = 6.0 * (1.0 - lit) + 0.9 * (1.0 - facing);
+    float tau = 6.0 * (1.0 - lit) + 0.9 * (1.0 - facing)
+            // What a small heap turns away from the light lies in its own shade, in full sun too.
+            + 2.1 * smoothstep(-0.1, 0.9, 0.05 * heads.x - turned);
+#if CLOUD_QUALITY >= 2
+    // High and Ultra also look a few steps towards the light: heap by heap, what stands right before it.
+    if (blur < 4.0 && lit > 0.0 && p.deck < 1.0) {
+        const float ahead = 11.0;
+        vec2 there = rel + l.xz * ahead;
+        float up = y + l.y * ahead;
+        float d = cloud_distance(there, up, p, true) + heads_carve(cloud_heads(there, up, 0.0), up - p.base, blur, p.deck);
+        tau += 3.2 * (1.0 - smoothstep(-8.0, 5.0, d)) * (1.0 - smoothstep(2.0, 4.0, blur)) * (1.0 - p.deck);
+    }
+#endif
     // The silver edge: seen towards the light, an outline is thin enough for it to come through.
     float cos_theta = dot(dir, l);
     float rim = (1.0 - smoothstep(0.0, 0.6, thick)) * smoothstep(0.0, 0.8, cos_theta) * smoothstep(-0.7, 0.0, past);
@@ -318,7 +330,7 @@ vec3 cloud_color(vec3 dir, vec2 rel, float y, float t, vec4 heads, float blur, f
     // Far off they fade into the sky behind them.
     vec3 level = normalize(vec3(dir.x, max(dir.y, 0.02), dir.z));
     float far_off = t * length(dir.xz);
-    float haze = 1.0 - exp(-far_off / 2600.0) * (1.0 - smoothstep(0.45, 0.8, far_off / cloud_reach));
+    float haze = 1.0 - exp(-far_off / mix(2600.0, 1100.0, rainStrength)) * (1.0 - smoothstep(0.45, 0.8, far_off / cloud_reach));
     return mix(c, sky_look(sky_air_seen(level), level), haze);
 }
 
@@ -582,6 +594,16 @@ vec4 clouds_seen(ivec2 texel, vec3 dir, float most) {
         seen.a *= c.a;
     }
     return seen;
+}
+
+// What a pixel shows dist blocks off along dir, with the clouds before it. Only one who looks from among the clouds or over
+// them has any there, or one who looks up at a peak that stands in them.
+vec3 clouds_over(vec3 color, ivec2 texel, vec3 dir, float dist) {
+    if (max(cameraPosition.y, cameraPosition.y + dir.y * dist) <= cloud_bottom()) {
+        return color;
+    }
+    vec4 clouds = clouds_seen(texel, dir, dist);
+    return color * clouds.a + clouds.rgb;
 }
 
 #endif

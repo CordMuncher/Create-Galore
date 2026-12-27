@@ -2,7 +2,8 @@
 // the Create Galore Bridge runs it right after this pass, writing its result over this pass's output:
 // - the scene in linear light, before exposure and tone (colortex0), jittered and not anti-aliased;
 // - motion vectors in render pixels towards last frame, unjittered (cg_motion_img): a surface's own where it moves
-//   by itself (colortex7), else where the camera's motion takes its depth, Distant Horizons' included;
+//   by itself (colortex7), else where the camera's motion takes its depth, Distant Horizons' included; over cloudy
+//   sky, the clouds' own (lib/clouds.glsl);
 // - DLSS depth, 1 at the near plane falling towards 0 far away, 0 for the sky (cg_depth_img);
 // - over a particle, the depth and motion of the surface behind it. Particles have no motion of their own to give,
 //   and taken at their own depth DLSS fetched last frame's picture from the wrong place round a slow, dim one (torch
@@ -17,11 +18,15 @@
 #include "/lib/motion.glsl"
 #include "/lib/post.glsl"
 #include "/lib/bad_frame.glsl"
+#if defined VOLUME_CLOUDS
+#include "/lib/clouds.glsl"
+#endif
 
 uniform sampler2D colortex7;
 uniform sampler2D depthtex0;
 uniform sampler2D depthtex1; // without particles and see-through things
 uniform float near;
+uniform float frameTime;
 uniform float cg_dlss_object_motion; // 0 while the Bridge tests without the motion of things that move by themselves
 
 #ifdef DISTANT_HORIZONS
@@ -107,6 +112,14 @@ void main() {
             vec4 clip_prev = gbufferPreviousProjection * vec4(mat3(gbufferPreviousModelView) * direction, 0.0);
             depth_out = 0.0;
             motion = motion_to(clip_prev, ndc, size);
+#if defined VOLUME_CLOUDS
+            // The clouds before it stand at their distance, which their tile knows, and the wind carries them.
+            float cloud = clouds_here() ? cloud_ahead(texel).z : -1.0;
+            if (cloud > 0.0) {
+                vec3 was = normalize(direction) * cloud - cloud_wind() * frameTime;
+                motion = motion_to(previous_clip(was, gbufferPreviousProjection), ndc, size);
+            }
+#endif
         }
     }
 
