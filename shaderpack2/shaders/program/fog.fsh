@@ -162,10 +162,16 @@ void main() {
     // The lamps' halos (lib/lamp_air.glsl): at night, indoors and underground in full, faint by day in the open, more
     // in rain.
     {
-        vec3 halos = lamp_halos(dir, dist) * LIGHT_FOG;
+        float share = 1.0;  // of the halos you see
+        float least = 0.05;
 #if defined SUNLIGHT
         float open = float(eyeBrightnessSmooth.y) / 240.0;
-        halos *= mix(1.0, 0.12, open * (1.0 - g_night)) * (1.0 + rainStrength);
+        share = mix(1.0, 0.12, open * (1.0 - g_night));
+        least = mix(0.25, 0.05, share); // (by day the wide faint skirt of a halo is lost in the light anyway)
+#endif
+        vec3 halos = lamp_halos(dir, dist, least) * LIGHT_FOG * share;
+#if defined SUNLIGHT
+        halos *= 1.0 + rainStrength;
 #endif
         color += halos * (isEyeInWater == 1 ? vec3(0.07, 0.15, 0.18) : vec3(0.18));
     }

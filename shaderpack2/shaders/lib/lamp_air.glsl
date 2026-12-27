@@ -22,9 +22,18 @@ float halo_core(float dist) {
 }
 
 #if !defined WRITE_HALOS && !defined WRITE_GLOBALS
+// atan(x) + x / (1 + x^2) for the sine s = x / sqrt(1 + x^2): its series, the last term set so the ends are exact
+// (never more than 0.007 off).
+float halo_sum(float s) {
+    float s2 = s * s;
+    return s * (2.0 - s2 * (1.0 / 3.0 + s2 * (0.05 + 0.04587 * s2)));
+}
+
 // The light lamps leave in the air along a look (dir, scene space) up to reach blocks. For a lamp h blocks off the look
 // the air's glow, falling with the fourth power of the distance outside the heart, adds up to a closed form.
-vec3 lamp_halos(vec3 dir, float reach) {
+// least: how wide, against its distance from the look, a lamp's heart must be to count (0.05: the rest is under a ten
+// thousandth of the heart). It is taken off all of the halo, so none ends at an edge.
+vec3 lamp_halos(vec3 dir, float reach, float least) {
     vec3 sum = vec3(0.0);
     for (int i = 0; i < halo_lamps; i++) {
         vec4 lamp = GLOBAL(GLOBALS_FRAME + 2 * i);
@@ -34,11 +43,13 @@ vec3 lamp_halos(vec3 dir, float reach) {
         float along = dot(lamp.xyz, dir);
         vec3 off = lamp.xyz - dir * along;
         float inv = inversesqrt(dot(off, off) + lamp.w * lamp.w);
-        float x0 = -along * inv;
-        float x1 = (reach - along) * inv;
-        float lit = atan(x1) - atan(x0) + x1 / (1.0 + x1 * x1) - x0 / (1.0 + x0 * x0);
         float thin = lamp.w * inv;
-        sum += GLOBAL(GLOBALS_FRAME + 2 * i + 1).rgb * (lit * thin * thin * thin / PI);
+        if (thin <= least) {
+            continue;
+        }
+        vec2 ends = vec2(-along, reach - along) * inv;
+        float lit = halo_sum(ends.y * inversesqrt(1.0 + ends.y * ends.y)) - halo_sum(ends.x * inversesqrt(1.0 + ends.x * ends.x));
+        sum += GLOBAL(GLOBALS_FRAME + 2 * i + 1).rgb * (lit * (thin * thin * thin - least * least * least) / PI);
     }
     return sum;
 }

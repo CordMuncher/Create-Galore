@@ -131,4 +131,16 @@ void main() {
         }
     }
     store_map(slot, result);
+    // The highest any mist can stand within three places (program/air_volume.csh leaves out all that is over it): a bank
+    // rises at most 8 blocks and two fifths of the relief over the low ground, a wisp 3.5 over its own.
+    float top = result.z > 0.0 ? max(result.x + 8.0 + 0.4 * min(result.y, 40.0), result.w + 3.5) : -1000.0;
+    for (int y = -3; y <= 3; y++) {
+        for (int x = -3; x <= 3; x++) {
+            vec4 m = imageLoad(colorimg13, air_map_at + ((slot + ivec2(x, y)) & (air_map_side - 1)));
+            if (m.z > 0.0 && all(lessThan(abs(m), vec4(4096.0)))) {
+                top = max(top, max(m.x + 8.0 + 0.4 * min(m.y, 40.0), m.w + 3.5));
+            }
+        }
+    }
+    imageStore(colorimg13, air_tops_at + slot, vec4(top + 2.0)); // (and a little for what still eases in)
 }
