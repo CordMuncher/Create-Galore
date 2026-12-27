@@ -8,6 +8,9 @@
 //   smooth as a puddle. Twenty reads of the depth, and the scene as it was lit last frame, moved to where it is now. What
 //   isn't on the screen comes from the broad light, and one eases into the other, so nothing ends at a hard edge.
 //
+// - The lamps, as highlights (lamp_highlights): the gold a lantern lays over a wet lawn or a polished floor. Only where the
+//   coloured light is on, as only that knows where the lamps are.
+//
 // No random looks: the relief turns each texel its own way, which breaks a reflection up as real metal does, and holds still.
 
 #if !defined LIB_MIRROR
@@ -119,6 +122,29 @@ vec4 screen_look(vec3 from, vec3 dir) {
 // Whether a surface mirrors anything worth a look.
 bool shines(Surface s) {
     return (s.smoothness > 0.3 || s.metal > 0.0) && !mat_thin(s.material) && s.emission <= 0.0;
+}
+
+// The lamps that light a place, as a shiny surface shows them, for a surface that gets this much of their light in all: each
+// of them (lib/lamp_list.glsl) stands for its part of it, and shines off the surface from where it is.
+vec3 lamp_highlights(Surface s, vec3 scene, vec3 v, vec3 light) {
+#if defined COLORED_LIGHT_HERE && defined LIB_LAMP_LIST
+    vec3 p = scene + s.face * 0.3 + cameraPositionFract;
+    if (colored_light_trust(p) <= 0.0 || max3(light) <= 0.0) {
+        return vec3(0.0);
+    }
+    vec3 block = floor(p);
+    uvec4 lamps = texelFetch(cg_lamps_tex, grid_slot(cameraPositionInt + ivec3(block)), 0);
+    vec2 sum = vec2(0.0, 0.004);
+    for (int k = 0; k < 4 && lamps[k] != 0u; k++) {
+        vec3 to_lamp = vec3(lamp_offset(lamps[k])) + block + 0.5 - p;
+        float far2 = max(dot(to_lamp, to_lamp), 0.01);
+        float gives = sort_strength(lamp_sort_of(lamps[k])) * float(lamp_share(lamps[k])) / 255.0 / (far2 + light_soft_core);
+        sum += gives * vec2(highlight_of(s, v, to_lamp / sqrt(far2)), 1.0);
+    }
+    return light * (sum.x / sum.y * colored_light_trust(p));
+#else
+    return vec3(0.0);
+#endif
 }
 
 // The light a shiny surface mirrors towards v (unit, to you). around: the light the place itself gets (lamps and sky).

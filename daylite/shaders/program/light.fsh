@@ -149,8 +149,9 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     paint *= 1.0 - mix(max3(share), 0.55, s.metal);
     vec3 color = lit_color(parts, burning(paint, s.emission), night_strength(s.sky, parts.sky));
     if (max3(share) > 0.0) {
-        vec3 around = parts.sky * parts.shade + lamp_light(parts.block);
-        color += share * mirrored_light(s, scene, v, around);
+        vec3 lamps = lamp_light(parts.block);
+        color += share * mirrored_light(s, scene, v, parts.sky * parts.shade + lamps);
+        color += mix(vec3(1.0), s.albedo, s.metal) * lamp_highlights(s, scene, v, lamps);
     }
 #if defined SUNLIGHT
     if (thin) {
