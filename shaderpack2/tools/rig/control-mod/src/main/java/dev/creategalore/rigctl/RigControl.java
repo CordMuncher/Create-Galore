@@ -40,13 +40,16 @@ import java.util.concurrent.atomic.AtomicInteger;
  * cmd COMMAND          run as the player, with every permission, and wait for it; its feedback goes to out.txt
  * use X Y Z            right-click the block there (a ship's too) with an empty hand (a bearing puts its contraption together); not as a spectator
  * view X Y Z YAW PITCH put the camera there (feet, as tp does)
- * frames N             let N frames go by
+ * frames N             let N frames go by, and the one after them
+ * next                 let one frame go by and no more (the picture of the very next frame; an answered cmd takes one by itself,
+ *                      "frames N" one more than N)
  * chunks N             wait until the land around is loaded and built (at most N frames)
  * clock N              from now on every frame is 1/N of a second to the game, however long it takes (0: real time again)
  * shot FILE            save the frame just drawn
  * heights              how many of the Bridge's far heights (FarHeights) are known by now
  * wash FILE            add a line to FILE with what the Bridge's AirWash gave the pack for this frame: the clock
  *                      (nanoseconds), the row of entries, then the row of columns (see lib/wash.glsl)
+ * airs                 what the Bridge's AirWash knows of the things that push the air: each with its numbers, and the ships
  * reload               reload the shader pack
  * pack NAME            load another shader pack (a folder in shaderpacks), or none: pack off
  * hud on|off           the HUD and the hand
@@ -64,6 +67,7 @@ public final class RigControl {
     private final Path out;
     private final ArrayDeque<String> orders = new ArrayDeque<>();
     private int wait;
+    private boolean next; // leave the rest of the orders for the next frame
     private int chunkFrames;
     private int built;
     private final AtomicInteger commands = new AtomicInteger(); // given to the server and not answered yet
@@ -119,7 +123,8 @@ public final class RigControl {
             say("chunks " + (built >= 3 ? "built" : "NOT all built"));
             chunkFrames = 0;
         }
-        while (!orders.isEmpty() && wait == 0 && chunkFrames == 0 && commands.get() == 0 && !RigCounts.busy()) {
+        next = false;
+        while (!orders.isEmpty() && !next && wait == 0 && chunkFrames == 0 && commands.get() == 0 && !RigCounts.busy()) {
             String order = orders.poll().strip();
             if (order.isEmpty()) {
                 continue;
@@ -147,6 +152,7 @@ public final class RigControl {
                 wait = 2;
             }
             case "frames" -> wait = Integer.parseInt(rest);
+            case "next" -> next = true;
             case "chunks" -> {
                 chunkFrames = Math.max(Integer.parseInt(rest), 1);
                 built = 0;
@@ -174,6 +180,7 @@ public final class RigControl {
                 }
                 Files.writeString(Path.of(rest), line.append('\n'), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             }
+            case "airs" -> airs(mc);
             case "heights" -> {
                 java.lang.reflect.Field field = Class.forName("dev.creategalore.bridge.grid.FarHeights").getDeclaredField("words");
                 field.setAccessible(true);
@@ -248,6 +255,35 @@ public final class RigControl {
             }
         }
         return pos;
+    }
+
+    private void airs(Minecraft mc) throws ReflectiveOperationException {
+        java.lang.reflect.Field known = Class.forName("dev.creategalore.bridge.grid.AirWashSources").getDeclaredField("known");
+        known.setAccessible(true);
+        for (Object source : ((java.util.Map<?, ?>) known.get(null)).values()) {
+            StringBuilder line = new StringBuilder("air");
+            for (java.lang.reflect.Field field : source.getClass().getDeclaredFields()) {
+                if (!java.lang.reflect.Modifier.isStatic(field.getModifiers()) && !field.getType().isArray()) {
+                    field.setAccessible(true);
+                    Object value = field.get(source);
+                    line.append(' ').append(field.getName()).append('=')
+                            .append(value == null || field.getType().isPrimitive() ? value : value.getClass().getSimpleName());
+                }
+            }
+            say(line.toString());
+        }
+        Object ships = Class.forName("dev.ryanhcode.sable.api.sublevel.SubLevelContainer")
+                .getMethod("getContainer", net.minecraft.client.multiplayer.ClientLevel.class).invoke(null, mc.level);
+        for (Object ship : (Iterable<?>) ships.getClass().getMethod("getAllSubLevels").invoke(ships)) {
+            Object box = ship.getClass().getMethod("boundingBox").invoke(ship);
+            StringBuilder ends = new StringBuilder();
+            for (String end : new String[] {"minX", "minY", "minZ", "maxX", "maxY", "maxZ"}) {
+                ends.append(' ').append(box.getClass().getMethod(end).invoke(box));
+            }
+            say("ship " + ship.getClass().getSimpleName() + " from and to" + ends + " at "
+                    + ship.getClass().getMethod("logicalPose").invoke(ship));
+        }
+        say("clock " + RigClock.nanos());
     }
 
     private void command(Minecraft mc, String command) {

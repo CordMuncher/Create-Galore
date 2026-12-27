@@ -388,7 +388,10 @@ void main() {
     color.a *= mix(1.0, 0.7, ink);
     // Flames, lava drips, sparks, portal and glow particles come at full brightness: they glow.
     if (light_levels().x > 0.99) {
-        light = max(light, vec3(4.6));
+        light = max(light, vec3(4.0));
+        // So far over white the grade takes the colour out of anything pale: a rocket's blue exhaust came out as a white
+        // wall. Its colour is deepened first, by as much as it has.
+        albedo *= albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 1e-3);
     }
 #endif
     vec3 dir = normalize(v_scene_pos);
