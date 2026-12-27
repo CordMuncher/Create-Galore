@@ -23,6 +23,9 @@ in vec2 v_light;
 in float v_ao;
 flat in int v_block;
 flat in float v_emission;
+#if defined PROGRAM_WATER
+in float v_tall; // an upright face of water: how high it is (blocks)
+#endif
 #if defined PROGRAM_TERRAIN
 in vec4 v_plant; // plants and leaves: the way they are lit from, and how deep in the plant this is (see gbuffers.vsh)
 #endif
@@ -306,6 +309,11 @@ vec4 water_color() {
     spot.levels = light_levels();
     spot.biome = v_color.rgb;
     spot.near = true;
+#if defined PROGRAM_WATER
+    spot.tall = v_tall;
+#else
+    spot.tall = 1.0;
+#endif
     ivec2 at = ivec2(gl_FragCoord.xy);
     vec3 here = (gbufferModelView * vec4(v_scene_pos, 1.0)).xyz;
     spot.under = water_behind(at, here, 64.0);

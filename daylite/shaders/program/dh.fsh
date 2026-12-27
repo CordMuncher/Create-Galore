@@ -63,6 +63,7 @@ void main() {
     spot.levels = v_light;
     spot.biome = v_color.rgb;
     spot.under = under;
+    spot.tall = 1.0;
     spot.near = false;
     vec3 through, n;
     vec3 dir = v_scene_pos / dist;

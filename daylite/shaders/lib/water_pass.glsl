@@ -44,6 +44,7 @@ struct WaterSpot {
     vec2 levels;    // Minecraft's block and sky light
     vec3 biome;     // the biome's water colour (sRGB)
     float under;    // how much water lies behind it along the look (blocks)
+    float tall;     // an upright face: how high it is (blocks)
     bool near;      // Minecraft's own: within reach of the wakes and the shadow map
 };
 
@@ -107,11 +108,17 @@ float shore_edge(WaterSpot spot, float distance_away, float room) {
     vec4 past_x = gbufferProjection * vec4(gbufferModelView[0].xyz, 0.0) * ((gap.x + 0.1) * (f.x < 0.0 ? -1.0 : 1.0));
     vec4 past_z = gbufferProjection * vec4(gbufferModelView[2].xyz, 0.0) * ((gap.y + 0.1) * (f.y < 0.0 ? -1.0 : 1.0));
     float off = wide;
+    vec4 across = vec4(0.0); // from here past the block's other side
     if (gap.x < wide && stands_there(here + past_x)) {
         off = gap.x;
+        across = past_x * (-(1.1 - gap.x) / (gap.x + 0.1));
     }
     if (gap.y < off && stands_there(here + past_z)) {
         off = gap.y;
+        across = past_z * (-(1.1 - gap.y) / (gap.y + 0.1));
+    }
+    if (off < wide && stands_there(here + across)) {
+        full *= 0.15; // a ditch: no wave comes up in it
     }
     float corner = length(gap);
     if (corner < off && stands_there(here + past_x + past_z)) {
@@ -624,9 +631,16 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
         surface.cos_v = max(dot(spot.face, to_eye), 0.0);
         surface.fresnel = fresnel_dielectric(surface.cos_v, inside ? 1.0 / water_ior : water_ior);
         if (spot.near) {
-            vec3 fall = fall_strands(spot.scene, spot.face, distance_away * pixel_angle());
-            cover = inside ? 0.5 * fall.xy : fall.xy;
-            surface.form = vec3(fall.z);
+            // Water falls where it fills its block. The low sides of a stream that spreads over a field are only its thin end:
+            // white, they were a hem all round it.
+            float falls = smoothstep(0.65, 0.85, spot.tall);
+            if (falls > 0.0) {
+                vec3 fall = fall_strands(spot.scene, spot.face, distance_away * pixel_angle());
+                cover = (inside ? 0.5 : 1.0) * falls * fall.xy;
+                surface.form = vec3(mix(1.0, fall.z, falls));
+            } else {
+                surface.fresnel = min(surface.fresnel, 0.02);
+            }
         }
     }
     n = surface.n;
