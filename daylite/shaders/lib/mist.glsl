@@ -137,7 +137,9 @@ Mist mist_along(vec3 dir, float dist) {
         float soft = 0.7 + 0.07 * ground.y + 0.002 * t;
         float ya = y0 + dir.y * a;
         float yb = y0 + dir.y * b;
-        float thick = MIST_BANK * hour * bank * under_top(top, soft, ya, yb)
+        // (Well below the low ground there are only caves, and the hollows under a cliff: none of it lies in there.)
+        float layer = max(under_top(top, soft, ya, yb) - under_top(ground.x - 10.0, 3.0, ya, yb), 0.0);
+        float thick = MIST_BANK * hour * bank * layer
                 * (0.35 + 0.65 * smoothstep(0.0, 48.0, t)) * (1.0 - smoothstep(0.55, 1.0, t / mist_reach));
 #if defined MIST_WASH
         if (thick > 0.0 && t < 160.0) {
