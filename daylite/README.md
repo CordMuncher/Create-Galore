@@ -114,7 +114,7 @@ A file that Daylite needs otherwise leaves the list and becomes its own.
 - `python3 daylite/tools/price_branch.py BRANCH` says what a branch adds to a frame, per program and level, without the game;
   `gpu_stats.py --ways` how long each program is, `memory.py` what a level keeps on the card.
 - `python3 daylite/tools/rig_cost.py run SCENE PACK ...` times packs in the rig, and with `--save` counts what each pass has
-  to do; `frame_price.py` makes milliseconds on three real cards of the two. The top of each file says what its numbers rest on.
+  to do; `rig_cost.py draws VIEW PACK ...` what each pack asks of the processor there; `frame_price.py` makes milliseconds on three real cards of the two. The top of each file says what its numbers rest on.
 - `daylite/build.sh` makes the zip.
 - The rig that runs the real game without a screen is Vector's: `shaderpack2/tools/rig`
   (`OPTS="..." ./sync.sh Daylite ../../../daylite/shaders`).

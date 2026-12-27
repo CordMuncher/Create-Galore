@@ -58,6 +58,10 @@ import java.util.concurrent.atomic.AtomicInteger;
  * meter on|off         the Bridge's cost meter (F10), whose log rig_cost.py reads
  * counts N             how many vertices, triangles, pixels and threads each part of a frame takes, on average over N
  *                      frames (RigCounts; the meter has to be on)
+ * draws N              what each part asks of the driver and how long the game itself takes for it, on average over N frames
+ *                      (RigDraws; the meter has to be on, and the game started with COUNT_GL=1)
+ * idle on|off          the driver does nothing for draws, passes and copies (COUNT_GL=1): a frame then takes as long as the
+ *                      processor needs for it, as beside a fast card, and the picture is empty
  * done TOKEN           writes "done TOKEN" to out.txt
  * </pre>
  */
@@ -108,7 +112,7 @@ public final class RigControl {
         if (commands.get() > 0) {
             return;
         }
-        if (RigCounts.busy()) {
+        if (RigCounts.busy() || RigDraws.busy()) {
             return;
         }
         if (wait > 0) {
@@ -124,7 +128,8 @@ public final class RigControl {
             chunkFrames = 0;
         }
         next = false;
-        while (!orders.isEmpty() && !next && wait == 0 && chunkFrames == 0 && commands.get() == 0 && !RigCounts.busy()) {
+        while (!orders.isEmpty() && !next && wait == 0 && chunkFrames == 0 && commands.get() == 0 && !RigCounts.busy()
+                && !RigDraws.busy()) {
             String order = orders.poll().strip();
             if (order.isEmpty()) {
                 continue;
@@ -217,6 +222,8 @@ public final class RigControl {
                 wait = 2;
             }
             case "counts" -> RigCounts.ask(Integer.parseInt(rest), this::say);
+            case "draws" -> RigDraws.ask(Integer.parseInt(rest), this::say);
+            case "idle" -> RigDraws.idle(rest.equals("on"));
             case "done" -> say("done " + rest);
             default -> say("unknown order: " + order);
         }
