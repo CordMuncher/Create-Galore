@@ -53,12 +53,13 @@ vec3 water_absorption_for(vec3 biome_srgb) {
 // Seen through the surface, what lies under it fades into the water's own colour much sooner than the light going
 // down to it dims: the fine silt and life in real water hide a floor a few blocks down while it is still lit (so
 // shallows stay clear, a sandy floor fades out within about 15 blocks of water, and deep water is a body of its own,
-// a dark navy-teal, instead of a tinted floor or black). water_murk: per block, what it takes off the floor's light
+// a navy, instead of a tinted floor or black). water_murk: per block, what it takes off the floor's light
 // on the way up to the surface besides the water itself; water_murk_glow: how much of what it takes it scatters
-// back towards you (little, and blue-green). Only the surfaces' look at what lies under them takes it (the water
+// back towards you (little, and more blue than green: with more
+// green in it the sea turns to a tropical lagoon). Only the surfaces' look at what lies under them takes it (the water
 // passes); the light going down (shadow.glsl, the lighting pass) and the water round you when you swim don't.
-const vec3 water_murk = vec3(0.15, 0.14, 0.12);
-const vec3 water_murk_glow = vec3(0.012, 0.031, 0.043);
+const vec3 water_murk = vec3(0.15, 0.155, 0.12);
+const vec3 water_murk_glow = vec3(0.009, 0.0165, 0.033);
 
 // What a look through the surface loses per block (water_absorption_for, the scattering and the murk), and what it
 // scatters back towards you per block (the water's own glow), for the biome's water colour.

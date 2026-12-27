@@ -179,7 +179,7 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     // What a shiny surface mirrors is taken off its paint in the same measure (lib/mirror.glsl).
     vec3 share = shines(s) ? mirror_share(s, v) : vec3(0.0);
     paint *= 1.0 - mix(max3(share), 0.55, s.metal);
-    vec3 color = lit_color(parts, burning(paint, s.emission), night_strength(s.sky, parts.sky));
+    vec3 color = lit_color(parts, burning(paint, s.emission), night_strength(s.sky, parts.sky), s.block);
     if (max3(share) > 0.0) {
         vec3 lamps = lamp_light(parts.block);
         color += share * mirrored_light(s, scene, v, parts.sky * parts.shade + lamps);
