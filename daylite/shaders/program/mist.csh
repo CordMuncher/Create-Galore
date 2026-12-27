@@ -86,7 +86,7 @@ void main() {
         // a low sheet, also under a cliff: a tall bank there would hide the shore.
         water /= weight;
         float cover = 0.41 + 0.41 * max(valley, 0.8 * smoothstep(0.1, 0.8, water));
-        float tall = mix(8.0 + 0.4 * min(relief, 40.0), 7.0, smoothstep(0.1, 0.6, water));
+        float tall = mix(8.0 + 0.4 * min(relief, 40.0), 7.0, smoothstep(0.0, 0.25, water));
         result = vec4(floor_y, tall, cover * smoothstep(0.5, 0.95, weight / whole), 1.0);
     }
     vec3 at = vec3(vec2(middle * 4 - cameraPositionInt.xz) - cameraPositionFract.xz, 0.0).xzy;

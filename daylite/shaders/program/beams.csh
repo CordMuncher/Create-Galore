@@ -83,9 +83,11 @@ void main() {
         sun += sun_in_air((vec3(cell - cam) - part + in_cell) * wide);
     }
     vec3 middle = (vec3(cell - cam) - part + 0.5) * wide;
-    sun *= cloud_shadow(middle) / float(asks);
-    // How broken the light is: this place's surroundings, 16 blocks across, against full sun; and for the near box those within
-    // three blocks too, which are dark on all sides but two round the shaft from a window, however sunny it is outside.
+    float cloud = cloud_shadow(middle);
+    sun *= cloud / float(asks);
+    // How broken the light is: this place's surroundings, 16 blocks across, against what the clouds let through; and for the
+    // near box those within three blocks too, which are dark on all sides but two round the shaft from a window, however sunny
+    // it is outside. (A cloud's shade alone breaks nothing: it is hundreds of blocks wide and soft.)
     float round_here = 0.0;
     ivec3 coarse = cell >> (box == 0 ? 2 : 0);
     for (int i = 0; i < 6; i++) {
@@ -93,7 +95,7 @@ void main() {
         o[i >> 1] = (i & 1) * 4 - 2;
         round_here += luminance(was_at(coarse + o, 1).rgb) / 6.0;
     }
-    float broken = smoothstep(0.1, 0.8, 1.0 - round_here);
+    float broken = smoothstep(0.1, 0.8, 1.0 - round_here / max(cloud, 0.1));
     if (box == 0) {
         float close_by = 0.0;
         for (int i = 0; i < 6; i++) {
@@ -101,13 +103,15 @@ void main() {
             o[i >> 1] = (i & 1) * 6 - 3;
             close_by += luminance(was_at(cell + o, 0).rgb) / 6.0;
         }
-        broken = max(broken, smoothstep(0.35, 0.8, 1.0 - close_by));
+        broken = max(broken, smoothstep(0.35, 0.8, 1.0 - close_by / max(cloud, 0.1)));
     }
     vec4 now = vec4(sun, broken);
     vec3 out_there = abs(vec3(cell - cam)) - vec3(beam_cells / 2 - 6);
     if (max3(out_there) < 0.0) {
         vec4 was = was_at(cell, box);
-        now = mix(was, now, mix(0.2, 0.8, smoothstep(0.4, 0.7, max3(abs(now.rgb - was.rgb)))));
+        float follow = mix(0.2, 0.8, smoothstep(0.4, 0.7, max3(abs(now.rgb - was.rgb))));
+        // (What the shares round it say is an average already.)
+        now = mix(was, now, vec4(vec3(follow), max(follow, 0.6)));
     }
     store(slot, box, now);
 }
