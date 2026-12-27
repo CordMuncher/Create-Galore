@@ -27,7 +27,7 @@ void main() {
     }
     float depth = texelFetch(depthtex0, texel, 0).r;
     vec3 view = pixel_to_view(texel, depth);
-    int what = int(texelFetch(colortex1, texel, 0).a * 255.0 + 0.5);
+    int what = int(texelFetch(colortex4, texel, 0).a * 255.0 + 0.5);
     int material = what & 15;
     if (depth >= 1.0 || is_hand_depth(depth) || mat_thin(material) || material == MAT_ENTITY) {
         // No corners in a crown or a meadow (they would draw a line round every leaf), nor on mobs: far off, so no

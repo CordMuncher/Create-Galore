@@ -25,6 +25,7 @@
 #include "/lib/world.glsl"
 
 uniform sampler2D depthtex1;  // the world without what is see-through
+uniform sampler2D colortex4;  // and what each thing in it is (lib/buffers.glsl)
 #if defined DISTANT_HORIZONS || defined PROGRAM_DH_WATER
 uniform sampler2D dhDepthTex1; // Distant Horizons' land without its water
 uniform mat4 dhProjection;
@@ -63,16 +64,22 @@ vec2 splash_ring(vec3 world) {
     return d / max(r, 1e-3) * cos(TAU * x / 0.2) * env * 0.6;
 }
 
+// Whether what shows at a pixel, water and glass left out, is an entity: a mob, a boat.
+bool entity_at(ivec2 at) {
+    return (int(texelFetch(colortex4, at, 0).a * 255.0 + 0.5) & 15) == MAT_ENTITY;
+}
+
 // Whether something stands out of the water at a spot (its place on the screen, clip space), as far as the screen can tell:
-// what is drawn there is about as far off as the spot itself, not the bed behind it, nor something far before it.
+// what is drawn there is about as far off as the spot itself, not the bed behind it, nor something far before it. (Not a
+// mob or a boat: the foam below keeps to the blocks' edges, and by a boat that lies across one it is a white square.)
 bool stands_there(vec4 clip) {
     vec2 at = clip.xy / clip.w;
     if (clip.w < 0.1 || max(abs(at.x), abs(at.y)) > 0.995) {
         return false;
     }
-    float d = texelFetch(depthtex1, ivec2((at * 0.5 + 0.5) * render_size()), 0).r;
-    float shown = gbufferProjection[3][2] / (d * 2.0 - 1.0 + gbufferProjection[2][2]);
-    return shown < clip.w + 0.25 && shown > clip.w - 0.8;
+    ivec2 texel = ivec2((at * 0.5 + 0.5) * render_size());
+    float shown = gbufferProjection[3][2] / (texelFetch(depthtex1, texel, 0).r * 2.0 - 1.0 + gbufferProjection[2][2]);
+    return shown < clip.w + 0.25 && shown > clip.w - 0.8 && !entity_at(texel);
 }
 
 // The soft pale edge water has where it meets the land, a dock or a post, wider as each wave runs up and thin as it draws

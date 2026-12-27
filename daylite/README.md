@@ -58,7 +58,8 @@ and foam; the hours, the sky, the haze and the grade are the painted daylight's.
    it, whether the sun gets there (`lib/surroundings.glsl`). Short rays through the Bridge's copy of the blocks find it out.
 4. The world once, into a G-buffer of 16 bytes a pixel (`lib/buffers.glsl`): colour, normal, light levels, gloss, motion.
 5. One full-screen pass (`program/light.fsh`): light on every surface, the sky, the clouds and the air, in one go.
-6. What is see-through over it. Everything puts the air in front of itself, so no pass comes after it for that.
+6. What is see-through over it. Everything puts the air in front of itself, so no pass comes after it for that. (Water leaves
+   out the inside of a boat itself: Iris holds back the mask Minecraft has for it.)
 7. The hand-off to DLSS or FSR (`program/dlss.fsh`), then bloom and the final grade.
 
 Rays go through the blocks in step 3 only: two dozen for each cell of 2 blocks, a few thousand cells a frame, never one for a

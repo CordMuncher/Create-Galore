@@ -85,7 +85,7 @@ void main() {
 
 uniform float far; // the render distance in blocks
 
-/* RENDERTARGETS: 1,2 */
+/* RENDERTARGETS: 4,2 */
 layout(location = 0) out vec4 out_albedo;
 layout(location = 1) out vec4 out_surface;
 

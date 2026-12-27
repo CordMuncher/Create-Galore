@@ -48,7 +48,7 @@ layout(rgba16f) writeonly uniform image2D cg_bloom_img;
 #if defined BLOOM_DOWN
 #if BLOOM_DOWN == 1
 uniform sampler2D depthtex0;
-uniform sampler2D colortex1;
+uniform sampler2D colortex4;
 uniform sampler2D colortex2; // how much a surface glows (lib/buffers.glsl)
 uniform float near;
 uniform float far;
@@ -87,7 +87,7 @@ float flame_glow(vec2 uv, float near_share) {
         ivec2 q = clamp(low + o, ivec2(0), ivec2(render_size()) - 1);
         float glow = 0.0; // (the sky has none, Distant Horizons' lamps do)
         float drawing;
-        if (texelFetch(colortex1, q, 0).a > 0.0) {
+        if (texelFetch(colortex4, q, 0).a > 0.0) {
             read_glow_code(unpack_two(texelFetch(colortex2, q, 0).z).y, glow, drawing);
             glow = smoothstep(0.1, 0.4, glow);
         }
