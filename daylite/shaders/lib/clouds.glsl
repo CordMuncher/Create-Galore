@@ -283,7 +283,9 @@ vec3 cloud_color(vec3 dir, vec2 rel, float y, float t, vec4 heads, float blur, f
     heads.xyz *= 1.0 - smoothstep(3.0, 9.0, blur);
     heads.yz *= mix(0.3, 1.0, smoothstep(4.0, 40.0, z));
     float turned = dot(heads.yz, way);
-    float lit = smoothstep(-0.2, 0.25, past + mix(0.3, 0.12, p.deck) * turned);
+    // Seen against the light, the side between is dark almost up to the edge.
+    float cos_theta = dot(dir, l);
+    float lit = smoothstep(-0.2, 0.25, past - 0.25 * smoothstep(0.3, 1.0, cos_theta) + mix(0.3, 0.12, p.deck) * turned);
     float facing = smoothstep(-0.4, 1.0, side + 0.9 * turned);
     float tau = 6.0 * (1.0 - lit) + 0.9 * (1.0 - facing)
             // What a small heap turns away from the light lies in its own shade, in full sun too.
@@ -302,8 +304,7 @@ vec3 cloud_color(vec3 dir, vec2 rel, float y, float t, vec4 heads, float blur, f
     float deep = max(within - 6.0, 0.0) * (1.0 - under_base);
     tau += 0.14 * deep;
     // The silver edge: seen towards the light, an outline is thin enough for it to come through.
-    float cos_theta = dot(dir, l);
-    float rim = (1.0 - smoothstep(0.0, 0.5, thick)) * smoothstep(0.0, 0.8, cos_theta) * smoothstep(-0.7, 0.0, past);
+    float rim = (1.0 - smoothstep(0.0, 0.6, thick)) * smoothstep(0.0, 0.8, cos_theta) * smoothstep(-0.7, 0.0, past);
     tau *= 1.0 - 0.85 * rim;
     facing = max(facing, 0.8 * rim);
     // Shade is never one flat tone: it goes a little lighter and darker, as if laid on with a broad brush, and the creases
