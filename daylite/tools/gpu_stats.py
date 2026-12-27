@@ -5,6 +5,9 @@ Each at the four levels, so a line reads: this program, on Low, Medium, High and
 
     python3 daylite/tools/gpu_stats.py [part of a name ...] [--root SHADERS] [--levels low,ultra] [--json OUT]
                                        [--also NAME=VALUE ...]   (options on top of the level's)
+                                       [--worlds]                the Nether's and the End's programs too
+                                       [--ways]                and what each way through the long programs costs: a kind
+                                                                 of block, the sky, near and far land
 
 cycles: the compiler's guess of how long a wave keeps a core busy (its loops counted as eight turns, half of each branch);
 tex: texture and image looks in the code (a loop's counted once); regs: vector registers. AMD's numbers are for comparing a
@@ -250,12 +253,12 @@ class Card:
                 pAttachments=[vk.VkPipelineColorBlendAttachmentState(blendEnable=vk.VK_FALSE, colorWriteMask=15)] * 3))], None)[0]
 
 
-def measure_all(root, wanted, levels, also):
+def measure_all(root, wanted, levels, also, worlds=False):
     """{program: {level: {stage: {statistic: value}}}}"""
     names = sorted({p.stem for p in root.iterdir() if p.suffix in (".vsh", ".fsh", ".csh")} | {
-        f"{d}/{p.stem}" for d in ("world-1", "world1") if (root / d).is_dir() for p in (root / d).iterdir()
+        f"{d}/{p.stem}" for d in ("world-1", "world1") if worlds and (root / d).is_dir() for p in (root / d).iterdir()
         if p.suffix in (".vsh", ".fsh", ".csh")})
-    names = [n for n in names if not n.split("/")[-1].startswith("clrwl") and (any(w in n for w in wanted) if wanted else "/" not in n)]
+    names = [n for n in names if not n.split("/")[-1].startswith("clrwl") and (not wanted or any(w in n for w in wanted))]
     every = levels_of(root)
     tmp = tempfile.mkdtemp(prefix="daylite_stats_")
 
@@ -282,18 +285,70 @@ def measure_all(root, wanted, levels, also):
     return out
 
 
+def kinds_of_blocks(root):
+    """{kind: its number in lib/blocks.glsl}: one of each that takes another way through the chunks' programs."""
+    text = (root / "lib" / "blocks.glsl").read_text()
+    number = lambda name: int(next(filter(None, re.search(rf"#define {name} (\d+)|const int {name} = (\d+)", text).groups())))
+    return {"stone": 0, "turf": number("BLOCK_TURF"), "grass": number("BLOCK_GRASS"), "leaves": number("BLOCK_LEAVES"),
+            "torch": number("BLOCK_LIGHT"), "lava": number("BLOCK_LIGHT") + number("KIND_LAVA")}
+
+
+# Other programs that hold several ways, of which a pixel takes one: {way: [(pattern, replacement)]}.
+SHOWS = r"int shows = pixel_shows\(texel, view\);"
+AFTER_UPSCALER = (r"frame_full_size\(\) \?", "true ?")  # DLSS or FSR has brought the frame up to the window's size
+OTHER_WAYS = {
+    "deferred1": {way: [(SHOWS, f"pixel_shows(texel, view); const int shows = {n};")] for n, way in enumerate(("sky", "near", "far"))},
+    "composite3": {"day": [AFTER_UPSCALER, (r"g_night > 0\.0", "false")], "night": [AFTER_UPSCALER]},
+    "final": {"after the upscaler": [AFTER_UPSCALER]},
+    "gbuffers_water": {"water": [(r"flat in int v_block;", "const int v_block = 40000;"), (r"v_block == BLOCK_WATER\b", "true")],
+                       "glass": [(r"flat in int v_block;", "const int v_block = 0;")]},
+}
+
+
+def measure_ways(root, levels, also):
+    """{program: {level: {way: {stage: cycles}}}}: the programs with one thing written in that a pixel or a corner would
+    decide by, so what is left is the way that kind of pixel takes. The chunks' by the block's number, with no machine or
+    person near it (lib/wash.glsl). (A whole program's cycles count every way at once, half each.)"""
+    every, card, tmp, out = levels_of(root), Card(), tempfile.mkdtemp(prefix="daylite_ways_"), {}
+    chunks = {kind: [(r"flat in int (vs?_block);", rf"const int \1 = {number};"),
+                     (r"flat in float v_emission;", "const float v_emission = %.1f;" % (kind in ("torch", "lava"))),
+                     (r"in vec4 mc_Entity;", f"const vec4 mc_Entity = vec4({number}.0);"),
+                     (r"flat out (int vs?_block|float v_emission);", r"\1;"),
+                     (r"return texelFetch\(cg_palette_tex, ivec2\(column[^;]*;", "return 0u;")]
+              for kind, number in kinds_of_blocks(root).items()}
+    for name, ways in {"gbuffers_terrain": chunks, "shadow_cutout": chunks, **OTHER_WAYS}.items():
+        for level in levels:
+            stages = files_of(root, name, {**every.get(level, {}), **also})
+            for way, changes in ways.items():
+                fixed = []
+                for stage, text in stages:
+                    for pattern, to in changes:
+                        text = re.sub(pattern, to, text)
+                    fixed.append((stage, text))
+                try:
+                    got = card.measure(compile_spirv(fixed, tmp))
+                except RuntimeError as e:
+                    print(f"{name} [{level}], {way}: {e}", file=sys.stderr)
+                    continue
+                out.setdefault(name, {}).setdefault(level, {})[way] = {s: v["Inverse Throughput"] for s, v in got.items()}
+    return out
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("names", nargs="*")
     a.add_argument("--root", type=pathlib.Path, default=PACK / "shaders")
     a.add_argument("--levels", default="low,medium,high,ultra")
     a.add_argument("--also", nargs="*", default=[])
+    a.add_argument("--worlds", action="store_true")
+    a.add_argument("--ways", action="store_true")
     a.add_argument("--json", type=pathlib.Path)
     a = a.parse_args()
     levels = a.levels.split(",")
-    found = measure_all(a.root.resolve(), a.names, levels, dict(o.split("=") for o in a.also))
+    found = measure_all(a.root.resolve(), a.names, levels, dict(o.split("=") for o in a.also), a.worlds)
+    ways = measure_ways(a.root.resolve(), levels, dict(o.split("=") for o in a.also)) if a.ways else {}
     if a.json:
-        a.json.write_text(json.dumps(found))
+        a.json.write_text(json.dumps({**found, **({"ways": ways} if ways else {})}))
     print("%-24s%-6s" % ("cycles / instructions / tex / regs", "") + "".join("%25s" % l for l in levels))
     for name, by_level in found.items():
         for stage in ("vert", "frag", "comp"):
@@ -303,6 +358,11 @@ def main():
                 cells.append("%6d /%5d /%3d /%3d" % (s["Inverse Throughput"], s["Instructions"], s["reads"], s["VGPRs"]) if s else "-")
             if any(c != "-" for c in cells):
                 print("%-28s%-6s" % (name, stage) + "".join("%25s" % c for c in cells))
+    for name, by_level in ways.items():
+        print("\n%-28s%-6s" % (name + ", cycles", "") + "".join("%25s" % l for l in levels))
+        for kind in by_level[levels[0]]:
+            for stage in by_level[levels[0]][kind]:
+                print("%-28s%-6s" % (kind, stage) + "".join("%25d" % by_level[l][kind][stage] for l in levels if kind in by_level.get(l, {})))
 
 
 if __name__ == "__main__":
