@@ -50,6 +50,9 @@ add("begin3_c", {"csh": "water_maps.csh"}, ["WATER_DISCS"], sky_only=True)
 add("begin4", {"csh": "clouds.csh"}, sky_only=True)
 # The lamps' coloured light, a step a frame (COLORED_LIGHT).
 add("begin5", {"csh": "colored_light.csh"})
+# The sixteen lamps nearest you, for their paths on the water and their halos (COLORED_LIGHT).
+add("begin5_a", {"csh": "near_lamps.csh"}, ["LAMPS_FIND"])
+add("begin6", {"csh": "near_lamps.csh"}, ["LAMPS_CHOOSE"])
 
 # The sun's shadow map (SUN_SHADOWS).
 add("shadow", {"vsh": "shadow.vsh", "fsh": "shadow.fsh"})

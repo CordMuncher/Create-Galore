@@ -324,7 +324,7 @@ void main() {
     float open = vanilla_sky_share(light_levels().y) * smoothstep(-0.1, 0.15, r.y);
     vec3 seen = light * 0.15;
     if (open > 0.0) {
-        seen = mix(seen, reflect_sky(r, v_scene_pos, 0.05), open);
+        seen = mix(seen, mirrored_sky(r, v_scene_pos, 0.05), open);
     }
     out_color = vec4(mix(out_color.rgb, seen, mirrors), mix(color.a, 1.0, mirrors));
 #endif

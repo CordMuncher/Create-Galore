@@ -7,7 +7,7 @@
 #include "/lib/frame.glsl"
 #include "/lib/world.glsl"
 #include "/lib/far_shadow.glsl"
-#include "/lib/sky.glsl"
+#include "/lib/sky_mirror.glsl"
 #include "/lib/waves.glsl"
 #define WRITE_WATER_MAPS
 #include "/lib/water_maps.glsl"
@@ -150,45 +150,102 @@ void main() {
 
 #if defined WATER_DISCS
 
+#include "/lib/shadow.glsl"
+
 layout(local_size_x = 8, local_size_y = 8) in;
-const ivec3 workGroups = ivec3(32, 16, 1);
+const ivec3 workGroups = ivec3(32, 40, 1);
+
+// The mirrored sky up a direction: painted in today's weather, by night with the moon's glow, and the clouds on it. No
+// stars and no disc: broken up by the waves they would only sparkle, and the road of light has the disc's.
+vec3 mirrored(vec3 dir, bool soft) {
+    vec3 c = sky_look(sky_air_seen(dir), dir);
+    if (g_night > 0.0) {
+        c += moon_glow(dir, air_transmittance(camera_radius(cameraPosition.y), dir.y)) * (1.0 - rainStrength);
+    }
+#if defined VOLUME_CLOUDS
+    if (clouds_here()) {
+        vec4 clouds = soft ? mirror_read(mirror_place(dir, mirror_soft_size), mirror_soft_origin, mirror_soft_size)
+                           : mirror_read(mirror_place(dir, mirror_size), mirror_origin, mirror_size);
+        vec3 all_of = c * clouds.a + clouds.rgb;
+        // A cloud brighter than the sky round it stands out less in the water (lib/sky_mirror.glsl).
+        float over = clamp(luminance(all_of) / max(luminance(c), 1e-5) - 1.0, 0.0, 1.0);
+        c = mix(c, all_of, mix(1.0, mirror_cloud_share, over));
+    }
+#endif
+    return c;
+}
+
+// The direction up at a disc's texel: the height goes with the square of how far in from the rim it is.
+vec3 disc_dir(ivec2 texel, int size) {
+    vec2 v = (vec2(texel) + 0.5 - float(size / 2)) / float(size / 2 - 1);
+    float out_there = min(length(v), 1.0);
+    float up = sqr(1.0 - out_there);
+    vec2 way = length(v) > 1e-4 ? normalize(v) : vec2(1.0, 0.0);
+    return vec3(way.x * sqrt(1.0 - up * up), up, way.y * sqrt(1.0 - up * up));
+}
+
+// How much room the swell has: it builds where the water is open for some 20 blocks, up-wind above all. (By how much of that
+// ground is water, so a dock or a hull out on it takes next to nothing.)
+float swell_room(vec2 at, float level) {
+    vec2 up_wind = -normalize(vec2(wind_way));
+    float room = 0.0;
+    for (int k = 0; k < 15; k++) {
+        float turn = float(k) * 2.39996;
+        vec2 off = vec2(cos(turn), sin(turn)) * 18.0 * sqrt((float(k) + 0.5) / 15.0) + up_wind * 6.0;
+        float h = ground_at(at + off);
+        room += !far_known(h) || h < level ? 1.0 / 15.0 : 0.0;
+    }
+    return smoothstep(0.3, 0.8, room);
+}
 
 void main() {
     ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
-    bool of_sky = texel.x < disc_size;
-    vec2 v = (vec2(texel & (disc_size - 1)) + 0.5 - float(disc_size / 2)) / disc_radius;
-    float out_there = length(v);
-    vec2 way = v / max(out_there, 1e-4);
-    out_there = min(out_there, 1.0);
-    vec4 result;
-    if (of_sky) {
-        // The painted sky in today's weather, and by night the moon's glow. No stars and no disc: broken up by the waves
-        // they would only sparkle, and the road of light has the disc's.
-        float up = sqr(1.0 - out_there);
-        vec3 dir = vec3(way.x * sqrt(1.0 - up * up), up, way.y * sqrt(1.0 - up * up));
-        vec3 c = sky_look(sky_air_seen(dir), dir);
-        if (g_night > 0.0) {
-            c += moon_glow(dir, air_transmittance(camera_radius(cameraPosition.y), up)) * (1.0 - rainStrength);
-        }
-        result = vec4(c, 1.0);
-    } else {
-        float far_off = skyline_far(out_there * 64.0);
-        vec3 scene = vec3(way.x * far_off, 0.0, way.y * far_off);
-        // A gust narrower than the map can hold counts as the average one.
-        float gust = water_gust(scene, (far_off + skyline_step) * (skyline_grow - 1.0));
-        float level = level_over(ground_at(scene.xz));
-        // The swell builds over 3 to 18 blocks of open water up-wind, as Vector has it, asked a little to each side too.
-        vec2 up_wind = -normalize(vec2(wind_way));
-        float room = 0.0;
-        for (int k = 0; k < 12; k++) {
-            float off = float(k % 4 + 1) * 4.5 - 1.5;
-            vec2 aside = vec2(-up_wind.y, up_wind.x) * (float(k / 4) - 1.0) * 0.5;
-            float h = ground_at(scene.xz + (up_wind + aside) * off);
-            room += !far_known(h) || h < level ? 1.0 / 12.0 : 0.0;
-        }
-        result = vec4(gust, water_chop(scene), smoothstep(0.35, 1.0, room), 1.0);
+    if (texel.y < 64) {
+        // A quarter of the sky's rows a frame: it changes slowly.
+        texel.y = texel.y * 4 + (frameCounter & 3);
+        imageStore(cg_sky_img, sky_disc_origin + texel, vec4(mirrored(disc_dir(texel, sky_disc_size), false), 1.0));
+        return;
     }
-    imageStore(cg_sky_img, sky_disc_origin + texel, result);
+    texel.y -= 64;
+    if (texel.y >= disc_size) {
+        // Under the wind and the land: what the sun does, and the soft sky beside it.
+        texel.y -= disc_size;
+        if (texel.x >= soft_disc_origin.x) {
+            texel.x -= soft_disc_origin.x;
+            if (all(lessThan(texel, ivec2(soft_disc_size)))) {
+                imageStore(cg_sky_img, soft_disc_origin + texel, vec4(mirrored(disc_dir(texel, soft_disc_size), true), 1.0));
+            }
+        } else if (texel.y < 128) {
+            vec2 v = (vec2(texel) + 0.5 - float(disc_size / 2)) / float(disc_size / 2 - 1);
+            vec2 at = normalize(v + vec2(1e-6, 0.0)) * skyline_far(min(length(v), 1.0) * 64.0);
+            vec3 scene = vec3(at.x, level_over(ground_at(at)) - cameraPosition.y, at.y);
+            vec2 land = far_sun(scene);
+#if defined SHADOW_MAP
+            float in_map = length((shadowProjection * vec4((shadowModelView * vec4(scene, 1.0)).xyz, 1.0)).xy);
+            land.x = mix(land.y, land.x, smoothstep(0.75, 0.98, in_map));
+#endif
+            imageStore(cg_sky_img, sun_disc_origin + texel, vec4(land.x, 0.0, 0.0, 1.0));
+        }
+        return;
+    }
+    vec2 v = (vec2(texel & (disc_size - 1)) + 0.5 - float(disc_size / 2)) / float(disc_size / 2 - 1);
+    float out_there = min(length(v), 1.0);
+    vec2 way = normalize(v + vec2(1e-6, 0.0));
+    float row = out_there * 64.0;
+    if (texel.x >= disc_size) {
+        // The skyline's strip (as the last frame left it), laid out as a disc.
+        float round_it = atan(way.y, way.x) / TAU;
+        vec2 at = vec2((round_it - floor(round_it)) * float(skyline_size.x - 2) + 1.0, clamp(row, 0.0, float(skyline_size.y - 1)) + 0.5);
+        imageStore(cg_sky_img, wind_disc_origin + texel, textureLod(cg_sky_tex, (at + vec2(skyline_origin)) / vec2(sky_atlas_size), 0.0));
+        return;
+    }
+    float far_off = skyline_far(row);
+    vec3 scene = vec3(way.x * far_off, 0.0, way.y * far_off);
+    float level = level_over(ground_at(scene.xz));
+    scene.y = level - cameraPosition.y;
+    // A gust narrower than the map can hold counts as the average one.
+    float gust = water_gust(scene, (far_off + skyline_step) * (skyline_grow - 1.0));
+    imageStore(cg_sky_img, wind_disc_origin + texel, vec4(gust, water_chop(scene), swell_room(scene.xz, level), cloud_shadow(scene)));
 }
 
 #endif

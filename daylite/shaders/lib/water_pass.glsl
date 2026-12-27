@@ -2,8 +2,8 @@
 // far sea is the same water as the near one. Its waves, its own colour, its crests and the road of light on it are
 // lib/water_shade.glsl's, which both packs share; the ripples of what moves through it (lib/wakes.glsl) and what a
 // propeller does to it (lib/water_wash.glsl) too. What it mirrors and what shows from under it is Daylite's own:
-// - Every level mirrors the painted sky, the clouds (from their map, program/clouds.csh) and the skyline of the land behind
-//   the water (lib/water_maps.glsl), each with a single read. Low is laid over what is under it by its alpha.
+// - Every level mirrors the painted sky with its clouds, and the skyline of the land behind the water, each with a single
+//   read of a small map (lib/water_maps.glsl). Low is laid over what is under it by its alpha.
 // - From Medium on it draws what is under it itself, bent by its waves, from the scene kept before the air went over it
 //   (colortex5), and the land in the mirror takes its colours from the screen where it is in view.
 // - From High on a look along the screen finds what really stands there: the dock, the ship, the trees on the shore. Where
@@ -17,11 +17,11 @@
 #include "/lib/settings.glsl"
 #include "/lib/light.glsl"
 #include "/lib/air.glsl"
-#include "/lib/sky_mirror.glsl"
 #include "/lib/water_shade.glsl"
 #include "/lib/wakes.glsl"
 #include "/lib/water_wash.glsl"
 #include "/lib/water_maps.glsl"
+#include "/lib/near_lamps.glsl"
 
 uniform sampler2D depthtex1;  // the world without what is see-through
 #if defined DISTANT_HORIZONS || defined PROGRAM_DH_WATER
@@ -59,6 +59,23 @@ vec2 splash_ring(vec3 world) {
     return d / max(r, 1e-3) * cos(TAU * x / 0.2) * env * 0.6;
 }
 
+// The soft pale edge water has where it meets the land, wider as each wave runs up and thin as it draws back. Only where a
+// block further out it is still shallow: the posts of a dock and a ship's side stand in deep water, and stay clean.
+float shore_edge(WaterSpot spot, vec3 to_eye, float distance_away) {
+    float edge = spot.under * abs(to_eye.y);
+    if (edge > 0.5) {
+        return 0.0;
+    }
+    vec2 out_there = gl_FragCoord.xy - vec2(0.0, 1.2 / max(distance_away * pixel_angle(), 1e-4) * max(abs(to_eye.y), 0.15));
+    float depth = texelFetch(depthtex1, ivec2(max(out_there, vec2(0.5))), 0).r;
+    vec4 bed = gbufferProjectionInverse * vec4(out_there / render_size() * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+    float deep = spot.scene.y - view_to_scene(bed.xyz / bed.w).y;
+    float shallow = 1.0 - smoothstep(1.6, 3.2, deep);
+    float lap = 0.5 + 0.5 * sin(TAU * frameTimeCounter / 6.0 + 0.35 * (spot.scene.x + cameraPosition.x) + 0.21 * (spot.scene.z + cameraPosition.z));
+    return (0.18 + 0.3 * lap) * (1.0 - smoothstep(0.04, 0.14 + 0.3 * lap, edge)) * smoothstep(0.3, 0.7, spot.levels.y)
+            * shallow * (1.0 - smoothstep(24.0, 56.0, distance_away));
+}
+
 // Falling water, for the upright faces of water: strands that tear and run down. How much of it is white (x) and how full
 // of air it is (y), as foam_cover gives it for a level one, and how thick the strand is (z, about 1: for its light).
 // (Vector knows where a fall starts and lands and stretches its strands by that; here they fall at one speed.)
@@ -77,30 +94,79 @@ vec3 fall_strands(vec3 scene_pos, vec3 face, float footprint) {
     return vec3(0.84 * smoothstep(hole * 0.75, hole * 0.75 + 0.5, amount), 0.85, 1.25 - 0.5 * hole);
 }
 
+// lib/waves.glsl's water_waves, the same waves worked out with half the arithmetic: it is the dearest part of open water.
+// Low leaves out the finest band (it counts as roughness) and the open sea's two longest.
+Waves waves_at(vec2 local, float strength, float swell, float rain, float footprint, float gust, float sharp) {
+    const float way_len = length(vec2(wind_way));
+    vec2 q = vec2(local.x * float(wind_way.x) + local.y * float(wind_way.y), local.y * float(wind_way.x) - local.x * float(wind_way.y));
+    float long_ones = swell * swell * swell;
+    Waves w;
+    w.slope = vec2(0.0);
+    w.seen = 0.0;
+    w.rough = 0.0;
+    w.swell = vec2(0.0);
+    w.crest = 0.0;
+    w.shape = 0.0;
+#if WATER_QUALITY == 0
+    const int last = 5;
+    w.rough = sqr(wave_steep[6] * strength * gust * mix(1.0, wave_rain[6], rain));
+#else
+    const int last = wave_bands_all - 1;
+#endif
+    for (int k = 0; k <= last; k++) {
+        bool is_long = k < 3 || k >= 7;
+        float steep = wave_steep[k] * strength;
+        steep *= k >= 7 ? long_ones : k >= 3 ? gust * (1.0 + (wave_rain[k] - 1.0) * rain) : k == 0 ? swell
+                : k == 1 ? 0.35 + 0.65 * swell : 0.7 + 0.3 * swell;
+        float t = clamp(footprint * (8.0 * way_len / wave_span[k] / 0.33) - 0.12 / 0.33, 0.0, 1.0);
+        float shown = 1.0 - t * t * (3.0 - 2.0 * t);
+        float spread = steep * steep;
+        w.rough += spread - shown * spread;
+        w.seen += k >= 7 ? 0.0 : shown * spread;
+        steep *= shown * wave_tex_peak;
+        if (steep <= 1e-4) {
+            continue;
+        }
+        vec2 swing = vec2(TAU * fract(frameTimeCounter * (wave_swings[k] / 3600.0)));
+        swing = sin(swing + vec2(0.0, 0.5 * PI));
+        vec4 v = textureLod(cg_water_waves, wave_uv(q, k), 0.0);
+        // (Its bytes are 0..1 for -1..1: the half they are off is taken out of the turned sum at once.)
+        float off = swing.x + swing.y;
+        vec2 s = 2.0 * (v.xy * swing.y + v.zw * swing.x) - off;
+        float up = 2.0 * (v.z * swing.y - v.x * swing.x) - (swing.y - swing.x);
+        w.crest += up * steep * (is_long ? 1.0 : 0.35);
+        s *= steep * clamp(1.0 + sharp * wave_tex_peak * up, 0.3, 1.8);
+        w.slope += (k & 1) == 0 ? s : vec2(s.x, -s.y);
+        if (is_long) {
+            w.swell += (k & 1) == 0 ? s : vec2(s.x, -s.y);
+        }
+    }
+    // Back to the world's x and z.
+    const vec2 along = vec2(wind_way) / way_len;
+    w.slope = along * w.slope.x + vec2(-along.y, along.x) * w.slope.y;
+    w.swell = along * w.swell.x + vec2(-along.y, along.x) * w.swell.y;
+    return w;
+}
+
 // The waves there as a look sees them: lib/water_shade.glsl's water_waves_seen, with the gusts, the chop and the swell's
-// room from the map of the wind instead of worked out here.
-Waves waves_on_water(vec3 scene, vec3 to_eye, float open, float rain, out float footprint, out float caps) {
+// room from the maps instead of worked out here.
+Waves waves_on_water(vec3 scene, vec3 to_eye, float open, float rain, WaterWeather wind, out float footprint, out float caps) {
     float far_off = length(scene);
     float grazing = abs(to_eye.y);
     footprint = far_off * pixel_angle() * pow(max(grazing, 0.01), -0.8);
-#if defined SUNLIGHT
-    vec3 wind = wind_on_water(scene);
-#else
-    const vec3 wind = vec3(1.0);
-#endif
-    float strength = WATER_WAVES * mix(0.3, 1.0, open) * wind.y;
+    float strength = WATER_WAVES * mix(0.3, 1.0, open) * wind.chop;
     vec2 local = water_local(scene);
     float shape = smoothstep(18.0, 64.0, far_off);
 #if WATER_QUALITY >= 1
     float relief = shape * (1.0 - smoothstep(80.0, 260.0, far_off)) * smoothstep(0.03, 0.12, grazing);
-    if (relief > 0.0 && wind.z > 0.1 && to_eye.y > 0.0) {
-        local += to_eye.xz / max(grazing, 0.12) * relief * wave_height(local, strength, wind.z);
+    if (relief > 0.0 && wind.room > 0.1 && to_eye.y > 0.0) {
+        local += to_eye.xz / max(grazing, 0.12) * relief * wave_height(local, strength, wind.room);
     }
 #endif
-    float gust = mix(clamp(wind.x, 0.8, 1.05), wind.x, smoothstep(16.0, 96.0, far_off));
-    Waves w = water_waves(local, strength, wind.z, rain, footprint, mix(1.0, gust, open), 0.45 * shape);
+    float gust = mix(clamp(wind.gust, 0.8, 1.05), wind.gust, smoothstep(16.0, 96.0, far_off));
+    Waves w = waves_at(local, strength, wind.room, rain, footprint, mix(1.0, gust, open), 0.45 * shape);
     w.shape = shape;
-    caps = wave_caps(w.swell, strength * gust, wind.z, footprint, local);
+    caps = wave_caps(w.swell, strength * gust, wind.room, footprint, local);
     float flatter = mix(0.5, 1.0, smoothstep(0.0, 0.25, grazing));
     w.slope *= flatter;
     w.rough += w.seen * (1.0 - flatter * flatter);
@@ -110,69 +176,67 @@ Waves waves_on_water(vec3 scene, vec3 to_eye, float open, float rain, out float 
 // --- The light -------------------------------------------------------------------------------------------------------
 
 // How much of the sun gets to the water past the land: one soft look at the shadow map (a wave throws the edge of a shadow
-// about further than four more would smooth it), and past the map the lie of the land.
-float sun_on_water(vec3 scene, vec2 slope, float sky, bool near) {
+// about further than four more would smooth it), and past the map the lie of the land (far_land).
+float sun_on_water(vec3 scene, vec2 slope, float sky, bool near, float far_land) {
     float beyond = sun_by_sky_light(sky);
-    vec2 land = far_sun(scene);
 #if defined SHADOW_MAP
     if (near) {
         vec3 at = scene + vec3(slope.x, 0.12, slope.y);
         vec3 clip = (shadowProjection * vec4((shadowModelView * vec4(at, 1.0)).xyz, 1.0)).xyz;
         float fade = smoothstep(0.75, 0.98, length(clip.xy));
         if (fade < 1.0) {
-            vec3 c = shadow_warp_clip(clip) * 0.5 + 0.5;
-            float lit = texture(shadowtex1HW, c) * smoothstep(0.05, 0.3, sky) * land.y;
-            return mix(lit, beyond * land.x, fade);
+            float lit = texture(shadowtex1HW, shadow_warp_clip(clip) * 0.5 + 0.5) * smoothstep(0.05, 0.3, sky);
+            beyond = mix(lit, beyond, fade);
         }
     }
 #endif
-    return beyond * land.x;
+    return beyond * far_land;
 }
+
+#if defined COLORED_LIGHT
+// The near lamps' paths of light on it (lib/near_lamps.glsl): each one's mirror image, drawn out towards you by the waves,
+// worked out from how their slopes are spread (n: the surface's normal with the waves a pixel shows; rough: the variance
+// of the rest), so it is there in every frame, where a look off the water would only meet so small a thing now and then.
+vec3 lamp_paths(vec3 scene, vec3 to_eye, vec3 n, float rough, float fresnel) {
+    vec3 sum = vec3(0.0);
+    vec2 slope = n.xz / max(n.y, 0.1);
+    float spread = rough + 0.004;
+    for (int i = 0; i < near_lamps; i++) {
+        vec3 lamp, light;
+        if (!near_lamp(i, lamp, light)) {
+            break;
+        }
+        vec3 to = lamp - scene;
+        float d2 = dot(to, to);
+        if (to.y <= 0.0 || d2 > 1600.0) {
+            continue;
+        }
+        vec3 h = normalize(to * inversesqrt(d2) + to_eye); // the tilt that mirrors the lamp to you
+        vec2 off = h.xz / max(h.y, 1e-3) - slope;
+        float share = exp(-dot(off, off) / spread) / (PI * spread);
+        float strength = 30.0 / (d2 + 30.0) * share / (4.0 * max(dot(n, to_eye), 0.05) * sqr(sqr(max(h.y, 0.1))));
+        // Never brighter than the lamp's own mirror image, and in a deeper, yellower version of its colour: the water's
+        // blue is under it, which would else turn amber to pink.
+        light *= light / max(max3(light), 1e-4) * vec3(1.0, 1.35, 0.4);
+        sum += light * (1.0 - exp(-strength)) * (1.0 - smoothstep(900.0, 1600.0, d2));
+    }
+    // From afar, where water mirrors the most and a whole row of lamps falls into one spot, it stays under their own
+    // brightness.
+    sum *= 2.0 * fresnel;
+    return sum / (1.0 + 1.2 * max3(sum));
+}
+#endif
 
 // --- What it mirrors -------------------------------------------------------------------------------------------------
 
-// The clouds from their map (lib/sky_mirror.glsl has its layout), blended by the hardware. It wraps round due east: there
-// the last column and the first are blended by hand.
-vec4 mirror_look(vec2 at, ivec2 origin, ivec2 size) {
-    vec2 whole = 1.0 / vec2(sky_atlas_size);
-    at.y = clamp(at.y, 0.0, float(size.y) - 1.0) + 0.5;
-    vec4 c = textureLod(cg_sky_tex, (vec2(origin) + vec2(clamp(at.x + 0.5, 0.5, float(size.x) - 0.5), at.y)) * whole, 0.0);
-    if (at.x < 0.0 || at.x > float(size.x) - 1.0) {
-        float f = at.x < 0.0 ? at.x + 1.0 : at.x - float(size.x) + 1.0; // 0 the last column .. 1 the first
-        vec4 last = textureLod(cg_sky_tex, (vec2(origin) + vec2(float(size.x) - 0.5, at.y)) * whole, 0.0);
-        vec4 first = textureLod(cg_sky_tex, (vec2(origin) + vec2(0.5, at.y)) * whole, 0.0);
-        c = mix(last, first, f);
-    }
-    return c;
-}
-
 #if defined SUNLIGHT
-// The sky as water mirrors it, and its clouds. spread: how far (radians) the waves too fine to see scatter the look.
+// The sky and its clouds along a mirrored look. spread: how far (radians) the waves too fine to see scatter it.
 vec3 mirrored_sky(vec3 r, vec3 from, float spread) {
-    vec3 c = sky_on_water(r);
-#if defined VOLUME_CLOUDS
-    if (clouds_here()) {
-        // Where the look gets to the clouds' height, from the point the map was worked out at.
-        vec3 p = vec3(from.x, from.y + cameraPosition.y - mirror_sea, from.z);
-        float h = cloud_layer() + mirror_clouds - mirror_sea;
-        vec3 d = p.y < h ? normalize(p + r * ((h - p.y) / max(r.y, 1e-3))) : r;
-        float soft = smoothstep(0.03, 0.25, spread);
-        // (Half way soft, both are asked; most water is one or the other.)
-        vec4 clouds = vec4(0.0);
-        if (soft < 0.95) {
-            clouds = mirror_look(mirror_place(d, mirror_size), mirror_origin, mirror_size);
-        }
-        if (soft > 0.05) {
-            vec4 smooth_clouds = mirror_look(mirror_place(d, mirror_soft_size), mirror_soft_origin, mirror_soft_size);
-            clouds = soft < 0.95 ? mix(clouds, smooth_clouds, soft) : smooth_clouds;
-        }
-        vec3 all_of = c * clouds.a + clouds.rgb;
-        // A cloud brighter than the sky round it stands out less in the water (lib/sky_mirror.glsl).
-        float over = clamp(luminance(all_of) / max(luminance(c), 1e-5) - 1.0, 0.0, 1.0);
-        c = mix(c, all_of, mix(1.0, mirror_cloud_share, over));
-    }
-#endif
-    return c;
+    // Followed from its own spot on the water up to the clouds' height, and the map read towards where it gets there: so
+    // each stretch of water mirrors the clouds over it, and they hold still on it as you climb or drop.
+    float h = cloud_layer() + 30.0 - from.y - cameraPosition.y;
+    vec3 d = h > 0.0 ? normalize(vec3(from.x, max(from.y + cameraPosition.y - 63.0, 0.0), from.z) + r * (h / max(r.y, 1e-3))) : r;
+    return sky_on_water(d, smoothstep(0.03, 0.25, spread));
 }
 
 // A thing in the mirror, dist blocks from the water, under the haze of that way (lib/haze.glsl's, with the sky that is
@@ -211,22 +275,36 @@ float scene_ahead(ivec2 at, out bool lod) {
 }
 #endif
 
-// The land in the mirror: what of the look it hides (a) and its colour before the air. behind: the sky there.
-vec4 mirrored_land(vec3 scene, vec3 r, float spread, vec3 behind, out float far_off) {
-    Skyline land = skyline_behind(scene, r);
+// The land in the mirror as a painter sets it down. A tone darker and quieter than the land itself, so the water stays one
+// thing: a sunlit meadow on a blue sea is a yellow stain. And under a high cliff the water keeps some of the sky over it,
+// the higher up the look goes: all of the cliff, true to the last block, would leave it dead. What stands close by (a
+// dock, a ship, the trees on the bank) is mirrored whole, in its own colours.
+vec3 land_tone(vec3 c, float dist) {
+    float far_off = smoothstep(12.0, 48.0, dist);
+    return mix(c, mix(vec3(luminance(c)), c, 0.6) * vec3(0.66, 0.74, 0.78), far_off);
+}
+
+float land_kept(vec3 r, float dist) {
+    float up = r.y / max(length(r.xz), 1e-3);
+    return 1.0 - 0.85 * smoothstep(0.22, 0.55, up) * smoothstep(12.0, 48.0, dist);
+}
+
+// The land in the mirror: what of the look it hides (a) and its colour before the air.
+vec4 mirrored_land(vec3 scene, WaterPlace place, vec3 r, float spread, out float far_off) {
+    Skyline land = skyline_behind(place, scene, r);
     far_off = land.far_off;
     float up = r.y / max(length(r.xz), 1e-3);
     float soft = 0.012 + 0.25 * spread;
     float cover = smoothstep(-soft, soft, land.rise - up);
     // Right behind the water the map's 4 blocks are too coarse to be a shore.
-    cover *= smoothstep(6.0, 20.0, land.far_off);
+    cover *= smoothstep(6.0, 20.0, land.far_off) * land_kept(r, land.far_off);
     if (cover <= 0.0) {
         return vec4(0.0);
     }
     // Woods and rock as a painter lays them in from memory: a dark green low down, a paler stone high up, lit from the side
     // you see.
     float y = scene.y + cameraPosition.y + up * far_off;
-    vec3 paint = mix(vec3(0.050, 0.078, 0.036), vec3(0.115, 0.112, 0.108), smoothstep(100.0, 190.0, y));
+    vec3 paint = mix(vec3(0.046, 0.074, 0.040), vec3(0.115, 0.112, 0.108), smoothstep(100.0, 190.0, y));
     float turned = 0.5 - 0.5 * dot(normalize(r.xz + vec2(1e-5)), normalize(g_light_dir.xz + vec2(1e-5)));
     vec3 color = paint * (g_sky_side.rgb + g_light_color.rgb * (0.12 + 0.5 * turned) * smoothstep(0.0, 0.2, g_light_dir.y));
 #if WATER_QUALITY >= 1
@@ -383,20 +461,27 @@ ScreenLook look_along_screen(vec3 scene, vec3 r, float spread, float far_water) 
 #endif
 
 // All the water mirrors in the open air. from: scene space; r: the mirrored look.
-vec3 mirrored(vec3 from, vec3 r, float spread) {
+vec3 mirrored(vec3 from, WaterPlace place, vec3 r, float spread) {
     vec3 sky_there = mirrored_sky(r, from, spread);
     float far_off;
-    vec4 land = mirrored_land(from, r, spread, sky_there, far_off);
-    vec3 c = mix(sky_there, mirrored_through_air(land.rgb, sky_there, far_off), land.a);
+    vec4 land = mirrored_land(from, place, r, spread, far_off);
+    vec3 c = mix(sky_there, mirrored_through_air(land_tone(land.rgb, far_off), sky_there, far_off), land.a);
 #if WATER_QUALITY >= 2
     ScreenLook seen = look_along_screen(from, r, spread, smoothstep(96.0, 128.0, length(from)));
     c = mix(c, sky_there, seen.knows * (1.0 - seen.hit));
-    c = mix(c, mirrored_through_air(seen.color, sky_there, seen.dist), seen.hit);
+    if (seen.hit > 0.0) {
+        vec3 there = mirrored_through_air(land_tone(seen.color, seen.dist), sky_there, seen.dist);
+        c = mix(c, mix(sky_there, there, land_kept(r, seen.dist)), seen.hit);
+    }
 #endif
     return c;
 }
 #else
-vec3 mirrored(vec3 from, vec3 r, float spread) {
+vec3 mirrored_sky(vec3 r, vec3 from, float spread) {
+    return sky(r, false);
+}
+
+vec3 mirrored(vec3 from, WaterPlace place, vec3 r, float spread) {
     return sky(r, false);
 }
 #endif
@@ -420,10 +505,16 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
     w.crest = 0.0;
     w.shape = 0.0;
     WaterSurface surface;
+    WaterPlace place = water_place(spot.scene);
+#if defined SUNLIGHT
+    WaterWeather weather = weather_on_water(place);
+#else
+    const WaterWeather weather = WaterWeather(1.0, 1.0, 1.0, 1.0, 1.0);
+#endif
     if (!side) {
         float foam;
         float rain = g_water.x * smoothstep(0.8, 0.9, spot.levels.y);
-        w = waves_on_water(spot.scene, to_eye, smoothstep(0.5, 0.95, spot.levels.y), rain, footprint, foam);
+        w = waves_on_water(spot.scene, to_eye, smoothstep(0.5, 0.95, spot.levels.y), rain, weather, footprint, foam);
         if (spot.near) {
 #ifdef RAIN_RINGS
             if (rain > 0.0) {
@@ -445,11 +536,8 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
                 w.rough += 0.02 * blown.press;
                 foam = max(foam, blown.spray);
             }
-            // Where it meets the land it has a soft pale edge, wider as each wave runs up and thin as it draws back.
-            float edge = spot.under * abs(to_eye.y);
-            if (edge < 0.5 && !inside) {
-                float lap = 0.5 + 0.5 * sin(TAU * frameTimeCounter / 6.0 + 0.35 * (spot.scene.x + cameraPosition.x) + 0.21 * (spot.scene.z + cameraPosition.z));
-                foam = max(foam, (0.18 + 0.3 * lap) * (1.0 - smoothstep(0.04, 0.14 + 0.3 * lap, edge)) * smoothstep(0.3, 0.7, spot.levels.y));
+            if (!inside && distance_away < 56.0) {
+                foam = max(foam, shore_edge(spot, to_eye, distance_away));
             }
         }
         cover = inside ? vec2(0.0) : foam_cover(water_local(spot.scene), foam, footprint);
@@ -473,8 +561,8 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
     float land = 0.0;
     float clouds = 0.0;
 #if defined SUNLIGHT
-    land = spot.levels.y > 0.05 ? sun_on_water(spot.scene, w.slope, spot.levels.y, spot.near) : 0.0;
-    clouds = land > 0.0 ? cloud_shadow(spot.scene) : 0.0;
+    land = spot.levels.y > 0.05 ? sun_on_water(spot.scene, w.slope, spot.levels.y, spot.near, weather.land) : 0.0;
+    clouds = weather.clouds;
 #endif
     vec3 light_here = forward_light(lit_face, spot.scene, spot.levels, 1.0, vec3(land * clouds));
 
@@ -489,7 +577,7 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
         shown = light_here * 0.05;
         float open = spot.near ? vanilla_sky_share(spot.levels.y) : smoothstep(0.1, 0.5, spot.levels.y);
         if (open > 0.0) {
-            shown = mix(shown, mirrored(spot.scene, normalize(r), surface.soft), open);
+            shown = mix(shown, mirrored(spot.scene, place, normalize(r), surface.soft), open);
         }
     }
 
@@ -499,6 +587,12 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
     if (!inside && spot.levels.y > 0.05) {
         road = side ? vec3(0.0) : water_road(w, to_eye, road_reach(land, clouds) * smoothstep(0.05, 0.3, spot.levels.y)) * (1.0 - cover.x);
         crests = water_crest_glow(surface, to_eye, g_light_color.rgb * land * clouds);
+    }
+#endif
+
+#if defined COLORED_LIGHT
+    if (!inside && !side && spot.near) {
+        road += lamp_paths(spot.scene, to_eye, n, surface.spread * surface.spread * 0.25, fresnel);
     }
 #endif
 
