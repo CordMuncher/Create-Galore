@@ -24,8 +24,14 @@
 // A few blocks round you it shows the next step and the nearest wall; past that it falls to a cold hint of what is
 // there. dist: how far off the surface is, in blocks.
 vec3 minimum_light(float sky, float dist) {
-#if defined NO_SKY_LIGHT
-    return vec3(0.0); // the Nether's and the End's air is light enough
+#if defined WORLD_NETHER
+    // Its ash light is bounced and shaded block by block, and in a gorge or under a thick wood next to none is left: there
+    // you still make out the rock and the trunks round you, in the same ash. (Three times
+    // a cave's, as its rock is that much darker than stone: it looks about as bright.)
+    float close = exp2(-dist * dist / 60.0);
+    return vec3(0.86, 0.8, 1.0) * mix(0.01, 0.15, close) * CAVE_BRIGHTNESS;
+#elif defined WORLD_END
+    return vec3(0.0); // its air is light enough
 #endif
     float near = exp2(-dist * dist / 60.0);
     return mix(vec3(0.005, 0.009, 0.017), vec3(0.035, 0.045, 0.062), near) * CAVE_BRIGHTNESS * (1.0 - sky);
