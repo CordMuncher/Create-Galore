@@ -51,6 +51,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * pack NAME            load another shader pack (a folder in shaderpacks), or none: pack off
  * hud on|off           the HUD and the hand
  * fov DEGREES
+ * distance CHUNKS      the render distance, so the same land can be looked at as chunks and as Distant Horizons' own
  * done TOKEN           writes "done TOKEN" to out.txt
  * </pre>
  */
@@ -195,6 +196,7 @@ public final class RigControl {
             }
             case "hud" -> mc.options.hideGui = rest.equals("off");
             case "fov" -> mc.options.fov().set(Integer.parseInt(rest));
+            case "distance" -> mc.options.renderDistance().set(Integer.parseInt(rest));
             case "done" -> say("done " + rest);
             default -> say("unknown order: " + order);
         }
