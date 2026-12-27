@@ -705,7 +705,9 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
 
 #if defined COLORED_LIGHT
 #if defined SUNLIGHT
-    float dark = 1.0 - (1.0 - g_night) * spot.levels.y; // (by day the light all round leaves nothing of them)
+    // By day the light all round leaves nothing of them. (As with lamp_beside, but before sunrise there is still a path.)
+    float day = vanilla_sky_share(spot.levels.y) * luminance(g_sky_up.rgb + g_light_color.rgb * land * clouds);
+    float dark = mix(1.0 / (1.0 + sqr(day / lamp_pales)), 1.0, g_night);
 #else
     const float dark = 1.0;
 #endif

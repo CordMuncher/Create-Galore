@@ -70,6 +70,10 @@ is round and has the lamp's true distance in it, and what walls send back in the
 each frame, and those round which nothing changes sleep. `lib/colored_light.glsl` is what the other passes ask:
 `lamps_on()` for a surface, `lamps_in_air()` for a point in the air.
 
+Where lamps of different colours meet, the strongest at a place gives it its colour, else they would add up to white. Glints on
+polished floors come from the sixteen lamps nearest you, not from a block's four: those change from block to block, and a glint
+would be cut there.
+
 ## What a frame costs
 
 By day over a meadow, in milliseconds, the upscaler left out. **These are estimates: nobody has timed the pack on a real card.**

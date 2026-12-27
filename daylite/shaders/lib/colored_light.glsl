@@ -89,21 +89,33 @@ vec4 colored_light_at(vec3 scene_pos, out float from_walls) {
 // How a surface at a place lies to the lamps that light it (their words in the block there, each weighed by what it
 // gives): 1 facing them, 0 with its back to them, about a half where no lamp's own light gets. in_front: a place in the
 // block before the surface. What faces away as a whole gets no light on its relief either: a post under its lantern stays
-// dark.
-float facing_lamps(vec3 scene_pos, vec3 in_front, vec3 face, vec3 n) {
+// dark. For each of the light's colours, so a pillar between a blue lamp and a red one has a blue side and a red one.
+// A block knows no more than four lamps, and from one to the next the weakest may give way to a fifth. So that no edge shows
+// there, each of four counts only by what it gives more than the weakest, and what is left out lights every side by half.
+vec3 facing_lamps(vec3 scene_pos, vec3 in_front, vec3 face, vec3 n) {
     vec3 p = scene_pos + cameraPositionFract;
     vec3 block = floor(in_front + cameraPositionFract);
     uvec4 lamps = texelFetch(cg_lamps_tex, grid_slot(cameraPositionInt + ivec3(block)), 0);
     float solid = dot(face, n) > 0.5 ? 0.0 : 2.0; // (a plant's normal is its mass's and has no such side)
-    vec2 sum = vec2(0.002, 0.004);
+    vec4 gives = vec4(0.0);
+    vec4 sides = vec4(0.0);
     for (int k = 0; k < 4 && lamps[k] != 0u; k++) {
         vec3 to_lamp = vec3(lamp_offset(lamps[k])) + block + 0.5 - p;
         float far2 = max(dot(to_lamp, to_lamp), 0.01);
-        float gives = sort_strength(lamp_sort_of(lamps[k])) * share_seen(lamp_share(lamps[k])) / (far2 + light_soft_core);
+        gives[k] = sort_strength(lamp_sort_of(lamps[k])) * share_seen(lamp_share(lamps[k])) / (far2 + light_soft_core);
         float side = min(dot(n, to_lamp), 1.5 * dot(face, to_lamp) + solid * sqrt(far2)) / sqrt(far2);
-        sum += gives * vec2(clamp((side + 0.1) / 1.1, 0.0, 1.0), 1.0);
+        sides[k] = clamp((side + 0.1) / 1.1, 0.0, 1.0);
     }
-    return sum.x / sum.y;
+    float left_out = 0.9 * min(min(gives.x, gives.y), min(gives.z, gives.w));
+    gives -= left_out;
+    vec3 faced = vec3(1e-3 + left_out);
+    vec3 all = vec3(2e-3 + 2.0 * left_out);
+    for (int k = 0; k < 4 && lamps[k] != 0u; k++) {
+        vec3 color = lamp_hue(lamps[k]) * gives[k];
+        faced += color * sides[k];
+        all += color;
+    }
+    return faced / all;
 }
 #endif
 
@@ -134,7 +146,7 @@ vec3 lamps_on(vec3 scene_pos, vec3 face, vec3 n, float level) {
     if (colored.a > 0.0) {
         // What comes from the lamps themselves falls by the way the surface faces them, what has been round the room
         // everywhere alike.
-        float relief = mix(facing_lamps(scene_pos, at, face, n), 0.85, from_walls);
+        vec3 relief = mix(facing_lamps(scene_pos, at, face, n), vec3(0.85), from_walls);
         light = mix(light, lamps_level * compress_light(colored.rgb * relief), colored.a);
     }
 #endif
