@@ -63,10 +63,10 @@ float in_hull(vec3 q, out float surface) {
 
 // How surely a look from a point aboard a ship (scene space) along r ends on that ship's own deck or floor: 0 no .. 1
 // yes, and where the sea's surface is round it (surface, scene space). The copy of the world holds no ship, so a cabin's
-// polished wall mirrored the sea bed straight through the floor. The list doesn't say how high a deck lies: most are
-// about a block over the water.
+// polished wall mirrored the sea bed straight through the floor. The list doesn't say how high a ship's sides are: most
+// stand a block or two over the water.
 float ends_aboard(vec3 q, vec3 r, out float surface) {
-    const float deck = 0.75;
+    const float sides = 1.75;
     float stopped = 0.0;
     surface = 0.0;
     if (r.y > -0.02) {
@@ -76,7 +76,7 @@ float ends_aboard(vec3 q, vec3 r, out float surface) {
         mat4 m = mover(i);
         vec3 from_middle = q - m[0].xyz;
         if (m[3].w > 0.0 && from_middle.y > -m[1].w && outline_distance(from_middle.xz, m) < 0.1) {
-            vec2 there = from_middle.xz + r.xz * (max(from_middle.y - deck, 0.0) / -r.y);
+            vec2 there = from_middle.xz + r.xz * (max(from_middle.y - sides, 0.0) / -r.y);
             float here = 1.0 - smoothstep(-0.25, 0.1, outline_distance(there, m));
             if (here > stopped) {
                 stopped = here;

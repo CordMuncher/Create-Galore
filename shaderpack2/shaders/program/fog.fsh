@@ -18,6 +18,7 @@
 #endif
 #include "/lib/lamp_air.glsl"
 #include "/lib/realm_air.glsl"
+#include "/lib/eyes.glsl"
 
 uniform sampler2D colortex0;
 uniform sampler2D colortex6; // the water's surface (see lib/buffers.glsl)
@@ -176,5 +177,6 @@ void main() {
         color += halos * (isEyeInWater == 1 ? vec3(0.07, 0.15, 0.18) : vec3(0.18));
     }
 
-    out_color = vec4(color, 1.0);
+    // Blind, or in a Warden's darkness, you see a few blocks far (lib/eyes.glsl): the lamps, the sky and the water go too.
+    out_color = vec4(color * eyes_reach(dist), 1.0);
 }

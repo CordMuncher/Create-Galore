@@ -6,6 +6,7 @@
 #define LIB_FORWARD
 
 #include "/lib/lighting.glsl"
+#include "/lib/eyes.glsl"
 #include "/lib/voxel_sample.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/sky.glsl"
@@ -30,7 +31,7 @@ vec3 forward_light(vec3 n, vec3 scene_pos, vec2 light, float ao, vec3 reach) {
     parts.block = mix(vanilla_block_light(light.x), blk.rgb * 4.0, inside);
     vec3 open_sky = sky_light_on(n) * vanilla_sky_share(light.y);
     parts.sky = mix(open_sky, max(gi.rgb * GI_STRENGTH, 0.5 * open_sky), fade * gi.a);
-    parts.minimum = minimum_light(light.y);
+    parts.minimum = minimum_light(light.y) + night_vision_light();
     parts.shade = ao;
     parts.glow = 0.0;
 #if defined SUNLIGHT || defined WORLD_END
