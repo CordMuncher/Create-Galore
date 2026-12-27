@@ -6,7 +6,7 @@ name is for its motion vectors: not only the camera's, but how each moving thing
 contraptions, ships, mobs, the hand), which is what lets DLSS and FSR keep them sharp. The Bridge's Upscaling &
 Display screen picks the upscaler and the render resolution; the pack has no settings of its own for them.
 
-**Work in progress: "painted daylight", version 1.** A fork of alpha 0.8.3 with a look of its own: the light of a landscape
+**Work in progress: "painted daylight", version 1.1.** A fork of alpha 0.8.3 with a look of its own: the light of a landscape
 painted out of doors. [ART.md](ART.md) is that look in eight rules, with the colours to aim for and a list of what never to
 do; everything below serves it. It lives on its own branch and is not in the modpack yet; 0.8.3 stays as it is. Grass that
 gives way to propellers, vehicles and animals (the air wash) and smog need the Create Galore Bridge built from this branch.
@@ -184,6 +184,9 @@ two share only the DLSS hand-off and the mods' plumbing (Colorwheel, Distant Hor
   - **Foam**: a hull under way throws white water off its bow and along its sides and leaves a track of it that
     thins into threads and holes and is gone after about twenty seconds; the heavier the ship, the thicker. The steepest
     waves of a wake foam too, and so does the water where something drops into it.
+  - **Boats are dry inside**: no film of water over a rowing boat's floor, and in a ship's hull, which the Bridge's list of
+    ships tells from the sea round it, no light lines, no blue light and no wet line on the walls. A cabin's polished walls no longer mirror the sea bed through
+  the floor.
   - **Reflections** (option Water Reflections): Low the sky and its clouds; Medium what is on screen, then the sky;
     High the world itself traced through the block copy with its blocks' textures (the Bridge hands over the block
     atlas and each block's face maps), lit as the world is lit, so the reflection is the same from wherever you look

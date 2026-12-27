@@ -16,6 +16,7 @@
 #include "/lib/view.glsl"
 #include "/lib/data.glsl"
 #include "/lib/wind.glsl"
+#include "/lib/movers.glsl"
 
 const uint data_shore_base = 3682u * 4096u;
 const int shore_cells = 128;      // columns each way (they wrap round the world, like the block copy's)
@@ -234,6 +235,10 @@ void shore_wet(vec3 scene_pos, vec3 face, inout vec3 albedo, inout float smoothn
     }
     Shore s = shore_at(column, p.xz - vec2(cell.xz), y, away, true);
     s.share *= s.open * s.land;
+    if (s.share > 0.0) {
+        float sea;
+        s.share *= 1.0 - in_hull(scene_pos + face * 0.3, sea); // no wave gets into a ship's cabin
+    }
     if (s.share <= 0.0) {
         return;
     }
