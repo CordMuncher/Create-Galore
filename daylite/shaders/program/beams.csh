@@ -1,6 +1,7 @@
 // Fills the boxes of the sun in the air (lib/beams.glsl) from the sun's shadow map, an eighth of each a frame: a cell asks the
 // map at a place in it that moves on each time, and keeps an average, so it comes to hold the mean over its piece of the
-// world. OWN DENOISER: that average runs over the last four or so looks of a cell, half a second at 60 frames a second.
+// world. OWN DENOISER: that average runs over the last five or so turns of a cell, two thirds of a second at 60 frames a
+// second; where the sun has plainly come or gone (a door, a ship overhead) it follows within a turn or two.
 // Cells that a moving camera has just brought in lie in the boxes' outer stretch, which nothing reads yet, and take their
 // first look as it is.
 
@@ -76,14 +77,15 @@ void main() {
     vec3 start = hash33(uvec3(cell + 1048576));
     int turn = (frameCounter >> 3) & 255;
     vec3 sun = vec3(0.0);
-    const int asks = 2;
+    const int asks = 8;
     for (int i = 0; i < asks; i++) {
         vec3 in_cell = fract(start + float(turn * asks + i) * vec3(0.8191725, 0.6710436, 0.5497005));
         sun += sun_in_air((vec3(cell - cam) - part + in_cell) * wide);
     }
     vec3 middle = (vec3(cell - cam) - part + 0.5) * wide;
     sun *= cloud_shadow(middle) / float(asks);
-    // How broken the light is: this place's surroundings, 16 blocks across, against full sun.
+    // How broken the light is: this place's surroundings, 16 blocks across, against full sun; and for the near box those within
+    // three blocks too, which are dark on all sides but two round the shaft from a window, however sunny it is outside.
     float round_here = 0.0;
     ivec3 coarse = cell >> (box == 0 ? 2 : 0);
     for (int i = 0; i < 6; i++) {
@@ -91,10 +93,21 @@ void main() {
         o[i >> 1] = (i & 1) * 4 - 2;
         round_here += luminance(was_at(coarse + o, 1).rgb) / 6.0;
     }
-    vec4 now = vec4(sun, smoothstep(0.1, 0.8, 1.0 - round_here));
+    float broken = smoothstep(0.1, 0.8, 1.0 - round_here);
+    if (box == 0) {
+        float close_by = 0.0;
+        for (int i = 0; i < 6; i++) {
+            ivec3 o = ivec3(0);
+            o[i >> 1] = (i & 1) * 6 - 3;
+            close_by += luminance(was_at(cell + o, 0).rgb) / 6.0;
+        }
+        broken = max(broken, smoothstep(0.35, 0.8, 1.0 - close_by));
+    }
+    vec4 now = vec4(sun, broken);
     vec3 out_there = abs(vec3(cell - cam)) - vec3(beam_cells / 2 - 6);
     if (max3(out_there) < 0.0) {
-        now = mix(was_at(cell, box), now, 0.3);
+        vec4 was = was_at(cell, box);
+        now = mix(was, now, mix(0.2, 0.8, smoothstep(0.4, 0.7, max3(abs(now.rgb - was.rgb)))));
     }
     store(slot, box, now);
 }
