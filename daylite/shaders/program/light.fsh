@@ -103,6 +103,9 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
         reach = lod ? vec3(sun_through_far(scene, s.sky))
                     : sun_through(scene, s.face, s.sky, s.material == MAT_LEAVES ? 1.0 : s.material == MAT_PLANT ? 0.5 : 0.0);
         reach *= cloud_shadow(scene);
+#if !defined SHADOW_MAP
+        reach *= water_over_it; // (the shadow map knows the water the sun comes through)
+#endif
         parts.sun = g_light_color.rgb * facing * shadow_edge(reach);
     }
 #endif

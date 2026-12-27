@@ -28,14 +28,31 @@ const float shafts_reach = 40.0; // blocks
 // What the light loses a block on its way down (the sky's comes in from all sides, a fifth further than straight down).
 const vec3 water_down = water_extinction * 1.2;
 
-// Whether nothing but water and air is over your eye: the Bridge's heights of the ground, which water is no part of, end
-// below it (lib/far_shadow.glsl has how they lie in the texture).
-bool open_above_eye() {
-    ivec2 cell = ivec2(floor(vec2(cameraPositionInt.xz) / far_cell));
+// The top of the ground in a cell of the Bridge's far heights (lib/far_shadow.glsl has how they lie in the texture). Water
+// is no part of it: under a lake it is the bed's. far_unknown where nobody has been.
+float bed_top(ivec2 cell) {
     ivec2 slot = cell & (far_size - 1);
     int i = slot.y * far_size + slot.x;
     uint w = texelFetch(cg_palette_tex, ivec2(i & 4095, 816 + (i >> 12)), 0).r;
-    return (w & 0x80000000u) != 0u && float(w & 0xffffu) - 4096.0 < cameraPosition.y;
+    return (w & 0x80000000u) == 0u ? far_unknown : float(w & 0xffffu) - 4096.0;
+}
+
+// Whether nothing but water and air is over your eye.
+bool open_above_eye() {
+    float top = bed_top(ivec2(floor(vec2(cameraPositionInt.xz) / far_cell)));
+    return far_known(top) && top < cameraPosition.y;
+}
+
+// How far under a place the bed is (blocks, 1 to 40), smooth from cell to cell.
+float bed_below(vec3 scene) {
+    vec2 at = (vec2(cameraPositionInt.xz) + cameraPositionFract.xz + scene.xz) / far_cell - 0.5;
+    ivec2 cell = ivec2(floor(at));
+    vec2 f = at - vec2(cell);
+    float level = scene.y + cameraPosition.y;
+    vec4 h = vec4(bed_top(cell), bed_top(cell + ivec2(1, 0)), bed_top(cell + ivec2(0, 1)), bed_top(cell + ivec2(1, 1)));
+    // (What stands up out of the water there, a dock or an island, counts as a bank just under it.)
+    vec4 deep = clamp(level - h, 1.0, 40.0);
+    return mix(mix(deep.x, deep.y, f.x), mix(deep.z, deep.w, f.x), f.y);
 }
 
 // Blocks of water over a place, for whoever is in the same water: Minecraft's sky light loses a step a block on its way
@@ -72,6 +89,17 @@ mat2x3 shafts_axes() {
     return mat2x3(a, cross(g_light_dir.xyz, a));
 }
 #endif
+
+// The bed as the water's surface mirrors it to an eye under it, where the screen doesn't show it: from is on the surface, r
+// the way down. A plain floor of sand and weed at the depth the ground's heights give, in the sun: what matters is how the
+// waves turn the look, down to the near bright floor here, out into the dark there.
+vec3 bed_in_mirror(vec3 from, vec3 r, out float dist) {
+    float deep = bed_below(from);
+    deep = bed_below(from + r * (0.7 * deep / max(-r.y, 0.15)));
+    dist = min(deep / max(-r.y, 0.02), 64.0);
+    vec3 light = g_light_color.rgb * max(g_light_dir.y, 0.0) + g_sky_up.rgb;
+    return light * exp(-water_down * deep) * vec3(0.115, 0.14, 0.09);
+}
 
 #if !defined WRITE_SHAFTS
 // A colour seen dist blocks off through the water about you.

@@ -240,16 +240,17 @@ vec4 water_color() {
     float dist = length(v_scene_pos);
     vec3 own = shade_water(spot, through, n);
 #ifdef WATER_REFRACTION
+    vec2 from = gl_FragCoord.xy;
     // What lies under it, bent by the waves' tilt: further the deeper it lies, never onto something before the water.
     if (abs(spot.face.y) > 0.5) {
         vec3 tilt = mat3(gbufferModelView) * (n - spot.face);
-        vec2 shift = -tilt.xy * min(spot.under, 8.0) / max(dist, 1.0) * 0.1 * render_size().y;
-        ivec2 q = ivec2(clamp(gl_FragCoord.xy + shift, vec2(0.5), render_size() - 0.5));
-        if (texelFetch(depthtex1, q, 0).r > gl_FragCoord.z) {
-            at = q;
+        vec2 shift = -tilt.xy * min(spot.under, 8.0) / max(dist, 1.0) * 0.08 * render_size().y;
+        vec2 bent = clamp(gl_FragCoord.xy + shift, vec2(0.5), render_size() - 0.5);
+        if (texelFetch(depthtex1, ivec2(bent), 0).r > gl_FragCoord.z) {
+            from = bent;
         }
     }
-    vec3 under = texelFetch(colortex5, at, 0).rgb;
+    vec3 under = textureLod(colortex5, from / window_size(), 0.0).rgb;
     return vec4(air_over(own + under * through, dir, dist, 1.0), 1.0);
 #else
     float kept = dot(through, vec3(0.3, 0.4, 0.3));
