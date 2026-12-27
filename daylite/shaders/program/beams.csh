@@ -69,7 +69,7 @@ float gets_down(vec3 middle) {
         float counts = around_part(at, 2, copy).a;
         if (counts > 0.0) {
             float sees = max(around_part(at, 1, copy).a, around_part(at, 0, copy).w) / counts;
-            down = mix(down, smoothstep(0.0, 0.1, sees), inside * min(counts / around_new, 1.0));
+            down = mix(down, smoothstep(0.02, 0.1, sees), inside * min(counts / around_new, 1.0));
         }
     }
 #endif
@@ -105,7 +105,8 @@ void main() {
     }
     vec3 middle = (vec3(cell - cam) - part + 0.5) * wide;
     float cloud = cloud_shadow(middle);
-    sun *= cloud * gets_down(middle) / float(asks);
+    float down = gets_down(middle);
+    sun *= cloud * down / float(asks);
     // How broken the light is: this place's surroundings, 16 blocks across, against what the clouds let through; and for the
     // near box those within three blocks too, which are dark on all sides but two round the shaft from a window, however sunny
     // it is outside. (A cloud's shade alone breaks nothing: it is hundreds of blocks wide and soft.)
@@ -130,9 +131,13 @@ void main() {
     vec3 out_there = abs(vec3(cell - cam)) - vec3(beam_cells / 2 - 6);
     if (max3(out_there) < 0.0) {
         vec4 was = was_at(cell, box);
-        float follow = mix(0.2, 0.8, smoothstep(0.4, 0.7, max3(abs(now.rgb - was.rgb))));
-        // (What the shares round it say is an average already.)
-        now = mix(was, now, vec4(vec3(follow), max(follow, 0.6)));
+        // Slowly, so eight asks look like many. But at once where the sun can't get to: a cave you step into through a portal
+        // would keep the daylight of the place you came from for seconds, as a brown veil in its darkest corner.
+        float follow = mix(1.0, mix(0.2, 0.8, smoothstep(0.4, 0.7, max3(abs(now.rgb - was.rgb)))), down);
+        // (What the shares round it say is an average already.) A step is never too small for the image to keep: or two parts in
+        // 255 of the sun would stay behind for good.
+        vec4 by = now - was;
+        now = was + sign(by) * min(abs(by), max(abs(by) * vec4(vec3(follow), max(follow, 0.6)), vec4(1.0 / 255.0)));
     }
     store(slot, box, now);
 }
