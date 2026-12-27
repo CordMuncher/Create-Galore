@@ -8,22 +8,24 @@ game's own light levels and what is on the screen.
 
 ## The goal
 
-**You should have to look twice to tell a Daylite picture from a Vector one, and it should cost a quarter of it on
+**You should have to look twice to tell a Daylite picture from a Vector one, and it should cost about a third of it on
 Medium and about half of it on Ultra.**
 
 What the pack itself may cost on an RTX 4080 SUPER at 1440p with DLSS Quality (1707 x 960 drawn), in milliseconds a frame,
-the upscaler (1.3) left out. Vector's own part stands at about 10.3 by day. Nobody has measured either on a card yet: both
-come from the same way of estimating, and from timing both packs in the same software renderer (the share in brackets).
+the upscaler (1.3) left out. Vector's own part stands at about 10.3 by day. Nobody has measured either on a card yet. The
+world and the shadow map are what that card took for them in Vector 0.7.5, whose programs there did next to nothing: the
+time goes into chunks, triangles and Distant Horizons, so no shader work gets far below it, and a level saves on them only by
+drawing less (a shorter shadow distance, or no shadow map).
 
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|
-| Whole frame, by day | 1.5 (15%) | 2.8 (27%) | 4.2 (40%) | 6.0 (60%) |
-| The world drawn once (plants bend, no light) | 1.0 | 1.3 | 1.6 | 1.7 |
-| Sun shadow map | none | 0.5 | 0.8 | 1.3 |
-| Corners | none | 0.1 | 0.15 | 0.25 |
-| Coloured light | none | none | none | 0.4 |
-| Lighting, sky, clouds, air: one pass | 0.35 | 0.65 | 1.2 | 1.8 |
-| Maps, bloom, final | 0.15 | 0.2 | 0.25 | 0.3 |
+| Whole frame, by day | 2.5 (24%) | 3.5 (34%) | 4.3 (42%) | 5.5 (53%) |
+| The world drawn once | 2.0 | 2.0 | 2.1 | 2.1 |
+| Sun shadow map | none | 0.8 | 1.0 | 1.2 |
+| Corners | none | 0.05 | 0.1 | 0.2 |
+| Coloured light | none | none | none | 0.3 |
+| Lighting, sky, clouds, air: one pass | 0.3 | 0.45 | 0.85 | 1.4 |
+| Maps, bloom, final | 0.2 | 0.2 | 0.25 | 0.3 |
 | Water that fills the view, on top | 0.1 | 0.3 | 0.7 | 1.1 |
 
 ## The four levels
