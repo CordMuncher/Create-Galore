@@ -43,6 +43,11 @@ public final class BridgeClient {
                 (net.neoforged.neoforge.event.GameShuttingDownEvent e) -> dev.creategalore.bridge.latency.FrameLatency.shutdown());
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> ShipAnimatedSprites.clear());
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.LevelEvent.Unload e) -> {
+            if (e.getLevel().isClientSide()) {
+                dev.creategalore.bridge.grid.AirWash.leave();
+            }
+        });
     }
 
     private static void setup(FMLClientSetupEvent event) {
