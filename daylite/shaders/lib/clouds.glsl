@@ -315,9 +315,9 @@ vec3 cloud_color(vec3 dir, vec2 rel, float y, float t, vec4 heads, float blur, f
     // The silver edge: seen towards the light, an outline is thin enough for it to come through. It runs along the light's side
     // (and a base, which a low sun gets under), here and there broken by a heap that turns away; all the way round only where
     // the light stands right behind.
-    float sunward = mix(mix(side, 0.47, under_base), 0.5, smoothstep(0.88, 0.98, cos_theta)) + 0.55 * max(turned, -0.5);
-    float rim = (1.0 - smoothstep(0.0, 0.5, thick)) * smoothstep(0.0, 0.8, cos_theta) * smoothstep(-0.7, 0.0, past)
-            * smoothstep(-0.2, 0.47, sunward);
+    float sunward = mix(mix(side, 0.3, under_base), 0.4, smoothstep(0.88, 0.98, cos_theta)) + 0.55 * max(turned, -0.5);
+    float rim = (1.0 - smoothstep(0.0, 0.62, thick)) * smoothstep(0.0, 0.8, cos_theta) * smoothstep(-0.7, 0.0, past)
+            * smoothstep(-0.3, 0.3, sunward);
     tau *= 1.0 - 0.85 * rim;
     facing = max(facing, 0.8 * rim);
     // Shade is never one flat tone: it goes a little lighter and darker, as if laid on with a broad brush, and the creases

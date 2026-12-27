@@ -47,7 +47,8 @@ and foam; the hours, the sky, the haze and the grade are the painted daylight's.
 ## How a frame is built
 
 1. Small maps, a share a frame: the air's tables, the clouds' shadows and mirror image, the far land's shadows, the wakes.
-   And a coarse map of how far the view goes before it meets a cloud, new every frame.
+   And a coarse map of how far the view goes before it meets a cloud, new every frame. Fly through a cloud and you leave a
+   lane in it, on every level (`lib/cloud_lane.glsl`): a small map, only made while there is one.
 2. The sun's shadow map (not on Low).
 3. The world once, into a G-buffer of 16 bytes a pixel (`lib/buffers.glsl`): colour, normal, light levels, gloss, motion.
 4. One full-screen pass (`program/light.fsh`): light on every surface, the sky, the clouds and the air, in one go.
