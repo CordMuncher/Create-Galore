@@ -11,22 +11,20 @@ and a small grid round you that knows what each place sees of the sky and gets f
 **You should have to look twice to tell a Daylite picture from a Vector one, and it should cost about a third of it on
 Medium and about half of it on Ultra.**
 
-What the pack itself may cost on an RTX 4080 SUPER at 1440p with DLSS Quality (1707 x 960 drawn), in milliseconds a frame,
-the upscaler (1.3) left out. Vector's own part stands at about 10.3 by day. Nobody has measured either on a card yet. The
-world and the shadow map are what that card took for them in Vector 0.7.5, whose programs there did next to nothing: the
-time goes into chunks, triangles and Distant Horizons, so no shader work gets far below it, and a level saves on them only by
-drawing less (a shorter shadow distance, or no shadow map).
+What the pack itself costs on an RTX 4080 SUPER at 1440p with DLSS Quality (1707 x 960 drawn), in milliseconds a frame,
+the upscaler (1.3) left out, by day over a meadow. **These are estimates** (see "What a frame costs"), and so is Vector's own part, about
+7.2 there. The world is what that card took for it with Vector, twice measured: the time goes into chunks, triangles and Distant
+Horizons, so no shader work gets far below it, and it keeps every level's share of Vector above the goal. A level saves on it and on the
+shadow map only by drawing less (a shorter shadow distance, or no shadow map).
 
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|
-| Whole frame, by day | 2.5 (24%) | 3.5 (34%) | 4.3 (42%) | 5.5 (53%) |
-| The world drawn once | 2.0 | 2.0 | 2.1 | 2.1 |
-| Sun shadow map | none | 0.8 | 1.0 | 1.2 |
-| Corners | none | 0.05 | 0.1 | 0.2 |
-| Coloured light | none | none | 0.2 | 0.3 |
-| Lighting, sky, clouds, air: one pass | 0.3 | 0.45 | 0.85 | 1.4 |
-| Maps, bloom, final | 0.2 | 0.2 | 0.25 | 0.3 |
-| Water that fills the view, on top | 0.1 | 0.3 | 0.7 | 1.1 |
+| Whole frame, by day | 2.3 (32%) | 3.1 (43%) | 3.5 (49%) | 3.8 (53%) |
+| The world drawn once, with its plants | 2.15 | 2.15 | 2.25 | 2.25 |
+| Sun shadow map | none | 0.75 | 1.05 | 1.35 |
+| Lighting, sky, clouds, air: one pass | 0.07 | 0.08 | 0.13 | 0.13 |
+| Corners, coloured light, maps, bloom, final | 0.07 | 0.07 | 0.09 | 0.09 |
+| Water that fills the view, on top | 0.05 | 0.1 | 0.2 | 0.2 |
 
 ## The four levels
 
@@ -78,19 +76,23 @@ By day over a meadow, in milliseconds, the upscaler left out. **These are estima
 
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|
-| RTX 4080 SUPER, 1440p, DLSS Quality | 2.5 | 3.4 | 4.0 | 4.5 |
-| RTX 3070 laptop, 1080p, DLSS Quality | 4.8 | 6.4 | 7.4 | 8.5 |
-| GTX 1650, 1080p, FSR Performance | 13 | 17 | 20 | 23 |
-| On top where water fills much of the view (4080 SUPER) | 0.2 | 0.3 | 0.4 | 0.5 |
-| Time in the software renderer, of Vector's: meadow, sea, night | 37, 34, 43% | 51, 45, 52% | 54, 62, 59% | 59, 74, 69% |
-| Memory on the card at 1440p (Vector: 1177 MB) | 331 MB | 361 MB | 434 MB | 574 MB |
+| RTX 4080 SUPER, 1440p, DLSS Quality | 2.3 | 3.1 | 3.5 | 3.8 |
+| RTX 3070 laptop, 1080p, DLSS Quality | 4.3 | 5.8 | 6.6 | 7.2 |
+| GTX 1650, 1080p, FSR Performance | 12 | 16 | 18 | 19 |
+| Time in the software renderer, of Vector's: meadow, shore, village at night | 46, 33, 33% | 45, 44, 41% | 59, 59, 56% | 61, 72, 56% |
+| The processor's time at a busy base, of Vector's (without shaders 58%) | 71% | 73% | 93% | 89% |
+| Memory on the card at 1440p (Vector: 1177 MB) | 335 MB | 355 MB | 422 MB | 502 MB |
 
 How sure this is:
 
-- **Drawing the world and the shadow map is most of it** (2.1 of Low's 2.5 ms). Those two were measured on a 4080 SUPER, but in
-  Vector 0.7.5, and swing by a quarter either way. A shorter shadow map is taken to cost less by its reach; how much less is a guess.
-- **The pack's own programs** come from how long AMD's compiler makes them, set against Vector 0.7.5's measured passes. Any one of
-  them may be a third off, and a loop counts as eight turns whatever it takes.
+- **At a busy base the processor sets the pace, not the card.** Painted Daylight ran at 43 frames a second there on an RTX 4080 SUPER with
+  the card waiting. What a pack adds is mostly the shadow map, a quarter of the frame's time with Vector, and most of that is mobs drawn a
+  second time. The row is timed in the rig with a driver that draws nothing; runs lie a tenth apart.
+- **Drawing the world and the shadow map is most of it on the card** (2.1 of Low's 2.3 ms). The world was measured on a 4080 SUPER with
+  Vector 0.7.5 and again with Painted Daylight, and swings by a quarter. The shadow map was measured once, and how much less a shorter one
+  costs is a guess.
+- **The pack's own programs** come from how long AMD's compiler makes them, set against Vector's passes measured on that card. Any one of them
+  may take half or twice as long.
 - **The two smaller cards** are the big one's numbers times what they are slower by. Read them as "half to twice".
 - **The software renderer** is the real game, timed, on a processor. It makes too much of vertices, so it says
   which of two packs is dearer and not by how many milliseconds.
@@ -114,7 +116,8 @@ A file that Daylite needs otherwise leaves the list and becomes its own.
 - `python3 daylite/tools/price_branch.py BRANCH` says what a branch adds to a frame, per program and level, without the game;
   `gpu_stats.py --ways` how long each program is, `memory.py` what a level keeps on the card.
 - `python3 daylite/tools/rig_cost.py run SCENE PACK ...` times packs in the rig, and with `--save` counts what each pass has
-  to do; `rig_cost.py draws VIEW PACK ...` what each pack asks of the processor there; `frame_price.py` makes milliseconds on three real cards of the two. The top of each file says what its numbers rest on.
+  to do; `rig_cost.py draws VIEW PACK ...` tells what each pack asks of the processor there. `frame_price.py` makes milliseconds on
+  three real cards of the counts. The top of each file says what its numbers rest on.
 - `daylite/build.sh` makes the zip.
 - The rig that runs the real game without a screen is Vector's: `shaderpack2/tools/rig`
   (`OPTS="..." ./sync.sh Daylite ../../../daylite/shaders`).
