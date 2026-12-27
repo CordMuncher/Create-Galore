@@ -1,6 +1,7 @@
 // Finds the lamps nearest you (lib/near_lamps.glsl has what comes of it), in two steps:
 // - LAMPS_FIND: the box round the camera is cut into cells of 4 x 4 x 4 blocks, each with a word in cg_data_img. A
-//   sixteenth of the cells a frame look through their blocks and note the lamp they hold, or the middle of the lamps.
+//   sixteenth of the cells a frame look through their blocks and note the lamp they hold, or the middle of the lamps, and
+//   whether it stands open to your eye: else the lamps of a cave under your feet would crowd out those across the bay.
 // - LAMPS_CHOOSE: one group goes over all the words, takes the sixteen that count for the most from where you stand, and
 //   gives each a slot it keeps for as long as it is among them; its light eases in and out with it.
 
@@ -16,7 +17,7 @@
 
 // A cell's word: bits 0..15 the palette entry of its brightest lamp (0: none), 16..24 where the lamps' middle is in the
 // cell (3 bits each way, half blocks), 25..26 how many there are (1 to 4 or more), 27..29 which of two neighbouring boxes
-// the cell stands in, each way (its slot is its place modulo the box).
+// the cell stands in, each way (its slot is its place modulo the box), 30 whether you could see it when it was last noted.
 const int cell_side = 4;
 const ivec3 cells = grid_size / cell_side;
 const uint slots_at = data_near_lamps + 8192u + 2048u; // the list's own words, after the cells' (at most 9216)
@@ -60,6 +61,45 @@ vec3 lamp_of(uint entry) {
     return lamp.rgb * light_brightness(lamp.a > 0.0 ? lamp.a : unlisted_light_level(level));
 }
 
+const uint lamp_in_view = 1u << 30u;
+
+// Where a cell's lamps have their middle (from the camera).
+vec3 lamp_place(uint word, ivec3 cell) {
+    return vec3(cell * cell_side - cameraPositionInt) + vec3(uvec3(word >> 16u, word >> 19u, word >> 22u) & 7u) * 0.5 - cameraPositionFract;
+}
+
+// Whether a lamp stands open to your eye: along the look to it in steps of half a block, whole blocks are in the way.
+bool sees(vec3 to) {
+    float far_off = length(to);
+    int steps = int((far_off - 0.9) * 2.0);
+    vec3 step_by = to / max(far_off, 1e-3) * 0.5;
+    vec3 p = cameraPositionFract;
+    ivec3 was = ivec3(-1000);
+    for (int i = 0; i < steps; i++) {
+        p += step_by;
+        ivec3 block = ivec3(floor(p));
+        if (block == was) {
+            continue;
+        }
+        was = block;
+        uint entry = grid_word(cameraPositionInt + block) & 0xffffu;
+        if (entry != 0u) {
+            uint facts = palette_word(entry, 0u);
+            if ((facts & PAL_FULL_CUBE) != 0u && (facts & (PAL_TRANSLUCENT | PAL_MOSTLY_CLEAR)) == 0u) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// A look at one of four spots at and round a lamp (0..3).
+bool sees_spot(vec3 lamp, int spot) {
+    vec2 off = vec2(float(spot & 1), float(spot >> 1)) - 0.5;
+    vec3 side = normalize(vec3(lamp.z, 0.0, -lamp.x) + vec3(1e-4, 0.0, 0.0));
+    return sees(lamp + side * off.x + vec3(0.0, off.y * 0.8, 0.0));
+}
+
 #if defined LAMPS_FIND
 
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -101,6 +141,13 @@ void main() {
     if (count > 0) {
         uvec3 p = uvec3(clamp(middle / float(count) * 2.0, 0.0, 7.0) + 0.5 * step(1.5, float(count)));
         word = best | p.x << 16u | p.y << 19u | p.z << 22u | uint(min(count, 4) - 1) << 25u | cell_tag(cell);
+        vec3 lamp = lamp_place(word, cell);
+        for (int spot = 0; spot < 4; spot++) {
+            if (sees_spot(lamp, spot)) {
+                word |= lamp_in_view;
+                break;
+            }
+        }
     }
     data_store(cell_word_at(slot), word);
 #endif
@@ -134,41 +181,16 @@ ivec3 slot_of(int i) {
 }
 
 // The lamps of a cell: where their middle is (from the camera), and their light.
-bool lamp_in(int i, out vec3 scene, out vec3 light) {
+bool lamp_in(int i, out vec3 scene, out vec3 light, out bool in_view) {
     ivec3 slot = slot_of(i);
     uint word = data_load(cell_word_at(slot));
     ivec3 cell = cell_of(slot);
     if ((word & 0xffffu) == 0u || (word & (7u << 27u)) != cell_tag(cell)) {
         return false;
     }
-    vec3 in_cell = (vec3(uvec3(word >> 16u, word >> 19u, word >> 22u) & 7u)) * 0.5;
-    scene = vec3(cell * cell_side - cameraPositionInt) + in_cell - cameraPositionFract;
+    in_view = (word & lamp_in_view) != 0u;
+    scene = lamp_place(word, cell);
     light = lamp_of(word & 0xffffu) * sqrt(float((word >> 25u) & 3u) * 0.5 + 1.0);
-    return true;
-}
-
-// Whether a lamp stands open to your eye: along the look to it in steps of half a block, whole blocks are in the way.
-bool sees(vec3 to) {
-    float far_off = length(to);
-    int steps = int((far_off - 0.9) * 2.0);
-    vec3 step_by = to / max(far_off, 1e-3) * 0.5;
-    vec3 p = cameraPositionFract;
-    ivec3 was = ivec3(-1000);
-    for (int i = 0; i < steps; i++) {
-        p += step_by;
-        ivec3 block = ivec3(floor(p));
-        if (block == was) {
-            continue;
-        }
-        was = block;
-        uint entry = grid_word(cameraPositionInt + block) & 0xffffu;
-        if (entry != 0u) {
-            uint facts = palette_word(entry, 0u);
-            if ((facts & PAL_FULL_CUBE) != 0u && (facts & (PAL_TRANSLUCENT | PAL_MOSTLY_CLEAR)) == 0u) {
-                return false;
-            }
-        }
-    }
     return true;
 }
 
@@ -191,11 +213,13 @@ void main() {
         // (Mixed, or a whole row of lamps along a road or a dock would fall to the same thread.)
         int i = k * 64 + ((me + k * 29) & 63);
         vec3 scene, light;
-        if (!lamp_in(i, scene, light)) {
+        bool in_view;
+        if (!lamp_in(i, scene, light, in_view)) {
             continue;
         }
         float far_off = length(scene);
         float s = max3(light) * (1.0 - smoothstep(38.0, 46.0, far_off)) / (far_off * far_off + 20.0);
+        s *= in_view ? 1.0 : 0.02;
         // What is behind you shows neither its path on the water nor its halo.
         s *= dot(scene, vec3(gbufferModelView[0].z, gbufferModelView[1].z, gbufferModelView[2].z)) > 3.0 ? 0.05 : 1.0;
         // One that is in the list stays until another is clearly nearer.
@@ -258,18 +282,15 @@ void main() {
     // How much of each can be seen: four looks, at and round it.
     int lamp = me >> 2;
     vec3 scene, light;
-    bool there = (s_slot[lamp] & 0xffffu) != 0u && lamp_in(int(s_slot[lamp] & 0xffffu) - 1, scene, light);
-    if (there) {
-        vec2 off = vec2(float(me & 1), float((me >> 1) & 1)) - 0.5;
-        vec3 side = normalize(vec3(scene.z, 0.0, -scene.x) + vec3(1e-4, 0.0, 0.0));
-        if (sees(scene + side * off.x + vec3(0.0, off.y * 0.8, 0.0))) {
-            atomicAdd(s_seen[lamp], 1u);
-        }
+    bool in_view;
+    bool there = (s_slot[lamp] & 0xffffu) != 0u && lamp_in(int(s_slot[lamp] & 0xffffu) - 1, scene, light, in_view);
+    if (there && sees_spot(scene, me & 3)) {
+        atomicAdd(s_seen[lamp], 1u);
     }
     barrier();
     if (me < near_lamps) {
         uint cell = s_slot[me] & 0xffffu;
-        there = cell != 0u && lamp_in(int(cell) - 1, scene, light);
+        there = cell != 0u && lamp_in(int(cell) - 1, scene, light, in_view);
         bool chosen = false;
         for (int c = 0; c < near_lamps; c++) {
             chosen = chosen || (cell != 0u && s_chosen[c] == cell);
