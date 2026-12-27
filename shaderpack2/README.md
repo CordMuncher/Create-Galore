@@ -48,9 +48,9 @@ two share only the DLSS hand-off and the mods' plumbing (Colorwheel, Distant Hor
   the window. Fires, torches and lanterns breathe: a few hundredths brighter and dimmer over seconds, never a flicker.
 - **Nights are blue and readable**: the moon draws the land, the night sky fills its shadows, and both show a surface
   more by its lightness than by its colour, as eyes see by moonlight, while a lamp beside it still shows the colours.
-  A cloud before the moon takes half its light at most. Where a lamp's gold meets that blue the stronger of the two takes
-  the ground (the sum of both would be grey), so a lit garden is a gold island in blue land, with a shore that follows
-  the distance from the lamp.
+  A cloud before the moon takes half its light at most. Where a lamp's gold meets that blue the ground goes from one to
+  the other by way of a dim dusky rose (the sum of both would be grey), and the more lamplight there is round a place the
+  less blue it is, so a yard full of torches is one warm place with a soft rim, not a blue one with gold spots.
 - **The lights of home**: a lamp too far off to fill a pixel is drawn a pixel and a half wide, all in its flame's
   colour, so it neither flickers nor goes out; a lamplit room seen from afar at night shines brighter through its
   windows; Distant Horizons' wooden and metal walls with lamplight on them get their windows drawn in (it keeps
@@ -168,7 +168,8 @@ two share only the DLSS hand-off and the mods' plumbing (Colorwheel, Distant Hor
     than the waves a pixel can hold, so it moves with the sea and never sparkles. A high sun leaves only a soft gleam.
   - **The shore**: on water with some room to it, a line of foam comes in every six seconds, a little sooner here and
     later there, thins out, and runs up the sand as a thin sheet that draws back and leaves a dark wet line. A post or a
-    lone rock has only a soft edge, a pond hardly any, and a farm's channel none. How far each column of blocks is from
+    lone rock has only a soft edge, a pond hardly any, and a farm's channel none. Water that doesn't stand a full block
+    high, spilled over a floor or running down a slope, makes no shore at all. How far each column of blocks is from
     the shore, from a fall and from open water is a map of the 128 x 128 columns round you, a sixteenth of it worked out
     each frame from the block copy.
   - **Wakes**: you, other players, mobs, boats and Sable's ships push the water aside as they go, so ripples spread

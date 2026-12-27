@@ -59,8 +59,8 @@ struct Shore {
 };
 
 // The shore round a point: block and within its place as whole blocks and the rest, level the block the water's surface
-// is in there (Y).
-Shore shore_at(ivec2 block, vec2 within, int level, float distance_away) {
+// is in there (Y). on_land: the point is on the land, not on the water.
+Shore shore_at(ivec2 block, vec2 within, int level, float distance_away, bool on_land) {
     Shore s;
     s.share = 1.0 - smoothstep(shore_fade_from, shore_fade_to, distance_away);
     // Past the map every water is the open sea (over its last blocks, so nothing starts on a line).
@@ -73,8 +73,10 @@ Shore shore_at(ivec2 block, vec2 within, int level, float distance_away) {
         s.land = 0.0;
         return s;
     }
-    // The four cells whose middles are round the point, blended; one that knows nothing of this water (past the map, and
-    // on another level) counts as the open sea.
+    // The four cells whose middles are round the point, blended; one that knows nothing of this water (past the map, too
+    // far from it, or with other water on it) counts as the open sea seen from the water, and as dry land seen from the
+    // land: taken for sea there too, it drew a second shore a few blocks inland, and one round every puddle and stream
+    // that ran over the ground near a lake.
     vec2 p = within - 0.5;
     ivec2 base = block + ivec2(floor(p));
     vec2 f = fract(p);
@@ -86,7 +88,7 @@ Shore shore_at(ivec2 block, vec2 within, int level, float distance_away) {
     vec4 share = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
     vec4 known_here = share * vec4(equal(w & 511u, uvec4(level + 64))) * vec4(equal(w >> 28u, tag));
     float sea = 1.0 - dot(known_here, vec4(1.0));
-    float dist = 6.0 * sea + dot(known_here, vec4((w >> 10u) & 127u)) / 127.0 * 12.0 - 6.0 * (1.0 - sea);
+    float dist = (on_land ? -6.0 : 6.0) * sea + dot(known_here, vec4((w >> 10u) & 127u)) / 127.0 * 12.0 - 6.0 * (1.0 - sea);
     float fall = 6.3 * sea + dot(known_here, vec4((w >> 17u) & 15u)) * 0.42;
     vec3 more = vec3(sea + dot(known_here, vec4((w >> 21u) & 7u)) / 7.0, dot(known_here, vec4((w >> 24u) & 3u)) / 3.0,
                      dot(known_here, vec4((w >> 26u) & 3u)) / 3.0);
@@ -230,7 +232,7 @@ void shore_wet(vec3 scene_pos, vec3 face, inout vec3 albedo, inout float smoothn
             || over > 0.4) {
         return;
     }
-    Shore s = shore_at(column, p.xz - vec2(cell.xz), y, away);
+    Shore s = shore_at(column, p.xz - vec2(cell.xz), y, away, true);
     s.share *= s.open * s.land;
     if (s.share <= 0.0) {
         return;

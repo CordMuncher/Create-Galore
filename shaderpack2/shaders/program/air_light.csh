@@ -40,9 +40,13 @@ vec4 map_light(vec3 p) {
 
 // How open to the sky a block is (Minecraft's sky light, 0..1): from the Bridge's grid, a solid block's from the one
 // over it. Well over the land it is open whatever the grid says (the game keeps no light for the empty air up there),
-// and where the grid doesn't reach, so is all that lies over the land's low ground (the rest is in some cave). near: 1
-// round the camera, 0 where the grid ends; what it says gives way slowly, or a wood's shade would end at a wall there.
-float open_to_sky(ivec3 world_block, float near) {
+// and where the grid doesn't reach, so is all that lies over the land's low ground (the rest is in some cave). off: how far
+// out in the grid it is (0 round the camera .. 1 at its edge). What the grid says gives way slowly from a good way inside
+// it, or a wood's shade would end at a wall there. But where it says that no sky gets in at all (closed), and none two
+// blocks higher up, that is the inside of a hill or a cave, and holds to the edge: given way as well, a cave filled with
+// the open air's mist and sun some twenty blocks from you, wherever you went.
+float open_to_sky(ivec3 world_block, float off, out bool closed) {
+    closed = false;
     ivec2 place = world_block.xz >> 4;
     vec4 ground = texelFetch(colortex13, air_heights_at + (place & (air_map_side - 1)), 0);
     if (ground.zw != place_mark(place)) {
@@ -50,14 +54,19 @@ float open_to_sky(ivec3 world_block, float near) {
     }
     float y = float(world_block.y);
     float unknown = y > ground.y - 8.0 ? 1.0 : 0.0;
+    if (off >= 0.97 || y > ground.x + 32.0) {
+        return unknown;
+    }
     uint here = grid_word(world_block);
-    if (here == 0u || near <= 0.0 || y > ground.x + 32.0) {
+    if (here == 0u) {
         return unknown;
     }
     uint sky = (here >> 16u) & 15u;
     if (sky == 0u) {
         sky = (grid_word(world_block + ivec3(0, 1, 0)) >> 16u) & 15u;
+        closed = sky == 0u && ((grid_word(world_block + ivec3(0, 2, 0)) >> 16u) & 15u) == 0u;
     }
+    float near = closed ? 1.0 - smoothstep(0.88, 0.97, off) : 1.0 - smoothstep(0.4, 0.85, off);
     return mix(unknown, float(sky) / 15.0, near);
 }
 
@@ -81,6 +90,10 @@ void main() {
 
     float size = air_cell(level);
     vec3 middle = (vec3(cell - cam) + 0.5 - part) * size;
+    ivec3 block = level == 0 ? cell >> 1 : (cell << (level - 1)) + (1 << (level - 1)) / 2;
+    vec3 off = abs(middle) / (0.5 * vec3(VOX_X, VOX_Y, VOX_X));
+    bool closed;
+    float open = open_to_sky(block, max3(off), closed);
     vec3 light = vec3(0.0);
     // Most of the big grids lies under the ground or over the clouds. In the ground, where nobody sees the air, one point
     // does for a cell; over the clouds nothing stands in the light.
@@ -93,7 +106,11 @@ void main() {
     }
     int points = middle_y + 0.5 * size < deep ? 1 : (level < 5 ? 8 : 4);
     const int even[4] = int[4](0, 3, 5, 6); // every other corner
-    if (max3(g_light_color.rgb) > 0.0 && level >= 5 && middle_y - 0.5 * size > cloud_bottom() + cloud_depth) {
+    // Where no sky gets in, no sun does: else a cell two blocks wide by the wall of a cave holds some of the sun on the
+    // hillside outside, and glows. (The wide ones are averages over hill and air, and stay that.)
+    if (closed && level < 3) {
+        light = vec3(0.0);
+    } else if (max3(g_light_color.rgb) > 0.0 && level >= 5 && middle_y - 0.5 * size > cloud_bottom() + cloud_depth) {
         light = vec3(1.0);
     } else if (max3(g_light_color.rgb) > 0.0) {
         bool fine = level < 4;
@@ -116,10 +133,7 @@ void main() {
             light *= cloud_shadow(middle);
         }
     }
-    ivec3 block = level == 0 ? cell >> 1 : (cell << (level - 1)) + (1 << (level - 1)) / 2;
-    vec3 off = abs(middle) / (0.5 * vec3(VOX_X, VOX_Y, VOX_X));
-    float near = 1.0 - smoothstep(0.4, 0.85, max3(off));
-    vec4 now = vec4(light, open_to_sky(block, near));
+    vec4 now = vec4(light, open);
 
     ivec2 at = air_origin(level, slot.y) + slot.xz;
     if (!entered) {

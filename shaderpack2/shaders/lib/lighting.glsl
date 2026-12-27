@@ -20,21 +20,25 @@
 #include "/lib/globals.glsl"
 #include "/lib/blocks.glsl"
 
-// The faint cool light where no sky light reaches (caves, unlit rooms; linear): what eyes used to the dark make out.
-// A few blocks round you it shows the next step and the nearest wall; past that it falls to a cold hint of what is
-// there. dist: how far off the surface is, in blocks.
+// The faint cool light where no sky light reaches (caves, unlit rooms; linear): what eyes used to the dark make out: the
+// next step and the nearest walls, and further off a cold hint of what is there. It gives way so slowly (half of the way
+// in 30 blocks) that it seems to belong to the cave: when it fell away within ten blocks it stood round the camera like a
+// clearing in a dark fog, and its edge swept over the walls and the corners as you ran. dist: how far off the surface is,
+// in blocks.
 vec3 minimum_light(float sky, float dist) {
+#if defined WORLD_END
+    return vec3(0.0); // its air is light enough
+#else
+    float near = exp2(-dist * dist / 900.0);
 #if defined WORLD_NETHER
     // Its ash light is bounced and shaded block by block, and in a gorge or under a thick wood next to none is left: there
-    // you still make out the rock and the trunks round you, in the same ash. (Three times
-    // a cave's, as its rock is that much darker than stone: it looks about as bright.)
-    float close = exp2(-dist * dist / 60.0);
-    return vec3(0.86, 0.8, 1.0) * mix(0.01, 0.15, close) * CAVE_BRIGHTNESS;
-#elif defined WORLD_END
-    return vec3(0.0); // its air is light enough
+    // you still make out the rock and the trunks, in the same ash. (Three times a cave's, as its rock is that much darker
+    // than stone: it looks about as bright.)
+    return vec3(0.86, 0.8, 1.0) * mix(0.03, 0.1, near) * CAVE_BRIGHTNESS;
+#else
+    return mix(vec3(0.009, 0.014, 0.025), vec3(0.027, 0.036, 0.052), near) * CAVE_BRIGHTNESS * (1.0 - sky);
 #endif
-    float near = exp2(-dist * dist / 60.0);
-    return mix(vec3(0.005, 0.009, 0.017), vec3(0.035, 0.045, 0.062), near) * CAVE_BRIGHTNESS * (1.0 - sky);
+#endif
 }
 
 vec3 minimum_light(float sky) {
@@ -92,12 +96,19 @@ vec3 own_light(LightParts p) {
     return sqr(p.shade) * p.minimum + pow(p.glow, 2.2);
 }
 
-// The lamps', from the display-space scale it arrives on. A lamp's light is a pool with an edge: nearly even for
-// the few blocks round it, then a soft step down to a faint skirt, where the light itself would only fade and fade
-// (lamp_edge: from where to where on that scale; for a lantern, 4 to 5 blocks off). Each lamp keeps its hue: round the
-// flame a pale version of it (an amber lamp's light goes to cream there), further out a deeper one, until the pool ends
-// in an ember-coloured rim.
+// The lamps', from the display-space scale it arrives on. A lamp's light is a pool: nearly even for the few blocks round
+// it, then a long soft slope down to a faint skirt (lamp_edge: from where to where on that scale; for a torch, from 6
+// blocks off to its reach). With a short slope a yard with torches all over is a carpet of round blotches. Each lamp
+// keeps its hue: round the flame a pale version of it (an amber lamp's light goes to cream there), further out a deeper
+// one, until the pool ends in an ember-coloured rim. In the Nether lava does well with an edge: the dark rock beside it
+// stays its own colour.
+#if defined WORLD_NETHER
 const vec2 lamp_edge = vec2(0.055, 0.17);
+const float lamp_skirt = 0.3; // how much of the light is left past the slope
+#else
+const vec2 lamp_edge = vec2(0.0, 0.2);
+const float lamp_skirt = 0.45;
+#endif
 
 vec3 lamp_light(vec3 block) {
     float top = max3(block);
@@ -105,7 +116,7 @@ vec3 lamp_light(vec3 block) {
         return vec3(0.0);
     }
     float deepen = mix(1.15, 0.62, smoothstep(0.0, 0.9, top));
-    float pool = mix(0.3, 1.0, smoothstep(lamp_edge.x, lamp_edge.y, top));
+    float pool = mix(lamp_skirt, 1.0, smoothstep(lamp_edge.x, lamp_edge.y, top));
     return pow(max(block / top, 1e-4), vec3(deepen)) * (2.2 * top / (top + 0.5) * pool);
 }
 
@@ -134,6 +145,15 @@ const float lamp_softens_red = 0.7; // red rock in ember light would be nothing 
 #else
 const float lamp_softens_red = lamp_softens;
 #endif
+
+// A surface's colour as it shows under a lamp.
+vec3 lamp_paint(vec3 albedo) {
+    float green = clamp(2.2 * (albedo.g - max(albedo.r, albedo.b)) / max(albedo.g, 1e-4), 0.0, 1.0);
+    float red = clamp(2.2 * (albedo.r - max(albedo.g, albedo.b)) / max(albedo.r, 1e-4), 0.0, 1.0);
+    vec3 gold = luminance(albedo) * mix(vec3(1.0), vec3(1.25, 1.0, 0.55), green);
+    return mix(albedo, gold, mix(mix(lamp_softens, lamp_softens_red, red), lamp_paints, green));
+}
+
 // How far the eye has gone over to seeing by weak light (night_greys). The Nether's ash light is as weak as the moon's,
 // so its red rock is a dark cool brown where only the ash lights it, and red and gold where the embers do.
 #if defined WORLD_NETHER
@@ -149,6 +169,12 @@ const vec3 night_hue = vec3(0.65, 0.52, 1.0);
 const vec3 night_hue = vec3(0.86, 0.8, 1.0); // its ash light
 #else
 const vec3 night_hue = vec3(0.34, 0.54, 1.0);
+#endif
+// The same light where lamps are all about, for a luminance of 1: a quiet slate, hardly blue (in the End, hardly violet).
+#if defined WORLD_END
+const vec3 calm_hue = vec3(1.05, 0.93, 1.5);
+#else
+const vec3 calm_hue = vec3(0.93, 0.98, 1.4);
 #endif
 
 // What the night's light comes to on open ground, moon and sky together. sky: Minecraft's sky light level (0..1). The End
@@ -174,37 +200,66 @@ const float night_greys = 0.5; // its red rock keeps some: plum brown, not grey
 const float night_greys = 0.75;
 #endif
 
-// night: how bright the night's light is out in the open at this place, before any shadow (night_strength).
-vec3 lit_color(LightParts p, vec3 albedo, float night) {
+#if defined WORLD_NETHER
+// night: how bright the night's light is out in the open at this place, before any shadow (night_strength). about: how much
+// lamplight there is round the place (Minecraft's block light level, 0..1).
+vec3 lit_color(LightParts p, vec3 albedo, float night, float about) {
     vec3 open = open_light(p);
     vec3 own = own_light(p);
     vec3 lamps = lamp_beside(p, open + own);
-    float green = clamp(2.2 * (albedo.g - max(albedo.r, albedo.b)) / max(albedo.g, 1e-4), 0.0, 1.0);
-    vec3 gold = luminance(albedo) * mix(vec3(1.0), vec3(1.25, 1.0, 0.55), green);
-    float red = clamp(2.2 * (albedo.r - max(albedo.g, albedo.b)) / max(albedo.r, 1e-4), 0.0, 1.0);
-    vec3 under_lamp = mix(albedo, gold, mix(mix(lamp_softens, lamp_softens_red, red), lamp_paints, green));
+    vec3 under_lamp = lamp_paint(albedo);
+    // The stronger of the two lights takes the ground: lava's gold, a narrow ember-coloured shore, then the ash's plum.
+    vec3 moonlit = min(open, open.b * night_hue);
+    vec3 warm = lamps + open - moonlit;
+    float amber = sqr(sqr(luminance(warm)));
+    float won = amber / max(amber + sqr(sqr(night)), 1e-12);
+    vec3 grey = vec3(dot(albedo, vec3(0.15, 0.6, 0.25)));
+    float shore = mix(min(luminance(moonlit) / max(night, 1e-6), 1.0), 1.0, won) * sqr(won);
+    // What glows shows its own colour and no other light's: ash light on lava would make it salmon.
+    float takes = 1.0 - smoothstep(0.1, 1.0, p.glow);
+    return (mix(albedo, grey, night_greys) * moonlit * (1.0 - won)
+            + under_lamp * warm * shore * mix(vec3(1.0, 0.68, 0.5), vec3(1.0), won)) * takes + albedo * own;
+}
+#else
+// Between a lamp's amber and the night's blue lies dusk: the two lights' strengths add up, and the colour goes from the
+// one to the other over a few blocks, through a dusty rose (dusk_rose; amber and blue on their own would meet in a beige
+// grey). Where lamps stand all over the place, the eye is set to them: the moon's blue holds back between them
+// (lamps_calm) and the lamps win sooner (lamps_lead), so a yard full of torches is one warm place that opens into the blue
+// night round it, and not a carpet of blotches.
+const vec3 dusk_rose = vec3(1.1, 0.95, 0.98);
+const float lamps_calm = 0.6;
+const float lamps_lead = 0.5;
+
+// night: how bright the night's light is out in the open at this place, before any shadow (night_strength). about: how much
+// lamplight there is round the place (Minecraft's block light level, 0..1), which falls off slowly and evenly.
+vec3 lit_color(LightParts p, vec3 albedo, float night, float about) {
+    vec3 open = open_light(p);
+    vec3 own = own_light(p);
+    vec3 lamps = lamp_beside(p, open + own);
+    vec3 under_lamp = lamp_paint(albedo);
     vec3 color = albedo * (open + own) + under_lamp * lamps;
     if (dark_eye > 0.0) {
-        // Amber and blue light of the same strength add up to grey, over half a garden. So by night the stronger takes
-        // the ground, as a painter would lay it down: a gold island round the lamp, a narrow ember-coloured shore, then
-        // the night's blue. The night stands there with its full strength, before any shadow, so the shore follows the
-        // distance from the lamp and not the outline of a shadow (a tuft of grass would have a red spot under it).
-        // Indoors and in caves there is no blue to stand against, and lamplight runs out softly.
+        float set = smoothstep(0.1, 0.85, about);
         vec3 moonlit = min(open, open.b * night_hue);
         vec3 warm = lamps + open - moonlit;
-        float amber = sqr(sqr(luminance(warm)));
-        float won = amber / max(amber + sqr(sqr(night)), 1e-12);
+        float amber = luminance(warm);
+        float blue = luminance(moonlit);
+        moonlit = mix(moonlit, blue * calm_hue, lamps_calm * set);
+        // Which of them the place belongs to is weighed against the night before any shadow, so the colours follow the
+        // distance from the lamp and not the outline of a shadow (a tuft of grass would have a red spot under it).
+        float rival = night * (1.0 - lamps_lead * set);
+        float won = sqr(amber) / max(sqr(amber) + sqr(rival), 1e-12);
         vec3 grey = vec3(dot(albedo, vec3(0.15, 0.6, 0.25)));
-        // On the shore a shadow of the moon takes the lamp's rest with it, or that would stand there alone, in red.
-        float shore = mix(min(luminance(moonlit) / max(night, 1e-6), 1.0), 1.0, won) * sqr(won);
-        // What glows shows its own colour and no other light's: ash light on lava would make it salmon.
+        vec3 by_moon = mix(albedo, grey, night_greys * (1.0 - 0.5 * set)) * moonlit / max(blue, 1e-6);
+        vec3 by_lamp = under_lamp * warm / max(amber, 1e-6);
+        float strength = sqrt(sqr(amber) + sqr(blue));
+        vec3 by_night = mix(by_moon, by_lamp, won) * mix(vec3(1.0), dusk_rose, 4.0 * won * (1.0 - won)) * strength;
         float takes = 1.0 - smoothstep(0.1, 1.0, p.glow);
-        vec3 by_night = (mix(albedo, grey, night_greys) * moonlit * (1.0 - won)
-                + under_lamp * warm * shore * mix(vec3(1.0, 0.68, 0.5), vec3(1.0), won)) * takes + albedo * own;
-        color = mix(color, by_night, dark_eye);
+        color = mix(color, by_night * takes + albedo * own, dark_eye);
     }
     return color;
 }
+#endif
 
 // The soft edge of a shadow burns a little: the sun's light through the thin air at an edge reads warm before it goes
 // into the blue of the shade, as painters put it down (the moon's edges stay cool). reach: how much of the sun gets
