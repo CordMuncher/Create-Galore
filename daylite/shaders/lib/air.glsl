@@ -19,6 +19,7 @@
 #include "/lib/realm_air.glsl"
 #include "/lib/water.glsl"
 #include "/lib/far_shadow.glsl"
+#include "/lib/colored_light.glsl"
 
 #if defined SUNLIGHT && AIR_QUALITY >= 1 && !defined AIR_NEAR
 #define AIR_WEATHER
@@ -47,6 +48,27 @@ float far_end() {
     return far;
 #endif
 }
+
+#if defined COLORED_LIGHT_HERE && !defined AIR_NEAR
+// The soft skirt of light lamps have in the air, for the first forty blocks: a few looks at the coloured light along the
+// way. Right beside a lamp it is held down (that part of the glow is the bloom's): a peak narrower than the looks are
+// apart would flicker as you go by.
+vec3 lamps_glow(vec3 dir, float dist) {
+    const int looks = 8;
+    const float reach = 40.0;
+    float most = min(dist, reach);
+    vec3 sum = vec3(0.0);
+    float a = 0.0;
+    for (int i = 1; i <= looks; i++) {
+        float b = most * pow(float(i) / float(looks), 1.5);
+        float t = 0.5 * (a + b);
+        vec3 light = lamps_in_air(dir * t);
+        sum += light * pow(max(max3(light), 1e-4), -0.4) * ((b - a) * (1.0 - smoothstep(0.6, 1.0, t / reach)));
+        a = b;
+    }
+    return sum * 0.012 * LIGHT_FOG;
+}
+#endif
 
 #if defined SUNLIGHT
 
@@ -128,6 +150,10 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
     }
 #endif
 
+#if defined COLORED_LIGHT_HERE && !defined AIR_NEAR
+    color += lamps_glow(dir, dist) * (1.0 + rainStrength) * mix(1.0, 0.12, eye_sky * (1.0 - g_night));
+#endif
+
     // What only shows with the sun in it: the evening's gold, near you and over the horizon more than over the land below; and
     // beams.
     float gold = GOLD * low_sun * (1.0 - rainStrength) * (1.0 - g_water.z) * smoothstep(0.2, 0.8, eye_sky)
@@ -182,7 +208,11 @@ vec3 air_over(vec3 color, vec3 dir, float dist, float solid) {
 #if defined SUNLIGHT
     return open_air(color, dir, dist, solid, far_end());
 #else
-    return realm_air(color, dir, dist, solid, far_end());
+    color = realm_air(color, dir, dist, solid, far_end());
+#if defined COLORED_LIGHT_HERE && !defined AIR_NEAR
+    color += lamps_glow(dir, dist);
+#endif
+    return color;
 #endif
 }
 
