@@ -16,9 +16,9 @@
 // On top comes what the walls send back (cg_glow_img's second half): the lamps' light on them, in their own colours,
 // spread from neighbour to neighbour over a few blocks. It softens the dark sides and fills corners.
 //
-// Where nothing changes nothing is worked out: a block that is placed, taken or opened, or that the box has just reached,
-// wakes the blocks round it, and the waking goes on from neighbour to neighbour for wake_frames, then all of it sleeps
-// with the light it has. It saves most of the cost, and among dozens of lamps in a few rooms, where four places are too
+// Where nothing changes nothing is worked out: a block that is placed, taken or opened, or a lamp the box has just
+// reached, wakes the blocks round it, and the waking goes on from neighbour to neighbour for wake_frames, then all of it
+// sleeps with the light it has. (Any other block the box reaches wakes hardly more than itself, so walking stays cheap.) It saves most of the cost, and among dozens of lamps in a few rooms, where four places are too
 // few and the blocks can't agree for good which four count, the light still comes to rest.
 //
 // Half the blocks are worked out each frame, black and white squares of a chessboard in turn. All six neighbours of one
@@ -43,6 +43,7 @@ const vec3 part_block = vec3(0.25, 0.18, 0.12); // the colour of a slab or a doo
 const uint least_share = 2u;      // of 255: less isn't kept
 
 const int awake = 15;             // a waking block's number, going down to 0 in wake_frames
+const int awake_new = 5;          // of a block the box has just reached
 const int wake_frames = 128;
 
 // What the second half's a holds beside the light: -1 nothing known here; a whole block -(2 + mark); else 1 + closed
@@ -133,10 +134,10 @@ float share_here(uint lamp, out uint tint) {
     return mix(a, b, round_corners);
 }
 
-// A lamp the box has just reached lights things well inside it: it comes up over the first blocks as you walk towards it.
-float lamp_arrives(ivec3 lamp) {
-    vec3 room = vec3(grid_size / 2 - 1 - abs(lamp - cameraPositionInt));
-    return smoothstep(0.0, 9.0, min(room.x, min(room.y, room.z)));
+// What a neighbour's mark comes to here: a fresh one goes on from block to block, an old one runs out within a few.
+int passed_on(int mark, int tick) {
+    int m = mark & 15;
+    return max(m > 8 ? m - tick : m - 1, 0);
 }
 
 void main() {
@@ -179,7 +180,7 @@ void main() {
     bool same = mine && state_whole(was.a) == shut && state_closed(was.a) == closed
             && (own.a > 0.0 ? lamp_was && ((had.x ^ lamps.x) & names) == 0u : !lamp_was);
     int tick = (frameCounter + (slot.x & 1)) % (wake_frames / 16) < 2 ? 1 : 0;
-    int wakes = same ? max((state_mark(was.a) & 15) - tick, 0) : awake;
+    int wakes = same ? max((state_mark(was.a) & 15) - tick, 0) : mine || own.a > 0.0 ? awake : awake_new;
     if (shut) {
         // A whole block holds no light of others; its colour stands in its place, for its neighbours.
         uint c = palette_word(entry, 1u);
@@ -197,7 +198,7 @@ void main() {
         there[i] = all(greaterThanEqual(from_low, ivec3(0))) && all(lessThan(from_low, grid_size));
         next_to[i] = there[i] ? imageLoad(cg_glow_img, grid_slot(at) + half_x) : vec4(0.0);
         there[i] = state_known(next_to[i].a);
-        wakes = max(wakes, (state_mark(next_to[i].a) & 15) - tick);
+        wakes = max(wakes, passed_on(state_mark(next_to[i].a), tick));
     }
     if (wakes == 0) {
         if (state_mark(was.a) != place) {
@@ -287,20 +288,20 @@ void main() {
             float reach = light_reach(light.a);
             uint tint;
             uint share = uint(share_here(lamp, tint) * 255.0 + 0.5);
+            // Half way there at a time, for the same reason. A lamp that is new here starts a little short of its share, which
+            // adds up from block to block: so one that is placed, or that the box reaches, glows up in under a second.
+            uint before = 0u;
             for (int k = 0; k < 4; k++) {
-                if (((had[k] ^ lamp) & names) == 0u) { // half way there at a time, for the same reason
-                    uint before = lamp_share(had[k]);
-                    share = (share + before + (share > before ? 1u : 0u)) / 2u;
-                }
+                before = ((had[k] ^ lamp) & names) == 0u ? lamp_share(had[k]) : before;
             }
+            share = before == 0u ? (share * 7u + 7u) / 8u : (share + before + (share > before ? 1u : 0u)) / 2u;
             if (far >= reach || share < least_share) {
                 continue;
             }
             tint = pane != 0u ? pane : tint;
             lamps[count] = lamp_word(offset, share, tint, lamp_sort_of(lamp));
             count++;
-            direct += light.rgb * glass_colors[tint] * light_brightness(light.a) * light_falloff(far, reach) * float(share) / 255.0
-                    * lamp_arrives(block + offset);
+            direct += light.rgb * glass_colors[tint] * light_brightness(light.a) * light_falloff(far, reach) * float(share) / 255.0;
         }
     }
     vec3 back = (around * spreads_on + walls * direct * wall_gives) / 6.0;

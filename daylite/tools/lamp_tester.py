@@ -109,7 +109,7 @@ def settle():
     r.step(6)
     r.fill(ground({(0, 0, 0): TORCH, (6, 0, 0): SOUL}))
     seen = []
-    for _ in range(80):
+    for _ in range(160):
         r.step()
         seen.append(look(r.light()[0]))
     end = seen[-1]
@@ -137,7 +137,7 @@ def walk():
     r.fill(ground(lamps))
     r.step(90)
     before, low = r.light()
-    worst = 0
+    worst = busy = 0
     for i in range(24):  # a block every eight frames: a gallop at 60 frames a second
         r.cam = r.cam + np.array([1, 0, 0])
         r.upload()
@@ -152,8 +152,12 @@ def walk():
         worst = max(worst, (change * trust).max())
         inner = change[far[:, 0] < 30].max()
         before = now
+        marks = np.frombuffer(r.glow.read(), "f2").reshape(SX, SY, 2 * SX, 4)[:, :, SX:, 3]
+        m = np.where(marks < 0, -marks - 2, (marks - 1).astype(int) >> 6).astype(int) & 15
+        busy = max(busy, (m > 0).mean())
         if i % 8 == 7:
-            print("walked %d: the largest change in one block's walk %.4f as seen, %.4f within 30 blocks" % (i + 1, worst, inner))
+            print("walked %d: the largest change in one block's walk %.4f as seen, %.4f within 30 blocks; "
+                  "at most %.0f%% of the blocks awake" % (i + 1, worst, inner, 100 * busy))
 
 
 def crowd():
