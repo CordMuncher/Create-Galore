@@ -33,7 +33,7 @@ come from the same way of estimating, and from timing both packs in the same sof
 | For | laptops, weak cards | most players | a good card | a strong card |
 | Sun | the lie of the land, clouds, Minecraft's sky light | shadow map, 80 blocks | sharper, 96 blocks, soft edges | finest, 128 blocks |
 | Corners | Minecraft's smooth lighting | from the depth buffer | the same | finer |
-| Lamps | Minecraft's light in amber | the same | the same | coloured light that spreads |
+| Lamps | Minecraft's light in amber | the same | the same | each lamp's own colour, mixing, round corners |
 | Clouds | the same clouds, few looks | shaded in depth | fine | every fold |
 | Water | waves, sky, wakes, foam, wash | bends what is under it | mirrors the shore | finer, further |
 | Surfaces | colour | gloss, wet ground | relief, puddles | shiny things mirror |
@@ -54,6 +54,12 @@ and foam; the hours, the sky, the haze and the grade are the painted daylight's.
 No light is traced through blocks. The Bridge's copy of the world is kept at its smallest, except for Ultra's coloured light,
 which spreads from block to block: whole blocks stop it, a fence doesn't.
 
+That coloured light (`program/colored_light.csh`) is a box of 96 x 64 x 96 blocks round the camera. Each block keeps its four
+strongest lamps, where they stand and how much of their light finds its way there (`lib/lamp_list.glsl`), so a pool of light
+is round and has the lamp's true distance in it, and what walls send back in their own colour. Half the blocks take a turn
+each frame, and those round which nothing changes sleep. `lib/colored_light.glsl` is what the other passes ask:
+`lamps_on()` for a surface, `lamps_in_air()` for a point in the air.
+
 ## What is shared with Vector
 
 `shared.py` lists the files that are the same in both packs (sky, wind, plants, waves, wakes, foam, the tone curve and so on)
@@ -64,6 +70,8 @@ A file that Daylite needs otherwise leaves the list and becomes its own.
 
 - `python3 daylite/programs.py` after adding or removing a program.
 - `python3 daylite/tools/check.py [part of a name]` compiles every program at every level.
+- `python3 daylite/tools/lamp_tester.py settle|walk|crowd|leaks` runs the coloured light without the game: how fast a lamp
+  settles, what walking changes, whether many lamps stay steady, whether a wall lets light through.
 - `daylite/build.sh` makes the zip.
 - The rig that runs the real game without a screen is Vector's: `shaderpack2/tools/rig`
   (`OPTS="..." ./sync.sh Daylite ../../../daylite/shaders`).
