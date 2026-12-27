@@ -96,7 +96,7 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
         }
     }
     parts.sky = light_in_shade(open_sky, n, s.albedo, s.sky, place) * water_over_it;
-    parts.minimum = minimum_light(s.sky, dist);
+    parts.minimum = minimum_light(s.sky, dist) + night_vision_light();
     parts.sun = vec3(0.0);
     vec3 reach = vec3(0.0);
 #if defined SUNLIGHT || defined WORLD_END
@@ -257,7 +257,7 @@ void main() {
 #endif
 #if defined VOLUME_CLOUDS && DEBUG_VIEW == 0
     if (cloudy) {
-        color = (shows == 0 ? color : air_over(color, dir, dist, 1.0)) * clouds.a + clouds.rgb;
+        color = (shows == 0 ? color : air_over(color, dir, dist, 1.0)) * clouds.a + clouds.rgb * (shows == 0 ? 1.0 : eyes_reach(dist));
         out_color.rgb = shows == 0 ? air_over(color, dir, dist, 0.0) : color;
         return;
     }

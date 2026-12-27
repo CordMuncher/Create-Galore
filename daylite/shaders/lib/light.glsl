@@ -13,6 +13,7 @@
 #include "/lib/lighting.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/surroundings.glsl"
+#include "/lib/eyes.glsl"
 #include "/lib/sky.glsl"
 #include "/lib/colored_light.glsl"
 
@@ -93,7 +94,7 @@ vec3 forward_light(vec3 n, vec3 scene_pos, vec3 lamps, vec2 levels, float ao, ve
     LightParts parts;
     parts.block = lamps;
     parts.sky = ambient_light(scene_pos, n, levels.y);
-    parts.minimum = minimum_light(levels.y);
+    parts.minimum = minimum_light(levels.y) + night_vision_light();
     parts.shade = ao;
     parts.glow = 0.0;
 #if defined SUNLIGHT || defined WORLD_END

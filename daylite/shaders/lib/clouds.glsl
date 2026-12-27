@@ -24,6 +24,7 @@
 #include "/lib/sky.glsl"
 #include "/lib/wind.glsl"
 #include "/lib/weather.glsl"
+#include "/lib/eyes.glsl"
 #include "/lib/cloud_lane.glsl"
 
 uniform sampler3D cg_cloud_field;
@@ -626,7 +627,7 @@ vec3 clouds_over(vec3 color, ivec2 texel, vec3 dir, float dist) {
         return color;
     }
     vec4 clouds = clouds_seen(texel, dir, dist);
-    return color * clouds.a + clouds.rgb;
+    return color * clouds.a + clouds.rgb * eyes_reach(dist);
 }
 
 // How much of a puff of smoke or a spark dist blocks off along dir the clouds before it leave to be seen. These are too many,

@@ -16,6 +16,7 @@
 #include "/lib/settings.glsl"
 #include "/lib/sky.glsl"
 #include "/lib/haze.glsl"
+#include "/lib/eyes.glsl"
 #include "/lib/realm_air.glsl"
 #include "/lib/under_water.glsl"
 #include "/lib/far_shadow.glsl"
@@ -215,7 +216,7 @@ vec3 air_over(vec3 color, vec3 dir, float dist, float solid) {
     share = isEyeInWater >= 2 ? 0.0 : share; // (none in lava or powder snow)
     color += lamp_halos(dir, dist, least) * (isEyeInWater == 1 ? vec3(0.05, 0.1, 0.12) : vec3(0.12)) * (LIGHT_FOG * share);
 #endif
-    return color;
+    return color * eyes_reach(dist);
 }
 
 #endif

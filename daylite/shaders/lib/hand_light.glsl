@@ -46,7 +46,7 @@ vec3 hand_light(vec3 n, vec2 levels, float glow) {
                                        held_glow(heldItemId2, heldBlockLightValue2)));
 #endif
     parts.sky = ambient_light(vec3(0.0), n, levels.y);
-    parts.minimum = minimum_light(levels.y);
+    parts.minimum = minimum_light(levels.y) + night_vision_light();
     parts.sun = vec3(0.0);
 #if defined SUNLIGHT || defined WORLD_END
     parts.sun = g_light_color.rgb * g_hand_sun.rgb * (0.3 + 0.5 * max(dot(n, g_light_dir.xyz), 0.0));
