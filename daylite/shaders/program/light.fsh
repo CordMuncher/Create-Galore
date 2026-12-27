@@ -10,9 +10,7 @@
 #include "/lib/foliage.glsl"
 #include "/lib/corners.glsl"
 #include "/lib/mirror.glsl"
-#if !defined SHADOW_MAP
 #include "/lib/body_shade.glsl"
-#endif
 #include "/lib/far_lights.glsl"
 #include "/lib/far_slope.glsl"
 #include "/lib/air.glsl"
@@ -132,11 +130,13 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
 #endif
     float ao = mix(1.0, s.ao, AO_STRENGTH);
     float corners = 1.0;
-#if !defined SHADOW_MAP
-    float stood_on = lod ? 0.0 : body_shade(scene, s.face);
-    parts.sun *= 1.0 - 0.9 * stood_on;
-    ao *= 1.0 - 0.35 * stood_on;
-#endif
+    if (!lod && s.material != MAT_ENTITY) {
+        // (A cylinder is a fuller shape than a mob with its legs: a little gets past.)
+        vec2 bodies = body_shade(scene, s.face, g_light_dir.xyz);
+        reach *= 1.0 - 0.9 * bodies.x;
+        parts.sun *= 1.0 - 0.9 * bodies.x;
+        ao *= 1.0 - 0.35 * bodies.y;
+    }
 #if AO_QUALITY >= 1
     if (!lod && !thin && s.material != MAT_ENTITY) {
         corners = mix(1.0, corners_at(texel, -(gbufferModelView * vec4(scene, 1.0)).z), AO_STRENGTH);

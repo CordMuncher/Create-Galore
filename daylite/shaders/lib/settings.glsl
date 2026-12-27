@@ -20,6 +20,15 @@
 const int shadowMapResolution = 1024; // [1024 1536 2048 3072]
 const float shadowDistance = 64.0; // [48.0 64.0 80.0 96.0 128.0]
 #define SHADOW_TAPS 5 // [5 9]
+// What casts shadows besides the blocks. The game draws each of these a second time for the map, every frame, and that costs
+// the processor rather than the card. People and animals the map leaves out cast a plainer shade (lib/body_shade.glsl).
+#define SHADOW_MOBS // people, animals and items (you always do)
+#ifdef SHADOW_MOBS
+#endif
+#define SHADOW_FITTINGS // chests, signs, beds and the like
+#ifdef SHADOW_FITTINGS
+#endif
+const float entityShadowDistanceMul = 0.5; // [0.2 0.3 0.4 0.5 0.75 1.0] how far off both of them do, as a part of shadowDistance
 #define SHADOW_MACHINES // Create's machines and contraptions (see colorwheel.properties)
 #ifdef SHADOW_MACHINES
 #endif
@@ -62,7 +71,6 @@ const float shadowDistance = 64.0; // [48.0 64.0 80.0 96.0 128.0]
 
 const float sunPathRotation = -20.0; // [-40.0 -30.0 -20.0 -10.0 0.0 10.0 20.0 30.0 40.0]
 const float shadowDistanceRenderMul = 1.0;
-const float entityShadowDistanceMul = 0.5;
 const bool shadowHardwareFiltering = true;
 #define BLOCK_LIGHT_REACH 30.0
 #define BLOCK_LIGHT_STRENGTH 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
