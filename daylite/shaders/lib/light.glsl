@@ -88,10 +88,10 @@ vec3 ambient_light(vec3 scene_pos, vec3 n, float sky) {
 }
 
 // The light on something drawn after the deferred pass (glass, particles, rain). levels: Minecraft's block and sky light;
-// reach: how much of the sun gets there.
-vec3 forward_light(vec3 n, vec3 scene_pos, vec2 levels, float ao, vec3 reach) {
+// reach: how much of the sun gets there; lamps: their light on it.
+vec3 forward_light(vec3 n, vec3 scene_pos, vec3 lamps, vec2 levels, float ao, vec3 reach) {
     LightParts parts;
-    parts.block = lamps_on(scene_pos, n, levels.x);
+    parts.block = lamps;
     parts.sky = ambient_light(scene_pos, n, levels.y);
     parts.minimum = minimum_light(levels.y);
     parts.shade = ao;
@@ -111,7 +111,7 @@ vec3 forward_light(vec3 n, vec3 scene_pos, vec2 levels, float ao) {
         reach = sun_through(scene_pos, n, levels.y, 0.0) * cloud_shadow(scene_pos);
     }
 #endif
-    return forward_light(n, scene_pos, levels, ao, reach);
+    return forward_light(n, scene_pos, lamps_on(scene_pos, n, levels.x), levels, ao, reach);
 }
 
 #endif
