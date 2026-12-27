@@ -19,6 +19,7 @@ const ivec3 workGroups = ivec3(8, 8, 2);
 
 layout(rgba8) writeonly uniform image3D cg_sun_img;
 uniform sampler3D cg_sun_tex;
+uniform ivec2 eyeBrightnessSmooth;
 
 void store(ivec3 slot, int box, vec4 value) {
     ivec3 twice = ivec3(-1);
@@ -59,8 +60,10 @@ vec3 sun_in_air(vec3 scene_pos) {
 // Whether the sun can get to a place at all. The shadow map can't be asked down in a cave: Minecraft doesn't draw the ground
 // over your head into it, and all would count as sunlit. The grid of what lies round you knows the blocks (last frame's:
 // this frame's is made after the beams); further off, what lies deep under the ground's heights is dark.
-float gets_down(vec3 middle) {
+// x that, y whether the place lies under a roof, as well as the grid can tell (without it: yes, near you).
+vec2 gets_down(vec3 middle) {
     float down = far_sun(middle + vec3(0.0, 24.0, 0.0)).x;
+    float roofed = 1.0;
 #if SHADE_QUALITY >= 1
     vec3 at = around_place(middle) + vec3((cameraPositionInt >> 1) - (previousCameraPositionInt >> 1));
     float inside = smoothstep(1.0, 4.0, min3(min(at, vec3(around_cells) - at)));
@@ -69,11 +72,13 @@ float gets_down(vec3 middle) {
         float counts = around_part(at, 2, copy).a;
         if (counts > 0.0) {
             float sees = max(around_part(at, 1, copy).a, around_part(at, 0, copy).w) / counts;
-            down = mix(down, smoothstep(0.02, 0.1, sees), inside * min(counts / around_new, 1.0));
+            float known = inside * min(counts / around_new, 1.0);
+            down = mix(down, smoothstep(0.02, 0.1, sees), known);
+            roofed = mix(1.0, 1.0 - smoothstep(0.15, 0.3, around_part(at, 0, copy).w / counts), known);
         }
     }
 #endif
-    return down;
+    return vec2(down, roofed);
 }
 
 vec4 was_at(ivec3 cell, int box) {
@@ -105,7 +110,8 @@ void main() {
     }
     vec3 middle = (vec3(cell - cam) - part + 0.5) * wide;
     float cloud = cloud_shadow(middle);
-    float down = gets_down(middle);
+    vec2 gets = gets_down(middle);
+    float down = gets.x;
     sun *= cloud * down / float(asks);
     // How broken the light is: this place's surroundings, 16 blocks across, against what the clouds let through; and for the
     // near box those within three blocks too, which are dark on all sides but two round the shaft from a window, however sunny
@@ -127,7 +133,12 @@ void main() {
         }
         broken = max(broken, smoothstep(0.35, 0.8, 1.0 - close_by / max(cloud, 0.1)));
     }
-    vec4 now = vec4(sun, broken);
+    // How much a beam shows: in a room you stand in thirty times what it does outdoors, but not in the air you see out there
+    // through its window, or the garden behind it would drown in light.
+    float hour = mix(0.25, 1.0, g_light_dir.w * (1.0 - smoothstep(0.3, 0.75, g_light_dir.y))) * (1.0 - 0.7 * rainStrength);
+    float indoors = gets.y * (1.0 - smoothstep(0.5, 0.9, float(eyeBrightnessSmooth.y) / 240.0))
+            * (1.0 - smoothstep(16.0, 40.0, length(middle)));
+    vec4 now = vec4(sun, sqrt(broken * mix(BEAM / BEAM_INDOORS * hour, 1.0, indoors)));
     vec3 out_there = abs(vec3(cell - cam)) - vec3(beam_cells / 2 - 6);
     if (max3(out_there) < 0.0) {
         vec4 was = was_at(cell, box);

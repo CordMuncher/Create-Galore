@@ -50,8 +50,6 @@ float far_end() {
 #if defined SUNLIGHT
 
 const float GOLD = 0.0026;       // what floats in the evening air, per block
-const float BEAM = 0.005;        // what a beam shines on outdoors
-const float BEAM_INDOORS = 0.14; // and in a room
 const float SMOG = 0.022;
 
 // How much light air sends on that goes on nearly straight, for the cosine to where it came from.
@@ -137,8 +135,6 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
             * (1.0 - 0.9 * smoothstep(0.03, 0.2, -dir.y)) * exp(-max(dir.y, 0.0) * 1.5);
     vec3 gold_light = sun_in_mist(cos_light, low_sun) * (0.03 + 0.07 * forward_light_share(cos_light, 0.65));
 #if AIR_QUALITY >= 2 && defined SHADOW_MAP && !defined AIR_NEAR
-    float beam_hour = mix(0.25, 1.0, g_light_dir.w * (1.0 - smoothstep(0.3, 0.75, g_light_dir.y))) * (1.0 - 0.7 * rainStrength);
-    float indoors = 1.0 - smoothstep(0.5, 0.9, eye_sky);
     vec3 beam_light = sun_in_mist(cos_light, low_sun) * (0.09 + 0.09 * forward_light_share(cos_light, 0.55));
 #if defined AIR_BRIEF
     const int looks = 4; // (over water the ripples hide how coarse that is, and a pixel of it is dear already)
@@ -157,8 +153,7 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
         float t = 0.5 * (a + b);
         vec4 sun = beam_at(dir * t);
         float share = gold * smoothstep(4.0, 48.0, t);
-        float beam = sun.a * mix(BEAM * beam_hour, BEAM_INDOORS, indoors * (1.0 - smoothstep(16.0, 40.0, t)))
-                * (1.0 - smoothstep(32.0, beam_reach, t));
+        float beam = BEAM_INDOORS * sun.a * sun.a * (1.0 - smoothstep(32.0, beam_reach, t));
         sum += (gold_light * share + beam_light * beam) * sun.rgb * (b - a);
         a = b;
     }

@@ -6,9 +6,10 @@
 // and each is the average over its own piece of it, so a beam is as soft as a cell is wide and stands still however you
 // move: the few looks a pixel takes along its way need no noise to hide their steps.
 //
-// cg_sun_img: rgb how much of the sun gets there (tinted by glass), a how broken the light is round there: a beam shows only
-// beside shade. In the open there is nothing to see it against. The coarse box lies over the fine one along y; the first and
-// last row of a box are kept twice, so a blended read runs on over the edge where the cells start anew.
+// cg_sun_img: rgb how much of the sun gets there (tinted by glass), a how much a beam shows there, as the root of its share of
+// BEAM_INDOORS (the weak ones outdoors would be two or three steps of the image otherwise): only beside shade, for in the
+// open there is nothing to see it against, and strongest under a roof with the eye under one too. The coarse box lies over the fine one along
+// y; the first and last row of a box are kept twice, so a blended read runs on over the edge where the cells start anew.
 
 #if !defined LIB_BEAMS
 #define LIB_BEAMS
@@ -23,6 +24,9 @@
 const ivec3 beam_cells = ivec3(62, 30, 62);
 const ivec3 beam_box = ivec3(64, 32, 64); // with the rows kept twice
 const float beam_reach = 116.0; // blocks
+
+const float BEAM = 0.005;        // what a beam shines on outdoors
+const float BEAM_INDOORS = 0.14; // and in a room
 
 // Which cell of a box (0 fine, 1 coarse) the camera is in, and where in it (0..1).
 void beam_camera(int box, out ivec3 cell, out vec3 part) {
