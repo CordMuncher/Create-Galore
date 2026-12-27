@@ -27,8 +27,8 @@ float halo_sum(float s) {
 // thousandth of the heart). It is taken off all of the halo, so none ends at an edge.
 vec3 lamp_halos(vec3 dir, float reach, float least) {
     vec3 sum = vec3(0.0);
-    vec3 lamp, light;
-    for (int i = 0; i < near_lamps && near_lamp(i, lamp, light); i++) {
+    vec3 lamp;
+    for (int i = 0; i < near_lamps && near_lamp_place(i, lamp); i++) {
         float along = dot(lamp, dir);
         vec3 off = lamp - dir * along;
         // The heart is wider further off, so a lamp down the street still has one you can see.
@@ -40,7 +40,7 @@ vec3 lamp_halos(vec3 dir, float reach, float least) {
         }
         vec2 ends = vec2(-along, reach - along) * inv;
         ends *= inversesqrt(1.0 + ends * ends);
-        sum += light * ((halo_sum(ends.y) - halo_sum(ends.x)) * (thin * thin * thin - least * least * least) / PI);
+        sum += near_lamp_light(i) * ((halo_sum(ends.y) - halo_sum(ends.x)) * (thin * thin * thin - least * least * least) / PI);
     }
     return sum;
 }

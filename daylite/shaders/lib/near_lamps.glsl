@@ -17,14 +17,22 @@
 const int near_lamps = 16;
 
 #if defined COLORED_LIGHT && !defined WRITE_GLOBALS && !defined WRITE_NEAR_LAMPS
-// Lamp i of the list: false once past its end.
-bool near_lamp(int i, out vec3 scene, out vec3 light) {
+// Where lamp i of the list is, and its light: false once past its end.
+bool near_lamp_place(int i, out vec3 scene) {
     vec4 place = GLOBAL(GLOBALS_FRAME + 2 * i);
-    if (place.w <= 0.0) {
+    scene = place.xyz;
+    return place.w > 0.0;
+}
+
+vec3 near_lamp_light(int i) {
+    return GLOBAL(GLOBALS_FRAME + 2 * i + 1).rgb;
+}
+
+bool near_lamp(int i, out vec3 scene, out vec3 light) {
+    if (!near_lamp_place(i, scene)) {
         return false;
     }
-    scene = place.xyz;
-    light = GLOBAL(GLOBALS_FRAME + 2 * i + 1).rgb;
+    light = near_lamp_light(i);
     return true;
 }
 #endif
