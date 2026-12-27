@@ -607,7 +607,9 @@ vec4 clouds_seen(ivec2 texel, vec3 dir, float most) {
     g_lane = mod(ahead.w, 2.0);
     if (heaps) {
         float mid;
-        seen = clouds_along(vec3(0.0), dir, ahead.x, most, pixel_angle(), cloud_looks, mid);
+        // From inside a lane they start right at its wall and go along it, out to the sky behind.
+        int looks = cloud_looks + (g_lane > 0.5 ? 28 : 0);
+        seen = clouds_along(vec3(0.0), dir, ahead.x, most, pixel_angle(), looks, mid);
     }
     if (high && seen.a > 0.0) {
         vec4 c = cirrus(dir, vec3(0.0), ahead.y);
