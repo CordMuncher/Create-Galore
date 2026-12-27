@@ -4,15 +4,15 @@
 // ready:
 // - Where to look. First a map of 256 x 128 tiles over the view says how far each can see before it may meet a cloud
 //   (cloud_ahead, program/clouds.csh; Fuetterling's cone marching). A pixel of open sky reads its tile and is done, one with
-//   a cloud in it starts right before the cloud, so most need three or four looks.
+//   a cloud in it starts right before the cloud, so most need four or five looks.
 // - The light. How much of the sun's circle and of the open sky each point sees is baked for every point
 //   (textures/cloud_light.dat, tools/cloud_bake.py): one read gives big soft shadows for any hour, where Vector asks the
 //   clouds four times on the way to the sun.
 // - The small heaps. Three sizes of them in one read, together with how steep they are (textures/cloud_heads.dat), so
 //   what shapes the outline also gives each heap its light and its shaded side.
-// A look stops at the surface it meets and takes it for solid: at the distance clouds are, Vector's go from clear to
-// solid in a pixel or two as well. All of it is exact and the same every frame: no noise, nothing to settle, and the upscaler
-// gets how the clouds move (program/dlss.fsh).
+// A look sinks into a cloud's skin by a block or two and is coloured once, where it stopped: at the distance clouds are,
+// Vector's go from clear to solid in a pixel or two as well. All of it is exact and the same every frame: no noise, nothing
+// to settle, and the upscaler gets how the clouds move (program/dlss.fsh).
 // Colours are the hour's own (lib/sky_paint.glsl), as in Vector. What the weather does is a map (cloud_place, made by
 // program/sky.csh). A closed sky is a sheet with long rolls underneath and heads on top. Program/clouds.csh also keeps the
 // clouds' shadows on the land and what water mirrors of them.
@@ -43,7 +43,7 @@ const float heads_span = 256.0;   // blocks before the small heaps repeat
 const float heads_reach = 14.0;   // how far they carve the surface in or push it out, at most
 const float heads_steep = 2.0;    // and how steeply
 
-// How many looks a pixel may take from where its tile leaves it (most need three or four, only looks along a surface go on for
+// How many looks a pixel may take from where its tile leaves it (most need four or five, only looks along a surface go on for
 // long), and how carefully they go: 1 never further than is sure to be free.
 #if CLOUD_QUALITY == 0
 const int cloud_looks = 24;
@@ -181,6 +181,7 @@ float cloud_distance(vec2 rel, float y, CloudPlace p, bool roughly) {
     vec2 at = rel + g_cloud_anchor;
     float z = y - p.base;
     float d = 1e3;
+    g_cloud_within = 0.0;
     // (Under a closed sheet its underside is all there is.)
     if (p.deck < 0.99 || z > 30.0) {
         float up = max(z / p.size, cloud_foot);
@@ -297,16 +298,19 @@ vec3 cloud_color(vec3 dir, vec2 rel, float y, float t, vec4 heads, float blur, f
         tau += 3.2 * (1.0 - smoothstep(-8.0, 5.0, d)) * (1.0 - smoothstep(2.0, 4.0, blur)) * (1.0 - p.deck);
     }
 #endif
+    // Inside a cloud it is the darker the deeper in. (On its base, within only says how thick it is there.)
+    float deep = max(within - 6.0, 0.0) * (1.0 - under_base);
+    tau += 0.14 * deep;
     // The silver edge: seen towards the light, an outline is thin enough for it to come through.
     float cos_theta = dot(dir, l);
-    float rim = (1.0 - smoothstep(0.0, 0.6, thick)) * smoothstep(0.0, 0.8, cos_theta) * smoothstep(-0.7, 0.0, past);
+    float rim = (1.0 - smoothstep(0.0, 0.5, thick)) * smoothstep(0.0, 0.8, cos_theta) * smoothstep(-0.7, 0.0, past);
     tau *= 1.0 - 0.85 * rim;
     facing = max(facing, 0.8 * rim);
     // Shade is never one flat tone: it goes a little lighter and darker, as if laid on with a broad brush, and the creases
     // between the heaps are deeper and their crowns lighter, in the sun and out of it.
     float crease = clamp(heads.x / 7.0, -1.0, 1.0);
     float brushed = (1.0 + 0.75 * (heads.w - 0.5)) * (1.0 - 0.3 * crease);
-    float open = clamp(baked.a + 0.5 * heads.z, 0.0, 1.0);
+    float open = clamp(baked.a + 0.5 * heads.z, 0.0, 1.0) * exp(-deep / 60.0);
     // In the lower half of a closed sheet the sun and the open sky have no way in.
     float buried = smoothstep(0.86, 0.98, p.deck) * (1.0 - smoothstep(0.4, 0.7, z / p.tall));
     tau = mix(tau, 12.0, buried);

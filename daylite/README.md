@@ -34,7 +34,7 @@ come from the same way of estimating, and from timing both packs in the same sof
 | Sun | the lie of the land, clouds, Minecraft's sky light | shadow map, 80 blocks | sharper, 96 blocks, soft edges | finest, 128 blocks |
 | Corners | Minecraft's smooth lighting | from the depth buffer | the same | finer |
 | Lamps | Minecraft's light in amber | the same | the same | coloured light that spreads |
-| Clouds | the same clouds, few looks | shaded in depth | fine | every fold |
+| Clouds | the same clouds, shapes and light | surer outlines | finer heaps close by, each in the shade of the next | the surest outlines |
 | Water | waves, sky, wakes, foam, wash | bends what is under it | mirrors the shore | finer, further |
 | Surfaces | colour | gloss, wet ground | relief, puddles | shiny things mirror |
 | Air | haze of distance | mist | sunbeams | the same |
@@ -45,6 +45,7 @@ and foam; the hours, the sky, the haze and the grade are the painted daylight's.
 ## How a frame is built
 
 1. Small maps, a share a frame: the air's tables, the clouds' shadows and mirror image, the far land's shadows, the wakes.
+   And a coarse map of how far the view goes before it meets a cloud, new every frame.
 2. The sun's shadow map (not on Low).
 3. The world once, into a G-buffer of 16 bytes a pixel (`lib/buffers.glsl`): colour, normal, light levels, gloss, motion.
 4. One full-screen pass (`program/light.fsh`): light on every surface, the sky, the clouds and the air, in one go.
@@ -64,6 +65,8 @@ A file that Daylite needs otherwise leaves the list and becomes its own.
 
 - `python3 daylite/programs.py` after adding or removing a program.
 - `python3 daylite/tools/check.py [part of a name]` compiles every program at every level.
+- `python3 daylite/tools/cloud_tester.py` draws the clouds without the game, beside Vector's: any hour, height and weather, with the
+  texture reads a pixel, the time and how much jumps when you move. `daylite/tools/cloud_bake.py` bakes their light and small heaps.
 - `daylite/build.sh` makes the zip.
 - The rig that runs the real game without a screen is Vector's: `shaderpack2/tools/rig`
   (`OPTS="..." ./sync.sh Daylite ../../../daylite/shaders`).
