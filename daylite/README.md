@@ -3,8 +3,8 @@
 Vector's painted daylight for a fraction of its cost: a shader pack for Iris, made for the Create Galore pack and its
 Bridge mod. It aims for the same picture (`shaderpack2/ART.md` is the look of both) and keeps what makes Vector its own:
 plants, water and mist answer to your machines, and the frame is built for DLSS and FSR. What it leaves out is the light
-that Vector traces through a copy of the world. Daylite lights the world the way light packs do, with a shadow map, the
-game's own light levels and what is on the screen.
+that Vector traces for every pixel and every lamp. Daylite lights the world with a shadow map, the game's own light levels
+and a small grid round you that knows what each place sees of the sky and gets from the things near it.
 
 ## The goal
 

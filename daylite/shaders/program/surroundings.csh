@@ -153,7 +153,7 @@ void look_round(vec3 middle, ivec3 moved, int was, out vec4 fresh[3]) {
             }
         }
         if (t == 0) {
-            counts = max(sqr(open / 8.0), around_new);
+            counts = max(pow(open / 8.0, 3.0), around_new);
         }
     }
     fresh = vec4[](vec4(0.0), vec4(0.0), vec4(0.0, 0.0, 0.0, around_new));

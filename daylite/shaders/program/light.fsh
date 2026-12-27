@@ -85,7 +85,8 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     }
     Around place = Around(0.0, 1.0, vec3(0.0), 1.0);
     if (!lod) {
-        place = around_at(scene, s.face, n);
+        // (A crown's leaves point every way: all read what lies round the same spot, or each would have a light of its own.)
+        place = around_at(scene, s.material == MAT_LEAVES ? vec3(0.0) : s.face, n);
         if (thin) {
             place.sent *= 0.5; // a crown is mostly lit by its own leaves, and those before this one stand in the way
         } else if (s.material == MAT_ENTITY) {
@@ -113,8 +114,9 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
 #else
         reach = vec3(lod ? sun_through_far(scene, s.sky) : mix(sun_through_far(scene, s.sky), sun_by_place(place.sun, s.sky), place.known));
         if (s.material == MAT_LEAVES) {
-            // A crown shades its own far side, and most of its inside: cells of 2 blocks see too much of the sun there.
-            reach *= smoothstep(-0.2, 0.7, dot(n, l)) * mix(1.0, smoothstep(0.4, 1.0, place.sun), place.known);
+            // A crown shades most of its own inside: cells of 2 blocks see too much of the sun there. Further off, where no
+            // grid knows better, its far side.
+            reach *= mix(smoothstep(-0.2, 0.7, dot(n, l)), smoothstep(0.4, 1.0, place.sun), place.known);
         }
 #endif
         reach *= cloud_shadow(scene);

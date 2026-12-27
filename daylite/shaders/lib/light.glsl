@@ -47,17 +47,21 @@ vec3 light_in_shade(vec3 open_sky, vec3 n, vec3 albedo, float sky, Around place)
     if (place.known > 0.0) {
         // Never less than a part of what Minecraft's sky light makes of the place, so shade stays one you can see into. Indoors
         // that sinks, there the window is the light, and under a glass roof, where Minecraft calls every corner open.
-        float least = share * mix(0.18, 0.58, smoothstep(0.55, 0.9, sky)) * mix(0.6, 1.0, smoothstep(0.2, 0.6, place.sky));
-        // And that keeps the daylight outside from showing through a wall.
+        float least = share * mix(0.18, 0.58, smoothstep(0.55, 0.9, sky)) * mix(0.8, 1.0, smoothstep(0.2, 0.6, place.sky));
+        // Nor more than twice that: a ship's own blocks aren't in the grid, but Minecraft knows it has a cabin. And neither
+        // that nor the light sent round comes through a wall from the daylight outside.
+        float most = min(place.sky, 2.0 * share);
         float inside = smoothstep(0.0, 0.5, sky);
-        light = open_sky * max(place.sky * open * inside, least) + place.sent * (mix(1.0, 0.5, place.sky) * inside);
+        light = open_sky * max(most * open * inside, least) + place.sent * (mix(1.0, 0.5, place.sky) * inside);
         light = mix(beyond, light, place.known);
     }
 #if defined SUNLIGHT
     // Daylight that has come in through a window or a door has been round the room: the further in, the more of the sky's
-    // blue it has left there. And a brick in blue shade is still a brick: on red and brown things the blue holds back, else
+    // blue it has left there. (Under a glass roof Minecraft's sky light is full, and the grid says that it is a room.) And a
+    // brick in blue shade is still a brick: on red and brown things the blue holds back, else
     // they turn to mauve. Greens take all of it, that is what makes a meadow's shade cool.
-    float indoors = 0.4 * (1.0 - smoothstep(0.4, 0.9, sky));
+    float under_glass = smoothstep(0.85, 0.97, sky) * (1.0 - smoothstep(0.25, 0.6, place.sky)) * place.known;
+    float indoors = 0.4 * max(1.0 - smoothstep(0.4, 0.9, sky), under_glass);
     float red = clamp((albedo.r - max(albedo.g, albedo.b)) / max(albedo.r, 1e-3) * 2.0, 0.0, 1.0);
     light = mix(light, luminance(light) * been_round, max(indoors, 0.45 * red) * (1.0 - g_night));
 #endif
