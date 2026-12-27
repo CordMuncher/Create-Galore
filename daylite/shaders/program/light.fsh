@@ -183,10 +183,12 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     if (max3(share) > 0.0) {
         color += share * mirrored_light(s, scene, v, parts.sky * parts.shade + lamp_light(parts.block));
     }
+#if defined COLORED_LIGHT
     if (shines(s)) {
         // (Also where you look steeply down and the floor mirrors too little to show anything fainter than a lamp.)
         color += mix(vec3(1.0), s.albedo, s.metal) * lamp_highlights(s, scene, v, lamp_light(parts.block));
     }
+#endif
 #if defined SUNLIGHT
     if (thin) {
         color += g_light_color.rgb * shadow_edge(reach) * leaf_glow(s.albedo, v, l) * s.subsurface;
