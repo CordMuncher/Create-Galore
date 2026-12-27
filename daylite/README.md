@@ -34,7 +34,7 @@ drawing less (a shorter shadow distance, or no shadow map).
 |---|---|---|---|---|
 | For | laptops, weak cards | most players | a good card | a strong card |
 | Sun | the lie of the land, clouds, Minecraft's sky light | shadow map, 64 blocks | sharper, 80 blocks, soft edges | finest, 96 blocks |
-| Shade | how much sky a place sees, by the land's heights | and what sunlit things near it send there | the same | the same |
+| Shade | what lies round each place: sky, bounce light, soft shadows | the same, quicker | the same | the same |
 | Corners | Minecraft's smooth lighting | from the depth buffer | the same | finer |
 | Lamps | Minecraft's light in amber | the same | the same | coloured light that spreads |
 | Clouds | the same clouds, few looks | shaded in depth | fine | every fold |
@@ -49,16 +49,16 @@ and foam; the hours, the sky, the haze and the grade are the painted daylight's.
 
 1. Small maps, a share a frame: the air's tables, the clouds' shadows and mirror image, the far land's shadows, the wakes.
 2. The sun's shadow map (not on Low).
-3. A few cells of the grid that knows what lies round each place near you: how much sky it sees, by the heights of the land,
-   the trees and the roofs, and from the shadow map what sunlit ground and walls send there (`lib/surroundings.glsl`).
+3. A few cells of the grid that knows what lies round each place near you: how much sky it sees, what the blocks there send
+   it, whether the sun gets there (`lib/surroundings.glsl`). Short rays through the Bridge's copy of the blocks find it out.
 4. The world once, into a G-buffer of 16 bytes a pixel (`lib/buffers.glsl`): colour, normal, light levels, gloss, motion.
 5. One full-screen pass (`program/light.fsh`): light on every surface, the sky, the clouds and the air, in one go.
 6. What is see-through over it. Everything puts the air in front of itself, so no pass comes after it for that.
 7. The hand-off to DLSS or FSR (`program/dlss.fsh`), then bloom and the final grade.
 
-No light is traced through blocks. The Bridge's copy of the world is kept at its smallest, except for Ultra's coloured light,
-which spreads from block to block: whole blocks stop it, a fence doesn't. (One option, `TRACED_SHADE`, off at every level,
-fills the grid of step 3 with short rays through that copy instead.)
+Rays go through the blocks in step 3 only: two dozen for each cell of 2 blocks, a few thousand cells a frame, never one for a
+pixel or a lamp. Ultra's coloured light spreads from block to block: whole blocks stop it, a fence doesn't. Both read the
+Bridge's copy of the blocks round you, 96 x 64 x 96 of them.
 
 ## What is shared with Vector
 
