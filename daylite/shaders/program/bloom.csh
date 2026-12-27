@@ -149,7 +149,7 @@ void main() {
     vec3 lamps_glow = vec3(0.0);
     // By day out in the open a lamp's glow is lost in the light.
     float near_share = 1.0 - smoothstep(0.0, 0.9, float(eyeBrightnessSmooth.y) / 240.0 * (1.0 - g_night));
-    bool glowing = near_share + g_night > 0.0;
+    bool glowing = near_share > 0.0 || g_night > 0.0;
 #endif
     for (int i = 0; i < 4; i++) {
         vec2 o = vec2((i & 1) == 0 ? -1.0 : 1.0, (i & 2) == 0 ? -1.0 : 1.0);
