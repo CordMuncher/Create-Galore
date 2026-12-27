@@ -3,10 +3,12 @@
 
 #include "/lib/settings.glsl"
 #define READ_COLORED_LIGHT
+#define READ_SURROUNDINGS
 #include "/lib/gbuffer_read.glsl"
 #include "/lib/light.glsl"
 #include "/lib/hand_light.glsl"
 #include "/lib/foliage.glsl"
+#include "/lib/corners.glsl"
 #include "/lib/mirror.glsl"
 #if !defined SHADOW_MAP
 #include "/lib/body_shade.glsl"
@@ -16,9 +18,6 @@
 #include "/lib/air.glsl"
 
 uniform sampler2D colortex0; // light added before this pass (glowing eyes, the enchantment glint)
-#if AO_QUALITY >= 1
-uniform sampler2D cg_ao_tex; // program/ao.csh
-#endif
 #ifdef VOLUME_CLOUDS
 #include "/lib/clouds.glsl"
 #endif
@@ -84,11 +83,21 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     parts.block = max(parts.block, held_light_on(dist, n, v));
 #endif
     vec3 water_over_it = sky_down_to(scene, s.sky);
-    vec3 ambient = ambient_light(n, s.sky) * water_over_it;
+    vec3 open_sky = sky_light_on(n);
     if (thin) {
-        ambient = mix(ambient, g_sky_side.rgb * vanilla_sky_share(s.sky) * water_over_it, 0.5);
+        open_sky = mix(open_sky, g_sky_side.rgb, 0.5); // half of what lights a leaf comes through it
     }
-    parts.sky = indoor_tint(ambient, s.albedo, s.sky);
+    Around place = Around(0.0, 1.0, vec3(0.0), 1.0);
+    if (!lod) {
+        // (A crown's leaves point every way: all read what lies round the same spot, or each would have a light of its own.)
+        place = around_at(scene, s.material == MAT_LEAVES ? vec3(0.0) : s.face, n);
+        if (thin) {
+            place.sent *= 0.5; // a crown is mostly lit by its own leaves, and those before this one stand in the way
+        } else if (s.material == MAT_ENTITY) {
+            place.sky = max(place.sky, 0.8); // the nook a mob stands in doesn't turn it into a silhouette
+        }
+    }
+    parts.sky = light_in_shade(open_sky, n, s.albedo, s.sky, place) * water_over_it;
     parts.minimum = minimum_light(s.sky, dist);
     parts.sun = vec3(0.0);
     vec3 reach = vec3(0.0);
@@ -103,8 +112,17 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
         facing = 0.25 + 0.75 * max(dot(n, l), 0.0);
     }
     if (facing > 0.0) {
+#if defined SHADOW_MAP
         reach = lod ? vec3(sun_through_far(scene, s.sky))
                     : sun_through(scene, s.face, s.sky, s.material == MAT_LEAVES ? 1.0 : s.material == MAT_PLANT ? 0.5 : 0.0);
+#else
+        reach = vec3(lod ? sun_through_far(scene, s.sky) : mix(sun_through_far(scene, s.sky), sun_by_place(place.sun, s.sky), place.known));
+        if (s.material == MAT_LEAVES) {
+            // A crown shades most of its own inside: cells of 2 blocks see too much of the sun there. Further off, where no
+            // grid knows better, its far side.
+            reach *= mix(smoothstep(-0.2, 0.7, dot(n, l)), smoothstep(0.4, 1.0, place.sun), place.known);
+        }
+#endif
         reach *= cloud_shadow(scene);
 #if !defined SHADOW_MAP
         reach *= water_over_it; // (the shadow map knows the water the sun comes through)
@@ -121,7 +139,7 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
 #endif
 #if AO_QUALITY >= 1
     if (!lod && !thin && s.material != MAT_ENTITY) {
-        corners = mix(1.0, texelFetch(cg_ao_tex, texel, 0).r, AO_STRENGTH);
+        corners = mix(1.0, corners_at(texel, -(gbufferModelView * vec4(scene, 1.0)).z), AO_STRENGTH);
     }
 #endif
     parts.shade = ao * side_shade(n);
@@ -141,6 +159,10 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     return parts.sky;
 #elif DEBUG_VIEW == 7
     return vec3(s.block, s.sky, s.emission);
+#elif DEBUG_VIEW == 8
+    return place.sent;
+#elif DEBUG_VIEW == 9
+    return vec3(place.sky, place.sun, place.known);
 #endif
 
     // Detail lives in the light (ART.md, rule 4): where only the sky's light reaches, a texture's light and dark come
@@ -148,6 +170,12 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     float soft_light = luminance(parts.sky) * pow(parts.shade, 2.2) + 0.004;
     float quiet = soft_light / (luminance(mix_light(parts)) + 0.004);
     vec3 paint = s.albedo * pow(s.drawing, -0.35 * clamp(quiet, 0.0, 1.0));
+    if (s.material == MAT_LEAVES) {
+        // Blossom in the shade: pink under blue light comes out violet, so there its own colour holds back and it stays
+        // blossom. In the sun it keeps all of it.
+        float pink = smoothstep(0.02, 0.1, paint.b - paint.g) * smoothstep(0.35, 0.9, quiet);
+        paint = mix(paint, luminance(paint) * vec3(1.08, 1.0, 0.9), 0.5 * pink);
+    }
     // What a shiny surface mirrors is taken off its paint in the same measure (lib/mirror.glsl).
     vec3 share = shines(s) ? mirror_share(s, v) : vec3(0.0);
     paint *= 1.0 - mix(max3(share), 0.55, s.metal);

@@ -6,6 +6,7 @@
 #include "/lib/shadow.glsl"
 #include "/lib/view.glsl"
 #include "/lib/frame.glsl"
+#include "/lib/blocks.glsl"
 
 uniform mat4 shadowModelViewInverse;
 
@@ -20,6 +21,7 @@ uniform mat4 shadowModelView;
 // How far off plants' shadows still sway (blocks): past that the map's texels are as wide as the sway, and a shadow
 // would hop from one to the next instead of moving.
 const float shadow_sway_reach = 44.0;
+const float plant_shadow_reach = 44.0;
 #endif
 #endif
 
@@ -49,6 +51,10 @@ void main() {
                                  gust_at(plant_gust_place(number, vs_scene, to_middle), frameTimeCounter),
                                  pushed ? wash_at(foot) : vec3(0.0), pushed ? crowd_at(foot) : vec3(0.0));
         }
+        if (is_plant(number)) {
+            // Further out grass and flowers shrink into their foot: their shadows are too small to see there, and cost.
+            moved = mix(moved, foot - vs_scene, smoothstep(plant_shadow_reach - 14.0, plant_shadow_reach, length(vs_scene)));
+        }
         vs_scene += moved;
         view.xyz += mat3(shadowModelView) * moved;
     }
@@ -63,5 +69,13 @@ void main() {
     vs_block = int(mc_Entity.x + 0.5);
 #else
     vs_block = 0;
+#endif
+
+#ifdef PROGRAM_SHADOW_SOLID
+    // Iris draws these with both sides, but of a whole block the light only ever meets the sides that look at it: the
+    // others are taken out before they cost anything.
+    if ((gl_NormalMatrix * gl_Normal).z < -0.01) {
+        gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+    }
 #endif
 }

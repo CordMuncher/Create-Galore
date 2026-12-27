@@ -242,7 +242,13 @@ void main() {
 
 #elif defined LIT_FORWARD
 
+#define READ_SURROUNDINGS
 #include "/lib/light.glsl"
+#if !defined PROGRAM_WATER && !defined PROGRAM_CLRWL_TRANSLUCENT
+#define AIR_NEAR // small and close by: only the haze goes over it
+#else
+#define AIR_BRIEF // water and glass: half the looks for the sun's beams
+#endif
 #include "/lib/air.glsl"
 #ifdef PROGRAM_HAND_WATER
 #include "/lib/hand_light.glsl"
@@ -254,6 +260,8 @@ void main() {
 #else
 #define clouds_over(color, texel, dir, dist) (color)
 #endif
+#elif defined PROGRAM_PARTICLES && defined VOLUME_CLOUDS
+#include "/lib/clouds.glsl"
 #endif
 
 /* RENDERTARGETS: 0,7 */
@@ -372,6 +380,9 @@ void main() {
 #endif
     vec3 dir = normalize(v_scene_pos);
     float dist = length(v_scene_pos);
+#if defined PROGRAM_PARTICLES && defined VOLUME_CLOUDS
+    color.a *= clouds_leave(ivec2(gl_FragCoord.xy), dir, dist);
+#endif
     vec3 shown = air_over(albedo * light, dir, dist, 1.0);
     out_color = vec4(shown * color.a, color.a);
 #if defined PROGRAM_WATER

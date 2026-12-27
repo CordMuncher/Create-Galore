@@ -17,6 +17,7 @@ flat in int v_material;
 
 #if defined PROGRAM_DH_WATER
 
+#define AIR_BRIEF // half the looks for the sun's beams (lib/air.glsl), as in program/gbuffers.fsh
 #include "/lib/water_pass.glsl"
 #if defined VOLUME_CLOUDS
 #include "/lib/clouds.glsl"

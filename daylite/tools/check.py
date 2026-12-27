@@ -96,6 +96,8 @@ VARIANTS += [
     ("medium-dh", ["DISTANT_HORIZONS"], "medium", {}),
     ("ultra-up", ["UPSCALING"], "ultra", {}),
     ("low-colored", [], "low", {"COLORED_LIGHT": True}),
+    ("medium-shade0", ["DISTANT_HORIZONS"], "medium", {"SHADE_QUALITY": "0"}),
+    ("low-shade0", [], "low", {"SHADE_QUALITY": "0"}),
     ("medium-water3", ["DISTANT_HORIZONS"], "medium", {"WATER_QUALITY": "3"}),
     ("high-reflect", [], "high", {"SURFACE_REFLECTIONS": True}),
     ("ultra-few", [], "ultra", {"REAL_CLOUDS": False, "MOD_WEATHER": False, "HAND_LIGHT": False, "WET_GROUND": False,
@@ -103,7 +105,7 @@ VARIANTS += [
     ("high-water0", [], "high", {"WATER_QUALITY": "0", "AO_QUALITY": "0"}),
 ] + [(f"debug-{n}", ["DISTANT_HORIZONS"], "ultra", {"DEBUG_VIEW": str(n)})
      for n in range(1, max(map(int, re.search(r"#define DEBUG_VIEW .*\[([\d ]+)\]", settings).group(1).split())) + 1)]
-OTHER_WORLDS = [v for v in VARIANTS if "dh-up" in v[0] or v[0] in ("low", "ultra-few")]
+OTHER_WORLDS = [v for v in VARIANTS if "dh-up" in v[0] or v[0] in ("low", "ultra-few", "medium-shade0")]
 
 settings_of = {v[0]: with_options(settings, {**levels[v[2]], **v[3]}) for v in VARIANTS}
 

@@ -13,7 +13,9 @@
 #include "/lib/common.glsl"
 #include "/lib/view.glsl"
 
-const float shadow_warp = 0.85;
+// How strongly it is squeezed: at 1024 texels for 64 blocks, 27 texels a block at your feet, 6 halfway out and 2.4 at the
+// edge. (Harder, and what is a stone's throw off, most of what one sees, has the edge's.)
+const float shadow_warp = 0.7;
 const float shadow_depth_scale = 0.25;
 
 vec3 shadow_warp_clip(vec3 clip) {
@@ -124,7 +126,14 @@ vec3 sun_through(vec3 scene_pos, vec3 n, float sky, float ignore) {
 #endif
 }
 
-// The same for land the map never holds (Distant Horizons').
+// The same near you where there is no map, from the grid of what lies round each place (lib/surroundings.glsl): a soft
+// patch of shade under each tree and beside each house. The grid's cells are wider than a wall; Minecraft's sky light keeps
+// the sun out of the rooms behind it.
+float sun_by_place(float sun, float sky) {
+    return smoothstep(0.3, 0.95, sun) * smoothstep(0.55, 0.9, sky);
+}
+
+// How much of the light gets to land the map never holds (Distant Horizons', and all of it without a map).
 float sun_through_far(vec3 scene_pos, float sky) {
     return sun_by_sky_light(sky) * far_sun(scene_pos).x;
 }

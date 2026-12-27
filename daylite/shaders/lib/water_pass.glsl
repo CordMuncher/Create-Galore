@@ -631,7 +631,7 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
     land = spot.levels.y > 0.05 ? sun_on_water(spot.scene, w.slope, spot.levels.y, spot.near, weather.land) : 0.0;
     clouds = weather.clouds;
 #endif
-    vec3 light_here = forward_light(lit_face, lamps_over_water(spot.scene, spot.levels.x), spot.levels, 1.0, vec3(land * clouds));
+    vec3 light_here = forward_light(lit_face, spot.scene, lamps_over_water(spot.scene, spot.levels.x), spot.levels, 1.0, vec3(land * clouds));
 
     vec3 shown;
     if (inside) {

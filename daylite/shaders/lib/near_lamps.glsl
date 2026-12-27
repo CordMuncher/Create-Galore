@@ -1,6 +1,6 @@
 // The lamps nearest you, at most sixteen, for what a lamp does that a pool of light on a wall doesn't: the path it lays on
 // the water, and the halo in the air round it. program/near_lamps.csh keeps the list, on the levels with coloured light
-// (COLORED_LIGHT; without it the Bridge's copy of the blocks is too small to look for lamps in, and the list isn't there).
+// (COLORED_LIGHT; on the others nothing reads it, and it isn't there).
 //
 // They stand in the frame's values after the ones of lib/globals.glsl, two texels each, with no gaps:
 // - the lamp's place (scene space), and in w 1 (0 ends the list);
