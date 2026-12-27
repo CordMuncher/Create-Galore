@@ -39,6 +39,12 @@ const int sun_steps = 40;       // blocks
 
 shared uint s_turn;
 
+// What a block of water stops of a ray. Seen from the air it is a thing with a colour that sends light back. To a place in it
+// it stops nothing: how the water darkens what lies under it is worked out where that is lit or looked at (lib/under_water.glsl,
+// lib/water_pass.glsl), and the bed would lose its light twice.
+const float water_stops = 0.12;
+float in_water = 0.0;
+
 bool usable(vec4 v) {
     return all(greaterThanEqual(v, vec4(-1e3))) && all(lessThanEqual(v, vec4(1e3)));
 }
@@ -58,11 +64,8 @@ float height_in(ivec2 cell) {
 // How much of the light going along dir a kind of block stops (0..1): by how wide its boxes stand across it, so a wall of
 // stairs or slabs is a wall and a fence hardly there, and by how much of its texture shows.
 float stops(uint entry, uint facts, vec3 dir) {
-    if ((facts & PAL_WATER) != 0u) {
-        return 0.12;
-    }
     if ((facts & PAL_NO_COLLISION) != 0u) {
-        return 0.0; // grass, torches, signs
+        return (facts & PAL_WATER) != 0u ? in_water : 0.0; // (nothing: grass, torches, signs)
     }
     float shown = float(palette_word(entry, 1u) >> 24u) / 255.0;
     if ((facts & PAL_TRANSLUCENT) != 0u) {
@@ -130,14 +133,15 @@ vec3 light_there(vec3 scene_pos, vec3 n, float turned, float clouds, ivec3 moved
     return sum;
 }
 
-// The three parts of the grid (cg_around_img) for a cell with this middle, not yet multiplied by what it counts. moved: how many cells the grid has moved since
-// last frame's copy, was: which copy that is.
+// The three parts of the grid (cg_around_img) for a cell with this middle, not yet multiplied by what it counts. moved: how
+// many cells the grid has moved since last frame's copy, was: which copy that is.
 void look_round(vec3 middle, ivec3 moved, int was, out vec4 fresh[3]) {
     // The cell's middle is the corner between eight blocks. The rays start among those of them that are open; from inside a
     // hill or a thick wall, from the nearest open side: a surface near an edge blends that cell in, too.
     vec3 start = vec3(0.0);
     float open = 0.0;
     float counts = around_new;
+    float wet = 0.0;
     vec2 sun = vec2(0.0);
     for (int t = 0; t < 7 && open == 0.0; t++) {
         vec3 off = t == 0 ? vec3(0.0) : vec3(t > 4, t < 3, t == 3 || t == 4) * ((t & 1) == 1 ? 1.5 : -1.5);
@@ -147,6 +151,7 @@ void look_round(vec3 middle, ivec3 moved, int was, out vec4 fresh[3]) {
             float room = step(stops_at(block_of(p), vec3(0.577), entry), 0.5);
             start += p * room;
             open += room;
+            wet += entry != 0u && (palette_word(entry, 0u) & PAL_WATER) != 0u ? 1.0 : 0.0;
             // Four of the eight, no two of them side by side, look for the sun.
             if (room > 0.0 && ((i ^ (i >> 1) ^ (i >> 2)) & 1) == 0) {
                 sun += vec2(sun_at(p), 1.0);
@@ -159,6 +164,7 @@ void look_round(vec3 middle, ivec3 moved, int was, out vec4 fresh[3]) {
     fresh = vec4[](vec4(0.0), vec4(0.0), vec4(0.0, 0.0, 0.0, around_new));
     if (open > 0.0) {
         start /= open;
+        in_water = wet > 0.5 * open ? 0.0 : water_stops;
         float clouds = 1.0;
 #if defined SUNLIGHT
         clouds = cloud_shadow(start);
