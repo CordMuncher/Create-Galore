@@ -90,8 +90,11 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
     float low_sun = g_light_dir.w * (1.0 - smoothstep(0.08, 0.42, g_light_dir.y));
 
 #if defined AIR_WEATHER
+    // Mist and rain are the sky's: none of it down in a cave, which lies as low as any mist.
+    float outside = smoothstep(0.0, 0.2, eye_sky);
     // Mist, a slab of it where most of it lies: what is behind it goes, and the dry air before it stays.
-    Mist mist = mist_along(dir, dist);
+    Mist mist = mist_along(dir, outside > 0.0 ? dist : 0.0);
+    mist.hides *= outside;
     if (mist.hides > 0.002) {
         air = solid > 0.0 ? air : haze_end(dir);
         vec3 sky_part = 0.5 * g_sky_up.rgb + 0.25 * g_sky_side.rgb;
@@ -104,7 +107,7 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
         color = mix(color, lit, mist.hides);
     }
     float roof = max(200.0 - cameraPosition.y, 0.0) / max(dir.y, 0.02); // where a look leaves the air under the clouds
-    if (rainStrength > 0.0) {
+    if (rainStrength * outside > 0.0) {
         // Curtains of rain, a hundred blocks and more wide, that the wind drives along: a near one and a far one, which slide
         // past each other as you go.
         vec2 world = vec2(cameraPositionInt.xz & 1023) + cameraPositionFract.xz
@@ -119,7 +122,7 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
         // And the spray it throws up over the ground, a block or so deep, seen along it.
         float spray = solid * eye_sky * 0.002 * min(1.2 / (abs(dir.y) + 0.04), 0.5 * dist) * smoothstep(-0.12, 0.0, -dir.y);
         vec3 silver = luminance(g_sky_up.rgb) * vec3(0.9, 1.0, 1.16) * (0.85 + 0.45 * smoothstep(-0.1, 0.4, dir.y));
-        color = mix(color, silver, 1.0 - exp(-rainStrength * (veil + spray)));
+        color = mix(color, silver, 1.0 - exp(-rainStrength * outside * (veil + spray)));
     }
     if (cg_smog > 0.0) {
         // Soot takes most of the light that falls into it.
