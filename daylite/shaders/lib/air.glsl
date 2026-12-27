@@ -55,7 +55,7 @@ const float GOLD = 0.0026;       // what floats in the evening air, per block
 const float BEAM = 0.005;        // what a beam shines on outdoors
 const float BEAM_INDOORS = 0.07; // and in a room
 const float SMOG = 0.022;
-const float SHAFTS = 0.06;       // what the sun's shafts shine on under water, per block
+const float SHAFTS = 0.22;       // what the sun's shafts shine on under water, per block
 
 // How much light air sends on that goes on nearly straight, for the cosine to where it came from.
 float forward_light_share(float cos_theta, float g) {
@@ -116,11 +116,11 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
         for (int i = 0; i < 2; i++) {
             float r = i == 0 ? 70.0 : 190.0;
             float n = textureLod(cg_cloud_noise, vec3((world + dir.xz * r) / 1024.0, 0.44).xzy, 0.0).a;
-            veil += (i == 0 ? 0.08 : 0.35) * smoothstep(0.42, 0.75, n) * smoothstep(0.5 * r, 1.5 * r, min(dist, roof));
+            veil += (i == 0 ? 0.05 : 0.35) * smoothstep(0.42, 0.75, n) * smoothstep(0.5 * r, 1.5 * r, min(dist, roof));
         }
         veil *= exp(-3.0 * max(dir.y, 0.0));
         // And the spray it throws up over the ground, a block or so deep, seen along it.
-        float spray = solid * eye_sky * 0.003 * min(1.2 / (abs(dir.y) + 0.04), 0.5 * dist) * smoothstep(-0.12, 0.0, -dir.y);
+        float spray = solid * eye_sky * 0.002 * min(1.2 / (abs(dir.y) + 0.04), 0.5 * dist) * smoothstep(-0.12, 0.0, -dir.y);
         vec3 silver = luminance(g_sky_up.rgb) * vec3(0.9, 1.0, 1.16) * (0.85 + 0.45 * smoothstep(-0.1, 0.4, dir.y));
         color = mix(color, silver, 1.0 - exp(-rainStrength * (veil + spray)));
     }

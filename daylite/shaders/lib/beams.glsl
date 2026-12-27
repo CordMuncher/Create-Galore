@@ -79,7 +79,7 @@ vec3 water_shafts(vec3 dir, float dist, vec3 dims) {
         vec2 at = eye + across * t;
         float n = textureLod(cg_cloud_noise, vec3(at.x / 16.0, 0.15 + clock * 90.0, at.y / 16.0), 0.0).a
                 + textureLod(cg_cloud_noise, vec3(at.y / 32.0, 0.65 - clock * 60.0, at.x / 32.0), 0.0).a;
-        float bright = mix(0.4, smoothstep(0.8, 1.3, n), exp(-0.12 * sqr(length(across) * (b - a))));
+        float bright = mix(0.25, smoothstep(0.95, 1.5, n), exp(-0.12 * sqr(length(across) * (b - a))));
         sum += beam_at(dir * t).rgb * exp(-dims * t) * (bright * (b - a));
         a = b;
     }
