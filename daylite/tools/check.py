@@ -87,6 +87,11 @@ for name, line in re.findall(r"^profile\.(\w+)\s*=\s*(.*)$", properties, re.M):
             options[word.lstrip("!")] = not word.startswith("!")
     levels[name.lower()] = options
 
+# Whoever puts the pack in gets lib/settings.glsl as it stands: that has to be one of the levels, or the menu says "Custom".
+START_LEVEL = "medium"
+if with_options(settings, levels[START_LEVEL]).split() != settings.split():
+    fail(f"lib/settings.glsl doesn't start as the level {START_LEVEL} (shaders.properties)")
+
 # (name, what Iris defines, level, other options)
 VARIANTS = []
 for level in levels:
@@ -98,6 +103,7 @@ VARIANTS += [
     ("low-colored", [], "low", {"COLORED_LIGHT": True}),
     ("medium-shade0", ["DISTANT_HORIZONS"], "medium", {"SHADE_QUALITY": "0"}),
     ("low-shade0", [], "low", {"SHADE_QUALITY": "0"}),
+    ("medium-mobs", ["DISTANT_HORIZONS"], "medium", {"SHADOW_MOBS": True}),
     ("medium-water3", ["DISTANT_HORIZONS"], "medium", {"WATER_QUALITY": "3"}),
     ("high-reflect", [], "high", {"SURFACE_REFLECTIONS": True}),
     ("ultra-few", [], "ultra", {"REAL_CLOUDS": False, "MOD_WEATHER": False, "HAND_LIGHT": False, "WET_GROUND": False,

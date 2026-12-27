@@ -1,6 +1,6 @@
 // Daylite's options (Iris lists them on its screens from shaders.properties) and what follows from them. The four levels
 // (Low, Medium, High, Ultra: the profiles in shaders.properties) each set the options of the first part; the rest is a
-// matter of taste. Every option of the first part has to work with any value of the others.
+// matter of taste. As the file stands it is Medium. Every option of the first part has to work with any value of the others.
 //
 // The files shared with Vector (daylite/shared.py) read the names they know from here, so those keep Vector's names.
 
@@ -22,10 +22,10 @@ const float shadowDistance = 64.0; // [48.0 64.0 80.0 96.0 128.0]
 #define SHADOW_TAPS 5 // [5 9]
 // What casts shadows besides the blocks. The game draws each of these a second time for the map, every frame, and that costs
 // the processor rather than the card. People and animals the map leaves out cast a plainer shade (lib/body_shade.glsl).
-#define SHADOW_MOBS // people, animals and items (you always do)
+//#define SHADOW_MOBS // people, animals and items (you always do)
 #ifdef SHADOW_MOBS
 #endif
-const float entityShadowDistanceMul = 0.5; // [0.2 0.3 0.4 0.5 0.75 1.0] how far off they do, as a part of shadowDistance
+const float entityShadowDistanceMul = 0.3; // [0.2 0.3 0.4 0.5 0.75 1.0] how far off they do, as a part of shadowDistance
 #define SHADOW_MACHINES // Create's machines and contraptions (see colorwheel.properties)
 #ifdef SHADOW_MACHINES
 #endif
