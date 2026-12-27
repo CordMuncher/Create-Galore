@@ -24,8 +24,14 @@
 // A few blocks round you it shows the next step and the nearest wall; past that it falls to a cold hint of what is
 // there. dist: how far off the surface is, in blocks.
 vec3 minimum_light(float sky, float dist) {
-#if defined NO_SKY_LIGHT
-    return vec3(0.0); // the Nether's and the End's air is light enough
+#if defined WORLD_NETHER
+    // Its ash light is bounced and shaded block by block, and in a gorge or under a thick wood next to none is left: there
+    // you still make out the rock and the trunks round you, in the same ash. (Three times
+    // a cave's, as its rock is that much darker than stone: it looks about as bright.)
+    float close = exp2(-dist * dist / 60.0);
+    return vec3(0.86, 0.8, 1.0) * mix(0.01, 0.15, close) * CAVE_BRIGHTNESS;
+#elif defined WORLD_END
+    return vec3(0.0); // its air is light enough
 #endif
     float near = exp2(-dist * dist / 60.0);
     return mix(vec3(0.005, 0.009, 0.017), vec3(0.035, 0.045, 0.062), near) * CAVE_BRIGHTNESS * (1.0 - sky);
@@ -122,10 +128,11 @@ vec3 mix_light(LightParts p) {
 // green, most of its colour gives way to the lamp's, and a lamp's pool on grass is gold. Of any other colour a little
 // does (lamp_softens), so an ore or a dyed wall keeps its colour under a lamp but a red carpet doesn't shout.
 const float lamp_paints = 0.8;
-#if defined WORLD_NETHER
-const float lamp_softens = 0.7; // red rock in ember light would be nothing but red
-#else
 const float lamp_softens = 0.28;
+#if defined WORLD_NETHER
+const float lamp_softens_red = 0.7; // red rock in ember light would be nothing but red (a warped wood stays teal)
+#else
+const float lamp_softens_red = lamp_softens;
 #endif
 // How far the eye has gone over to seeing by weak light (night_greys). The Nether's ash light is as weak as the moon's,
 // so its red rock is a dark cool brown where only the ash lights it, and red and gold where the embers do.
@@ -174,7 +181,8 @@ vec3 lit_color(LightParts p, vec3 albedo, float night) {
     vec3 lamps = lamp_beside(p, open + own);
     float green = clamp(2.2 * (albedo.g - max(albedo.r, albedo.b)) / max(albedo.g, 1e-4), 0.0, 1.0);
     vec3 gold = luminance(albedo) * mix(vec3(1.0), vec3(1.25, 1.0, 0.55), green);
-    vec3 under_lamp = mix(albedo, gold, mix(lamp_softens, lamp_paints, green));
+    float red = clamp(2.2 * (albedo.r - max(albedo.g, albedo.b)) / max(albedo.r, 1e-4), 0.0, 1.0);
+    vec3 under_lamp = mix(albedo, gold, mix(mix(lamp_softens, lamp_softens_red, red), lamp_paints, green));
     vec3 color = albedo * (open + own) + under_lamp * lamps;
     if (dark_eye > 0.0) {
         // Amber and blue light of the same strength add up to grey, over half a garden. So by night the stronger takes
