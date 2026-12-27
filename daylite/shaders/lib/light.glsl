@@ -16,41 +16,39 @@
 #include "/lib/sky.glsl"
 #include "/lib/colored_light.glsl"
 
-// What sunlit ground sends back up where nothing better is known: the sun's own colour on it, warm, onto walls and
+// What sunlit ground sends back up where nothing better is known: the sun's light off grass and earth, onto walls and
 // undersides, the more the steeper it falls.
 vec3 ground_bounce(vec3 n, float sky) {
 #if defined SUNLIGHT
-    return g_light_color.rgb * vec3(1.0, 0.93, 0.6) * (0.09 * max(g_light_dir.y, 0.0) * (0.6 - 0.4 * n.y) * sqr(sky));
+    return g_light_color.rgb * vec3(0.85, 0.9, 0.4) * (0.08 * max(g_light_dir.y, 0.0) * (0.6 - 0.4 * n.y) * sqr(sky));
 #else
     return vec3(0.0);
 #endif
 }
 
-// The sky's light on a surface that looks along n, and what the ground bounces up to it. sky: Minecraft's sky light level.
-vec3 ambient_light(vec3 n, float sky) {
-    return sky_light_on(n) * vanilla_sky_share(sky) + ground_bounce(n, sky);
-}
-
-// Daylight that has come in through a window or a door has been round the room before it gets here: the further in, the
-// more of the sky's blue it has left on the way. The same for what stands in for the sky under eaves, crowns and cliffs:
-// the light off the ground and the walls. Neither blue nor quite the colour of anything.
+// Daylight that has come in through a window or a door has been round the room before it gets here, off planks, bricks and
+// earth: the further in, the more of the sky's blue it has left there. So the shade is blue out of doors and warm indoors.
 const vec3 been_round = vec3(1.18, 0.99, 0.78);
-const float comes_back = 0.5; // how much of the light that something keeps from a place it sends there itself
 
-// All the light in the shade of a place: the sky, what stands in for the sky where something hides it, and what sunlit
-// things nearby send. open_sky: the sky's light on this surface out in the open.
+// All the light in the shade of a place: the sky, and what sunlit things nearby send. open_sky: the sky's light on this
+// surface out in the open; sky: Minecraft's sky light level; place: lib/surroundings.glsl.
 vec3 light_in_shade(vec3 open_sky, vec3 n, vec3 albedo, float sky, Around place) {
-    vec3 hidden = mix(luminance(open_sky) * been_round, open_sky, g_night) * comes_back;
-    vec3 light = mix(hidden, open_sky, mix(1.0, place.sky, place.known)) * vanilla_sky_share(sky);
+    float shut_in = place.known * (1.0 - place.sky);
+    // Where hills, crowns and roofs stand before the sky, they send some of the light back that they keep: shade stays a
+    // place you can see into. (Even the open is no hilltop, there is always something round it.)
+    vec3 light = open_sky * (vanilla_sky_share(sky) * mix(0.9, 0.58, shut_in));
 #if defined SUNLIGHT
-    // And on red and brown things the blue of the shade holds back, else they turn to mauve.
-    float inside = (1.0 - smoothstep(0.4, 0.9, sky)) * (1.0 - g_night);
+    // Minecraft calls every corner under a glass roof open: there the heights know better.
+    float inside = max(1.0 - smoothstep(0.4, 0.9, sky), 0.8 * smoothstep(0.45, 0.75, shut_in)) * (1.0 - g_night);
+    // And a brick in blue shade is still a brick: on red and brown things the blue holds back, else they turn to mauve.
+    // Greens take all of it, that is what makes a meadow's shade cool.
     float red = clamp((albedo.r - max(albedo.g, albedo.b)) / max(albedo.r, 1e-3) * 2.0, 0.0, 1.0);
     light = mix(light, luminance(light) * been_round, max(0.7 * inside, 0.45 * red * (1.0 - g_night)));
 #endif
 #if defined SHADOW_MAP
-    // (Where little sky gets in, what does come in from the sun goes round more than once.)
-    vec3 sent = place.sunlit * (1.0 + 0.8 * (1.0 - place.sky));
+    // Between walls and a roof what comes in from the sun goes round more than once, most of it over the floor and the
+    // walls: a ceiling keeps its dusk.
+    vec3 sent = place.sunlit * (1.0 + 3.0 * shut_in * smoothstep(-1.0, 0.2, n.y));
 #if defined SUNLIGHT
     sent *= smoothstep(0.1, 0.6, sky);
 #endif
@@ -58,6 +56,11 @@ vec3 light_in_shade(vec3 open_sky, vec3 n, vec3 albedo, float sky, Around place)
 #else
     return light + ground_bounce(n, sky);
 #endif
+}
+
+// The same where nothing is known of the place.
+vec3 ambient_light(vec3 n, float sky) {
+    return light_in_shade(sky_light_on(n), n, vec3(0.5), sky, Around(0.0, 1.0, vec3(0.0), 1.0));
 }
 
 // The light on something drawn after the deferred pass (glass, particles, rain). levels: Minecraft's block and sky light;

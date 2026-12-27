@@ -89,6 +89,9 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
 #if defined READ_SURROUNDINGS
     if (!lod) {
         place = around_at(scene, s.face, n);
+        if (thin) {
+            place.sunlit *= 0.5; // a crown is mostly lit by its own leaves, and those before this one stand in the way
+        }
     }
 #endif
     parts.sky = light_in_shade(open_sky, n, s.albedo, s.sky, place);
