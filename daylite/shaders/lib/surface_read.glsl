@@ -1,5 +1,5 @@
 // A block's surface out of its own texture (lib/surface.glsl, which both packs share, says what each kind of block is):
-// gloss, metal and wetness from SURFACE_DETAIL 1 on, relief and puddles at 2. At 0 only metal shines, by its colour alone:
+// gloss, metal, wetness and a plain relief close by from SURFACE_DETAIL 1 on, the full relief and puddles at 2. At 0 only metal shines, by its colour alone:
 // no read of the texture but the one that drew it.
 
 #if !defined LIB_SURFACE_READ
@@ -15,6 +15,22 @@ uniform mat4 cg_object_motion; // set while Sable draws a ship (see gbuffers.vsh
 #include "/lib/waves.glsl"
 #endif
 #endif
+#endif
+
+#if SURFACE_DETAIL == 1
+// lib/surface.glsl's relief for half its reads: from the texel to the next one across and the next one down, instead of
+// from both sides. Its slopes sit half a texel off, which nobody sees; it is gone by 22 blocks, before the texels get
+// smaller than a pixel.
+vec3 near_relief(sampler2D atlas, TexturePlace t, vec3 n, float here, float strength, float distance_away) {
+    strength *= (1.0 - smoothstep(0.7, 1.6, t.area)) * (1.0 - smoothstep(12.0, 22.0, distance_away));
+    if (strength <= 0.01) {
+        return n;
+    }
+    vec2 next = vec2(texel_light(texture_beside(atlas, t, vec2(1.0, 0.0), 0.0)), texel_light(texture_beside(atlas, t, vec2(0.0, 1.0), 0.0)));
+    vec2 tilt = 1.4 * (next - here) / (0.33 * (here + next.x + next.y) + 0.12) * strength * RELIEF_STRENGTH;
+    tilt /= sqrt(1.0 + dot(tilt, tilt) * 2.5);
+    return normalize(n - t.along * tilt.x - t.down * tilt.y);
+}
 #endif
 
 // color: the texel as drawn (sRGB, tinted). Changes albedo and fills in s.
@@ -111,6 +127,8 @@ void read_texture_surface(vec3 color, inout vec3 albedo, inout Surface s) {
     if (dot(lean, lean) > 0.0) {
         s.normal = normalize(s.normal - vec3(lean.x, 0.0, lean.y));
     }
+#else
+    s.normal = near_relief(gtexture, place, s.face, texel_light(texel), relief, distance_away);
 #endif
     s.smoothness = clamp(s.smoothness, 0.0, 0.97);
 #endif

@@ -162,6 +162,9 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     if (!lod && s.smoothness > 0.2 && max3(reach) > 0.0) {
         color += g_light_color.rgb * reach * mix(vec3(1.0), s.albedo, s.metal) * highlight_of(s, v, l);
     }
+    if (s.material == MAT_SNOW && max3(reach) > 0.0) {
+        color += g_light_color.rgb * reach * snow_sparkle(scene, s.face, v, l);
+    }
 #endif
     return color * corners;
 }
