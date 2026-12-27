@@ -25,10 +25,7 @@ const float shadowDistance = 64.0; // [48.0 64.0 80.0 96.0 128.0]
 #define SHADOW_MOBS // people, animals and items (you always do)
 #ifdef SHADOW_MOBS
 #endif
-#define SHADOW_FITTINGS // chests, signs, beds and the like
-#ifdef SHADOW_FITTINGS
-#endif
-const float entityShadowDistanceMul = 0.5; // [0.2 0.3 0.4 0.5 0.75 1.0] how far off both of them do, as a part of shadowDistance
+const float entityShadowDistanceMul = 0.5; // [0.2 0.3 0.4 0.5 0.75 1.0] how far off they do, as a part of shadowDistance
 #define SHADOW_MACHINES // Create's machines and contraptions (see colorwheel.properties)
 #ifdef SHADOW_MACHINES
 #endif
