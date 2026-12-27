@@ -5,6 +5,7 @@
 #include "/lib/settings.glsl"
 #include "/lib/bloom.glsl"
 #include "/lib/bad_frame.glsl"
+#include "/lib/grade_table.glsl"
 
 in vec2 v_uv;
 
@@ -60,13 +61,13 @@ void main() {
     // The glow round bright things, a touch warmer than they are: light that goes through the eye's own warm edges.
     c = mix(c, bloom * vec3(1.08, 1.0, 0.9), clamp(0.08 * BLOOM_STRENGTH, 0.0, 1.0));
 
-    c = grade(tone_curve(c * exposure_scale()));
+    vec3 srgb = graded(c * exposure_scale());
 
-    // A soft round vignette.
+    // A soft round vignette: so much less light, which in sRGB is this.
     vec2 centred = uv - 0.5;
-    c *= 1.0 - 0.08 * smoothstep(0.25, 0.75, dot(centred, centred) * 2.0);
+    float darker = pow(1.0 - 0.08 * smoothstep(0.25, 0.75, dot(centred, centred) * 2.0), 1.0 / 2.4);
+    srgb = max((srgb + 0.055) * darker - 0.055, 0.0);
 
-    vec3 srgb = linear_to_srgb(c);
     srgb += (hash33(uvec3(uvec2(window_pixel), uint(frameCounter))).x - 0.5) / 255.0;
     if (bad_value(srgb)) {
         srgb = vec3(0.0);
