@@ -475,9 +475,13 @@ vec3 land_tone(vec3 c, float dist) {
     return mix(c, mix(vec3(luminance(c)), c, 0.6) * vec3(0.66, 0.74, 0.78), far_off);
 }
 
-float land_kept(vec3 r, float dist) {
+// Close before you, where each wave is a shape, only the sky is in its back, whatever stands beyond the bay: the long pale
+// strokes that makes are what the water lives by, and with the land's dark in them it lies there like blue paint.
+float land_kept(vec3 from, vec3 r, float dist) {
     float up = r.y / max(length(r.xz), 1e-3);
-    return 1.0 - 0.85 * smoothstep(0.22, 0.55, up) * smoothstep(12.0, 48.0, dist);
+    float down_on_it = max(-from.y, 0.0) / max(length(from.xz), 1e-3);
+    float lost = max(0.85 * smoothstep(0.22, 0.55, up), 0.95 * smoothstep(0.1, 0.24, down_on_it));
+    return 1.0 - lost * smoothstep(12.0, 48.0, dist);
 }
 
 // The land in the mirror: what of the look it hides (a) and its colour before the air.
@@ -488,7 +492,7 @@ vec4 mirrored_land(vec3 scene, WaterPlace place, vec3 r, float spread, out float
     float soft = 0.012 + 0.25 * spread;
     float cover = smoothstep(-soft, soft, land.rise - up);
     // Right behind the water the map's 4 blocks are too coarse to be a shore.
-    cover *= smoothstep(6.0, 20.0, land.far_off) * land_kept(r, land.far_off);
+    cover *= smoothstep(6.0, 20.0, land.far_off) * land_kept(scene, r, land.far_off);
     if (cover <= 0.0) {
         return vec4(0.0);
     }
@@ -532,7 +536,7 @@ vec3 mirrored(vec3 from, WaterPlace place, vec3 r, float spread, float fresnel) 
         c = mix(c, sky_there, seen.knows * (1.0 - seen.hit) * worth);
         if (seen.hit > 0.0) {
             vec3 there = mirrored_through_air(land_tone(seen.color, seen.dist), sky_there, seen.dist);
-            c = mix(c, mix(sky_there, there, land_kept(r, seen.dist)), seen.hit * worth);
+            c = mix(c, mix(sky_there, there, land_kept(from, r, seen.dist)), seen.hit * worth);
         }
     }
 #endif
