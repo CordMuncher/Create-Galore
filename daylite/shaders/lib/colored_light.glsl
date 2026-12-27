@@ -104,10 +104,22 @@ float facing_lamps(vec3 scene_pos, vec3 n) {
 }
 #endif
 
+// Minecraft's own block light (0..1) as a lamp would give it. It counts its way along the blocks' sides, never across, so a
+// lamp it puts nine blocks off is six or seven away in most directions: with its own count, rooms are dark in their corners
+// and pools of light outside too small.
+// Nor does it say where the lamp is, but most hang or stand over the floor and under the ceiling, so what looks up gets
+// more of it than what looks down.
+vec3 lamp_by_level(float level, vec3 n) {
+    vec4 torch = light_kind(0);
+    float far = (1.0 - level) * 15.0 * 0.72 + 0.4;
+    return torch.rgb * light_brightness(torch.a) * light_falloff(far, light_reach(torch.a)) * smoothstep(0.0, 0.2, level)
+            * (n.y >= 0.0 ? 1.0 + 0.2 * n.y : 1.0 + 0.45 * n.y);
+}
+
 // The lamps' light on a surface, on the scale lib/lighting.glsl takes it (LightParts.block). face: the way its block's
 // side looks, n: with its relief; level: Minecraft's block light there (0..1).
 vec3 lamps_on(vec3 scene_pos, vec3 face, vec3 n, float level) {
-    vec3 light = vanilla_block_light(level);
+    vec3 light = 4.0 * compress_light(lamp_by_level(level, n));
 #if defined COLORED_LIGHT_HERE
     vec3 at = scene_pos + face * 0.6;
     float from_walls;
@@ -115,7 +127,7 @@ vec3 lamps_on(vec3 scene_pos, vec3 face, vec3 n, float level) {
     if (colored.a > 0.0) {
         // What comes from the lamps themselves falls by the way the surface faces them, what has been round the room
         // everywhere alike.
-        float relief = mix(1.05 * facing_lamps(at, n), 0.9, from_walls);
+        float relief = mix(facing_lamps(at, n), 0.85, from_walls);
         light = mix(light, 4.0 * compress_light(colored.rgb * relief), colored.a);
     }
 #endif
