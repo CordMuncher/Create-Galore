@@ -3,7 +3,8 @@
 // other objects (beacon beams, its clouds). Iris hands its projection over as gl_ProjectionMatrix; its motion
 // vectors and DLSS depth come from its depth in the DLSS pass (see dlss.fsh).
 
-#if defined PROGRAM_DH_TERRAIN && defined GL_ARB_cull_distance
+// (Not where the processor draws, as in the rig, whose renderer Iris knows no name for: there it takes a slower way.)
+#if (defined PROGRAM_DH_TERRAIN || defined PROGRAM_DH_WATER) && defined MC_GL_ARB_cull_distance && !defined MC_GL_RENDERER_OTHER
 #extension GL_ARB_cull_distance : enable
 #define SKIP_NEAR
 #endif
@@ -18,8 +19,9 @@ out vec2 v_light;  // block and sky light, 0..1
 flat out int v_material; // what it is made of (Iris's DH_BLOCK_ numbers)
 
 #ifdef SKIP_NEAR
-// Distant Horizons draws its land under Minecraft's own chunks too, and dh.fsh throws that away pixel by pixel. A triangle
-// with all its corners inside that round is all inside it, so the card can drop it whole.
+// Distant Horizons draws its land and water under Minecraft's own chunks too (half of all the triangles in a frame), and
+// dh.fsh throws that away pixel by pixel. A triangle with all its corners inside that round is all inside it, so the card
+// can drop it whole.
 uniform float far; // the render distance in blocks
 out float gl_CullDistance[1];
 #endif
@@ -30,7 +32,11 @@ void main() {
     v_scene_pos = view_to_scene(view_pos.xyz);
 
 #ifdef SKIP_NEAR
+#ifdef PROGRAM_DH_WATER
+    gl_CullDistance[0] = length(v_scene_pos.xz) - (far - 16.0) / 1.5; // (dh_water_takes measures up to so much further)
+#else
     gl_CullDistance[0] = length(v_scene_pos.xz) - (far - 16.0);
+#endif
 #endif
 
     v_normal = dot(gl_Normal, gl_Normal) > 1e-8 ? normalize(gl_Normal) : vec3(0.0, 1.0, 0.0);
