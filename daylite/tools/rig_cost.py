@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""What each pass costs in the rig (shaderpack2/tools/rig), from the Bridge's cost log (F10 in the game first:
-`shaderpack2/tools/rig/key.sh F10`). The rig draws in software, so the numbers only compare packs with each other, and the
+"""What each pass costs in the rig (shaderpack2/tools/rig), from the Bridge's cost log (`rig.py do "meter on"`, or F10
+in the game, first). The rig draws in software, so the numbers only compare packs with each other, and the
 machine's speed drifts: read them against the upscaler's time, which does the same work in every pack (the last column).
 
     python3 daylite/tools/rig_cost.py run SCENE[,SCENE] PACK [PACK ...]   go there with each pack in turn, 10 frames each
+        --save FILE    and keep the numbers (JSON, for frame_price.py), with how many vertices, pixels and threads each pass
+                       got (the rig's order "counts"), which are the same on a real card
+        --turns N      go round all of it N times, the packs in turn, and take the middle of the turns
     python3 daylite/tools/rig_cost.py shots DIR [DIR ...]                 the frames just before each picture in DIR"""
 import json, os, pathlib, re, statistics, subprocess, sys, time
 
@@ -44,12 +47,23 @@ def show(rows):
     print("%-16s" % "of the first" + "".join("%12.0f%%" % (100 * s / first) for s in share.values()))
 
 
+def option(name, usual):
+    if name in a:
+        at = a.index(name)
+        value = a[at + 1]
+        del a[at:at + 2]
+        return value
+    return usual
+
+
 a = sys.argv[1:]
+save, turns = option("--save", None), int(option("--turns", "1"))
 if len(a) >= 3 and a[0] == "run":
     places = json.loads((RIG / "scenes.json").read_text())
-    order = lambda *o: subprocess.run([sys.executable, str(RIG / "rig.py"), "do", *o], check=True, stdout=subprocess.DEVNULL)
-    found = {}
-    for pack in a[2:]:
+    order = lambda *o: subprocess.run([sys.executable, str(RIG / "rig.py"), "do", *o], check=True, stdout=subprocess.PIPE, text=True).stdout
+    order("meter on", "hud off", "cmd gamemode spectator")
+    every, counts = {}, {}
+    for pack in a[2:] * turns:
         order("pack " + pack, "chunks 60")
         for scene in a[1].split(","):
             s = places[scene]
@@ -60,12 +74,17 @@ if len(a) >= 3 and a[0] == "run":
             time.sleep(1)
             with LOG.open() as f:
                 f.seek(before)
-                found.setdefault(scene, {})[pack] = middle(frames(f.read().splitlines()))
+                every.setdefault(scene, {}).setdefault(pack, []).append(middle(frames(f.read().splitlines())))
+            if save and pack not in counts.get(scene, {}):
+                told = [l.split() for l in order("counts 2").splitlines() if l.startswith("count ")]
+                counts.setdefault(scene, {})[pack] = {l[1]: [int(v) for v in l[2:]] for l in told}
             if s.get("after"):
                 order(*["cmd " + c for c in s["after"]])
-    for scene, rows in found.items():
+            if save:
+                pathlib.Path(save).write_text(json.dumps({"times": every, "counts": counts}))
+    for scene, rows in every.items():
         print("\n== " + scene)
-        show(rows)
+        show({pack: middle([(0, one) for one in runs]) for pack, runs in rows.items()})
 elif len(a) >= 2 and a[0] == "shots":
     every = frames(LOG.read_text().splitlines())
     found = {}

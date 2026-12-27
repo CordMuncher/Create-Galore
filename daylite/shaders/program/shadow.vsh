@@ -38,12 +38,19 @@ void main() {
     int number = int(mc_Entity.x + 0.5);
     if (plant_moves(number)) {
         vec3 to_middle = at_midBlock.xyz / 64.0;
-        // A ship's blocks don't stand on the world's grid.
-        vec3 off_grid = abs(fract(vs_scene + to_middle + cameraPositionFract) - 0.5);
         vec3 foot = plant_foot(number, vs_scene, to_middle);
-        vec3 moved = plant_offset(number, vs_scene, to_middle, mat3(shadowModelViewInverse) * (gl_NormalMatrix * gl_Normal),
-                                  clamp(gl_MultiTexCoord1.y / 240.0, 0.0, 1.0), max3(off_grid) > 0.004,
-                                  shadow_sway_reach, frameTimeCounter, wash_at(foot), crowd_at(foot));
+        bool pushed = wash_mask(foot) != 0u; // by your machines or somebody's feet: most of the world isn't
+        vec3 moved = vec3(0.0);
+        // Past where they still sway only what is pushed moves.
+        if (pushed || dot(vs_scene, vs_scene) < shadow_sway_reach * shadow_sway_reach) {
+            // A ship's blocks don't stand on the world's grid.
+            vec3 off_grid = abs(fract(vs_scene + to_middle + cameraPositionFract) - 0.5);
+            moved = plant_offset(number, vs_scene, to_middle, mat3(shadowModelViewInverse) * (gl_NormalMatrix * gl_Normal),
+                                 clamp(gl_MultiTexCoord1.y / 240.0, 0.0, 1.0), max3(off_grid) > 0.004,
+                                 shadow_sway_reach, frameTimeCounter,
+                                 gust_at(plant_gust_place(number, vs_scene, to_middle), frameTimeCounter),
+                                 pushed ? wash_at(foot) : vec3(0.0), pushed ? crowd_at(foot) : vec3(0.0));
+        }
         if (is_plant(number)) {
             // Further out grass and flowers shrink into their foot: their shadows are too small to see there, and cost.
             moved = mix(moved, foot - vs_scene, smoothstep(plant_shadow_reach - 14.0, plant_shadow_reach, length(vs_scene)));
