@@ -9,6 +9,7 @@
 #include "/lib/common.glsl"
 #include "/lib/view.glsl"
 #include "/lib/frame.glsl"
+#define READ_SURROUNDINGS
 #include "/lib/light.glsl"
 #define WRITE_BEAMS
 #include "/lib/beams.glsl"
@@ -55,6 +56,26 @@ vec3 sun_in_air(vec3 scene_pos) {
     return mix(through * far.y, vec3(far.x), fade);
 }
 
+// Whether the sun can get to a place at all. The shadow map can't be asked down in a cave: Minecraft doesn't draw the ground
+// over your head into it, and all would count as sunlit. The grid of what lies round you knows the blocks (last frame's:
+// this frame's is made after the beams); further off, what lies deep under the ground's heights is dark.
+float gets_down(vec3 middle) {
+    float down = far_sun(middle + vec3(0.0, 24.0, 0.0)).x;
+#if SHADE_QUALITY >= 1
+    vec3 at = around_place(middle) + vec3((cameraPositionInt >> 1) - (previousCameraPositionInt >> 1));
+    float inside = smoothstep(1.0, 4.0, min3(min(at, vec3(around_cells) - at)));
+    if (inside > 0.0) {
+        int copy = 1 - (frameCounter & 1);
+        float counts = around_part(at, 2, copy).a;
+        if (counts > 0.0) {
+            float sees = max(around_part(at, 1, copy).a, around_part(at, 0, copy).w) / counts;
+            down = mix(down, smoothstep(0.0, 0.1, sees), inside * min(counts / around_new, 1.0));
+        }
+    }
+#endif
+    return down;
+}
+
 vec4 was_at(ivec3 cell, int box) {
     return texelFetch(cg_sun_tex, beam_slot(cell) + 1 + ivec3(0, box * beam_box.y, 0), 0);
 }
@@ -84,7 +105,7 @@ void main() {
     }
     vec3 middle = (vec3(cell - cam) - part + 0.5) * wide;
     float cloud = cloud_shadow(middle);
-    sun *= cloud / float(asks);
+    sun *= cloud * gets_down(middle) / float(asks);
     // How broken the light is: this place's surroundings, 16 blocks across, against what the clouds let through; and for the
     // near box those within three blocks too, which are dark on all sides but two round the shaft from a window, however sunny
     // it is outside. (A cloud's shade alone breaks nothing: it is hundreds of blocks wide and soft.)
