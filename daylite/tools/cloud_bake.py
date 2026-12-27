@@ -92,8 +92,9 @@ def light():
     turns = 36
     for j in range(ROWS // 2):
         height = 16.0 * (j + 0.5) - FLOOR
-        # A point near the base counts as lying in under the cloud, so the base sees what is below and beside it.
-        own = clouds.shifted(height, 0.0, 0.0) + 0.8 * max(34.0 - height, 0.0)
+        # A point near the base counts as lying a little in under the cloud, so the base sees what is below and beside it.
+        # (How far in it really is only the shader knows: cloud_color in lib/clouds.glsl.)
+        own = clouds.shifted(height, 0.0, 0.0) + 0.3 * max(34.0 - height, 0.0)
         # The circle of the sun and the moon.
         total = np.zeros_like(own)
         east = np.zeros_like(own)

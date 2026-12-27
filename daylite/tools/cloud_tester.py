@@ -9,7 +9,7 @@ stays the proof. Vector's own tester (shaderpack2/tools/view_tester) takes the s
 env: LEVEL (0..3: CLOUD_QUALITY, default 1; "0,1,2,3" a column for each), VECTOR (1: Vector's picture in the first column), W, H
 (default 1280 x 720), CROP ("x,y,w,h"), POS ("x,z"), WEATHER ("amount,dark,heaped": the Winds & Weather mod's, see view_tester.py),
 DEFS ("A=1 B=off"), FRAMES (default 17: the maps fill in sixteen), READS (1: also say how many texture reads a pixel takes for
-its clouds, and save them as OUT-reads.png), TIMING (1: how long the clouds take on this machine), RAW (1: also OUT.npy, the
+its clouds, and save them as OUT-reads.png; READS_OF: only of these textures, a|b), TIMING (1: how long the clouds take on this machine), RAW (1: also OUT.npy, the
 linear pictures), MOVE ("dx,dy,dz,dyaw,dpitch": a step before each of FRAMES extra pictures, for what pops: see steady()),
 MIRROR (a file: the clouds as water mirrors them), SHADOW (a file: their shadows' map).
 Needs numpy, Pillow, moderngl and an OpenGL 4.3 context (Mesa's llvmpipe will do), and glslang-tools."""
@@ -66,8 +66,6 @@ vec4 vt_lod(sampler3D s, vec3 p, float l) { vt_reads++; return textureLod(s, p, 
 vec4 vt_lod(sampler2D s, vec2 p, float l) { vt_reads++; return textureLod(s, p, l); }
 vec4 vt_fetch(sampler2D s, ivec2 p, int l) { vt_reads++; return texelFetch(s, p, l); }
 uvec4 vt_fetch(usampler2D s, ivec2 p, int l) { vt_reads++; return texelFetch(s, p, l); }
-#define textureLod(a, b, c) vt_lod(a, b, c)
-#define texelFetch(a, b, c) vt_fetch(a, b, c)
 """
 
 
@@ -93,6 +91,10 @@ class Program:
         head = "#version 430 core\n#define MC_VERSION 12101\n#define MC_HAND_DEPTH 0.125\n#define IS_IRIS\n"
         count = "VT_READS" in body and os.environ.get("READS") == "1"
         body = body.replace("VT_READS", "float(vt_reads)" if count else "0.0")
+        if count:
+            of = os.environ.get("READS_OF", r"(?!cg_globals)\w+") # (the frame's few values cost next to nothing)
+            body = re.sub(r"\btextureLod\((?=(%s)\b)" % of, "vt_lod(", body)
+            body = re.sub(r"\btexelFetch\((?=(%s)\b)" % of, "vt_fetch(", body)
         with tempfile.TemporaryDirectory() as tmp:
             f = pathlib.Path(tmp) / "p.comp"
             f.write_text(head + (COUNT if count else "") + body)
@@ -294,8 +296,10 @@ def main():
             shown.append(crop(picture))
             says = "level %s %-14s" % (level, name)
             if os.environ.get("READS") == "1":
+                through = sky.look(u, 2)[..., 3].copy()
                 reads = sky.look(u, 3)[..., 3].copy()
-                says += "  reads a pixel %5.1f, at most %d" % (reads.mean(), reads.max())
+                on = through < 0.02
+                says += "  reads a pixel %5.1f, at most %d (on a cloud %.1f, over %.0f%%)" % (reads.mean(), reads.max(), reads[on].mean() if on.any() else 0, 100 * on.mean())
                 Image.fromarray(np.clip(reads * 4, 0, 255).astype(np.uint8)).save(os.path.splitext(out)[0] + "-reads.png")
             if os.environ.get("TIMING") == "1":
                 times = {}

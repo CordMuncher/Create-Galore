@@ -45,13 +45,13 @@ const float heads_steep = 2.0;    // and how steeply
 
 // How many looks a pixel may take from where its tile leaves it.
 #if CLOUD_QUALITY == 0
-const int cloud_looks = 9;
+const int cloud_looks = 13;
 #elif CLOUD_QUALITY == 1
-const int cloud_looks = 14;
+const int cloud_looks = 17;
 #elif CLOUD_QUALITY == 2
-const int cloud_looks = 20;
+const int cloud_looks = 22;
 #else
-const int cloud_looks = 28;
+const int cloud_looks = 30;
 #endif
 
 // Where the stored clouds sit for a place (blocks from the camera, x and z): positions are taken within 8192 blocks
@@ -168,6 +168,8 @@ float cloud_swells(vec2 at) {
     return (n.a - 0.5) * 80.0 + (n.g - 0.45) * 75.0 + (n.b - 0.45) * 30.0;
 }
 
+float g_cloud_within; // how far in from the clouds' sides the last place asked about lay (blocks): how thick a base is there
+
 // How far (blocks) a point (rel: from the camera, x and z; y its height in the world) is from the clouds' surface, the
 // small heaps left out: less than 0 inside. roughly: a closed sheet's unevenness only as far as it can reach.
 float cloud_distance(vec2 rel, float y, CloudPlace p, bool roughly) {
@@ -181,6 +183,7 @@ float cloud_distance(vec2 rel, float y, CloudPlace p, bool roughly) {
         d = textureLod(cg_cloud_field, vec3(at.x / cloud_span, (row + 8.0) / 320.0, at.y / cloud_span), 0.0).r * 128.0 - 40.0;
         d += max(d - 76.0, 0.0) * 15.0 - p.level * cloud_grow;
         d = (d + abs(up - row)) * p.size;
+        g_cloud_within = max(-d, 0.0);
         // The flat base, rounded where it meets the sides.
         float under = cloud_base - z;
         float f = clamp(0.5 + 0.5 * (under - d) / 14.0, 0.0, 1.0);
@@ -208,22 +211,23 @@ float cloud_distance(vec2 rel, float y, CloudPlace p, bool roughly) {
 }
 
 // The small heaps at a point: x how far they carve the surface in (blocks), y z how steeply that changes along the light's
-// circle, w the broad smooth part of their noise. blur: how much of the cloud a pixel covers there (blocks).
-vec4 cloud_heads(vec2 rel, float y, float z, float blur) {
+// circle, w the broad smooth part of their noise. close: how fully a second, finer lot of them shows (0..1), which only what
+// is near needs.
+vec4 cloud_heads(vec2 rel, float y, float close) {
     vec3 q = vec3(rel.x + g_cloud_anchor.x, y, rel.y + g_cloud_anchor.y) + g_cloud_churn;
     vec4 n = textureLod(cg_cloud_heads, q / heads_span, 0.0);
     vec3 h = vec3((n.r * 2.0 - 1.0) * heads_reach, (n.gb * 2.0 - 1.0) * heads_steep);
-#if CLOUD_QUALITY >= 2
-    // Near by, the same again at two fifths of the size.
-    float near = 1.0 - smoothstep(0.4, 1.6, blur);
-    if (near > 0.0) {
-        vec4 f = textureLod(cg_cloud_heads, q / (heads_span * 0.4) + 0.37, 0.0);
-        h += vec3((f.r * 2.0 - 1.0) * heads_reach * 0.4, (f.gb * 2.0 - 1.0) * heads_steep) * near * 0.7;
+    if (close > 0.0) {
+        vec4 f = textureLod(cg_cloud_heads, q / (heads_span * 0.3125) + 0.37, 0.0);
+        h += vec3((f.r * 2.0 - 1.0) * heads_reach * 0.3125, (f.gb * 2.0 - 1.0) * heads_steep) * close;
     }
-#endif
-    // Undersides are flat, and far off the clouds are broad quiet shapes.
-    float show = mix(0.2, 1.0, smoothstep(2.0, 26.0, z)) * (1.0 - smoothstep(4.0, 12.0, blur));
-    return vec4(h * show, n.a);
+    return vec4(h, n.a);
+}
+
+// How far they and the unevenness of the flat base move the surface in, z blocks over the base. Far off the clouds are broad
+// quiet shapes: blur says how much of them a pixel covers (blocks).
+float heads_carve(vec4 heads, float z, float blur) {
+    return mix((heads.w - 0.5) * 20.0 + 0.15 * heads.x, heads.x, smoothstep(2.0, 26.0, z)) * (1.0 - smoothstep(4.0, 12.0, blur));
 }
 
 // --- The light ---------------------------------------------------------------------------------------------------------
@@ -254,8 +258,10 @@ vec3 cloud_sky_light() {
     return mix(c, overcast_light() * 0.9, max(rainStrength, 0.35 * g_water.z));
 }
 
-// The light a point on the clouds' surface sends to the eye, t blocks along a look.
-vec3 cloud_color(vec3 dir, vec2 rel, float y, float t, vec4 heads, CloudPlace p) {
+// The light a point on the clouds' surface sends to the eye, t blocks along a look. blur: how much of the cloud a pixel covers
+// (blocks); head_on: how squarely the look meets the surface (0 along it .. 1); within: how thick a base is there
+// (blocks).
+vec3 cloud_color(vec3 dir, vec2 rel, float y, float t, vec4 heads, float blur, float head_on, float within, CloudPlace p) {
     vec2 at = rel + g_cloud_anchor;
     float z = y - p.base;
     vec3 l = cloud_light_dir();
@@ -265,13 +271,25 @@ vec3 cloud_color(vec3 dir, vec2 rel, float y, float t, vec4 heads, CloudPlace p)
     // How well the light gets there: past the big forms (baked), and onto this side of the small heap.
     float side = dot(baked.rg * 2.0 - 1.0, way);
     float past = side - (baked.b * 2.0 - 1.0);
+    // Light has no way up through a base but where it is thin, near the cloud's edge; and from below it, at dusk.
+    float under_base = (1.0 - smoothstep(14.0, 34.0, z)) * (1.0 - p.deck);
+    past = mix(past, max(mix(-0.8, past, exp(-within / 14.0)), -1.5 * way.y), under_base);
+    heads.xyz *= 1.0 - smoothstep(3.0, 9.0, blur);
+    heads.yz *= mix(0.6, 1.0, smoothstep(0.0, 40.0, z));
     float turned = dot(heads.yz, way);
     float lit = smoothstep(-0.2, 0.25, past + 0.3 * turned);
     float facing = smoothstep(-0.4, 1.0, side + 0.9 * turned);
     float tau = 6.0 * (1.0 - lit) + 0.9 * (1.0 - facing);
-    float crease = clamp(heads.x / 9.0, -1.0, 1.0);
+    // The silver edge: seen towards the light, an outline is thin enough for it to come through.
+    float cos_theta = dot(dir, l);
+    float rim = (1.0 - smoothstep(0.05, 0.55, head_on)) * smoothstep(0.0, 0.8, cos_theta) * smoothstep(-0.7, 0.0, past);
+    tau *= 1.0 - 0.85 * rim;
+    facing = max(facing, 0.8 * rim);
+    // Shade is never one flat tone: it goes a little lighter and darker, as if laid on with a broad brush, and the creases
+    // between the heaps are deeper and their crowns lighter, in the sun and out of it.
+    float crease = clamp(heads.x / 7.0, -1.0, 1.0);
     float brushed = (1.0 + 0.75 * (heads.w - 0.5)) * (1.0 - 0.3 * crease);
-    float open = clamp(baked.a + 0.25 * heads.z, 0.0, 1.0);
+    float open = clamp(baked.a + 0.5 * heads.z, 0.0, 1.0);
     // In the lower half of a closed sheet the sun and the open sky have no way in.
     float buried = smoothstep(0.86, 0.98, p.deck) * (1.0 - smoothstep(0.4, 0.7, z / p.tall));
     tau = mix(tau, 12.0, buried);
@@ -280,7 +298,7 @@ vec3 cloud_color(vec3 dir, vec2 rel, float y, float t, vec4 heads, CloudPlace p)
     float crest = mix(1.0, smoothstep(-38.0, 26.0, z - p.tall) * 0.68 + 0.38, p.deck);
     vec3 shade = cloud_sky_light();
     vec3 sun = g_cloud_light.rgb;
-    vec3 c = sun * cloud_key(tau, dot(dir, l)) * mix(0.42, 1.0, facing) * (1.0 - 0.35 * max(crease, 0.0)) * crest
+    vec3 c = sun * cloud_key(tau, cos_theta) * mix(0.42, 1.0, facing) * (1.0 - 0.35 * max(crease, 0.0)) * crest
             + shade * (mix(0.62, 1.18, open) * brushed)
             + sun * max(l.y, 0.0) * vec3(0.055, 0.055, 0.045) * (1.0 - 0.75 * p.deck) * exp(-max(z, 0.0) * 0.02);
     if (p.deck > 0.0) {
@@ -358,8 +376,10 @@ vec4 clouds_along(vec3 from, vec3 dir, float start, float most, float pixel, int
     float t_was = t;
     float d_was = 0.0;
     float cover = 0.0;
-    float at = t; // where the look came nearest to a cloud
-    vec4 heads = vec4(0.0, 0.0, 0.0, 0.5);
+    float at = t;        // where the look came nearest to a cloud
+    float head_on = 0.0; // and how squarely it met it
+    float within = 0.0;
+    vec4 heads;
     for (int i = 0; i < looks; i++) {
         vec2 rel = from.xz + dir.xz * t;
         if (t - asked > 100.0) {
@@ -368,29 +388,45 @@ vec4 clouds_along(vec3 from, vec3 dir, float start, float most, float pixel, int
         }
         float y = y0 + dir.y * t;
         float wide = t * pixel;
-        float d = cloud_distance(rel, y, p, false);
+        float d = cloud_distance(rel, y, p, false) + 0.6 * wide;
         if (d < heads_reach) {
-            heads = cloud_heads(rel, y, y - p.base, wide);
-            d += heads.x;
+#if CLOUD_QUALITY >= 2
+            heads = cloud_heads(rel, y, 1.0 - smoothstep(0.3, 1.0, wide));
+#else
+            heads = cloud_heads(rel, y, 0.0);
+#endif
+            d += heads_carve(heads, y - p.base, wide);
         }
-        if (d < 0.0) {
-            // Back to where it went in.
-            t = d_was > 0.0 ? mix(t_was, t, d_was / (d_was - d)) : t;
+        float near = 0.3 + 0.4 * wide; // as good as there
+        float closer = i == 0 ? 1.0 : (d_was - d) / (t - t_was);
+        if (d < near) {
+            // Past it: back to where it went in.
+            t = d < 0.0 && d_was > 0.0 ? mix(t_was, t, d_was / (d_was - d)) : t + max(d, 0.0);
             at = t;
+            head_on = closer;
+            within = g_cloud_within;
             cover = 1.0;
             break;
         }
         // An outline is as soft as a pixel.
-        float edge = 1.0 - d / (wide + 0.3);
+        float edge = 1.0 - (d - near) / (0.8 * wide + 0.3);
         if (edge > cover) {
             cover = edge;
             at = t;
+            within = g_cloud_within;
         }
-        // On its way out from beside a cloud a look may go faster: should it run into the next one, it comes back.
-        float stride = max(d * (d > d_was ? 1.5 : 0.85), (0.6 * wide + 0.5) * (1.0 + 0.3 * float(i)));
+        // Coming closer it goes as far as the last two places say the surface is, on its way out from beside a cloud a
+        // little further than is sure: should it land inside, it comes back.
+        float stride = max(d * (closer > 0.0 ? 1.0 / max(closer, 0.65) : 1.3), (0.6 * wide + 0.5) * (1.0 + 0.3 * float(i)));
+        float d_last = d_was;
         t_was = t;
         d_was = d;
         t += stride;
+        if (i == looks - 1 && d < 6.0 && d < d_last) {
+            // Out of looks, and still coming closer: it is as good as there.
+            at = t;
+            cover = 1.0;
+        }
         if (t >= t1) {
             break;
         }
@@ -401,10 +437,7 @@ vec4 clouds_along(vec3 from, vec3 dir, float start, float most, float pixel, int
     mid = at;
     vec2 rel = from.xz + dir.xz * at;
     float y = y0 + dir.y * at;
-#if CLOUD_QUALITY >= 1
-    heads = cloud_heads(rel, y, y - p.base, at * pixel);
-#endif
-    vec3 c = cloud_color(dir, rel, y, at, heads, p);
+    vec3 c = cloud_color(dir, rel, y, at, cloud_heads(rel, y, 1.0 - smoothstep(0.6, 2.0, at * pixel)), at * pixel, head_on, within, p);
     cover *= 1.0 - smoothstep(0.7 * cloud_reach, cloud_reach, at * length(dir.xz));
     return vec4(c * cover, 1.0 - cover);
 }
