@@ -208,7 +208,7 @@ vec3 air_over(vec3 color, vec3 dir, float dist, float solid) {
     share *= 1.0 + rainStrength;
 #endif
     share = isEyeInWater >= 2 ? 0.0 : share; // (none in lava or powder snow)
-    color += lamp_halos(dir, dist, least) * (isEyeInWater == 1 ? vec3(0.07, 0.15, 0.18) : vec3(0.18)) * (LIGHT_FOG * share);
+    color += lamp_halos(dir, dist, least) * (isEyeInWater == 1 ? vec3(0.05, 0.1, 0.12) : vec3(0.12)) * (LIGHT_FOG * share);
 #endif
     return color;
 }
