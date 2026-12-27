@@ -171,8 +171,16 @@ void main() {
     float dist = shows == 0 ? 1e4 : length(scene);
     vec3 dir = normalize(shows == 0 ? mat3(gbufferModelViewInverse) * view : scene);
     vec3 color;
+    vec4 clouds = vec4(0.0, 0.0, 0.0, 1.0);
+#if defined VOLUME_CLOUDS && DEBUG_VIEW == 0
+    // The clouds over the sky, and those before the land where you look from among them or over them.
+    bool cloudy = shows == 0 || cameraPosition.y > cloud_bottom() || cameraPosition.y + scene.y > cloud_bottom();
+    if (cloudy) {
+        clouds = clouds_seen(texel, dir, shows == 0 ? cloud_far_sky : dist);
+    }
+#endif
     if (shows == 0) {
-        color = sky(dir, true) + added;
+        color = (clouds.a > 0.0 ? sky(dir, true) : vec3(0.0)) + added;
     } else {
         Surface s = surface_at(texel);
         if (s.material == MAT_HAND && DEBUG_VIEW == 0) {
@@ -192,14 +200,9 @@ void main() {
 #ifdef WATER_REFRACTION
     out_scene.rgb = color;
 #endif
-#if defined VOLUME_CLOUDS
-    // The clouds over the sky, and those before the land where you look from among them or over them.
-    if (shows == 0 || cameraPosition.y > cloud_bottom() || cameraPosition.y + scene.y > cloud_bottom()) {
-        cloud_begin();
-        float mid;
-        color = shows == 0 ? color : air_over(color, dir, dist, 1.0);
-        vec4 clouds = clouds_along(dir, vec3(0.0), shows == 0 ? 1e5 : dist, cloud_looks, mid);
-        color = color * clouds.a + clouds.rgb;
+#if defined VOLUME_CLOUDS && DEBUG_VIEW == 0
+    if (cloudy) {
+        color = (shows == 0 ? color : air_over(color, dir, dist, 1.0)) * clouds.a + clouds.rgb;
         out_color.rgb = shows == 0 ? air_over(color, dir, dist, 0.0) : color;
         return;
     }

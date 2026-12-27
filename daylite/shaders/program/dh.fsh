@@ -18,6 +18,11 @@ flat in int v_material;
 #if defined PROGRAM_DH_WATER
 
 #include "/lib/water_pass.glsl"
+#if defined VOLUME_CLOUDS
+#include "/lib/clouds.glsl"
+#else
+#define clouds_over(color, texel, dir, dist) (color)
+#endif
 
 uniform sampler2D depthtex0;
 uniform sampler2D dhDepthTex1; // its terrain without its water
@@ -67,10 +72,10 @@ void main() {
     vec3 dir = v_scene_pos / dist;
     vec3 own = shade_water(spot, through, n);
 #ifdef WATER_REFRACTION
-    out_color = vec4(air_over(own + texelFetch(colortex5, at, 0).rgb * through, dir, dist, 1.0), 1.0);
+    out_color = vec4(clouds_over(air_over(own + texelFetch(colortex5, at, 0).rgb * through, dir, dist, 1.0), at, dir, dist), 1.0);
 #else
     float kept = dot(through, vec3(0.3, 0.4, 0.3));
-    out_color = vec4(air_over(own / max(1.0 - kept, 1e-3), dir, dist, 1.0) * (1.0 - kept), 1.0 - kept);
+    out_color = vec4(clouds_over(air_over(own / max(1.0 - kept, 1e-3), dir, dist, 1.0), at, dir, dist) * (1.0 - kept), 1.0 - kept);
 #endif
 }
 
