@@ -146,12 +146,14 @@ vec3 open_air(vec3 color, vec3 dir, float dist, float solid, float far_end) {
     const int looks = 8;
 #endif
     float reach = min(dist, beam_reach);
-    float grow = pow(max(reach, 2.0) / 1.5, 1.0 / float(looks));
+    // Far looks grow away from the eye. In a room they stand evenly, two blocks apart: a shaft of light two blocks thick at its
+    // other end would fall between them in bands.
+    float even = min(16.0 / max(reach, 1.0), 1.0);
     float a = 0.0;
-    float b = 1.5;
     vec3 sum = vec3(0.0);
-    for (int i = 0; i < looks; i++) {
-        b *= grow;
+    for (int i = 1; i <= looks; i++) {
+        float x = float(i) / float(looks);
+        float b = reach * x * mix(x, 1.0, even);
         float t = 0.5 * (a + b);
         vec4 sun = beam_at(dir * t);
         float share = gold * smoothstep(4.0, 48.0, t);
