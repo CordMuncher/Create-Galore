@@ -36,6 +36,7 @@ const ivec2 land_disc_origin = ivec2(128, 2092);
 const ivec2 sun_disc_origin = ivec2(0, 2220);
 const ivec2 soft_disc_origin = ivec2(128, 2220);
 const int soft_disc_size = 64;
+const ivec2 shafts_origin = ivec2(0, 2348); // the sun's shafts under water (lib/under_water.glsl)
 const int disc_size = 128;
 
 // How far off the skyline's rows lie: 4 blocks apart at your feet, 45 at the end of it, about 1100 blocks off.

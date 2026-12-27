@@ -9,10 +9,8 @@
 #include "/lib/sky.glsl"
 #include "/lib/haze.glsl"
 #include "/lib/realm_air.glsl"
-#include "/lib/water.glsl"
+#include "/lib/under_water.glsl"
 
-uniform int isEyeInWater;
-uniform ivec2 eyeBrightnessSmooth;
 uniform float far; // Minecraft's render distance in blocks
 #ifdef DISTANT_HORIZONS
 uniform int dhRenderDistance;
@@ -30,7 +28,7 @@ float far_end() {
 // A colour seen dist blocks off along dir (from the camera, scene space). solid: 0 for the sky.
 vec3 air_over(vec3 color, vec3 dir, float dist, float solid) {
     if (isEyeInWater == 1) {
-        return water_inside(color, dir, min(dist, 96.0), water_light_around(float(eyeBrightnessSmooth.y) / 240.0));
+        return through_water(color, dir, dist);
     }
     if (isEyeInWater == 2) {
         return mix(color, vec3(1.6, 0.35, 0.05), 1.0 - exp(-dist * 1.2));

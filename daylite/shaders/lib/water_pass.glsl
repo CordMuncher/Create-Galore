@@ -626,7 +626,8 @@ vec3 shade_water(WaterSpot spot, out vec3 through, out vec3 n) {
     // under water. So the light the water took on its way down goes here too, and what a bed of sand would show more of in
     // the green and the blue than in the red is put on by hand.
     through *= exp(-water_extinction * min(spot.under, 64.0) * abs(to_eye.y));
-    float kept = dot(through, vec3(0.3, 0.4, 0.3));
+    // (Held back nearly as much as its red should be: more left of that, and gravel in a pond turns mauve.)
+    float kept = dot(through, vec3(0.65, 0.25, 0.1));
     own = max(own + light_here * 0.18 * (through - kept), 0.0);
     through = vec3(kept);
 #endif

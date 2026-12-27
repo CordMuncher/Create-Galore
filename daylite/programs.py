@@ -62,6 +62,9 @@ for kind in ("solid", "cutout"):
 add("shadow_water", {"vsh": "shadow.vsh", "fsh": "shadow.fsh"}, ["PROGRAM_SHADOW_TERRAIN", "PROGRAM_SHADOW_WATER"])
 add("clrwl_shadow", {"vsh": "clrwl_shadow.vsh", "fsh": "clrwl_shadow.fsh"})
 
+# The sun's shafts under water, for whoever swims (SUN_SHADOWS).
+add("prepare", {"csh": "shafts.csh"}, sky_only=True)
+
 # The shade in corners (AO_QUALITY), then every surface lit, with the sky, the clouds and the air.
 add("deferred", {"csh": "ao.csh"})
 add("deferred1", {"vsh": FULLSCREEN, "fsh": "light.fsh"})

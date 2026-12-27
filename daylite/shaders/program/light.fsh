@@ -80,9 +80,10 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
 #ifdef HAND_LIGHT
     parts.block = max(parts.block, held_light_on(dist, n, v));
 #endif
-    vec3 ambient = ambient_light(n, s.sky);
+    vec3 water_over_it = sky_down_to(scene, s.sky);
+    vec3 ambient = ambient_light(n, s.sky) * water_over_it;
     if (thin) {
-        ambient = mix(ambient, g_sky_side.rgb * vanilla_sky_share(s.sky), 0.5);
+        ambient = mix(ambient, g_sky_side.rgb * vanilla_sky_share(s.sky) * water_over_it, 0.5);
     }
     parts.sky = indoor_tint(ambient, s.albedo, s.sky);
     parts.minimum = minimum_light(s.sky, dist);
