@@ -1,20 +1,27 @@
 // Spreads the lamps' coloured light from block to block, a step a frame (what it looks like and who reads it:
 // lib/colored_light.glsl).
 //
-// Every block knows up to four lamps (lib/lamp_list.glsl) and how much of each one's light finds its way there: all of it
-// at the lamp, and from there on what the blocks on the lamp's side of this one have, each weighed by how much of the way
-// lies along it. In the open that is all of it, however far, so a lamp's pool is as round and as bright as its distance
-// says (light_falloff). A whole block passes nothing, so what is behind a wall gets only what comes round its edges,
-// softer the further on; a part of what all six neighbours have is mixed in (round_corners), for light to go on round a
-// corner. Fences and leaves let it all by; a slab, a stair or a shut door stops what would go through the side it fills
-// (closed_sides), so a roof of stairs is tight. There is no ray in it.
+// Every block knows up to four lamps (lib/lamp_list.glsl) and how much of each one's light finds its way there: all of
+// it at the lamp, and from there on what the blocks on the lamp's side of this one have, each weighed by how much of the
+// way lies along it. In the open that is all of it, however far, so a lamp's pool is as round and as bright as its
+// distance says (light_falloff). A whole block passes nothing, so what is behind a wall gets only what comes round its
+// edges, softer the further on; part of it goes by the ways towards the lamp alike, however little of the way lies along
+// them (round_corners), for light to go on round a corner. Fences and leaves let it all by; a slab, a stair or a shut
+// door stops what would go through the side it fills (closed_sides), so a roof of stairs is tight. There is no ray in
+// it.
 //
-// So the light at a place is exact as soon as the word of a lamp has got there, a block a frame; a lamp that is taken
-// away is missing at its place, which every block that knows of it looks up, so it goes out everywhere at once; and
-// nothing adds up from frame to frame, so nothing can flicker, drift or leak.
+// So the light at a place is right as soon as word of a lamp has got there, a block a frame, and nothing adds up from
+// frame to frame that could drift. A lamp that is taken away is missing at its place, which every block that knows of it
+// looks up.
 //
 // On top comes what the walls send back (cg_glow_img's second half): the lamps' light on them, in their own colours,
 // spread from neighbour to neighbour over a few blocks. It softens the dark sides and fills corners.
+//
+// Where nothing changes nothing is worked out: a block that is placed, taken or opened, or a lamp the box has just
+// reached, wakes the blocks round it, and the waking goes on from neighbour to neighbour for wake_frames, then all of it
+// sleeps with the light it has. (Any other block the box reaches wakes hardly more than itself, so walking stays cheap.)
+// It saves most of the cost, and among dozens of lamps in a few rooms, where four places are too few and the blocks
+// can't agree for good which four count, the light still comes to rest.
 //
 // Half the blocks are worked out each frame, black and white squares of a chessboard in turn. All six neighbours of one
 // are of the other colour, so the pass reads nothing that it writes, and one copy is enough.
@@ -31,11 +38,34 @@ layout(rgba32ui) uniform uimage3D cg_lamps_img;
 layout(rgba16f) uniform image3D cg_glow_img;
 uniform int frameCounter;
 
-const float round_corners = 0.25; // how much of a lamp's share comes from all sides instead of the lamp's
+const float round_corners = 0.25; // how much of a lamp's share is spread evenly over the ways towards it
 const float wall_gives = 0.7;     // how much of the light on a wall comes back
 const float spreads_on = 0.93;    // how much of the walls' light goes on, a block
 const vec3 part_block = vec3(0.25, 0.18, 0.12); // the colour of a slab or a door as a wall
 const uint least_share = 2u;      // of 255: less isn't kept
+
+const int awake = 15;             // a waking block's number, going down to 0 in wake_frames
+const int awake_new = 5;          // of a block the box has just reached
+const int wake_frames = 128;
+
+// What the second half's a holds beside the light: -1 nothing known here; a whole block -(2 + mark); else 1 + closed
+// sides + 64 mark, where mark is how awake it is (0..15) + 16 where the block's place is an odd number of boxes from the
+// world's middle, so a slot that has been given to another place is noticed.
+bool state_known(float a) {
+    return a != -1.0 && a != 0.0;
+}
+
+bool state_whole(float a) {
+    return a < -1.5;
+}
+
+int state_mark(float a) {
+    return a < -1.5 ? int(-a) - 2 : a > 0.5 ? (int(a) - 1) >> 6 : 0;
+}
+
+uint state_closed(float a) {
+    return a > 0.5 ? uint(int(a) - 1) & 63u : 0u;
+}
 
 const ivec3 sides[6] = ivec3[](ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0), ivec3(0, -1, 0), ivec3(0, 0, 1), ivec3(0, 0, -1));
 
@@ -92,7 +122,9 @@ float share_here(uint lamp, out uint tint) {
         }
         float share = float(lamp_share(w)) / 255.0;
         straight += weight * vec2(share, 1.0);
-        round_about += vec2(share, 1.0);
+        if (towards && weight > 0.0) {
+            round_about += vec2(share, 1.0);
+        }
         float counts = share * (weight + 0.05);
         if (counts > most) {
             most = counts;
@@ -102,6 +134,12 @@ float share_here(uint lamp, out uint tint) {
     float a = straight.y > 0.0 ? straight.x / straight.y : 0.0;
     float b = round_about.y > 0.0 ? round_about.x / round_about.y : 0.0;
     return mix(a, b, round_corners);
+}
+
+// What a neighbour's mark comes to here: a fresh one goes on from block to block, an old one runs out within a few.
+int passed_on(int mark, int tick) {
+    int m = mark & 15;
+    return max(m > 8 ? m - tick : m - 1, 0);
 }
 
 void main() {
@@ -119,10 +157,15 @@ void main() {
         imageStore(cg_glow_img, slot + half_x, vec4(0.0, 0.0, 0.0, -1.0));
         return;
     }
+    vec4 was = imageLoad(cg_glow_img, slot + half_x);
+    uvec4 had = imageLoad(cg_lamps_img, slot);
+    ivec3 boxes = ivec3(floor_div(block.x, grid_size.x), floor_div(block.y, grid_size.y), floor_div(block.z, grid_size.z));
+    int place = ((boxes.x + boxes.y + boxes.z) & 1) << 4;
     uint entry = word & 0xffffu;
     uint facts = entry == 0u ? 0u : palette_word(entry, 0u);
     bool shut = (facts & PAL_FULL_CUBE) != 0u && (facts & (PAL_TRANSLUCENT | PAL_MOSTLY_CLEAR)) == 0u;
     vec4 own = lamp_of(entry, facts);
+    uint closed = shut ? 0u : closed_sides(entry, facts);
     uvec4 lamps = uvec4(0u);
     int count = 0;
     vec3 direct = vec3(0.0);
@@ -131,45 +174,62 @@ void main() {
         direct = own.rgb * light_brightness(own.a);
         count = 1;
     }
+    const uint names = 0xe003ffffu; // of a lamp's word: where it stands and its sort
+    // Whether something changed here since last time, else how awake the block was.
+    bool mine = state_known(was.a) && (state_mark(was.a) & 16) == place;
+    had = mine ? had : uvec4(0u);
+    bool lamp_was = lamp_offset(had.x) == ivec3(0) && had.x != 0u;
+    bool same = mine && state_whole(was.a) == shut && state_closed(was.a) == closed
+            && (own.a > 0.0 ? lamp_was && ((had.x ^ lamps.x) & names) == 0u : !lamp_was);
+    int tick = (frameCounter + (slot.x & 1)) % (wake_frames / 16) < 2 ? 1 : 0;
+    int wakes = same ? max((state_mark(was.a) & 15) - tick, 0) : mine || own.a > 0.0 ? awake : awake_new;
     if (shut) {
         // A whole block holds no light of others; its colour stands in its place, for its neighbours.
         uint c = palette_word(entry, 1u);
         vec3 wall = srgb_to_linear(vec3(uvec3(c, c >> 8u, c >> 16u) & 255u) / 255.0);
         imageStore(cg_lamps_img, slot, lamps);
         imageStore(cg_glow_img, slot, vec4(0.0));
-        imageStore(cg_glow_img, slot + half_x, vec4(wall, 0.0));
+        imageStore(cg_glow_img, slot + half_x, vec4(wall, float(-2 - wakes - place)));
         return;
     }
 
-    uint closed = closed_sides(entry, facts);
-    vec3 around = vec3(0.0);
-    vec3 walls = vec3(0.0);
-    bool any_lamp = false;
+    vec4 next_to[6];
     for (int i = 0; i < 6; i++) {
         ivec3 at = block + sides[i];
         ivec3 from_low = at - low;
         there[i] = all(greaterThanEqual(from_low, ivec3(0))) && all(lessThan(from_low, grid_size));
+        next_to[i] = there[i] ? imageLoad(cg_glow_img, grid_slot(at) + half_x) : vec4(0.0);
+        there[i] = state_known(next_to[i].a);
+        wakes = max(wakes, passed_on(state_mark(next_to[i].a), tick));
+    }
+    if (wakes == 0) {
+        if (state_mark(was.a) != place) {
+            imageStore(cg_glow_img, slot + half_x, vec4(was.rgb, float(1 + int(closed) + place * 64)));
+        }
+        return;
+    }
+    vec3 around = vec3(0.0);
+    vec3 walls = vec3(0.0);
+    bool any_lamp = false;
+    for (int i = 0; i < 6; i++) {
         known[i] = uvec4(0u);
         open[i] = false;
         if (!there[i]) {
             continue;
         }
-        ivec3 s = grid_slot(at);
-        vec4 b = imageLoad(cg_glow_img, s + half_x); // a: -1 nothing known, 0 a whole block, else 1 + its closed sides
-        there[i] = b.a >= 0.0;
-        uint theirs = b.a > 0.0 ? uint(b.a) - 1u : 0u;
-        if (((closed >> uint(i)) & 1u) != 0u || ((theirs >> uint(i ^ 1)) & 1u) != 0u) {
+        if (((closed >> uint(i)) & 1u) != 0u || ((state_closed(next_to[i].a) >> uint(i ^ 1)) & 1u) != 0u) {
             walls += part_block;
             continue;
         }
-        known[i] = imageLoad(cg_lamps_img, s);
+        known[i] = imageLoad(cg_lamps_img, grid_slot(block + sides[i]));
+        bool whole = state_whole(next_to[i].a);
         // (A lamp that fills its block passes its own light and no other's: its list holds nothing else.)
-        open[i] = b.a > 0.0 || known[i].x != 0u;
+        open[i] = !whole || known[i].x != 0u;
         any_lamp = any_lamp || known[i].x != 0u;
-        if (b.a > 0.0) {
-            around += clamp(b.rgb, 0.0, 64.0);
-        } else if (there[i]) {
-            walls += clamp(b.rgb, 0.0, 1.0);
+        if (whole) {
+            walls += clamp(next_to[i].rgb, 0.0, 1.0);
+        } else {
+            around += clamp(next_to[i].rgb, 0.0, 64.0);
         }
     }
     bool glass = (facts & PAL_TRANSLUCENT) != 0u && (facts & PAL_WATER) == 0u;
@@ -187,6 +247,11 @@ void main() {
             uint sort = lamp_sort_of(w);
             word_of[i] = fits ? lamp_word(o, lamp_share(w), 0u, sort) : 0u;
             weight_of[i] = fits ? sort_strength(sort) * light_falloff(far, 30.0) * float(lamp_share(w)) : 0.0;
+        }
+        // What was chosen last time stays unless another matters twice as much, else two that matter alike would take turns.
+        for (int i = 0; i < 24; i++) {
+            bvec4 kept = equal((had ^ word_of[i]) & names, uvec4(0u));
+            weight_of[i] *= any(kept) ? 2.0 : 1.0;
         }
         for (int tries = 0; tries < 8 && count < 4; tries++) {
             int best = -1;
@@ -225,13 +290,20 @@ void main() {
             float reach = light_reach(light.a);
             uint tint;
             uint share = uint(share_here(lamp, tint) * 255.0 + 0.5);
+            // Up most of the way, down half way at a time, for the same reason: neighbours that take turns come to rest. What
+            // is missing adds up from block to block, so a lamp that is placed glows up in half a second.
+            uint before = 0u;
+            for (int k = 0; k < 4; k++) {
+                before = ((had[k] ^ lamp) & names) == 0u ? lamp_share(had[k]) : before;
+            }
+            share = share > before ? (share * 7u + before + 7u) / 8u : (share + before) / 2u;
             if (far >= reach || share < least_share) {
                 continue;
             }
             tint = pane != 0u ? pane : tint;
             lamps[count] = lamp_word(offset, share, tint, lamp_sort_of(lamp));
             count++;
-            direct += light.rgb * glass_colors[tint] * light_brightness(light.a) * light_falloff(far, reach) * float(share) / 255.0;
+            direct += light.rgb * glass_colors[tint] * light_brightness(light.a) * light_falloff(far, reach) * share_seen(share);
         }
     }
     vec3 back = (around * spreads_on + walls * direct * wall_gives) / 6.0;
@@ -239,5 +311,5 @@ void main() {
     imageStore(cg_lamps_img, slot, lamps);
     float from_walls = max3(back) / max(max3(direct + back), 1e-5);
     imageStore(cg_glow_img, slot, vec4(direct + back, 1.0 + from_walls));
-    imageStore(cg_glow_img, slot + half_x, vec4(back, 1.0 + float(closed)));
+    imageStore(cg_glow_img, slot + half_x, vec4(back, float(1 + int(closed) + (wakes + place) * 64)));
 }

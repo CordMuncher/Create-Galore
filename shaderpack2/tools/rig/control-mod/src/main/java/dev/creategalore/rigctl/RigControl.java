@@ -52,6 +52,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * hud on|off           the HUD and the hand
  * fov DEGREES
  * distance CHUNKS      the render distance, so the same land can be looked at as chunks and as Distant Horizons' own
+ * meter on|off         the Bridge's cost meter (F10), whose log rig_cost.py reads
+ * counts N             how many vertices, triangles, pixels and threads each part of a frame takes, on average over N
+ *                      frames (RigCounts; the meter has to be on)
  * done TOKEN           writes "done TOKEN" to out.txt
  * </pre>
  */
@@ -101,6 +104,9 @@ public final class RigControl {
         if (commands.get() > 0) {
             return;
         }
+        if (RigCounts.busy()) {
+            return;
+        }
         if (wait > 0) {
             wait--;
             return;
@@ -113,7 +119,7 @@ public final class RigControl {
             say("chunks " + (built >= 3 ? "built" : "NOT all built"));
             chunkFrames = 0;
         }
-        while (!orders.isEmpty() && wait == 0 && chunkFrames == 0 && commands.get() == 0) {
+        while (!orders.isEmpty() && wait == 0 && chunkFrames == 0 && commands.get() == 0 && !RigCounts.busy()) {
             String order = orders.poll().strip();
             if (order.isEmpty()) {
                 continue;
@@ -197,6 +203,13 @@ public final class RigControl {
             case "hud" -> mc.options.hideGui = rest.equals("off");
             case "fov" -> mc.options.fov().set(Integer.parseInt(rest));
             case "distance" -> mc.options.renderDistance().set(Integer.parseInt(rest));
+            case "meter" -> {
+                java.lang.reflect.Field field = Class.forName("dev.creategalore.bridge.client.CostMeter").getDeclaredField("wanted");
+                field.setAccessible(true);
+                field.setBoolean(null, rest.equals("on"));
+                wait = 2;
+            }
+            case "counts" -> RigCounts.ask(Integer.parseInt(rest), this::say);
             case "done" -> say("done " + rest);
             default -> say("unknown order: " + order);
         }

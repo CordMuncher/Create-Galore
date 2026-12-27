@@ -23,10 +23,11 @@ enableShaders=${SHADERS:-true}
 enableDebugOptions=false
 maxShadowRenderDistance=32
 OPT
-sed -i '/^overrideWidth\|^overrideHeight\|^fullscreen/d' "$SLIM/options.txt"
+sed -i '/^overrideWidth\|^overrideHeight\|^fullscreen\|^onboardAccessibility/d' "$SLIM/options.txt"
 echo "overrideWidth:${RES%x*}" >> "$SLIM/options.txt"
 echo "overrideHeight:${RES#*x}" >> "$SLIM/options.txt"
 echo "fullscreen:false" >> "$SLIM/options.txt"
+echo "onboardAccessibility:false" >> "$SLIM/options.txt" # (its welcome screen would hold up the start)
 export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe MALLOC_ARENA_MAX=2
 args=(--main-dir "$MAIN" start --mc-dir "$SLIM" --resolution "$RES"
       --jvm-arg=-Xmx"${HEAP:-6G}" --jvm-arg=-Xms2G)
