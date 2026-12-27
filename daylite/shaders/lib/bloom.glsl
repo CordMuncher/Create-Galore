@@ -1,4 +1,4 @@
-// The bloom's image (see program/bloom.csh): levels 1 to 6 at a half, a quarter ... a 64th of the window, stacked
+// The bloom's image (see program/bloom.csh): levels 1 to 5 at a quarter, an eighth ... a 64th of the window, stacked
 // with level 1 at the bottom; the way down in the left half, the way back up in the right.
 
 #if !defined LIB_BLOOM
@@ -8,10 +8,11 @@
 
 uniform sampler2D cg_bloom_tex;
 
-const int bloom_levels = 6;
+const int bloom_levels = 5;
+const float bloom_sum = 6.0; // what the way back up adds up to: the first level counts twice
 
 ivec2 bloom_size(int level) {
-    return level == 0 ? ivec2(window_size()) : ivec2(ceil(window_size() / exp2(float(level))));
+    return level == 0 ? ivec2(window_size()) : ivec2(ceil(window_size() / exp2(float(level + 1))));
 }
 
 int bloom_offset(int level) {

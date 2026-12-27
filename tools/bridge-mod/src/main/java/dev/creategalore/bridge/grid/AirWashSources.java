@@ -56,6 +56,8 @@ public final class AirWashSources {
 
     static void clear() {
         known.clear();
+        java.util.Arrays.fill(bestAir, null); // the last look's, which would hold on to their world as well
+        java.util.Arrays.fill(bestBodies, null);
     }
 
     /**

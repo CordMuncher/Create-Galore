@@ -30,15 +30,18 @@ vec4 look_ahead(ivec2 tile) {
     float start = cloud_clear(vec3(0.0), dir, cone);
     // About where the cloud is, for the upscaler: where the middle look meets it, else where it comes near.
     float mid = start;
+    float ends = 0.0;
     if (start >= 0.0) {
         CloudPlace p = cloud_place_far(dir.xz * start, start);
-        for (int i = 0; i < 4; i++) {
-            mid += clamp(cloud_distance(dir.xz * mid, cameraPosition.y + dir.y * mid, p, false), 0.0, 0.1 * start + 20.0);
+        for (int i = 0; i < 6; i++) {
+            float d = cloud_distance(dir.xz * mid, cameraPosition.y + dir.y * mid, p, false);
+            mid += clamp(d, 0.0, 0.1 * start + 20.0);
+            ends = d < 3.0 + mid * cone ? 2.0 : 0.0;
         }
         // Kept as a half float: never rounded up past the cloud.
         start = max(start * 0.999 - 0.01, 0.0);
     }
-    return vec4(start, cirrus_amount(dir, vec3(0.0)), mid, 0.0);
+    return vec4(start, cirrus_amount(dir, vec3(0.0)), mid, g_lane + ends);
 }
 
 // What gets through the clouds from four heights of the layer up to its top, on the line towards the light. How near the
@@ -63,6 +66,7 @@ vec4 shadow_column(ivec2 cell) {
 void main() {
     ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
     cloud_begin();
+    g_lane = lane_there();
     if (texel.y < cloud_tiles.y) {
         imageStore(cg_sky_img, cloud_tiles_origin + texel, clouds_here() ? look_ahead(texel) : vec4(-1.0, 0.0, 0.0, 0.0));
         return;

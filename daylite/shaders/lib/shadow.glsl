@@ -13,7 +13,9 @@
 #include "/lib/common.glsl"
 #include "/lib/view.glsl"
 
-const float shadow_warp = 0.85;
+// How strongly it is squeezed: at 1024 texels for 64 blocks, 27 texels a block at your feet, 6 halfway out and 2.4 at the
+// edge. (Harder, and what is a stone's throw off, most of what one sees, has the edge's.)
+const float shadow_warp = 0.7;
 const float shadow_depth_scale = 0.25;
 
 vec3 shadow_warp_clip(vec3 clip) {
@@ -34,6 +36,7 @@ float shadow_texels_per_block(float r) {
 #include "/lib/globals.glsl"
 #include "/lib/water_color.glsl"
 #include "/lib/far_shadow.glsl"
+#include "/lib/water_maps.glsl"
 
 // The sun's light where no map says anything, from Minecraft's sky light alone: open ground lit, a block under the edge of
 // a roof or a canopy mostly not.
@@ -91,10 +94,15 @@ vec3 shadow_map_light(vec3 scene_pos, vec3 n, float ignore, float beyond) {
     if (solid > 0.0) {
         float clear = texture(shadowtex0HW, vec3(c.xy, z));
         if (clear < 1.0) {
-            // Through glass its colour, through water what its depth soaks up on the way down.
+            // Through glass its colour, through water what its depth soaks up on the way down, and the waves' light lines.
             vec4 tint = texture(shadowcolor0, c.xy);
-            vec3 through = tint.a > 0.5 ? srgb_to_linear(tint.rgb)
-                    : exp(-(water_absorption_for(tint.rgb) + water_scatter) * max(c.z - texture(shadowtex0, c.xy).r, 0.0) / per_block);
+            vec3 through;
+            if (tint.a > 0.5) {
+                through = srgb_to_linear(tint.rgb);
+            } else {
+                float below = max(c.z - texture(shadowtex0, c.xy).r, 0.0) / per_block;
+                through = exp(-(water_absorption_for(tint.rgb) + water_scatter) * below) * light_lines(scene_pos, below);
+            }
             result = solid * mix(through, vec3(1.0), clear);
         }
     }
@@ -118,7 +126,14 @@ vec3 sun_through(vec3 scene_pos, vec3 n, float sky, float ignore) {
 #endif
 }
 
-// The same for land the map never holds (Distant Horizons').
+// The same near you where there is no map, from the grid of what lies round each place (lib/surroundings.glsl): a soft
+// patch of shade under each tree and beside each house. The grid's cells are wider than a wall; Minecraft's sky light keeps
+// the sun out of the rooms behind it.
+float sun_by_place(float sun, float sky) {
+    return smoothstep(0.3, 0.95, sun) * smoothstep(0.55, 0.9, sky);
+}
+
+// How much of the light gets to land the map never holds (Distant Horizons', and all of it without a map).
 float sun_through_far(vec3 scene_pos, float sky) {
     return sun_by_sky_light(sky) * far_sun(scene_pos).x;
 }

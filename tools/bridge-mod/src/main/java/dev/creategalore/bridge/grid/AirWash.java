@@ -68,6 +68,8 @@ public final class AirWash {
     private static final double EASE = 0.4;
     /** How often it is looked at which things count (nanoseconds). */
     private static final long LOOK_EVERY = 50_000_000L;
+    /** No frame for this long (nanoseconds): the pack no longer runs. */
+    private static final long GONE = 5_000_000_000L;
 
     /** The pack's constants (lib/wash.glsl). */
     private static final double WIDENS = 0.2;
@@ -92,7 +94,22 @@ public final class AirWash {
 
     /** Whether the pack in use takes any of this: what reports itself ({@link AirWashSources}) needn't bother if not. */
     public static boolean wanted() {
-        return fits && !broken;
+        if (!fits || broken) {
+            return false;
+        }
+        if (System.nanoTime() - lastFrame < GONE) {
+            return true;
+        }
+        // Shaders were switched off: no frame comes by any more to let go of the machines that have gone.
+        if (level != null) {
+            forget();
+        }
+        return false;
+    }
+
+    /** The world the player was in is left: nothing here may hold on to it, whether a pack is running or not. */
+    public static void leave() {
+        forget();
     }
 
     /** At the start of each frame (see {@link WeatherMap#beginFrame}). */

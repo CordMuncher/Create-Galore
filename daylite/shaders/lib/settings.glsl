@@ -18,11 +18,15 @@
 #ifdef SUN_SHADOWS
 #endif
 const int shadowMapResolution = 1024; // [1024 1536 2048 3072]
-const float shadowDistance = 80.0; // [48.0 64.0 80.0 96.0 128.0]
+const float shadowDistance = 64.0; // [48.0 64.0 80.0 96.0 128.0]
 #define SHADOW_TAPS 5 // [5 9]
 #define SHADOW_MACHINES // Create's machines and contraptions (see colorwheel.properties)
 #ifdef SHADOW_MACHINES
 #endif
+
+// The light in the shade near you, from a small grid that knows what lies round each place (lib/surroundings.glsl): 0 none,
+// Minecraft's sky light alone, 1 the grid, 2 the same, which follows changes twice as fast.
+#define SHADE_QUALITY 2 // [0 1 2]
 
 // How finely corners darken: 0 Minecraft's own smooth lighting, 1 the depth buffer at half the size, 2 finer.
 #define AO_QUALITY 1 // [0 1 2]
@@ -97,14 +101,20 @@ const float eyeBrightnessHalflife = 5.0;
 // --- Water -----------------------------------------------------------------------------------------------------------
 
 #define WATER_WAVES 1.0 // [0.0 0.25 0.5 0.75 1.0 1.25 1.5 2.0]
-#define SHAFT_STRENGTH 0.0 // no shafts under water: the water's own light says so (lib/water.glsl)
+// The sun's shafts under water; without a shadow map there are none, and the water's own light makes up for them
+// (lib/water.glsl).
+#ifdef SUN_SHADOWS
+#define SHAFT_STRENGTH 3.0
+#else
+#define SHAFT_STRENGTH 0.0
+#endif
 #define RAIN_RINGS
 
 // --- Debug -----------------------------------------------------------------------------------------------------------
 
 // 0 off, 1 albedo, 2 normals, 3 how much sun gets there, 4 the lamps' light, 5 shade in the corners, 6 the sky's light,
-// 7 Minecraft's own light levels.
-#define DEBUG_VIEW 0 // [0 1 2 3 4 5 6 7]
+// 7 Minecraft's own light levels, 8 the bounce light, 9 how much of what lies round a place is in the sun.
+#define DEBUG_VIEW 0 // [0 1 2 3 4 5 6 7 8 9]
 #define BAD_FRAME_MARK
 
 // --- What follows ----------------------------------------------------------------------------------------------------
@@ -139,10 +149,10 @@ const float eyeBrightnessHalflife = 5.0;
 #endif
 #endif
 
-// The Bridge's copy of the blocks round you (lib/world.glsl), only as big as something here needs it: for coloured light
-// 96 x 64 x 96 blocks; else 16 each way, which the plants and your feet in water read. The Bridge fills its other maps
-// (the air your machines push, the far heights, the weather) only for a pack that has one at all.
-#ifdef COLORED_LIGHT
+// The Bridge's copy of the blocks round you (lib/world.glsl), only as big as something here needs it: for coloured light and
+// the shade 96 x 64 x 96 blocks; else 16 each way, which the plants and your feet in water read. The Bridge fills its other
+// maps (the air your machines push, the far heights, the weather) only for a pack that has one at all.
+#if defined COLORED_LIGHT || SHADE_QUALITY >= 1
 #define VOX_X 96
 #define VOX_Y 64
 #else

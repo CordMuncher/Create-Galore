@@ -11,7 +11,8 @@ env: LEVEL (0..3: CLOUD_QUALITY, default 1; "0,1,2,3" a column for each), VECTOR
 DEFS ("A=1 B=off"), FRAMES (default 17: the maps fill in sixteen), READS (1: also say how many texture reads a pixel takes for
 its clouds, and save them as OUT-reads.png; READS_OF: only of these textures, a|b), TIMING (1: how long the clouds take on this machine), RAW (1: also OUT.npy, the
 linear pictures), MOVE ("dx,dy,dz,dyaw,dpitch": a step before each of FRAMES extra pictures, for what pops: see steady()),
-MIRROR (a file: the clouds as water mirrors them), SHADOW (a file: their shadows' map).
+MIRROR (a file: the clouds as water mirrors them), SHADOW (a file: their shadows' map), FLY ("dx,dy,dz,speed": first come to the
+view's place from there, so many blocks a second, for the lane a craft leaves).
 Needs numpy, Pillow, moderngl and an OpenGL 4.3 context (Mesa's llvmpipe will do), and glslang-tools."""
 import math, os, pathlib, re, subprocess, sys, tempfile, time
 
@@ -223,11 +224,27 @@ class Sky:
 
     def frame(self, u, number):
         u["frameCounter"] = number
-        u["frameTimeCounter"] = 10.0 + number / 60.0
+        u.setdefault("frameTimeCounter", 10.0 + number / 60.0)
         for n in ("setup", "setup1") if number == 0 else ():
             self.passes[n].run(u, self.samplers, self.images)
         for n in ("begin", "begin1", "begin4"):
             self.passes[n].run(u, self.samplers, self.images)
+
+    def fly(self, spec, way):
+        """Comes to the view's place in a straight line, twenty frames a second, and says at which frame it is then."""
+        *off, speed = way
+        frames = max(int(20.0 * math.dist(off, (0.0, 0.0, 0.0)) / speed), 1)
+        before = None
+        for k in range(frames + 1):
+            u, cam = self.uniforms(spec, k - frames, tuple(-v / frames for v in off) + (0.0, 0.0))
+            if before is not None:
+                u["previousCameraPositionInt"], u["previousCameraPositionFract"] = before
+            before = u["cameraPositionInt"], u["cameraPositionFract"]
+            u["frameTime"] = 0.05
+            u["frameCounter"], u["frameTimeCounter"] = k, 10.0 + 0.05 * k
+            for n in ("setup", "setup1", "begin", "begin1") if k == 0 else ("begin",):
+                self.passes[n].run(u, self.samplers, self.images)
+        return frames + 1
 
     def look(self, u, what):
         self.draw.run(dict(u, vt_what=what), self.samplers, self.images)
@@ -250,7 +267,7 @@ def crop(a):
 def vector(views, folder):
     """Vector's own pictures of the views, from its tester."""
     subprocess.run([sys.executable, str(VECTOR_TESTER), str(folder / "v.png"), *views], check=True, stdout=subprocess.DEVNULL,
-                   env={**{k: v for k, v in os.environ.items() if k not in ("ROOT", "DEFS", "TIMING", "RAW", "MOVE", "MIRROR")},
+                   env={**{k: v for k, v in os.environ.items() if k not in ("ROOT", "DEFS", "TIMING", "RAW", "MOVE", "MIRROR", "FLY")},
                         "W": str(W), "H": str(H), "COLS": "1", "LABEL": "0", "FRAMES": "5"})
     whole = np.asarray(Image.open(folder / "v.png"))
     return [whole[i * H:(i + 1) * H] for i in range(len(views))]
@@ -261,7 +278,7 @@ def steady(sky, spec, move):
     seen = []
     for k in range(5):
         u, cam = sky.uniforms(spec, k, move)
-        sky.frame(u, FRAMES + k)
+        sky.frame(u, 100000 + k)
         seen.append(np.sqrt(np.maximum(sky.look(u, 1)[..., :3], 0.0)).max(-1))
     top = max(float(np.percentile(seen[0], 99)), 1e-3)
     jumps = [np.abs(b - 0.5 * (a + c)) > 0.1 * top for a, b, c in zip(seen, seen[1:], seen[2:])]
@@ -289,8 +306,11 @@ def main():
             name, spec = v.split(":")
             u, cam = sky.uniforms(spec)
             sky.weather(cam)
+            flown = sky.fly(spec, [float(x) for x in os.environ["FLY"].split(",")]) if os.environ.get("FLY") else 0
             for k in range(FRAMES):
-                sky.frame(u, k)
+                if flown:
+                    u["frameTimeCounter"] = 10.0 + 0.05 * flown + k / 60.0
+                sky.frame(u, k + flown)
             light, picture = sky.picture(u)
             raws.append(light)
             shown.append(crop(picture))

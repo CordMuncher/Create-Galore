@@ -23,15 +23,16 @@ const ivec2 trans_size = ivec2(256, 64);
 const ivec2 ms_size = ivec2(32, 32);
 const ivec2 skyview_size = ivec2(192, 108);
 
-// The tables share one image (cg_sky_img, 256 x 1580): the transmittance at the bottom, the multiple scattering
+// The tables share one image (cg_sky_img, 256 x 2348): the transmittance at the bottom, the multiple scattering
 // above it, then the sky view (the sun's sky, then the moon's, each skyview_size), then the clouds' shadow map
 // (256 x 256, program/clouds.csh, cloud_shadow in lib/sky.glsl), then the far sun shadows' heights (256 x 512, two
 // cells a texel, lib/far_shadow.glsl), then the clouds as water mirrors them (256 x 96 and a soft copy 64 x 24,
 // program/clouds.csh, lib/sky_mirror.glsl), then the sky as it is painted (192 x 108, and in the two texels beside its
 // first rows the clouds' colour in the sun and in the shade: sky_air_seen in lib/sky.glsl), the weather's map (two of
 // 128 x 128, cloud_map in lib/clouds.glsl), and the lane through the clouds (a map of 128 x 128 and its trail,
-// lib/cloud_lane.glsl); program/sky.csh makes these three each frame.
-const ivec2 sky_atlas_size = ivec2(256, 1580);
+// lib/cloud_lane.glsl); program/sky.csh makes these three each frame. Daylite's own come last (the one difference from
+// Vector's file): the skyline that water mirrors and the light lines on its bed (lib/water_maps.glsl), and more of the same kind, 768 rows.
+const ivec2 sky_atlas_size = ivec2(256, 2476);
 const ivec2 trans_origin = ivec2(0, 0);
 const ivec2 ms_origin = ivec2(0, 64);
 const ivec2 skyview_origin = ivec2(0, 96);

@@ -45,7 +45,7 @@ vec3 hand_light(vec3 n, vec2 levels, float glow) {
     parts.block = max(parts.block, max(held_glow(heldItemId, heldBlockLightValue),
                                        held_glow(heldItemId2, heldBlockLightValue2)));
 #endif
-    parts.sky = ambient_light(n, levels.y);
+    parts.sky = ambient_light(vec3(0.0), n, levels.y);
     parts.minimum = minimum_light(levels.y);
     parts.sun = vec3(0.0);
 #if defined SUNLIGHT || defined WORLD_END

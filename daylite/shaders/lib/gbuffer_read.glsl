@@ -7,7 +7,7 @@
 #include "/lib/frame.glsl"
 #include "/lib/view.glsl"
 
-uniform sampler2D colortex1;
+uniform sampler2D colortex4;
 uniform sampler2D colortex2;
 uniform sampler2D depthtex0;
 #ifdef DISTANT_HORIZONS
@@ -61,7 +61,7 @@ int pixel_shows(ivec2 texel, out vec3 view) {
 }
 
 Surface surface_at(ivec2 texel) {
-    return read_surface(texelFetch(colortex1, texel, 0), texelFetch(colortex2, texel, 0));
+    return read_surface(texelFetch(colortex4, texel, 0), texelFetch(colortex2, texel, 0));
 }
 
 #endif

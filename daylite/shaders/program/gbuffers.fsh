@@ -92,7 +92,7 @@ vec2 motion_out() {
 #include "/lib/surface_read.glsl"
 #endif
 
-/* RENDERTARGETS: 1,2,7 */
+/* RENDERTARGETS: 4,2,7 */
 layout(location = 0) out vec4 out_albedo;
 layout(location = 1) out vec4 out_surface;
 layout(location = 2) out vec2 out_motion;
@@ -225,6 +225,11 @@ void main() {
         glow = space.a;
     }
 #endif
+    if (v_block >= BLOCK_LIGHT && v_block < BLOCK_LIGHT + LIGHT_KINDS) {
+        // Minecraft gives a lantern's iron and a torch's stick the full light of the flame inside, though it shines away
+        // from them: they would glow like the flame. What does glow keeps all of it.
+        s.block *= mix(0.5, 1.0, min(glow * 4.0, 1.0));
+    }
     s.emission = clamp(glow, 0.0, 1.0);
 #if defined TEXTURE_SURFACE
     if (!mat_thin(s.material) && glow <= 0.0) {
@@ -237,7 +242,13 @@ void main() {
 
 #elif defined LIT_FORWARD
 
+#define READ_SURROUNDINGS
 #include "/lib/light.glsl"
+#if !defined PROGRAM_WATER && !defined PROGRAM_CLRWL_TRANSLUCENT
+#define AIR_NEAR // small and close by: only the haze goes over it
+#else
+#define AIR_BRIEF // water and glass: half the looks for the sun's beams
+#endif
 #include "/lib/air.glsl"
 #ifdef PROGRAM_HAND_WATER
 #include "/lib/hand_light.glsl"
@@ -249,14 +260,8 @@ void main() {
 #else
 #define clouds_over(color, texel, dir, dist) (color)
 #endif
-uniform sampler2D depthtex1;
-#ifdef DISTANT_HORIZONS
-uniform sampler2D dhDepthTex1; // Distant Horizons' terrain, drawn before Minecraft's chunks
-uniform mat4 dhProjectionInverse;
-#endif
-#ifdef WATER_REFRACTION
-uniform sampler2D colortex5;
-#endif
+#elif defined PROGRAM_PARTICLES && defined VOLUME_CLOUDS
+#include "/lib/clouds.glsl"
 #endif
 
 /* RENDERTARGETS: 0,7 */
@@ -282,6 +287,15 @@ float water_behind(ivec2 at, vec3 here, float fallback) {
     return fallback;
 }
 
+// How much of the water is there over what lies under it at a pixel (0 none, 1 all of it). Minecraft keeps the water out of
+// a boat with a mask over the boat's inside, but Iris holds that back under every pack: the boat's floor lies 0.15 to 0.2
+// blocks under the surface, and water stood in every boat. So where an entity lies as shallow as that, there is no water
+// over it. (A swimming animal's back comes out a little sooner for it.)
+float water_kept(ivec2 at, float under, float down) {
+    float deep = under * abs(down);
+    return deep < 0.36 && entity_at(at) ? smoothstep(0.26, 0.36, deep) : 1.0;
+}
+
 vec4 water_color() {
     WaterSpot spot;
     spot.scene = v_scene_pos;
@@ -297,24 +311,29 @@ vec4 water_color() {
     spot.under = water_behind(at, here, 64.0);
     vec3 through, n;
     vec3 dir = normalize(v_scene_pos);
+    float kept_water = isEyeInWater == 1 || spot.face.y < 0.5 ? 1.0 : water_kept(at, spot.under, dir.y);
+    if (kept_water <= 0.0) {
+        discard;
+    }
     float dist = length(v_scene_pos);
     vec3 own = shade_water(spot, through, n);
 #ifdef WATER_REFRACTION
+    vec2 from = gl_FragCoord.xy;
     // What lies under it, bent by the waves' tilt: further the deeper it lies, never onto something before the water.
     if (abs(spot.face.y) > 0.5) {
         vec3 tilt = mat3(gbufferModelView) * (n - spot.face);
-        vec2 shift = -tilt.xy * min(spot.under, 8.0) / max(dist, 1.0) * 0.1 * render_size().y;
-        ivec2 q = ivec2(clamp(gl_FragCoord.xy + shift, vec2(0.5), render_size() - 0.5));
-        if (texelFetch(depthtex1, q, 0).r > gl_FragCoord.z) {
-            at = q;
+        vec2 shift = -tilt.xy * min(spot.under, 8.0) / max(dist, 1.0) * 0.08 * render_size().y;
+        vec2 bent = clamp(gl_FragCoord.xy + shift, vec2(0.5), render_size() - 0.5);
+        if (texelFetch(depthtex1, ivec2(bent), 0).r > gl_FragCoord.z) {
+            from = bent;
         }
     }
-    vec3 under = texelFetch(colortex5, at, 0).rgb;
-    return vec4(clouds_over(air_over(own + under * through, dir, dist, 1.0), ivec2(gl_FragCoord.xy), dir, dist), 1.0);
+    vec3 under = textureLod(colortex5, from / window_size(), 0.0).rgb;
+    return vec4(clouds_over(air_over(own + under * through, dir, dist, 1.0), ivec2(gl_FragCoord.xy), dir, dist), 1.0) * kept_water;
 #else
     float kept = dot(through, vec3(0.3, 0.4, 0.3));
     vec3 shown = own / max(1.0 - kept, 1e-3);
-    return vec4(clouds_over(air_over(shown, dir, dist, 1.0), at, dir, dist) * (1.0 - kept), 1.0 - kept);
+    return vec4(clouds_over(air_over(shown, dir, dist, 1.0), at, dir, dist), 1.0) * ((1.0 - kept) * kept_water);
 #endif
 }
 #endif
@@ -369,11 +388,17 @@ void main() {
     color.a *= mix(1.0, 0.7, ink);
     // Flames, lava drips, sparks, portal and glow particles come at full brightness: they glow.
     if (light_levels().x > 0.99) {
-        light = max(light, vec3(4.6));
+        light = max(light, vec3(4.0));
+        // So far over white the grade takes the colour out of anything pale: a rocket's blue exhaust came out as a white
+        // wall. Its colour is deepened first, by as much as it has.
+        albedo *= albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 1e-3);
     }
 #endif
     vec3 dir = normalize(v_scene_pos);
     float dist = length(v_scene_pos);
+#if defined PROGRAM_PARTICLES && defined VOLUME_CLOUDS
+    color.a *= clouds_leave(ivec2(gl_FragCoord.xy), dir, dist);
+#endif
     vec3 shown = air_over(albedo * light, dir, dist, 1.0);
     out_color = vec4(shown * color.a, color.a);
 #if defined PROGRAM_WATER
@@ -384,7 +409,7 @@ void main() {
     float open = vanilla_sky_share(light_levels().y) * smoothstep(-0.1, 0.15, r.y);
     vec3 seen = light * 0.15;
     if (open > 0.0) {
-        seen = mix(seen, reflect_sky(r, v_scene_pos, 0.05), open);
+        seen = mix(seen, mirrored_sky(r, v_scene_pos, 0.05), open);
     }
     out_color = vec4(mix(out_color.rgb, seen, mirrors), mix(color.a, 1.0, mirrors));
     out_color.rgb = clouds_over(out_color.rgb / out_color.a, ivec2(gl_FragCoord.xy), dir, dist) * out_color.a;
@@ -394,7 +419,7 @@ void main() {
 
 #elif defined LIT_LINES
 
-/* RENDERTARGETS: 0,1 */
+/* RENDERTARGETS: 0,4 */
 layout(location = 0) out vec4 out_color;  // over the lit scene, premultiplied (see shaders.properties)
 layout(location = 1) out vec4 out_albedo; // over the G-buffer's colour, premultiplied; its alpha (the material) stays
 
@@ -440,7 +465,7 @@ void main() {
 
 #elif defined LIT_CRACKS
 
-/* RENDERTARGETS: 1 */
+/* RENDERTARGETS: 4 */
 layout(location = 0) out vec4 out_color;
 
 void main() {
