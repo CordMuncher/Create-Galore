@@ -8,13 +8,14 @@ and a small grid round you that knows what each place sees of the sky and gets f
 
 ## The goal
 
-**You should have to look twice to tell a Daylite picture from a Vector one, and it should cost about a third of it on
-Medium and about half of it on Ultra.**
+**You should have to look twice to tell a Daylite picture from a Vector one, and it should cost about 40% of it on Medium and
+about half of it on Ultra.** (The first aim for Medium was a third. The estimate says 43%, and most of that is drawing the
+world, which costs the same in any pack.)
 
 What the pack itself costs on an RTX 4080 SUPER at 1440p with DLSS Quality (1707 x 960 drawn), in milliseconds a frame,
 the upscaler (1.3) left out, by day over a meadow. **These are estimates** (see "What a frame costs"), and so is Vector's own part, about
 7.2 there. The world is what that card took for it with Vector, twice measured: the time goes into chunks, triangles and Distant
-Horizons, so no shader work gets far below it, and it keeps every level's share of Vector above the goal. A level saves on it and on the
+Horizons, so no shader work gets far below it. A level saves on it and on the
 shadow map only by drawing less (a shorter shadow distance, or no shadow map).
 
 | | Low | Medium | High | Ultra |
@@ -36,7 +37,7 @@ shadow map only by drawing less (a shorter shadow distance, or no shadow map).
 | Corners | Minecraft's smooth lighting | from the depth buffer | the same | finer |
 | Lamps | Minecraft's light in amber | the same | each lamp's own colour, mixing, round corners | the same, on water too |
 | Clouds | the same clouds, shapes and light | surer outlines | finer heaps close by, each in the shade of the next | the surest outlines |
-| Water | waves, sky, wakes, foam, wash | bends what is under it | mirrors the shore | finer, further |
+| Water | waves, sky, wakes, foam, wash; its colour laid over what is under it | bends what is under it | mirrors the shore | finer, further |
 | Surfaces | colour | gloss, wet ground | relief, puddles | shiny things mirror |
 | Air | haze of distance, evening gold | mist, curtains of rain, smog | sunbeams | the same |
 
@@ -84,14 +85,15 @@ By day over a meadow, in milliseconds, the upscaler left out. **These are estima
 | RTX 3070 laptop, 1080p, DLSS Quality | 4.3 | 5.8 | 6.6 | 7.2 |
 | GTX 1650, 1080p, FSR Performance | 12 | 16 | 18 | 19 |
 | Time in the software renderer, of Vector's: meadow, shore, village at night | 46, 33, 33% | 45, 44, 41% | 59, 59, 56% | 61, 72, 56% |
-| The processor's time at a busy base, of Vector's (without shaders 58%) | 71% | 73% | 93% | 89% |
+| The processor's time at a busy base, of Vector's (without shaders 29%) | 70% | 72% | 76% | 83% |
 | Memory on the card at 1440p (Vector: 1177 MB) | 335 MB | 355 MB | 422 MB | 502 MB |
 
 How sure this is:
 
 - **At a busy base the processor sets the pace, not the card.** Painted Daylight ran at 43 frames a second there on an RTX 4080 SUPER with
-  the card waiting. What a pack adds is mostly the shadow map, a quarter of the frame's time with Vector, and most of that is mobs drawn a
-  second time. The row is timed in the rig with a driver that draws nothing; runs lie a tenth apart.
+  the card waiting. A pack adds two things there. Mobs are drawn a second time for the shadow map, which is a quarter of the frame's time with
+  Vector; Low and Medium leave them out, High and Ultra keep the near ones. And with any pack loaded every mob and chest takes the game longer
+  to write. The row is timed in the rig with a driver that draws nothing; runs of one pack lie up to a fifth apart.
 - **Drawing the world and the shadow map is most of it on the card** (2.1 of Low's 2.3 ms). The world was measured on a 4080 SUPER with
   Vector 0.7.5 and again with Painted Daylight, and swings by a quarter. The shadow map was measured once, and how much less a shorter one
   costs is a guess.

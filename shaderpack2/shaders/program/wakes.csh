@@ -28,6 +28,7 @@
 #include "/lib/common.glsl"
 #include "/lib/view.glsl"
 #include "/lib/wakes.glsl"
+#include "/lib/movers.glsl"
 
 layout(local_size_x = 8, local_size_y = 8) in;
 const ivec3 workGroups = ivec3(64, 64, 1);
@@ -35,15 +36,6 @@ const ivec3 workGroups = ivec3(64, 64, 1);
 uniform float frameTime;
 uniform int frameCounter;
 uniform float frameTimeCounter;
-uniform int cg_wake_count;
-uniform mat4 cg_wake0;
-uniform mat4 cg_wake1;
-uniform mat4 cg_wake2;
-uniform mat4 cg_wake3;
-uniform mat4 cg_wake4;
-uniform mat4 cg_wake5;
-uniform mat4 cg_wake6;
-uniform mat4 cg_wake7;
 
 const vec2 wake_speeds = vec2(0.8, 2.2); // blocks a second, each of the near field's two
 const float cell = 1.0 / float(wake_per_block);
@@ -53,30 +45,6 @@ const float wide_speed = 3.0;            // blocks a second, the wide field's wa
 const float wide_cell = 1.0 / float(wide_per_block);
 const float wide_damping = 0.12;
 const float wide_smoothing = 0.06;
-
-mat4 mover(int i) {
-    return i == 0 ? cg_wake0 : i == 1 ? cg_wake1 : i == 2 ? cg_wake2 : i == 3 ? cg_wake3 :
-           i == 4 ? cg_wake4 : i == 5 ? cg_wake5 : i == 6 ? cg_wake6 : cg_wake7;
-}
-
-// How far a point (blocks, beside the outline's middle) lies outside a mover's outline (less than 0 inside): a
-// rectangle with rounded ends, its sides closing in towards a tip a block across over a ship's pointed end.
-float outline_distance(vec2 q, mat4 m) {
-    vec2 way = m[2].zw;
-    vec2 local = vec2(dot(q, way), dot(q, vec2(-way.y, way.x)));
-    vec2 half_size = m[2].xy;
-    float taper = local.x > 0.0 ? m[3].y : m[3].z;
-    float r = min(half_size.x, half_size.y) * (taper > 0.5 ? 0.1 : m[3].x);
-    vec2 d = abs(local) - (half_size - r);
-    float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
-    if (taper > 0.5 && half_size.y > 0.5) {
-        float slope = (half_size.y - 0.5) / taper; // half the width lost per block towards the end
-        float from_end = max(half_size.x - abs(local.x), 0.0);
-        float side = (abs(local.y) - min(half_size.y, 0.5 + slope * from_end)) * inversesqrt(1.0 + slope * slope);
-        dist = max(dist, side);
-    }
-    return dist;
-}
 
 // The water a mover pushes aside: all of it inside the outline, fading out over a band outside it.
 float pushed(float outside, float band) {

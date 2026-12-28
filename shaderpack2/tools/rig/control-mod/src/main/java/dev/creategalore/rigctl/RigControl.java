@@ -62,6 +62,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *                      (RigDraws; the meter has to be on, and the game started with COUNT_GL=1)
  * idle on|off          the driver does nothing for draws, passes and copies (COUNT_GL=1): a frame then takes as long as the
  *                      processor needs for it, as beside a fast card, and the picture is empty
+ * vertices FILE N      every vertex the game itself writes (mobs, items, chests, particles) during N frames (RigModels)
  * done TOKEN           writes "done TOKEN" to out.txt
  * </pre>
  */
@@ -96,6 +97,7 @@ public final class RigControl {
 
     private void frame() {
         RigClock.frame();
+        RigModels.frame();
         try {
             if (Files.exists(in)) {
                 List<String> lines = Files.readAllLines(in);
@@ -112,7 +114,7 @@ public final class RigControl {
         if (commands.get() > 0) {
             return;
         }
-        if (RigCounts.busy() || RigDraws.busy()) {
+        if (RigCounts.busy() || RigDraws.busy() || RigModels.busy()) {
             return;
         }
         if (wait > 0) {
@@ -129,7 +131,7 @@ public final class RigControl {
         }
         next = false;
         while (!orders.isEmpty() && !next && wait == 0 && chunkFrames == 0 && commands.get() == 0 && !RigCounts.busy()
-                && !RigDraws.busy()) {
+                && !RigDraws.busy() && !RigModels.busy()) {
             String order = orders.poll().strip();
             if (order.isEmpty()) {
                 continue;
@@ -224,6 +226,7 @@ public final class RigControl {
             case "counts" -> RigCounts.ask(Integer.parseInt(rest), this::say);
             case "draws" -> RigDraws.ask(Integer.parseInt(rest), this::say);
             case "idle" -> RigDraws.idle(rest.equals("on"));
+            case "vertices" -> RigModels.ask(rest.split(" ")[0], Integer.parseInt(rest.split(" ")[1]), this::say);
             case "done" -> say("done " + rest);
             default -> say("unknown order: " + order);
         }

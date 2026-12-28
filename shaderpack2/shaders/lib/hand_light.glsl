@@ -15,6 +15,7 @@
 #define LIB_HAND_LIGHT
 
 #include "/lib/lighting.glsl"
+#include "/lib/eyes.glsl"
 #include "/lib/voxel_sample.glsl"
 
 #ifdef HAND_LIGHT
@@ -65,7 +66,7 @@ vec3 hand_light(vec3 n, vec2 levels, float glow) {
 #else
     parts.sky = open_sky;
 #endif
-    parts.minimum = minimum_light(levels.y);
+    parts.minimum = minimum_light(levels.y) + night_vision_light();
     parts.sun = vec3(0.0);
 #if defined SUNLIGHT || defined WORLD_END
     parts.sun = g_light_color.rgb * g_hand_sun.rgb * (0.3 + 0.5 * max(dot(n, g_light_dir.xyz), 0.0));
