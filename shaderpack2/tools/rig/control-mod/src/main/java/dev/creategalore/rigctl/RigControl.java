@@ -63,6 +63,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * idle on|off          the driver does nothing for draws, passes and copies (COUNT_GL=1): a frame then takes as long as the
  *                      processor needs for it, as beside a fast card, and the picture is empty
  * vertices FILE N      every vertex the game itself writes (mobs, items, chests, particles) during N frames (RigModels)
+ * objects              what the graphics driver holds: textures and buffers with their sizes, programs (RigObjects); ask it
+ *                      before and after pack switches to see what they leave behind
  * done TOKEN           writes "done TOKEN" to out.txt
  * </pre>
  */
@@ -227,6 +229,7 @@ public final class RigControl {
             case "draws" -> RigDraws.ask(Integer.parseInt(rest), this::say);
             case "idle" -> RigDraws.idle(rest.equals("on"));
             case "vertices" -> RigModels.ask(rest.split(" ")[0], Integer.parseInt(rest.split(" ")[1]), this::say);
+            case "objects" -> say(RigObjects.list());
             case "done" -> say("done " + rest);
             default -> say("unknown order: " + order);
         }
