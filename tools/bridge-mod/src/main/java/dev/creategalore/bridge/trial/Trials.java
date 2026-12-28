@@ -122,7 +122,7 @@ public final class Trials {
             chat = offer.chat();
             title = offer.title();
             build = new TrialBuild(offer.structure());
-            kit = TrialKit.of(build.blocks);
+            kit = TrialKit.of(build.blocks, offer.words());
         }
     }
 
@@ -131,6 +131,12 @@ public final class Trials {
     private static final Map<UUID, Integer> FOUGHT = new HashMap<>();
 
     private Trials() {
+    }
+
+    /** Whether this block belongs to the staircase put up beside a build, which must never go aboard with it. */
+    public static boolean staysBehind(Level level, BlockPos pos) {
+        for (Session s : SESSIONS.values()) if (s.level == level && s.build != null && s.build.ownsGangway(pos)) return true;
+        return false;
     }
 
     public static void register(IEventBus modBus) {
@@ -224,7 +230,7 @@ public final class Trials {
         if (s == null || !s.inside) return null;
         return "Eyes closed, trying out a build in the imagined test world: \"" + s.title + "\", standing " + (s.build.afloat
                 ? "beside a dock on endless deep water with hoops under it" : "on an endless concrete plain with height walls")
-                + ". Tools and endless fuel are in their hands there; nothing there is real or can be kept, and their own things wait at home "
+                + ". Tools, endless fuel, Scaffolding and the parts your answers there tell them to add (by item name) are in their inventory; nothing there is real or can be kept, and their own things wait at home "
                 + "(what is listed as theirs is what they have at home). A new build_model in this conversation is set up in front of them "
                 + "as soon as they close the book.";
     }
@@ -294,6 +300,12 @@ public final class Trials {
     public static void redesigned(ServerPlayer player, GuideAi.Offer offer) {
         Session s = SESSIONS.get(player.getUUID());
         if (s != null && s.chat.equals(offer.chat())) s.next = offer;
+    }
+
+    /** The Book answered on this chat without a new version: what it now tells the player to use, they get. */
+    public static void answered(ServerPlayer player, String chat, String words) {
+        Session s = SESSIONS.get(player.getUUID());
+        if (s != null && s.inside && s.phase == Phase.INSIDE && s.chat.equals(chat)) s.kit.hand(player, words, s.build.blocks);
     }
 
     private static void close(ServerPlayer player, Session s) {
@@ -483,6 +495,7 @@ public final class Trials {
         }
         if (s.timer % 10 != 0) return;
         s.kit.refill(player);
+        s.build.clearGangway(s.level);
         comfort(player);
     }
 

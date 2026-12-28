@@ -405,7 +405,9 @@ final class DesignBriefs {
             stop pushing at 0.3 blocks/s for each RPM. Steer with a square each side slowed one side at a time by \
             comparators at the Steering Wheel, through Analog Transmissions with the Throttle Lever: 17 to 27 degrees/s. \
             A High Seas Rudder glued under a Swivel Bearing at the stern looks right on a patrol boat but turns only 9; \
-            never a Winds & Weather Rudder, which spins and tips it at the surface. The hatch is an iron trapdoor on top \
+            never a Winds & Weather Rudder, which spins and tips it at the surface. Printed over open water it hangs in the air \
+            until it is assembled, its hatch many blocks up, so tell the player how to get in: print it beside a dock or a \
+            shore and stack Scaffolding up to the hatch (without glue it stays behind). The hatch is an iron trapdoor on top \
             of a tower, above the waterline when surfaced, with a ladder down; every engine is reached from inside.""";
 
     /**

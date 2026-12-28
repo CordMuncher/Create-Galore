@@ -1,4 +1,4 @@
-<!-- sources sha256:514f155191973ed685e47790421eaf230dd72223c1385cb1ea8aee224422df56 -->
+<!-- sources sha256:05f249ea92920f09d474138d3a8bac72f162e71a51b582bca287e8224bfab232 -->
 # Start Here (start_here)
 
 ## start_here/welcome | Welcome to Create Galore
@@ -105,8 +105,8 @@
 ## start_here/imagine_a_build | Try a Build First
 - Imagining a build: hover a 3D model in Ask the Book (see start_here/welcome) and press Imagine it. One diamond per conversation, kept by the book; after that every build in that conversation (drafts, changes, models saved from it as pages) can be tried as often as wanted, for good. A build from another conversation costs its own diamond.
 - When: within 64 blocks of the player's spawn point, no monsters near and nothing chasing them, 15 seconds since they were last hurt or hit something, on their feet on solid ground, not aboard a ship.
-- What happens: eyes close, and they stand in a test world of their own (one per player) beside the finished build, as a Schematicannon leaves it: they right-click the Physics Assembler, fuel it and start it themselves. Land and air: endless concrete plain with walls marked with their height in huge numbers. Boats and submarines: a dock on endless deep water with rows of hoops under the surface.
-- In their hands there: fuel that never runs out, Wrench, Engineer's Goggles, Super Glue, Water Bucket, Thermometer, this book. The top of the screen shows height, climb and speed. No damage, hunger, thirst, cold or heat, but the Thermometer shows the real cold up high, to tell whether a build needs a closed cabin.
+- What happens: eyes close, and they stand in a test world of their own (one per player) beside the finished build, as a Schematicannon leaves it: they right-click the Physics Assembler, fuel it and start it themselves. Land and air: endless concrete plain with walls marked with their height in huge numbers. Boats and submarines: a dock (ladders in its edge lead up out of the sea) on endless deep water with rows of hoops under the surface. Where the way in is too high to reach, a staircase leads up to it until the build is assembled.
+- In their hands there: fuel that never runs out, Wrench, Engineer's Goggles, Super Glue, Water Bucket, Thermometer, Scaffolding, a spare Physics Assembler, every item the book's answer on that build tells them to add, this book. The top of the screen shows height, climb and speed. No damage, hunger, thirst, cold or heat, but the Thermometer shows the real cold up high, to tell whether a build needs a closed cabin.
 - Their inventory, armor, accessories, levels, hunger and health stay home exactly as they were; nothing goes in or comes out. Leaving the game in there wakes them at home.
 - Changes: ask in there, close the book once the new version is ready, eyes close and it stands at the start. "Set this one up here" on any model of a paid conversation does the same.
 - Out: right-click Open Your Eyes [create_galore_bridge:wake_up] (last hotbar slot); sneak + right-click starts over with a fresh build. Also /imagine wake and /imagine restart.

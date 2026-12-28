@@ -6,7 +6,7 @@
   "front": "north",
   "facts": ["8.2 blocks/s", "turns 14 degrees/s", "mass 692", "sits 3.2 deep", "the bow lifts 5 degrees at full speed"],
   "use": [
-    "Print it over open water 5 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Work the Physics Assembler and it settles in and floats by itself.",
+    "Print it over open water 5 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Work the Physics Assembler and it settles in and floats by itself. Until then its deck stands above the water, so print it beside a dock or a shore and climb aboard over Scaffolding stacked there; it has no glue, so none of it goes along.",
     "To work the Physics Assembler, hold right-click on it, push the mouse forward until its lever is all the way over, and let go. Once the vehicle is assembled, break the assembler and keep it: the vehicle stays whole, and any Physics Assembler placed on it later takes it apart again.",
     "Right-click the Swivel Bearing over the rudder once after assembling, or the wheel turns nothing.",
     "Fuel the two Portable Engines in the hold (down the ladder under the trapdoor), and the one aft to turn the paddle wheel. The Throttle Lever in the pilothouse is printed at stop."
