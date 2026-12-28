@@ -155,6 +155,14 @@ void main() {
         discard;
     }
 #endif
+#if defined PROGRAM_BLOCK
+    // Moving blocks one sees through (smog on its way up from a fire): Iris draws them here with the solid ones, and this
+    // pass keeps one surface a pixel. So only as many pixels as the block is dense show it, others every frame, and the
+    // upscaler makes a veil of them. (Of six ways to pick them this one left the least grain, standing and walking.)
+    if (color.a < 0.95 && !end_portal && ign(floor(gl_FragCoord.xy) + 5.588238 * float(frameCounter & 63)) > color.a) {
+        discard;
+    }
+#endif
 #if defined PROGRAM_ENTITIES && !defined SHADOW_MAP
     if (is_mob_disc(color)) {
         discard;
