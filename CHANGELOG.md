@@ -5,6 +5,29 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.7.0
+
+Close your eyes and try a build out before you gather a single block for it.
+
+### Added
+- Create Galore Bridge 1.214.0. Update the server and every player together.
+- Ask the Book: **Imagine it** on any 3D model. Pay one diamond, close your eyes, and you stand in a test world of your own with the build finished in front of you, the way a Schematicannon leaves it. Assemble it, fuel it and drive, fly or sail it.
+- Land vehicles and aircraft stand on an endless concrete plain, with walls that carry their height in huge numbers. Boats and submarines wait beside a dock on endless deep water, with rows of hoops under the surface.
+- In your hands there: fuel that never runs out, a Wrench, Engineer's Goggles, Super Glue, a Water Bucket, a Thermometer and the Field Guide. The top of the screen shows your height, how fast you climb and your speed.
+- Ask for a change while you're in there. Close the book when the new version is ready: your eyes close again, and it stands at the start in place of the old one.
+- One diamond pays for one page of the book, for good: every version on that page can be tried as often as you like. Pages you paid for never drop out of the book.
+- You can only start near your spawn point (64 blocks), with no monsters around, nothing chasing you and 15 seconds after the last blow, so it is no way out of a fight.
+- Your own inventory, armor, accessories, levels, hunger and health stay home exactly as they were. Nothing goes in and nothing comes out, and leaving the game or a server crash in the middle of it costs you nothing.
+- Nothing hurts in there: no damage, hunger, thirst, cold or heat. The Thermometer still shows the real cold up high, so you can tell whether a build needs a closed cabin.
+- Every player gets their own test world, so several can try builds at the same time.
+- Field Guide: a new page, Try a Build First.
+
+### Fixed
+- Nothing.
+
+### Removed
+- Nothing.
+
 ## 0.6.107
 
 With DLSS or FSR on, mobs and chests take less work to draw, and more groundwork for future shader packs.

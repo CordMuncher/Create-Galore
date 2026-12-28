@@ -64,6 +64,7 @@ public final class CreateGaloreBridge {
     }
 
     public CreateGaloreBridge(IEventBus modBus, ModContainer container) {
+        dev.creategalore.bridge.trial.Trials.register(modBus);
         ITEMS.register(modBus);
         BLOCKS.register(modBus);
         modBus.addListener(CreateGaloreBridge::addToTabs);

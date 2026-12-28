@@ -56,6 +56,8 @@ final class ThreadStore {
         boolean pinned;
         /** The id of the folder it is in, or "" when it is in none. */
         String folder = "";
+        /** On a saved drawing or model: the conversation it was saved from (empty on ones saved before this was kept). */
+        String from = "";
         final List<GuideAiNet.Entry> entries = new ArrayList<>();
         JsonArray messages = new JsonArray();
 
@@ -84,6 +86,8 @@ final class ThreadStore {
         final List<Folder> folders = new ArrayList<>();
         String day = "";
         int askedToday;
+        /** The conversations whose builds the player may try out in the test world, one diamond each, for good. */
+        final java.util.Set<String> tried = new java.util.LinkedHashSet<>();
 
         Page page(String id) {
             for (Page p : pages) if (p.id.equals(id)) return p;
@@ -120,13 +124,13 @@ final class ThreadStore {
 
     /**
      * The page that has to go to make room, or null while everything fits: the conversation used longest ago. Saved
-     * drawings and pages the player pinned or put in a folder never fall out.
+     * drawings, pages the player pinned or put in a folder, and pages they paid a diamond to try out never fall out.
      */
     private static Page nextOut(Book book, Page added) {
         Page oldest = null;
         int loose = 0;
         for (Page p : book.pages) {
-            if (p.kind != KIND_CHAT || p.kept()) continue;
+            if (p.kind != KIND_CHAT || p.kept() || book.tried.contains(p.id)) continue;
             loose++;
             if (p != added) oldest = p;
         }
@@ -185,6 +189,11 @@ final class ThreadStore {
             folders.add(o);
         }
         root.add("folders", folders);
+        if (!book.tried.isEmpty()) {
+            JsonArray tried = new JsonArray();
+            book.tried.forEach(tried::add);
+            root.add("tried", tried);
+        }
         JsonArray pages = new JsonArray();
         for (Page p : book.pages) {
             JsonObject o = new JsonObject();
@@ -197,6 +206,7 @@ final class ThreadStore {
             if (p.unread) o.addProperty("unread", true);
             if (p.pinned) o.addProperty("pinned", true);
             if (!p.folder.isEmpty()) o.addProperty("folder", p.folder);
+            if (!p.from.isEmpty()) o.addProperty("from", p.from);
             JsonArray entries = new JsonArray();
             for (GuideAiNet.Entry e : p.entries) {
                 JsonObject eo = new JsonObject();
@@ -239,6 +249,7 @@ final class ThreadStore {
                     if (!f.id.isEmpty()) book.folders.add(f);
                 }
             }
+            if (root.has("tried")) for (JsonElement t : root.getAsJsonArray("tried")) book.tried.add(t.getAsString());
             for (JsonElement pe : root.getAsJsonArray("pages")) {
                 JsonObject o = pe.getAsJsonObject();
                 Page p = new Page(GuideText.string(o, "id"));
@@ -251,6 +262,7 @@ final class ThreadStore {
                 p.pinned = o.has("pinned") && o.get("pinned").getAsBoolean();
                 p.folder = GuideText.string(o, "folder");
                 if (book.folder(p.folder) == null) p.folder = "";
+                p.from = GuideText.string(o, "from");
                 for (JsonElement ee : o.getAsJsonArray("entries")) {
                     JsonObject eo = ee.getAsJsonObject();
                     p.entries.add(new GuideAiNet.Entry(eo.get("who").getAsInt(), GuideText.string(eo, "text")));

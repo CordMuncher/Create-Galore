@@ -552,7 +552,7 @@ final class Reach {
     /** Items in their inventory and in the storage they opened nearby, by item. */
     static Map<Item, Integer> owned(ServerPlayer player) {
         Map<Item, Integer> have = new HashMap<>();
-        var inv = player.getInventory();
+        var inv = dev.creategalore.bridge.trial.Trials.inventory(player);
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
             if (!s.isEmpty()) have.merge(s.getItem(), s.getCount(), Integer::sum);

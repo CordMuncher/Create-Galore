@@ -52,6 +52,16 @@ final class Ships {
         }
     }
 
+    /** Whether a ship is what the player stands on (or in). */
+    static boolean carries(ServerPlayer player) {
+        if (!ModList.get().isLoaded("sable")) return false;
+        try {
+            return Sable.carries(player);
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
     /** The ids of every ship in the level; the casebook compares them to find the ships an assembly made. */
     static java.util.Set<java.util.UUID> ids(net.minecraft.server.level.ServerLevel level) {
         if (!ModList.get().isLoaded("sable")) return java.util.Set.of();
@@ -83,6 +93,11 @@ final class Ships {
     }
 
     private static final class Sable {
+        static boolean carries(ServerPlayer player) {
+            return dev.ryanhcode.sable.Sable.HELPER.getTrackingSubLevel(player) != null
+                    || dev.ryanhcode.sable.Sable.HELPER.getContaining(player) != null;
+        }
+
         static java.util.Set<java.util.UUID> near(net.minecraft.server.level.ServerLevel level, BlockPos at, int radius) {
             java.util.Set<java.util.UUID> out = new java.util.HashSet<>();
             var container = dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level);
