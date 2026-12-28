@@ -6,7 +6,7 @@ name is for its motion vectors: not only the camera's, but how each moving thing
 contraptions, ships, mobs, the hand), which is what lets DLSS and FSR keep them sharp. The Bridge's Upscaling &
 Display screen picks the upscaler and the render resolution; the pack has no settings of its own for them.
 
-**Work in progress: "painted daylight", version 1.1.** A fork of alpha 0.8.3 with a look of its own: the light of a landscape
+**Work in progress: "painted daylight", version 1.2.** A fork of alpha 0.8.3 with a look of its own: the light of a landscape
 painted out of doors. [ART.md](ART.md) is that look in eight rules, with the colours to aim for and a list of what never to
 do; everything below serves it. It lives on its own branch and is not in the modpack yet; 0.8.3 stays as it is. Grass that
 gives way to propellers, vehicles and animals (the air wash) and smog need the Create Galore Bridge built from this branch.
@@ -373,7 +373,11 @@ instructions), without a card.
   the copy of the world (a block that is what it was keeps its word), the distance field, the light per block, and which
   lamps each block can't see at all or sees whole, so the light per pixel only traces the edges of shadows. The bounce
   light takes a turn a frame while something settles and one in four after that. The sun's shadow map reaches 96
-  blocks; past it the ground's heights shade the land.
+  blocks; past it the ground's heights shade the land. Mobs are in it to 34 blocks (options Animal Shadows and Animal
+  Shadow Distance): at a base full of them the processor sets the frame rate, and it draws every one of them twice.
+- **Nothing is drawn to be thrown away.** Distant Horizons draws its land under Minecraft's own chunks too, about half of
+  a frame's triangles; the card drops those whole (`dh.vsh`), and a whole block's sides turned from the sun don't go
+  into the shadow map. A plant asks once a frame for its gust, and for machines and feet only where there are any.
 - The pack keeps all its data in images, no storage buffers: Iris takes those only at bindings 0 to 8, and Flywheel
   (Create's machines through Colorwheel) binds its own at 0 to 9 every frame. Iris allows 16 custom images; the pack
   uses all 16 (two of them the Bridge's block grid and palette), several of them holding more than one table side by side

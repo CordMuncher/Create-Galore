@@ -733,6 +733,9 @@ void main() {
     // as a hot texel does, so they bloom), instead of taking the dim light around them.
     if (light_levels().x > 0.99) {
         light = max(light, vec3(4.6));
+        // So far over white the grade takes the colour out of anything pale: a rocket's blue exhaust came out as a white
+        // wall. Its colour is deepened first, by as much as it has.
+        albedo *= albedo / max(max3(albedo), 1e-3);
     }
 #endif
 #if defined PROGRAM_CLOUDS && defined SUNLIGHT

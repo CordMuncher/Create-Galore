@@ -16,7 +16,9 @@
 const int shadowMapResolution = 2048; // [1024 2048 3072 4096]
 const float shadowDistance = 96.0; // [64.0 96.0 128.0 192.0]
 const float shadowDistanceRenderMul = 1.0;
-const float entityShadowDistanceMul = 0.5; // mobs: half as far (a cow's shadow further off is a pixel or two)
+// Mobs only to a third of it, 34 blocks: every one is drawn a second time by the processor, which is what holds a busy
+// base back, and a cow's shadow further off is a few pixels.
+const float entityShadowDistanceMul = 0.35; // [0.2 0.25 0.35 0.5 0.75 1.0]
 const float sunPathRotation = -20.0; // [-40.0 -30.0 -20.0 -10.0 0.0 10.0 20.0 30.0 40.0]
 const bool shadowHardwareFiltering = true;
 #define SHADOW_SOFTNESS 1.0 // [0.0 0.5 1.0 1.5 2.0 3.0]
