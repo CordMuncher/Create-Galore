@@ -6,6 +6,7 @@
 // - the camera alone, for anything standing still (terrain, Distant Horizons, clouds, particles);
 // - the Bridge's per-vertex record (cg_prev_pos) for mobs, block entities and the hand;
 // - the Bridge's per-draw matrix (cg_object_motion) for Sable ships;
+// - all ships' matrices (cg_ship_motion) and a ship's number in the vertex for what machines and signs aboard draw;
 // - the Bridge's Colorwheel hook (cg_flw_prev_pos) for Create's contraptions and machines.
 
 #if !defined LIB_MOTION
