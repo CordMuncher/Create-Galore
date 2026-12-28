@@ -5,6 +5,22 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.7.7
+
+A small speed-up. Four mods asked the same questions over and over while a frame was being made, and the answers are now found once or sooner. Nothing looks or behaves differently. In a test copy of the pack at a busy base, those questions went from about 12% to 4% of the work on Minecraft's main thread, roughly 1 ms a frame by estimate. How much it gives on your machine depends on what is in view.
+
+### Added
+- Create Galore Bridge 1.220.0. Update the server and every player together.
+
+### Fixed
+- Iron's Spells: for every mob drawn, the game checked in a slow way whether you wear the Ring of Invisibility. That check is now much cheaper.
+- Subtle Effects: the search for places for fireflies and biome particles looked up the season and biome at every spot first, up to four times for the same one. It now rules out spots in solid blocks, water and light first, and looks up each biome once. Fireflies appear where and as often as before.
+- IrisVeil: at every draw it searched for a part of Create Simulated by name. It now finds it once.
+- The Aether: looking for a worn cape no longer spreads over several processor cores, which the frame had to wait for.
+
+### Removed
+- Nothing.
+
 ## 0.7.6
 
 Ask the Book's vehicles: thrusters that stay fed, doors you fit through, and nothing that opens by itself.
