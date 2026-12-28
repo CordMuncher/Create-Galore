@@ -5,6 +5,17 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.7.1
+
+### Added
+- Create Galore Bridge 1.214.1. Update the server and every player together.
+
+### Fixed
+- The test world for the Book's builds hands you the real Field Guide. In 0.7.0 it was a plain book that couldn't be opened, so nobody could ask the Book for a change in there.
+
+### Removed
+- Nothing.
+
 ## 0.7.0
 
 Close your eyes and try a build out before you gather a single block for it.
