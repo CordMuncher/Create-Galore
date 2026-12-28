@@ -1,4 +1,4 @@
-<!-- sources sha256:254c38e4a37b15a8598a0063980e380e99abf56e09801f5eb8fcb349c8109c0a -->
+<!-- sources sha256:514f155191973ed685e47790421eaf230dd72223c1385cb1ea8aee224422df56 -->
 # Start Here (start_here)
 
 ## start_here/welcome | Welcome to Create Galore
@@ -101,6 +101,15 @@
 - Field Guide Pendant [create_galore_bridge:field_guide_pendant]: this book made small on a brass chain. Worn in one of the 3 necklace slots of the Accessories screen (see glossary/curios; key G), the book is always with you: I opens the Field Guide, Shift + I opens Ask the Book (see start_here/welcome). Nothing in hand needed, works anywhere; keys change under Options > Controls > Field Guide. Keys only work while it is worn; held, right-click opens the Field Guide like the book.
 - Answers: a worn pendant can't glow green in a slot, so the notice when an answer lands shows the pendant and the key ([Shift+I] in front of the page title); press it to open your pages. The answered page still glows under All pages until read.
 - Recipe [create_galore:field_guide_pendant], shaped: Chain top, Brass Sheet - Field Guide - Brass Sheet middle, Precision Mechanism bottom (see create_basics/brass_and_assembly). Brass Age.
+
+## start_here/imagine_a_build | Try a Build First
+- Imagining a build: hover a 3D model in Ask the Book (see start_here/welcome) and press Imagine it. One diamond per conversation, kept by the book; after that every build in that conversation (drafts, changes, models saved from it as pages) can be tried as often as wanted, for good. A build from another conversation costs its own diamond.
+- When: within 64 blocks of the player's spawn point, no monsters near and nothing chasing them, 15 seconds since they were last hurt or hit something, on their feet on solid ground, not aboard a ship.
+- What happens: eyes close, and they stand in a test world of their own (one per player) beside the finished build, as a Schematicannon leaves it: they right-click the Physics Assembler, fuel it and start it themselves. Land and air: endless concrete plain with walls marked with their height in huge numbers. Boats and submarines: a dock on endless deep water with rows of hoops under the surface.
+- In their hands there: fuel that never runs out, Wrench, Engineer's Goggles, Super Glue, Water Bucket, Thermometer, this book. The top of the screen shows height, climb and speed. No damage, hunger, thirst, cold or heat, but the Thermometer shows the real cold up high, to tell whether a build needs a closed cabin.
+- Their inventory, armor, accessories, levels, hunger and health stay home exactly as they were; nothing goes in or comes out. Leaving the game in there wakes them at home.
+- Changes: ask in there, close the book once the new version is ready, eyes close and it stands at the start. "Set this one up here" on any model of a paid conversation does the same.
+- Out: right-click Open Your Eyes [create_galore_bridge:wake_up] (last hotbar slot); sneak + right-click starts over with a fresh build. Also /imagine wake and /imagine restart.
 
 ## start_here/playing_together | Playing Together
 - World only runs near players. If one logs off or travels far, their base stops: farms, machines, trains in those chunks (see glossary/chunk) freeze until someone returns. Keep running with a Chunk Loader (see industry/power_loader).

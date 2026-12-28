@@ -27,6 +27,7 @@ public final class BridgeClient {
         modBus.addListener(FpsOverlay::registerLayer);
         CostMeter.init(modBus);
         GuideAiClient.init(modBus);
+        TrialClient.init(modBus);
         WearClient.init(modBus);
         PendantClient.init(modBus);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, false,

@@ -404,6 +404,7 @@ final class ModelView {
         if (hint != null && vehicle()) bh -= vehicleNote(g, font, bx, by, bw, bh);
         int buttonW = schematicButton(g, font, bx, by, bw, bh, hint != null);
         buttonW += moveButton(g, font, bx + buttonW + (buttonW > 0 ? 4 : 0), by, bw - buttonW, bh, hint != null);
+        tryButton(g, font, bx, by, bw, hint != null);
         if (hint != null) {
             List<FormattedCharSequence> lines = font.split(Component.literal(hint), Math.max(60, bw - buttonW - 16));
             int hw = 0;
@@ -427,7 +428,7 @@ final class ModelView {
 
     /** Along the bottom left of a vehicle's box while the mouse is over it: its numbers are estimates. Returns its height. */
     private static int vehicleNote(GuiGraphics g, Font font, int bx, int by, int bw, int bh) {
-        List<FormattedCharSequence> lines = font.split(Component.literal("Numbers are estimates. Try it in your world."), bw - 10);
+        List<FormattedCharSequence> lines = font.split(Component.literal("Numbers are estimates."), bw - 10);
         int w = 0, h = lines.size() * 10 + 1, y = by + bh - h - 2;
         for (FormattedCharSequence l : lines) w = Math.max(w, font.width(l));
         g.pose().pushPose();
@@ -469,6 +470,50 @@ final class ModelView {
             saveButton[3] = 12;
         }
         return w;
+    }
+
+    // ---------- trying it out ----------
+
+    /** Where the button to try the build out was last painted (x, y, w, h); w is 0 while it isn't shown. */
+    private final int[] tryButton = new int[4];
+    /** What that button says, set by the page before each paint; null for none. */
+    String tryLabel;
+    /** Why the server said no, shown under the button for a while, and until when. */
+    private String refused;
+    private long refusedUntil;
+
+    /** Top right of the box while the mouse is over the model: closes the player's eyes and stands them beside this build. */
+    private void tryButton(GuiGraphics g, Font font, int bx, int by, int bw, boolean over) {
+        tryButton[2] = 0;
+        boolean said = refused != null && System.currentTimeMillis() < refusedUntil;
+        if (tryLabel == null || !over && !said) return;
+        int w = Math.min(bw - 4, font.width(tryLabel) + 10), x = bx + bw - w - 2, y = by + 2;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        g.fill(x, y, x + w, y + 14, FRAME);
+        g.fill(x + 1, y + 1, x + w - 1, y + 13, 0xFFDCEBC8);
+        g.drawString(font, font.plainSubstrByWidth(tryLabel, w - 6), x + 5, y + 3, INK, false);
+        if (said) {
+            List<FormattedCharSequence> lines = font.split(Component.literal(refused), Math.min(bw - 12, 200));
+            int lw = 0, ly = y + 16;
+            for (FormattedCharSequence l : lines) lw = Math.max(lw, font.width(l));
+            g.fill(bx + bw - lw - 10, ly, bx + bw - 2, ly + lines.size() * 10 + 4, PAPER);
+            for (int i = 0; i < lines.size(); i++) g.drawString(font, lines.get(i), bx + bw - lw - 6, ly + 3 + i * 10, 0xFF9A2A1A, false);
+        }
+        g.pose().popPose();
+        tryButton[0] = x;
+        tryButton[1] = y;
+        tryButton[2] = w;
+        tryButton[3] = 14;
+    }
+
+    boolean overTryButton(double mx, double my) {
+        return tryButton[2] > 0 && mx >= tryButton[0] && mx < tryButton[0] + tryButton[2] && my >= tryButton[1] && my < tryButton[1] + tryButton[3];
+    }
+
+    void refused(String why) {
+        refused = why;
+        refusedUntil = System.currentTimeMillis() + 7000;
     }
 
     /** Where the play/stop button was last painted (x, y, w, h); w is 0 while it isn't shown. */

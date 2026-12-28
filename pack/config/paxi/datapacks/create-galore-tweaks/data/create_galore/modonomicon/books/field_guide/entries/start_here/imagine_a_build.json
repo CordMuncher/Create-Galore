@@ -1,0 +1,69 @@
+{
+  "category": "start_here",
+  "name": "Try a Build First",
+  "description": "Pay the book one diamond, close your eyes and drive, fly or sail its build before you gather a single block for it.",
+  "icon": {
+    "item": "create_galore_bridge:wake_up"
+  },
+  "x": -3,
+  "y": 3,
+  "sort_number": 8,
+  "parents": [
+    {
+      "entry": "start_here/welcome",
+      "draw_arrow": true,
+      "line_enabled": true,
+      "line_reversed": true
+    }
+  ],
+  "pages": [
+    {
+      "type": "modonomicon:text",
+      "title": "Try a Build First",
+      "text": "[](item://minecraft:ender_eye) **Key points**\n\n- Hover a 3D model in [#](2E5AAC)[Ask the Book](entry://start_here/welcome)[#]() and press **Imagine it**.\n- It costs **one diamond per conversation**, once.\n- You stand in a test world with the build finished in front of you.\n- Nothing goes in with you and nothing comes out."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "",
+      "text": "**What the diamond buys**\\\nThe book keeps the diamond. From then on every build in that conversation is yours to try, as often as you like: first drafts, changes, and models you saved as pages from it.\\\n\\\nA build from another conversation costs a diamond of its own."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "",
+      "text": "**Closing your eyes**\\\nIt takes a calm moment, much like going to bed:\n\n- within 64 blocks of your spawn point\n- no monsters near, nothing chasing you\n- 15 seconds since you were last hurt or hit something\n- on your feet, on solid ground, not aboard a ship"
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "",
+      "text": "**Your things stay home**\\\nYour inventory, armor, accessories, levels, hunger and health wait exactly as they were. In the test world you can't be hurt, and cold, heat, hunger and thirst don't touch you.\\\n\\\nLeave the game in the middle of it and you wake up at home."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "",
+      "text": "**On land and in the air**\\\nAn endless concrete plain. The build stands as a Schematicannon leaves it, so the last steps are yours: right-click the Physics Assembler, add fuel, start it.\\\n\\\nWalls around the plain carry their height in huge numbers, to measure a climb against."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "",
+      "text": "**On the water**\\\nBoats and submarines wait beside a dock on endless deep water. Rows of hoops hang under the surface to steer a submarine through."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "",
+      "text": "**In your hands**\\\nFuel that never runs out, a Wrench, Engineer's Goggles, Super Glue, a Water Bucket, a Thermometer and this book. The top of the screen shows your height, how fast you climb and your speed.\\\n\\\nThe Thermometer shows how cold it really is up high, so you can tell whether the build needs a closed cabin."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "",
+      "text": "**Asking for changes**\\\nOpen the book in there and ask for a change. When the new version is ready, close the book: your eyes close, and it stands at the start in place of the old one.\\\n\\\n**Set this one up here** on any model of a paid conversation does the same."
+    },
+    {
+      "type": "modonomicon:spotlight",
+      "item": {
+        "item": "create_galore_bridge:wake_up"
+      },
+      "title": "",
+      "text": "Right-click **Open Your Eyes** to go home. Sneak and right-click to start over with a fresh build. The commands **/imagine wake** and **/imagine restart** do the same."
+    }
+  ]
+}

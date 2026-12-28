@@ -372,10 +372,11 @@ final class WorldTools {
     // ---------- get_inventory ----------
 
     static String inventory(ServerPlayer player) {
-        var inv = player.getInventory();
+        var inv = dev.creategalore.bridge.trial.Trials.inventory(player);
         StringBuilder out = new StringBuilder();
-        out.append("Held: ").append(stack(player.getMainHandItem())).append('\n');
-        out.append("Off hand: ").append(stack(player.getOffhandItem())).append('\n');
+        if (dev.creategalore.bridge.trial.Trials.inside(player)) out.append("(What they have at home, not the test world's tools and fuel.)\n");
+        out.append("Held: ").append(stack(inv.getSelected())).append('\n');
+        out.append("Off hand: ").append(stack(inv.offhand.get(0))).append('\n');
         out.append("Hotbar:");
         for (int i = 0; i < 9; i++) if (!inv.items.get(i).isEmpty()) out.append("\n  ").append(stack(inv.items.get(i)));
         out.append("\nInventory:");

@@ -27,6 +27,7 @@ final class PlayerSnapshot {
     static String of(ServerPlayer player, MinecraftServer server) {
         StringBuilder out = new StringBuilder("What you can tell about " + player.getGameProfile().getName()
                 + " right now (for you only; your tools give the full detail):\n");
+        section(out, "In the test world", () -> dev.creategalore.bridge.trial.Trials.describe(player));
         section(out, "Where they are", () -> WorldTools.surroundings(player));
         section(out, "Looking at", () -> WorldTools.lookAt(player));
         section(out, "How far along", () -> progress(player, server));

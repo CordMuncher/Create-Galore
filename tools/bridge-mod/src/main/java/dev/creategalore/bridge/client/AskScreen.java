@@ -707,6 +707,10 @@ final class AskScreen extends Screen {
             pageTurn();
             return true;
         }
+        if (hot != null && hot.model != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && hot.model.overTryButton(mouseX, mouseY)) {
+            tryOut(hot);
+            return true;
+        }
         if (hot != null && hot.model != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && hot.model.overSchematicButton(mouseX, mouseY)) {
             String file = BookSchematics.save(hot.model);
             if (file != null) {
@@ -1013,6 +1017,7 @@ final class AskScreen extends Screen {
                         if (oy + m.y > clipBottom || oy + m.y + mh < clipTop) continue;
                         Hot hot = new Hot(ox + m.x, oy + m.y, m.w, mh, m.json, m.entry, m.view);
                         boolean over = mouseIn && hot.contains(mouseX, mouseY);
+                        m.view.tryLabel = tryLabel(m.view, m.entry);
                         m.view.paint(g, font, ox + m.x, oy + m.y, m.w, over || dragging == m.view
                                 ? (canSave(m.entry) ? "Drag to turn, middle-drag to move, scroll to zoom, right-click to keep as a page"
                                         : "Drag to turn, middle-drag to move, scroll to zoom")
@@ -1028,6 +1033,40 @@ final class AskScreen extends Screen {
             }
             return hovered;
         }
+    }
+
+    // ---------- trying a build out ----------
+
+    /** The model whose button was pressed once and asks to be pressed again before a diamond goes, and until when. */
+    private ModelView paying;
+    private long payingUntil;
+    /** The model whose button was pressed last, to show the server's answer on. */
+    private ModelView trying;
+
+    /** What the button on a model says; null while there is no trying it out (another server, an answer still being written). */
+    private String tryLabel(ModelView view, int entry) {
+        if (entry < 0 || pageId == null || pageId.isEmpty() || !TrialClient.available()) return null;
+        if (TrialClient.paid(pageId)) return TrialClient.inside() ? "Set this one up here" : "Imagine it";
+        if (view == paying && Util.getMillis() < payingUntil) return "Click again to pay 1 diamond";
+        return "Imagine it (1 diamond)";
+    }
+
+    private void tryOut(Hot hot) {
+        trying = hot.model;
+        if (!TrialClient.paid(pageId) && !(hot.model == paying && Util.getMillis() < payingUntil)) {
+            paying = hot.model;
+            payingUntil = Util.getMillis() + 5000;
+            pageTurn();
+            return;
+        }
+        paying = null;
+        TrialClient.tryOut(pageId, GuideAiNet.drawingKey(hot.json));
+        // Already in there: closing the book lets the server set it up.
+        if (TrialClient.inside() && minecraft != null) minecraft.setScreen(null);
+    }
+
+    void refused(String why) {
+        if (trying != null) trying.refused(why);
     }
 
     private boolean canSave(int entry) {

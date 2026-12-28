@@ -100,20 +100,20 @@ public final class GuideAi {
         // Last, so a click a claim or protection mod cancelled isn't counted (cancelled events don't reach it).
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) -> {
             TouchedStorage s = storage;
-            if (s != null) s.onRightClick(e);
+            if (s != null && !dev.creategalore.bridge.trial.Trials.isTrial(e.getLevel())) s.onRightClick(e);
         });
         // Last, and only if nothing cancelled it, so a placement another mod refused isn't counted.
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) -> {
             PlacedBlocks p = placed;
-            if (p != null && !e.isCanceled()) p.onPlace(e);
+            if (p != null && !e.isCanceled() && !inTest(e.getLevel())) p.onPlace(e);
         });
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) -> {
             PlacedBlocks p = placed;
-            if (p != null && !e.isCanceled()) p.onBreak(e);
+            if (p != null && !e.isCanceled() && !inTest(e.getLevel())) p.onBreak(e);
         });
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.event.level.PistonEvent.Pre e) -> {
             PlacedBlocks p = placed;
-            if (p != null && !e.isCanceled()) p.onPiston(e);
+            if (p != null && !e.isCanceled() && !inTest(e.getLevel())) p.onPiston(e);
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) ->
                 viewing.remove(e.getEntity().getUUID()));
@@ -136,6 +136,11 @@ public final class GuideAi {
             PlacedBlocks p = placed;
             if (p != null) p.save();
         });
+    }
+
+    /** The test world is gone after a visit: nothing touched or placed there is worth remembering. */
+    private static boolean inTest(net.minecraft.world.level.LevelAccessor level) {
+        return level instanceof net.minecraft.world.level.Level l && dev.creategalore.bridge.trial.Trials.isTrial(l);
     }
 
     /** The storage players have opened; kept on a dedicated server even while the voice is off, so it is ready. */
@@ -534,9 +539,89 @@ public final class GuideAi {
         l.store.save(id);
         ServerPlayer player = l.server.getPlayerList().getPlayer(id);
         if (player == null || !book.pages.contains(page)) return;
+        redesigned(player, book, page, outcome.diagrams);
         send(player, new GuideAiNet.Answered(page.id, GuideAiNet.clip(page.title, 64), outcome.answer != null, outcome.card != null));
         if (open) sendView(player, page, "");
         else if (!viewing.containsKey(id)) sendPages(player, book, "");
+    }
+
+    // ---------- trying a build out (trial/Trials), server thread ----------
+
+    /** A build a player may try out: the conversation it belongs to, its structure file and whether that chat is paid for. */
+    public record Offer(String chat, String title, net.minecraft.nbt.CompoundTag structure, boolean paid) {
+    }
+
+    /** The model with this key on one of the player's pages, or null. */
+    public static Offer offer(ServerPlayer player, String pageId, String key) {
+        Live l = live;
+        if (l == null) return null;
+        ThreadStore.Book book = l.store.book(player.getUUID());
+        ThreadStore.Page page = book.page(pageId);
+        if (page == null) return null;
+        for (GuideAiNet.Entry e : page.entries)
+            if (e.who() == GuideAiNet.WHO_DIAGRAM && GuideAiNet.drawingKey(e.text()).equals(key)) return offer(book, page, e.text());
+        return null;
+    }
+
+    private static Offer offer(ThreadStore.Book book, ThreadStore.Page page, String json) {
+        try {
+            JsonObject model = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+            net.minecraft.nbt.CompoundTag structure = Models.isModel(model) ? ModelSchematic.of(model) : null;
+            String chat = chat(page), title = GuideText.string(model, "title").strip();
+            return structure == null ? null : new Offer(chat, title.isEmpty() ? page.title : title, structure, book.tried.contains(chat));
+        } catch (RuntimeException e) {
+            LOG.warn("Field Guide voice: a model couldn't be read to try it out ({})", e.toString());
+            return null;
+        }
+    }
+
+    /** The conversation a page belongs to: a saved model counts as part of the one it came from. */
+    private static String chat(ThreadStore.Page page) {
+        return page.kind == ThreadStore.KIND_CHAT || page.from.isEmpty() ? page.id : page.from;
+    }
+
+    /** An answer with a new model, for a player who is trying out an earlier one from the same conversation. */
+    private static void redesigned(ServerPlayer player, ThreadStore.Book book, ThreadStore.Page page, List<String> diagrams) {
+        if (!dev.creategalore.bridge.trial.Trials.inside(player)) return;
+        for (int i = diagrams.size() - 1; i >= 0; i--) {
+            if (!diagrams.get(i).startsWith("{\"type\":\"model\"")) continue;
+            Offer offer = offer(book, page, diagrams.get(i));
+            if (offer != null) dev.creategalore.bridge.trial.Trials.redesigned(player, offer);
+            return;
+        }
+    }
+
+    /** Remembers that a conversation's builds are paid for. */
+    public static void pay(UUID player, String chat) {
+        Live l = live;
+        if (l == null) return;
+        l.store.book(player).tried.add(chat);
+        l.store.save(player);
+    }
+
+    /** The player's pages whose builds are paid for: conversations, and what was saved from them. */
+    public static List<String> paid(UUID player) {
+        Live l = live;
+        if (l == null) return List.of();
+        ThreadStore.Book book = l.store.book(player);
+        List<String> out = new ArrayList<>();
+        for (ThreadStore.Page p : book.pages) if (book.tried.contains(chat(p))) out.add(p.id);
+        return out;
+    }
+
+    /** Whether the player has a page of the book open now. */
+    public static boolean reading(UUID player) {
+        return viewing.containsKey(player);
+    }
+
+    /** Whether the player stands on a Sable ship. */
+    public static boolean onShip(ServerPlayer player) {
+        return Ships.carries(player);
+    }
+
+    /** Takes every ship out of a test world. */
+    public static void clearShips(net.minecraft.server.level.ServerLevel level) {
+        Ships.remove(level, Ships.ids(level), null);
     }
 
     /** Opening a page the book is writing on: what it has written so far, as the live packets would have brought it. */
@@ -584,6 +669,7 @@ public final class GuideAi {
         }
         if (name.isEmpty()) name = model ? "A model" : "A drawing";
         ThreadStore.Page saved = l.store.newPage(book, GuideAiNet.clip(name, 60), model ? ThreadStore.KIND_MODEL : ThreadStore.KIND_DRAWING);
+        saved.from = page.id;
         saved.entries.add(new GuideAiNet.Entry(GuideAiNet.WHO_NOTE, "Saved from the page \"" + page.title + "\"."));
         saved.entries.add(new GuideAiNet.Entry(GuideAiNet.WHO_DIAGRAM, json));
         l.store.save(player.getUUID());
