@@ -5,15 +5,29 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
-## 0.7.8
+## 0.7.11
 
 Airships hold still in the picture while you fly them.
+
+### Added
+- Create Galore Bridge 1.224.0. Update the server and every player together.
+
+### Fixed
+- With DLSS, FSR or frame generation on (Photon), parts of a moving airship, boat or other ship flickered and tore. DLSS was told that the ship's stained glass and tinted windows, controls such as steering wheels and levers, the letters on signs and the outline around the block you look at stood still in the world while the ship moved on. They now move with their ship.
+
+### Removed
+- Nothing.
+
+## 0.7.8
+
+A fix for walls of random block textures that hung in the air near Create machines and went away when you moved.
 
 ### Added
 - Create Galore Bridge 1.221.0. Update the server and every player together.
 
 ### Fixed
-- With DLSS, FSR or frame generation on (Photon), parts of a moving airship, boat or other ship flickered and tore. DLSS was told that the ship's stained glass and tinted windows, controls such as steering wheels and levers, the letters on signs and the outline around the block you look at stood still in the world while the ship moved on. They now move with their ship.
+- Walls of random block textures near Create machines. Flywheel, which draws Create's moving parts, and Colorwheel, which does so under shader packs, copy a table of all contraptions, trains and ships to the graphics card every frame. They made too little room for it there, so about 5 kB a frame landed in memory that belonged to something else. When that was Sodium's list of see-through blocks, their corners jumped to random places and stretched across the sky. The table now has enough room. This happened only with graphics cards that support OpenGL 4.6 (all current NVIDIA cards), with any shader pack and without one. The copying is measured to stay in its place now; that it was behind every wall players saw is very likely, but still has to show in play.
+- Flywheel also had its copying start before it had told the driver about the list of what to copy where. It now tells it first.
 
 ### Removed
 - Nothing.
