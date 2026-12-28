@@ -93,6 +93,16 @@
     {
       "type": "modonomicon:text",
       "title": "",
+      "text": "**Keeping your pages in order**\\\nThe little buttons beside a page under All pages pin it to the top, put it in a folder, rename it or tear it out. **New folder** makes a folder, and a page you start inside one stays there. The pencil beside an open page's title renames it too.\\\n\\\nThe book holds your last 50 pages and drops the oldest after that. Pinned pages and pages in folders stay, up to 50 of them."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "",
+      "text": "**Interrupted?**\\\nClose the book halfway through a question and it opens on that page again next time, with your words still on the line. Every page keeps its own unsent question, even after you leave the game."
+    },
+    {
+      "type": "modonomicon:text",
+      "title": "",
       "text": "**Always on you**\\\nWear the [#](2E5AAC)[Field Guide Pendant](entry://start_here/field_guide_pendant)[#]() (Brass Age) and a key opens this book or Ask the Book with nothing in your hands. Its answer notice shows the key, since a worn pendant has no slot to glow in."
     },
     {
