@@ -5,6 +5,17 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.7.3
+
+### Added
+- Create Galore Bridge 1.215.1. Update the server and every player together.
+
+### Fixed
+- Running thrusters no longer drag the frame rate down near their exhaust. The smoke puffs grew so big that dozens of them each filled the screen, and a shader pack lit every one of them, even those hidden behind others. The exhaust now covers the screen only a few times over; the biggest puffs are thinned out up close, and flames and smoke further away stay as they were.
+
+### Removed
+- Nothing.
+
 ## 0.7.2
 
 Turning on shaders no longer throws you off the server.

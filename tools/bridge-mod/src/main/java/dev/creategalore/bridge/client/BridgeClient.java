@@ -21,6 +21,7 @@ public final class BridgeClient {
         KeyRebindMigration.run();
         FrameFreezeWatch.init();
         FrameHitchWatch.init();
+        ExhaustCover.init();
         NativeMemoryLog.init();
         modBus.addListener(BridgeClient::setup);
         modBus.addListener(ShipWaterCutaway::registerShaders);
