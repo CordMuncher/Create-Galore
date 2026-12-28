@@ -1,0 +1,32 @@
+{
+ "title": "A thruster in the world with its hatch shut takes nothing from the barrel in front of it, and the book says so",
+ "from": "2026-12-28 report: a blimp's thrusters burned out beside the barrels of fuel the book had put in front of them",
+ "roots": [
+  "R3"
+ ],
+ "kind": "world",
+ "ticks": 20,
+ "setup": [
+  "fill ~ ~-1 ~ ~2 ~-1 ~4 minecraft:spruce_planks",
+  "setblock ~1 ~ ~1 minecraft:barrel[facing=up]{Items:[{Slot:0b,id:\"minecraft:coal_block\",count:64}]}",
+  "setblock ~1 ~ ~2 createpropulsion:solid_fuel_thruster[facing=north]",
+  "setblock ~2 ~ ~2 minecraft:redstone_block"
+ ],
+ "box": [
+  0,
+  -1,
+  0,
+  2,
+  1,
+  4
+ ],
+ "expect": {
+  "has": [
+   "hatch shut, so it takes nothing by itself: the Solid Fuel Thruster at",
+   "Wrench to open its hatch"
+  ],
+  "lacks": [
+   "feed themselves"
+  ]
+ }
+}

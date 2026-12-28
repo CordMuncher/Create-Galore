@@ -51,7 +51,7 @@
     {
       "type": "modonomicon:text",
       "title": "Feeding it in flight",
-      "text": "Holds one fuel item at a time. A coal lasts about 3 minutes at full power.\\\n\\\nRight-click it with a Wrench to open its hatch. Then it pulls its next item by itself from a chest or other container against its intake end (opposite the flame)."
+      "text": "Holds one fuel item. At full power a coal lasts about 3 minutes, a coal block about 13.\\\n\\\nTo keep it fed, put a barrel against its intake end (opposite the flame) and right-click the thruster once with a **Wrench** to open its hatch. The hatch starts shut, and a shut one takes nothing from the barrel. A second click shuts it again."
     },
     {
       "type": "modonomicon:spotlight",

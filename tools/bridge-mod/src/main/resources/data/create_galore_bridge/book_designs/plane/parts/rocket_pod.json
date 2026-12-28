@@ -1,7 +1,7 @@
 {
   "kind": "plane",
   "title": "Rocket pod",
-  "about": "One Solid Fuel Thruster with its link: 230 push, on or off. Always a pair, left and right, level with the centre of weight.",
+  "about": "One Solid Fuel Thruster with its link: 230 push, on or off, about 13 minutes on the one coal block it holds. Always a pair, left and right, level with the centre of weight.",
   "joins": "Against the belly or a wing at y 1.",
   "front": "north",
   "origin": [

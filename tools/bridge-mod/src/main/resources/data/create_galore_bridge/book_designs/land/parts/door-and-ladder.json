@@ -1,11 +1,11 @@
 {
   "kind": "land",
   "title": "Door and ladder",
-  "about": "Both sides at the seats: a painted door panel that flips up on a click and a ladder in the sill.",
+  "about": "Both sides at the seats: a real door two high (painted below, glass above) one block in from the side, and a ladder in the sill in front of it.",
   "front": "south",
-  "size": "7 wide, 2 high, 3 long",
+  "size": "7 wide, 3 high, 3 long",
   "facts": [],
-  "joins": "x 0, y 0, z = seat row - 1 (row 6 on the rolling chassis).",
+  "joins": "x 0, y 0, z = seat row - 1 (row 6 on the rolling chassis). The doors stand at x 1 and 5, y 1 and 2; keep the cells in front of them (x 0 and 6, y 1 and 2) empty, and a floor under them.",
   "colors": {
     "main": [
       "minecraft:cyan_concrete"

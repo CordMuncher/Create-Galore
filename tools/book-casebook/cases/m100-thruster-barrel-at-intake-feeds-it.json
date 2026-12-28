@@ -1,0 +1,60 @@
+{
+ "title": "A barrel at a Solid Fuel Thruster's intake feeds it: the schematic prints the hatch open, and the player is told of the Wrench",
+ "from": "2026-12-28 report: a blimp's thrusters burned out beside the barrels of fuel the book had put in front of them",
+ "roots": [
+  "R1",
+  "R3"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Thruster pod",
+  "size_x": 5,
+  "size_y": 4,
+  "size_z": 6,
+  "blocks": [
+   {
+    "block": "minecraft:spruce_planks",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "x2": 4,
+    "y2": 0,
+    "z2": 5
+   },
+   {
+    "block": "minecraft:lever[face=floor,facing=north]",
+    "x": 3,
+    "y": 1,
+    "z": 3
+   },
+   {
+    "block": "createpropulsion:solid_fuel_thruster[facing=north]",
+    "x": 2,
+    "y": 1,
+    "z": 3
+   },
+   {
+    "block": "minecraft:barrel[facing=up]",
+    "x": 2,
+    "y": 1,
+    "z": 2
+   }
+  ],
+  "part_of_vehicle": true,
+  "for_later": true,
+  "draft": true
+ },
+ "expect": {
+  "built": true,
+  "has": [
+   "have their hatch open and feed themselves",
+   "2,1,3 from the Barrel at 2,1,2",
+   "right-click with a Wrench"
+  ],
+  "lacks": [
+   "hatch shut",
+   "takes nothing from",
+   "nothing refills"
+  ]
+ }
+}

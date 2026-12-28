@@ -831,6 +831,7 @@ public final class Models {
         Drives.setModel(set);
         JsonArray wiringAll = wiring.deepCopy();
         set.forEach((p, rpm) -> wiringAll.add(Wiring.value(p, Math.round(rpm))));
+        FuelCheck.openHatches(wiringAll, cells);
         Wiring.setCurrent(wiringAll);
         // A block of theirs that stays but is set otherwise is a change too, with nothing to place.
         Map<BlockPos, String> reset = theirs == null ? Map.of() : BuildSettings.changed(Wiring.dataAt(theirs.settings(), base), base,

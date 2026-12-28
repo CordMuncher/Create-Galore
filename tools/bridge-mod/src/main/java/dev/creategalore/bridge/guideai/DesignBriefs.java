@@ -69,7 +69,24 @@ final class DesignBriefs {
             weight. When a player asks for a vehicle that hauls, or one to live from (a sky base, a camper, a home on \
             the move), give it the rooms that make it one: a bed, a place to cook (a smoker or Farmer's Delight stove), \
             a crafting table and real storage, a wall of barrels or chests rather than two (a container weighs the same \
-            full or empty). Never tell a player a vehicle can't be built at their stage, or settle for a lesser kind, \
+            full or empty). \
+            Fuel: a container beside an engine doesn't feed it. Portable Engines, Boat Engines and Solid Burners hold a stack \
+            and are filled by hand or by a funnel, chute or hopper pointing into them. A Solid Fuel Thruster holds one item (a \
+            Coal Block, about 13 minutes) and takes the next by itself only from a container at its intake, the cell on the side \
+            it pushes toward (opposite the flame), and only with its hatch open: put a Barrel there, in the crew's reach. The \
+            server prints the hatch open; placed by hand it starts shut, so tell the player to right-click each thruster once \
+            with a Wrench. A liquid Thruster draws nothing from a tank: pipe the fuel into that same side through a turning \
+            Mechanical Pump. \
+            Way in: a player is 1.8 high and 0.6 wide. A door two high, a gap two high left open or a Fence Gate with nothing \
+            above it lets them in, with steps or a ladder up to it; a trapdoor in a wall doesn't, open or shut (in a floor or a \
+            roof, over a ladder, it is a fine hatch). Doors, trapdoors and gates follow any redstone signal beside them or in \
+            the block they stand on, so keep a cell between them and every lever, throttle, comparator and link receiver that \
+            is there for something else. \
+            Physics Assembler: a click does nothing. The player holds right-click on it, pushes the mouse forward until its \
+            lever is all the way over, and lets go. It is only a tool: once the vehicle is assembled, tell them to break it and keep it: the \
+            vehicle stays whole, and any Physics Assembler placed on it later takes it apart or puts it together again. The \
+            server balances every vehicle as it is without it, so nothing may be held on by it alone. \
+            Never tell a player a vehicle can't be built at their stage, or settle for a lesser kind, \
             until you have designed one that works: when a draft fails, change the design and try again.""";
 
     /**
@@ -117,7 +134,7 @@ final class DesignBriefs {
             blocks.
             Tell the player, in this order: print on open flat ground with a clear run ahead; use the Physics Assembler (on \
             the cockpit's side); right-click each Swivel Bearing and the propeller's bearing with an empty hand; fuel the \
-            engines last (any furnace fuel, a stack of coal blocks lasts hours). Right-click the Control Stand with an empty \
+            engines last (any furnace fuel, a stack of coal blocks lasts hours; a Solid Fuel Thruster takes one coal block). Right-click the Control Stand with an empty \
             hand to fly: the mouse or WASD is the stick, R opens and V closes the throttle, Z and C brake the wheels, B lights \
             boosters, Esc lets go. Full throttle, pull back gently at about 20 blocks/s; bank and hold the stick back to turn; \
             loops and rolls only with 60 blocks of air below (a roll loses 30 to 35); land at low power on the main wheels.
@@ -139,7 +156,7 @@ final class DesignBriefs {
             Controller at -256. Two slim blades, seven wide and two deep, leave the pilot's view open; hub blocks two deep need \
             a Honey Block between them. A copycat in the hub counts as the block it wears: in wool it is one sail more, and \
             engines at their limit stall, so give it concrete. A Solid Fuel Thruster pushes about 230 at any speed, full on or off, about 13 minutes \
-            on a coal block. The throttle is an Analog Transmission: 15 stops it, no signal is full power, so a plane without \
+            on the one coal block it holds. The throttle is an Analog Transmission: 15 stops it, no signal is full power, so a plane without \
             its cockpit set runs away when fuelled.
             Controls: each moving surface is a strip of Symmetric Sails on the face of a Swivel Bearing, glued to itself and to \
             nothing else; a fixed Symmetric Sail touching it sticks to it and it stops moving. A Tilt Adapter in a turning \
@@ -187,6 +204,8 @@ final class DesignBriefs {
             Swivel Bearing below the last ring, pushes and steers by itself: 8 to 9 blocks a second and 9 to 13 degrees a second, \
             where a small Wooden Propeller on a swivel turns a ship about 1. Limit the Steering Wheel to 4 to 8 degrees on its value \
             panel; at 20 the nose drops 25. The wheel's shaft must come down into the cog beside the swivel, or right turns left. \
+            A ship pushed by Solid Fuel Thrusters needs a Barrel at each one's intake (the cell on the side it pushes toward) and its \
+            hatch open, or each burns one item and stops. \
             Lift: the lift lever beside the wheel and each burner share a link; the burner's highest setting is chosen so the top \
             notch stops at the wished height and every notch below is a lower one. No shaft straight above a burner; it needs no \
             fuel, and the balloon fills in 20 to 30 seconds. Keep the Physics Assembler on the deck: under the bottom layer it glues \
@@ -292,7 +311,7 @@ final class DesignBriefs {
             tail-kit at (0, 0, 0), nose-kit at (0, 0, 15), then your own blocks. A plain pickup is those plus: painted \
             Copycat Blocks at y 1 and black sills at y 0 on both sides between door and arch (z 9 to 11); a painted layer 2 \
             high on the sides at y 2; a back wall at z 5 and a dashboard at z 9 to 10, both x 1 to 5 at y 1; side windows at \
-            y 2 (x 1 and 5, z 5 to 8), a windscreen of Copycat Slopes wearing glass at y 2, z 9, facing north; a roof at y \
+            y 2 (x 1 and 5, z 5, 6 and 8; the doors fill row 7, and x 0 and 6 stay empty there from y 1 up), a windscreen of Copycat Slopes wearing glass at y 2, z 9, facing north; a roof at y \
             3, z 5 to 8, sloped off at the edges; and a hood of Copycat Layers 1 high at y 2, z 10 to 15. That is a start to \
             change, not the answer: move the cabin, raise the tail, open the top, stretch the bed. A model of another length \
             takes its axles from the drive-axle, steer-axle and axle-rear parts, with a cockpit part; long-nose-cab wants \
@@ -322,7 +341,7 @@ final class DesignBriefs {
             the front axle; standard tires are for roads. At most 13 blocks between two axles and 5 rows of tail behind the \
             last, or it grounds on hilltops. The hood stays within one block and a layer above the driver's floor, or it \
             hides the road. The cell outside each burner stays open to the wheel opening, for fuel. The way in is \
-            door-and-ladder: the painted panel flips up on a click.
+            door-and-ladder: a real door two high, set one block in, with the ladder's column in front of it open.
             Looks: a car is 6 or 7 wheel diameters long; the cabin is a block narrower on each side than the body; the body \
             is flush with the tires and arched over them. One paint, one dark trim (sills, bumper, grille), one accent in a \
             stripe or a roof. Slope the nose, the windscreen and the roof edges with copycat slopes, slope layers and \

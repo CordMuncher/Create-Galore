@@ -1,0 +1,17 @@
+{
+ "title": "A trapdoor beside the throttle and the wheel's comparators opens and shuts whenever they move",
+ "from": "2026-12-28 report: the car's side door opened and closed every time the lever beside the seat moved",
+ "roots": [
+  "R3"
+ ],
+ "kind": "schematic",
+ "schematic": "roadster-door-by-lever",
+ "expect": {
+  "built": false,
+  "has": [
+   "opens and shuts by itself whenever the",
+   "Throttle Lever at 4,1,6",
+   "Steering Wheel at 3,1,7"
+  ]
+ }
+}

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -266,8 +267,9 @@ final class PlayerCheck {
             }
             if (!onGround.isEmpty())
                 notes.add("its " + String.join(", ", onGround) + " " + (onGround.size() > 1 ? "are" : "is") + " fuelled while "
-                        + "it stands on the ground, from beside it or through its doors and hatches: one slot takes a whole stack, and a "
-                        + "stack of Coal Blocks runs it for hours (tell the player to fill each one before setting off)");
+                        + "it stands on the ground, from beside it or through its doors and hatches: an engine's or burner's slot takes a "
+                        + "whole stack, and a stack of Coal Blocks runs it for hours; a Solid Fuel Thruster holds one item (tell the player to "
+                        + "fill each one before setting off)");
             if (!high.isEmpty())
                 notes.add("its " + String.join(", ", high) + " " + (high.size() > 1 ? "are" : "is") + " fuelled while it stands on the "
                         + "ground, but too high to reach from there: tell the player to stand on a block or two beside it (or on its "
@@ -315,7 +317,7 @@ final class PlayerCheck {
             boolean used = landed.values().stream().anyMatch(n -> clicks(blocks, getter, n, a, ground));
             if (!used)
                 faults.add("no one can use the Physics Assembler at " + xyz(a) + ": it is shut in by blocks on every side a player "
-                        + "could reach it from (to assemble or put the ship down, they hold right-click on it and pull its lever), "
+                        + "could reach it from (to assemble or put the ship down, they hold right-click on it and push its lever over), "
                         + "so set it where it stays open to a floor the crew stands on, such as into the cabin floor or the deck");
         }
     }
@@ -324,14 +326,32 @@ final class PlayerCheck {
     private static void boarding(Map<BlockPos, BlockState> blocks, BlockGetter getter, Map<BlockPos, Node> landed, Set<Node> crew,
                                  Set<Node> helm, List<BlockPos> seats, double groundY, List<String> faults) {
         Set<Node> start = new HashSet<>();
-        for (Node n : landed.values()) if (n.ground) start.add(n);
+        // They come from outside it: a gap in the frame that the ground happens to show through is no place to start.
+        var around = landed.values().stream().filter(Node::ground).mapToInt(n -> n.cell.getX()).summaryStatistics();
+        for (Node n : landed.values()) if (n.ground && (n.cell.getX() == around.getMin() || n.cell.getX() == around.getMax())) start.add(n);
         Set<Node> reached = walk(blocks, getter, landed, start, false);
-        if (crew.stream().anyMatch(reached::contains)) return;
+        Set<BlockPos> tight = DoorCheck.tight(blocks, getter);
+        List<BlockPos> helmSeats = seats.stream().filter(s -> helm.stream().anyMatch(n -> n.cell.distManhattan(s) <= 2)).toList();
+        // On a hood or a cargo bed they are aboard, and may even reach a lever, but shut out of the seat by a flap.
+        // A seat glimpsed past the edge of such a flap is no way in either, so it counts as a full block here.
+        Map<BlockPos, BlockState> flaps = new HashMap<>(blocks);
+        tight.forEach(p -> flaps.put(p, Blocks.STONE.defaultBlockState()));
+        Predicate<Node> sits = n -> !tight.contains(n.cell) && !tight.contains(n.cell.above())
+                && helmSeats.stream().anyMatch(s -> clicks(flaps, new Cells(flaps), n, s, groundY));
+        if (crew.stream().anyMatch(n -> reached.contains(n) && (tight.isEmpty() || helmSeats.isEmpty() || sits.test(n)))) return;
         // A seat takes whoever clicks it: one at the helm in reach of the ground, or of a ladder or step up to it, is the
         // way in, over the side of an open cockpit or through a car's door.
-        for (BlockPos s : seats)
-            if (helm.stream().anyMatch(n -> n.cell.distManhattan(s) <= 2) && reached.stream().anyMatch(n -> clicks(blocks, getter, n, s, groundY)))
-                return;
+        // Only a door someone fits through counts as open for that: reaching in past the flap of a trapdoor is no way in.
+        if (reached.stream().anyMatch(sits)) return;
+        // Shutters up on a cabin are not to blame: only what they get to from outside.
+        List<BlockPos> met = tight.stream().filter(p -> reached.stream().anyMatch(n -> n.cell.distManhattan(p) <= 2)).sorted().toList();
+        if (!met.isEmpty()) {
+            String doors = met.stream().limit(4).map(p -> name(blocks.get(p)) + " at " + xyz(p)).reduce((a, b) -> a + ", " + b).orElse("");
+            faults.add("once it has landed no one can climb aboard: a player is 1.8 high and 0.6 wide, and doesn't fit through the "
+                    + doors + " (a trapdoor in a wall stands across the way when open, and lies across it when shut). Make the way in "
+                    + "a door two high, a Fence Gate with nothing above it, or a gap two high left open, with steps or a ladder up to it");
+            return;
+        }
         // The lowest place the crew can step out from: a spot with open air beside it.
         Node low = null;
         for (Node n : crew) {
@@ -411,11 +431,13 @@ final class PlayerCheck {
                     && (free(blocks, getter, new BlockPos(a.cell.getX(), b.cell.getY(), b.cell.getZ()), y, y + HEIGHT)
                     || free(blocks, getter, new BlockPos(b.cell.getX(), b.cell.getY(), a.cell.getZ()), y, y + HEIGHT));
         }
-        if (a.climb || b.climb) return rise <= JUMP + 1 && rise >= -DROP;
-        if (rise > JUMP || rise < -DROP) return false;
         double hi = Math.max(a.top, b.top);
-        // Room to rise in its own column and to pass over into the next.
-        return free(blocks, getter, a.cell, a.top, hi + HEIGHT) && free(blocks, getter, b.cell, hi, hi + HEIGHT);
+        if (a.climb || b.climb) return rise <= JUMP + 1 && rise >= -DROP && DoorCheck.passes(blocks, getter, a.cell, b.cell, hi);
+        if (rise > JUMP || rise < -DROP) return false;
+        // Room to rise in its own column, to pass over into the next and to come down in that (not through a roof), and
+        // through any door on the way.
+        return free(blocks, getter, a.cell, a.top, hi + HEIGHT) && free(blocks, getter, b.cell, b.top, hi + HEIGHT)
+                && DoorCheck.passes(blocks, getter, a.cell, b.cell, hi);
     }
 
     /** How high the block's shape comes under a player standing in the middle of it. */
@@ -426,8 +448,11 @@ final class PlayerCheck {
         return high;
     }
 
-    /** Room for a player's body in {@code cell} from y0 to y1, walking through doors, trapdoors, gates and ladders. */
-    private static boolean free(Map<BlockPos, BlockState> blocks, BlockGetter getter, BlockPos cell, double y0, double y1) {
+    /**
+     * Room for a player's body in {@code cell} from y0 to y1, whatever doors, trapdoors, gates and ladders stand there:
+     * {@link DoorCheck#passes} says whether they let anyone through.
+     */
+    static boolean free(Map<BlockPos, BlockState> blocks, BlockGetter getter, BlockPos cell, double y0, double y1) {
         AABB body = new AABB(cell.getX() + 0.2, y0 + 0.01, cell.getZ() + 0.2, cell.getX() + 0.8, y1, cell.getZ() + 0.8);
         for (BlockPos q : BlockPos.betweenClosed(BlockPos.containing(body.minX, body.minY, body.minZ),
                 BlockPos.containing(body.maxX, body.maxY, body.maxZ))) {
@@ -441,12 +466,11 @@ final class PlayerCheck {
     }
 
     private static boolean passable(BlockState s) {
-        return s.getBlock() instanceof DoorBlock || s.getBlock() instanceof TrapDoorBlock || s.getBlock() instanceof FenceGateBlock
-                || climbs(s);
+        return DoorCheck.opens(s) || climbs(s);
     }
 
     /** A ladder or the like; a Copycat Ladder climbs as one whatever it wears. */
-    private static boolean climbs(BlockState s) {
+    static boolean climbs(BlockState s) {
         return s.is(BlockTags.CLIMBABLE) || id(s).endsWith("_ladder");
     }
 
@@ -521,8 +545,19 @@ final class PlayerCheck {
     private static Set<BlockPos> feeds(Map<BlockPos, BlockState> blocks, BlockPos p) {
         Set<BlockPos> out = new LinkedHashSet<>();
         out.add(p);
+        // A Blaze Burner is fed by hand (or an arm): a hopper or funnel over it hands it nothing.
+        if (id(blocks.get(p)).equals("create:blaze_burner")) return out;
         ArrayDeque<BlockPos> todo = new ArrayDeque<>();
-        todo.add(p);
+        if (FuelCheck.isSolidThruster(blocks.get(p))) {
+            // It takes from a container at its intake by itself, and from nothing on its other sides.
+            BlockPos in = FuelCheck.intake(p, blocks.get(p));
+            BlockState s = blocks.get(in);
+            if (FuelCheck.isStore(s)) out.add(in);
+            else if (FuelCheck.isFeeder(s)) {
+                out.add(in);
+                todo.add(in);
+            }
+        } else todo.add(p);
         while (!todo.isEmpty() && out.size() < 25) {
             BlockPos a = todo.poll();
             boolean line = a.equals(p) || isFeedLine(id(blocks.get(a)));

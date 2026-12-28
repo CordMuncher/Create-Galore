@@ -97,14 +97,52 @@ final class VehicleCheck {
     static BuildCheck.Report check(Map<BlockPos, BlockState> blocks, BlockGetter getter, Map<BlockPos, Float> rpm, boolean model,
             boolean open) {
         try {
-            return run(blocks, getter == null ? EmptyBlockGetter.INSTANCE : getter, rpm == null ? Map.of() : rpm, model, open);
+            BlockGetter world = getter == null ? EmptyBlockGetter.INSTANCE : getter;
+            Map<BlockPos, Float> speeds = rpm == null ? Map.of() : rpm;
+            // The Physics Assembler comes out once the vehicle is assembled, so that is how it is weighed. Until then it
+            // rides along, and a small craft it tips by itself must stand that too.
+            BuildCheck.Report with = !SEARCH.get() && assemblerTips(blocks, world) ? run(blocks, world, speeds, model, open, true) : null;
+            BuildCheck.Report without = run(blocks, world, speeds, model, open, false);
+            if (with == null || without == null || !without.faults().isEmpty() || with.faults().isEmpty()) return without;
+            List<String> faults = with.faults().stream().map(f -> "while the Physics Assembler is still in it, " + f).toList();
+            return new BuildCheck.Report(without.text().replace("- Nothing here stops it working.", faults.stream().map(f -> "- PROBLEM: " + f + ".")
+                    .collect(java.util.stream.Collectors.joining("\n"))), faults);
         } catch (RuntimeException | LinkageError e) {
             return new BuildCheck.Report("(The vehicle check couldn't run on these blocks: " + e.getClass().getSimpleName() + ".)", List.of());
         }
     }
 
+    private static boolean isAssembler(BlockState s) {
+        return id(s).equals("simulated:physics_assembler");
+    }
+
+    /** Whether the Physics Assemblers' own weight moves the centre of weight by more than a twentieth of a block. */
+    private static boolean assemblerTips(Map<BlockPos, BlockState> blocks, BlockGetter getter) {
+        double m = 0, x = 0, y = 0, z = 0, own = 0, ox = 0, oy = 0, oz = 0;
+        for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
+            BlockPos p = e.getKey();
+            double w = mass(getter, p, e.getValue());
+            if (w <= 0) continue;
+            if (isAssembler(e.getValue())) {
+                own += w;
+                ox += w * p.getX();
+                oy += w * p.getY();
+                oz += w * p.getZ();
+            } else {
+                m += w;
+                x += w * p.getX();
+                y += w * p.getY();
+                z += w * p.getZ();
+            }
+        }
+        if (own <= 0 || m <= 0) return false;
+        double all = m + own;
+        return Math.sqrt(Math.pow((x + ox) / all - x / m, 2) + Math.pow((y + oy) / all - y / m, 2) + Math.pow((z + oz) / all - z / m, 2)) > 0.05;
+    }
+
+    /** {@code assembler}: weighed with the Physics Assembler still in it. */
     private static BuildCheck.Report run(Map<BlockPos, BlockState> blocks, BlockGetter getter, Map<BlockPos, Float> rpm, boolean model,
-            boolean open) {
+            boolean open, boolean assembler) {
         boolean sub = false, water = false, air = false, land = false;
         FIGURES.get().clear();
         for (BlockState s : blocks.values()) {
@@ -125,6 +163,7 @@ final class VehicleCheck {
         List<Part> parts = new ArrayList<>();
         for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
             BlockState s = e.getValue();
+            if (!assembler && isAssembler(s)) continue;
             double mass = mass(getter, e.getKey(), s);
             if (mass <= 0 && s.getCollisionShape(getter, e.getKey()).isEmpty()) continue;
             parts.add(new Part(e.getKey(), s, id(s), mass, volume(s), !interior(blocks, getter, e.getKey())));
@@ -149,6 +188,10 @@ final class VehicleCheck {
                 + BuildCheck.FOR_YOU + ":\n");
         out.append(String.format(Locale.ROOT, "- Mass %.0f (Sable mass units; weight %.0f), %d blocks, %d x %d x %d.\n", m, G * m,
                 parts.size(), body.lenX, body.height, body.lenZ));
+        if (blocks.values().stream().anyMatch(VehicleCheck::isAssembler))
+            notes.add("it is weighed and balanced " + (assembler ? "with" : "without") + " its Physics Assembler, which has done its job once the "
+                    + "vehicle is assembled: tell the player to break it then and keep it. The vehicle stays in one piece, and any Physics "
+                    + "Assembler placed on it later takes it apart again, and puts it back together");
         if (air) air(body, rpm, out, faults, notes);
         else if (sub) sub(body, rpm, out, faults, notes);
         else if (water) boat(body, rpm, out, faults, notes, false);
@@ -170,6 +213,8 @@ final class VehicleCheck {
         controls(blocks, getter, faults);
         PlayerCheck.vehicle(blocks, body.ceiling, air || land || (props && !water && !sub), open, !air && !water && !sub,
                 faults, notes);
+        FuelCheck.check(blocks, air || water || sub, faults, notes);
+        DoorCheck.powered(blocks, getter, faults, notes);
         // Redstone Links carry a console's keys (a Control Stand's, a Lectern Controller's) to what they stand beside.
         boolean redstone = blocks.values().stream().anyMatch(s -> s.isSignalSource() || id(s).contains("throttle_lever")
                 || id(s).equals("create:redstone_link"));
@@ -209,7 +254,8 @@ final class VehicleCheck {
     private static void pieces(Map<BlockPos, BlockState> blocks, boolean model, List<String> faults, List<String> notes) {
         Set<BlockPos> left = new HashSet<>();
         blocks.forEach((p, s) -> {
-            if (!s.isAir() && !(s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) left.add(p);
+            // The Physics Assembler comes out later, so nothing may hang on by it alone.
+            if (!s.isAir() && !isAssembler(s) && !(s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) left.add(p);
         });
         List<List<BlockPos>> found = new ArrayList<>();
         while (!left.isEmpty()) {
@@ -400,11 +446,12 @@ final class VehicleCheck {
      * airships nor the planes could be assembled as they were drawn. ({@link Standing} judges every other block.)
      */
     private static void held(Body b, List<String> faults) {
-        for (Part p : b.parts) {
-            Direction d = p.id.equals("simulated:physics_assembler") ? holds(p.state) : null;
-            if (d == null || b.blocks.containsKey(p.pos.relative(d))) continue;
-            faults.add("the Physics Assembler at " + xyz(p.pos) + " is held by "
-                    + (d == Direction.DOWN && p.pos.getY() <= b.minY ? "the ground under it" : "nothing (no block at " + xyz(p.pos.relative(d)) + ")")
+        for (Map.Entry<BlockPos, BlockState> e : b.blocks.entrySet()) {
+            BlockPos at = e.getKey();
+            Direction d = isAssembler(e.getValue()) ? holds(e.getValue()) : null;
+            if (d == null || b.blocks.containsKey(at.relative(d))) continue;
+            faults.add("the Physics Assembler at " + xyz(at) + " is held by "
+                    + (d == Direction.DOWN && at.getY() <= b.minY ? "the ground under it" : "nothing (no block at " + xyz(at.relative(d)) + ")")
                     + ", not by the vehicle, so using it doesn't take the vehicle along: put it on top of a floor block, on a wall "
                     + "(face=wall, facing away from that wall) or under a ceiling (face=ceiling) of the vehicle");
         }
