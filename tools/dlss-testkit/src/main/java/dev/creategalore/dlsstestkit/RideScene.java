@@ -18,7 +18,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * south of the lake scene (x 940..1120 is open sea at z 90..110 in the DLAA test world), open sky above it; rideShip
  * picks it: "boat", a deep hull, a deck, a rail and a short mast ahead, so the ship reaches above the player's head and
  * its middle floats about at the waterline, like many boats; "hull", a shallower hull and a stub of a mast, lower in
- * the water; "deck", just a deck and a rail, riding high. It sails along x at rideSpeedPerTick, turning back every LEG
+ * the water; "deck", just a deck and a rail, riding high; "airship", the boat's hull with an airship's bridge on it
+ * (a windshield, controls, instruments, a sign), for the motion vectors of what is drawn in other ways than blocks. It sails along x at rideSpeedPerTick, turning back every LEG
  * ticks so it stays on the water, and with rideBobBlocks heaves up and down by that much every BOB_TICKS like a boat on
  * waves. The player stands on its deck holding a sword (the hand and the HUD show) and is never pinned: the ship
  * carries them, as when standing on a moving boat in a game. Each frame there writes a line of ride.csv in the mode's
@@ -56,6 +57,23 @@ final class RideScene {
             "fill 958 59 98 964 59 102 spruce_planks",
             "fill 958 60 98 964 62 102 spruce_planks hollow",
             "fill 959 64 100 959 67 100 spruce_log");
+    // What an airship's bridge has, on the boat's hull: a windshield ahead of the player looking west, a counter with
+    // the controls, instruments and a sign in front of it, and parts the ship's mods draw themselves at the sides.
+    private static final List<String> AIRSHIP = List.of(
+            "fill 958 59 98 964 59 102 spruce_planks",
+            "fill 958 60 98 964 62 102 spruce_planks hollow",
+            "fill 958 65 98 958 67 100 glass",
+            "fill 958 65 101 958 67 102 white_stained_glass",
+            "fill 959 64 98 959 64 102 spruce_planks",
+            "setblock 959 65 98 simulated:steering_wheel",
+            "setblock 959 65 99 simulated:throttle_lever",
+            "setblock 959 65 100 chest[facing=east]",
+            "setblock 959 65 101 oak_sign[rotation=12]{front_text:{messages:['\"BRIDGE\"','\"SPEED\"','\"HEIGHT\"','\"FUEL\"']}}",
+            "setblock 959 65 102 simulated:navigation_table",
+            "setblock 960 65 98 simulated:gimbal_sensor",
+            "setblock 960 65 102 simulated:altitude_sensor",
+            "setblock 961 65 98 aeronautics:adjustable_burner",
+            "setblock 961 65 102 createpropulsion:thruster");
     /** Where the player stands: the middle of the deck. */
     static final double DECK_X = 961.5, DECK_Y = 64.0, DECK_Z = 100.5;
 
@@ -72,7 +90,8 @@ final class RideScene {
     static void build(Capture.Settings settings) {
         if (!built) {
             built = true;
-            String kind = "deck".equals(settings.rideShip) || "hull".equals(settings.rideShip) ? settings.rideShip : "boat";
+            String kind = "deck".equals(settings.rideShip) || "hull".equals(settings.rideShip)
+                    || "airship".equals(settings.rideShip) ? settings.rideShip : "boat";
             Capture.server(REMOVE_SHIPS);
             Capture.server(CLEAR);
             Capture.server(REFILL);
@@ -80,6 +99,9 @@ final class RideScene {
                 HULL.forEach(Capture::server);
             }
             DECK.forEach(Capture::server);
+            if (kind.equals("airship")) {
+                AIRSHIP.forEach(Capture::server);
+            }
             if (kind.equals("boat")) {
                 BOAT.forEach(Capture::server);
             }

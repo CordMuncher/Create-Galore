@@ -6,10 +6,13 @@ import java.util.WeakHashMap;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import net.irisshaders.iris.shadows.ShadowRenderingState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Quaterniondc;
+import org.joml.Vector3dc;
 import org.joml.Vector3f;
 import org.lwjgl.system.MemoryUtil;
 import org.slf4j.Logger;
@@ -46,6 +49,13 @@ public final class EntityMotion {
     public static final int LOCATION = 9;
     static final float WORLD = 2.0f;
     static final float HAND = 3.0f;
+    /**
+     * What a ship's block entities draw in the blocks' vertex format (steering wheels, levers and most of Create's models)
+     * can't get the attribute: Iris, Sodium and Colorwheel all count on that format's size. Its mc_Entity has a second
+     * number, though, which the patched pack doesn't use otherwise: it gets this plus the ship's number (see
+     * {@link ObjectMotion#ship}), and only while a pack takes motion vectors. Iris itself writes -1 or a block entity's id from block.properties there, which are never this large.
+     */
+    static final int SHIP_TAG = 22000;
     /** Blocks between frames: a vertex further from where it was is not the same vertex. */
     private static final float MAX_JUMP = 4.0f;
     private static final Logger LOG = LoggerFactory.getLogger("create_galore_bridge");
@@ -78,8 +88,11 @@ public final class EntityMotion {
     private static final Track[] STACK = new Track[MAX_DEPTH];
     private static final boolean[] STACK_HAND = new boolean[MAX_DEPTH];
     private static final boolean[] STACK_SHADOW_PLAYER = new boolean[MAX_DEPTH];
+    private static final int[] STACK_SHIP = new int[MAX_DEPTH];
     private static int depth;
     private static Track current;
+    /** The number of the moving ship whose block entity draws now, 0 for none. */
+    private static int ship;
     /** How many vertices of the cube drawing now within current are still to come. */
     private static int cubeLeft;
     /** The hand's cube drawing now: the hand moves in its own space, so its cubes keep their vertices. */
@@ -160,6 +173,7 @@ public final class EntityMotion {
         cubeLeft = 0;
         cubeMoved = false;
         shadowPlayer = false;
+        ship = 0;
         HandWatch.beginFrame(camera);
     }
 
@@ -171,11 +185,45 @@ public final class EntityMotion {
         cubeTrack = null;
         cubeLeft = 0;
         cubeMoved = false;
+        ship = 0;
     }
 
     /** An entity or block entity starts drawing (relative to the camera). Pair with {@link #end()}. */
     public static void begin(Object thing) {
         push(thing, false);
+    }
+
+    /**
+     * The block entity that just started drawing ({@link #begin}) is on {@code on}, a ship at this pose (see
+     * {@link ObjectMotion#beginShipDraw}): what it draws in the blocks' vertex format goes with the ship.
+     */
+    public static void onShip(Object on, Vector3dc position, Quaterniondc orientation, Vector3dc rotationPoint) {
+        if (current != null && RenderSystem.isOnRenderThread()) {
+            ship = ObjectMotion.ship(on, position, orientation, rotationPoint, camX, camY, camZ);
+        }
+    }
+
+    /** Whether what draws now is on a moving ship, so that {@link #tag} has something to write. */
+    public static boolean tagged() {
+        return ship > 0 && RenderSystem.isOnRenderThread();
+    }
+
+    /**
+     * Writes the ship's number into a vertex Iris has filled: into its mc_Entity at {@code block} if it is in the blocks'
+     * format, or as the item it is part of (iris_Entity's third number, at {@code entity} + 4) if it is in the entities'
+     * or the letters' and is no part of an item. The other one is negative. See {@link #SHIP_TAG}.
+     */
+    public static void tag(long vertex, int block, int entity) {
+        if (block >= 0) {
+            MemoryUtil.memPutShort(vertex + block + 2, (short) (SHIP_TAG + ship));
+        } else if (entity >= 0 && MemoryUtil.memGetShort(vertex + entity + 4) <= 0) {
+            MemoryUtil.memPutShort(vertex + entity + 4, (short) (SHIP_TAG + ship));
+        }
+    }
+
+    /** Where {@code element} is in a vertex of this format, -1 if it has none. */
+    public static int offset(VertexFormat format, VertexFormatElement element) {
+        return format.contains(element) ? format.getOffset(element) : -1;
     }
 
     /**
@@ -199,8 +247,10 @@ public final class EntityMotion {
             STACK[depth] = current;
             STACK_HAND[depth] = handSpace;
             STACK_SHADOW_PLAYER[depth] = shadowPlayer;
+            STACK_SHIP[depth] = ship;
         }
         depth++;
+        ship = 0;
         cubeTrack = null;
         cubeLeft = 0;
         cubeMoved = false;
@@ -233,10 +283,12 @@ public final class EntityMotion {
             current = STACK[depth];
             handSpace = STACK_HAND[depth];
             shadowPlayer = STACK_SHADOW_PLAYER[depth];
+            ship = STACK_SHIP[depth];
             STACK[depth] = null;
         } else {
             current = null;
             shadowPlayer = false;
+            ship = 0;
         }
     }
 

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import dev.creategalore.bridge.dlss.EntityMotion;
+import net.irisshaders.iris.vertices.IrisVertexFormats;
 import org.lwjgl.system.MemoryStack;
 import org.spongepowered.asm.mixin.Dynamic;
 import org.spongepowered.asm.mixin.Final;
@@ -31,6 +32,13 @@ public abstract class BufferBuilderPushMotionMixin {
     @Dynamic("Sodium's VertexBufferWriter.push, which leaves vertexPointer on the last vertex it wrote")
     @Inject(method = "push", at = @At("RETURN"), remap = false)
     private void create_galore_bridge$prevPosPushed(MemoryStack stack, long source, int count, VertexFormat sourceFormat, CallbackInfo ci) {
+        if (count > 0 && EntityMotion.tagged()) {
+            int block = EntityMotion.offset(format, IrisVertexFormats.ENTITY_ELEMENT);
+            int entity = EntityMotion.offset(format, IrisVertexFormats.ENTITY_ID_ELEMENT);
+            for (int i = 0; i < count; i++) {
+                EntityMotion.tag(vertexPointer - (long) i * vertexSize, block, entity);
+            }
+        }
         VertexFormatElement element = EntityMotion.formatElement();
         if (element == null || count <= 0 || !format.contains(element)) {
             return;
