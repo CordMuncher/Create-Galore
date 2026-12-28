@@ -82,7 +82,7 @@
     {
       "type": "modonomicon:text",
       "title": "",
-      "text": "[#](FFFFFF)\ue103[#]() **In depth.** Hull limits can be tuned. Deep Seas has a max depth multiplier that scales every block, and per-block depths are stored in **config/submarine\\_hull.json**. Windows and wooden hatches are the usual weak points, so use pressurized glass and iron hatches. Goggles on a block show its tier."
+      "text": "[#](FFFFFF)\ue103[#]() **In depth.** Hull limits can be tuned. Deep Seas has a max depth multiplier that scales every block, and per-block depths are stored in **config/submarine\\_hull.json**. Windows and wooden hatches are the usual weak points, so use pressurized glass and copper hatches; iron ones hold deeper but need a button on each side. Goggles on a block show its tier."
     },
     {
       "type": "modonomicon:text",

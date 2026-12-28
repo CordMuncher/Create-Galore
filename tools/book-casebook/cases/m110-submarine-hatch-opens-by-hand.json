@@ -1,0 +1,18 @@
+{
+ "title": "The same submarine with a copper hatch facing as its ladder and an Encased Fluid Pipe at the Diffuser is accepted",
+ "from": "2026-12-28 report: a printed submarine had an iron trapdoor nobody could open, and its pipes burst when the Electrolyzer was switched on",
+ "roots": [
+  "R3"
+ ],
+ "kind": "schematic",
+ "schematic": "nautilus",
+ "expect": {
+  "built": true,
+  "has": [
+   "Nothing here stops it working"
+  ],
+  "lacks": [
+   "PROBLEM"
+  ]
+ }
+}

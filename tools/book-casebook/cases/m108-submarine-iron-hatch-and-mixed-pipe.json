@@ -1,0 +1,16 @@
+{
+ "title": "A submarine whose hatch only redstone opens, and whose sea water pipe touches the Oxygen Diffuser, is refused for both",
+ "from": "2026-12-28 report: a printed submarine had an iron trapdoor nobody could open, and its pipes burst when the Electrolyzer was switched on",
+ "roots": [
+  "R3"
+ ],
+ "kind": "schematic",
+ "schematic": "explorer-iron-hatch",
+ "expect": {
+  "built": false,
+  "has": [
+   "no one can open its hatch, the Iron Trapdoor",
+   "also touches the Oxygen Diffuser"
+  ]
+ }
+}

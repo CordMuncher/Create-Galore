@@ -1459,10 +1459,64 @@ final class VehicleCheck {
             if (!net.contains("create:mechanical_pump"))
                 faults.add("no Mechanical Pump moves water into the Electrolyzer at " + xyz(p.pos) + " or oxygen out to the Diffuser");
         }
+        mixedPipes(b, faults);
         if (!diff.isEmpty() && elec.isEmpty() && faults.stream().noneMatch(x -> x.contains("pipes oxygen")))
             faults.add("nothing makes oxygen: add an Electrolyzer");
         notes.add("tell the player to put a Shaft in each Electrolyzer's module slot and switch it on in its screen, and to flip the "
                 + "Diffuser's lever before diving (the sub counts as a submarine only once the Diffuser has air to give)");
+    }
+
+    /** Whether the pipe, pump or valve at pos opens to d. A plain Fluid Pipe joins whatever it touches at the next block update. */
+    private static boolean pipeOpens(Body b, BlockPos pos, Direction d) {
+        BlockState s = b.blocks.get(pos);
+        if (s == null) return false;
+        if (id(s).equals("create:fluid_pipe")) return true;
+        var side = net.minecraft.world.level.block.PipeBlock.PROPERTY_BY_DIRECTION.get(d);
+        if (s.hasProperty(side)) return s.getValue(side);
+        if (s.hasProperty(BlockStateProperties.FACING) && !id(s).endsWith("fluid_valve")) return s.getValue(BlockStateProperties.FACING).getAxis() == d.getAxis();
+        return !s.hasProperty(BlockStateProperties.AXIS) || s.getValue(BlockStateProperties.AXIS) == d.getAxis();
+    }
+
+    /**
+     * A pipe that carries sea water and also opens onto an Oxygen Diffuser: the pump draws the oxygen back out of the
+     * Diffuser, the two fluids meet in that pipe and Create destroys it, about 20 seconds after the Electrolyzer starts.
+     */
+    private static void mixedPipes(Body b, List<String> faults) {
+        java.util.function.Predicate<BlockPos> pipe = p -> {
+            BlockState s = b.blocks.get(p);
+            return s != null && id(s).startsWith("create:") && (id(s).endsWith("pipe") || id(s).equals("create:fluid_valve"));
+        };
+        Set<BlockPos> water = new HashSet<>();
+        ArrayDeque<BlockPos> todo = new ArrayDeque<>();
+        for (Part p : b.parts) {
+            if (p.id.equals("create_submarine:ballast_vent") || p.id.equals("create_submarine:ballast_tank")) todo.add(p.pos);
+        }
+        while (!todo.isEmpty()) {
+            BlockPos p = todo.poll();
+            boolean from = pipe.test(p);
+            BlockState at = b.blocks.get(p);
+            boolean pump = at != null && id(at).equals("create:mechanical_pump");
+            for (Direction d : Direction.values()) {
+                if (from && !pipeOpens(b, p, d) || pump && at.getValue(BlockStateProperties.FACING) != d) continue;
+                BlockPos n = p.relative(d);
+                BlockState s = b.blocks.get(n);
+                if (s == null) continue;
+                // A Mechanical Pump takes water in at its back only and pushes it out ahead.
+                boolean on = pipe.test(n) ? pipeOpens(b, n, d.getOpposite())
+                        : id(s).equals("create:mechanical_pump") && s.getValue(BlockStateProperties.FACING) == d;
+                if (on && water.add(n)) todo.add(n);
+            }
+        }
+        for (BlockPos p : water) {
+            if (!pipe.test(p)) continue;
+            for (Direction d : Direction.values()) {
+                BlockState s = b.blocks.get(p.relative(d));
+                if (s == null || !id(s).equals("create_submarine:oxygene_diffuser") || !pipeOpens(b, p, d)) continue;
+                faults.add("the sea water pipe at " + xyz(p) + " also touches the Oxygen Diffuser at " + xyz(p.relative(d))
+                        + ": water and oxygen meet in it and the pipe bursts soon after the Electrolyzer is switched on. Route it "
+                        + "a block away, or make that one an Encased Fluid Pipe open only along its own run");
+            }
+        }
     }
 
     /** Whether a lever, button, redstone block or torch, or a Redstone Link powers the block at pos. */
@@ -1568,7 +1622,8 @@ final class VehicleCheck {
             }
         }
         double h = surfaceLine(b);
-        boolean hatch = false, high = false;
+        boolean hatch = false;
+        List<BlockPos> high = new ArrayList<>();
         for (Part p : b.parts) {
             if (!(p.state.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock)
                     && !(p.state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock)) continue;
@@ -1582,14 +1637,23 @@ final class VehicleCheck {
             }
             if (out && in) {
                 hatch = true;
-                if (Double.isNaN(h) || p.pos.getY() >= h) high = true;
+                if (Double.isNaN(h) || p.pos.getY() >= h) high.add(p.pos);
             }
         }
-        if (!hatch) faults.add("no way in: give it a hatch, an iron trapdoor (or a door) in the hull, on top for boarding from the "
+        if (!hatch) faults.add("no way in: give it a hatch, a copper trapdoor (or a door) in the hull, on top for boarding from the "
                 + "surface, with a ladder down inside");
-        else if (!high) faults.add(String.format(Locale.ROOT, "its hatch is under the waterline when it is surfaced (the tanks hold "
+        else if (high.isEmpty()) faults.add(String.format(Locale.ROOT, "its hatch is under the waterline when it is surfaced (the tanks hold "
                 + "the waterline at height %.1f), so opening it floods the cabin: put the hatch on top, on a short tower if need be",
                 h - b.minY));
+        else {
+            List<BlockPos> open = high.stream().filter(p -> DoorCheck.works(b.blocks, EmptyBlockGetter.INSTANCE, p)).toList();
+            BlockPos first = (open.isEmpty() ? high : open).getFirst();
+            String it = DoorCheck.name(b.blocks.get(first)) + " at " + xyz(first);
+            if (open.isEmpty()) faults.add("no one gets in or out: no one can open its hatch, the " + it + ": " + DoorCheck.UNLOCK);
+            else if (open.stream().allMatch(p -> DoorCheck.stuck(b.blocks, EmptyBlockGetter.INSTANCE, p)))
+                faults.add("no one climbs out of its hatch, the " + it + ": the ladder ends under it and the rim is a block higher. "
+                        + "Give the trapdoor the same facing as the ladder: open, it then carries the ladder on");
+        }
     }
 
     /**
