@@ -1,9 +1,9 @@
 package dev.creategalore.bridge.trial;
 
+import dev.creategalore.bridge.GuideCleanup;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,7 +28,7 @@ final class TrialKit {
 
     static TrialKit of(Set<String> blocks) {
         TrialKit kit = new TrialKit();
-        kit.hotbar.add(guide());
+        kit.hotbar.add(GuideCleanup.currentGuide());
         kit.hotbar.add(full(Items.COAL_BLOCK));
         kit.add(kit.hotbar, "create:wrench", "create:goggles", "create:super_glue");
         kit.hotbar.add(new ItemStack(Items.WATER_BUCKET));
@@ -62,15 +62,6 @@ final class TrialKit {
         ItemStack stack = new ItemStack(item);
         stack.setCount(stack.getMaxStackSize());
         return stack;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static ItemStack guide() {
-        ItemStack book = new ItemStack(BuiltInRegistries.ITEM.getOptional(ResourceLocation.fromNamespaceAndPath("modonomicon", "modonomicon_red"))
-                .orElse(Items.BOOK));
-        DataComponentType<?> id = BuiltInRegistries.DATA_COMPONENT_TYPE.get(ResourceLocation.fromNamespaceAndPath("modonomicon", "book_id"));
-        if (id != null) book.set((DataComponentType<ResourceLocation>) id, ResourceLocation.fromNamespaceAndPath("create_galore", "field_guide"));
-        return book;
     }
 
     /** Empties the player's hands and hands out the kit. */

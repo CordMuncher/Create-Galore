@@ -5,6 +5,55 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.7.5
+
+### Added
+- Create Galore Bridge 1.218.0. Update the server and every player together.
+
+### Fixed
+- Running thrusters no longer drag the frame rate down near their exhaust. The smoke puffs grew so big that dozens of them each filled the screen, and a shader pack lit every one of them, even those hidden behind others. The exhaust now covers the screen only a few times over; the biggest puffs are thinned out up close, and flames and smoke further away stay as they were.
+
+### Removed
+- Nothing.
+
+## 0.7.4
+
+Cars and other builds that run on burners start after being printed.
+
+### Added
+- Create Galore Bridge 1.217.0. Update the server and every player together.
+
+### Fixed
+- Create Propulsion: a Solid Burner or Liquid Burner placed by a Schematicannon, or printed in the Book's test world, had room for no heat at all. It burned its fuel, stayed cold, and the Stirling Engine on top never turned, so cars and other vehicles built from a schematic never started. Printed burners now heat up like ones placed by hand. Burners that were already printed are repaired by themselves, with their fuel kept, when the area they are in loads.
+
+### Removed
+- Nothing.
+
+## 0.7.2
+
+Turning on shaders no longer throws you off the server.
+
+### Added
+- Create Galore Bridge 1.215.0. Update the server and every player together.
+
+### Fixed
+- Turning on or changing a shader pack while on a server could end in "Timed out" and the main menu. It happened most the first time a pack loaded, when loading takes longest, and with any shader pack. The game went quiet towards the server while it loaded, and the server took the player for gone. It now keeps answering until the shaders are ready, however long that takes. The game still stands still while they load.
+- Create Aeronautics: a shader load of more than 25 seconds could also leave ship movement on a slower connection until you rejoined. It stays on the fast one now.
+
+### Removed
+- Nothing.
+
+## 0.7.1
+
+### Added
+- Create Galore Bridge 1.214.1. Update the server and every player together.
+
+### Fixed
+- The test world for the Book's builds hands you the real Field Guide. In 0.7.0 it was a plain book that couldn't be opened, so nobody could ask the Book for a change in there.
+
+### Removed
+- Nothing.
+
 ## 0.7.0
 
 Close your eyes and try a build out before you gather a single block for it.

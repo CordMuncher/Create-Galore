@@ -101,8 +101,9 @@ public final class GuideCleanup {
         return false;
     }
 
+    /** The Field Guide as its recipe makes it. */
     @SuppressWarnings("unchecked")
-    private static ItemStack currentGuide() {
+    public static ItemStack currentGuide() {
         Item item = BuiltInRegistries.ITEM.get(MODONOMICON_ITEM);
         DataComponentType<ResourceLocation> book =
                 (DataComponentType<ResourceLocation>) BuiltInRegistries.DATA_COMPONENT_TYPE.get(MODONOMICON_BOOK_COMPONENT);
