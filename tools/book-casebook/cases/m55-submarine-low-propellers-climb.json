@@ -97,7 +97,7 @@
    },
    {
     "key": "U",
-    "block": "minecraft:iron_trapdoor[half=bottom,open=false,facing=north]"
+    "block": "minecraft:copper_trapdoor[half=bottom,open=false,facing=south]"
    },
    {
     "key": "V",
