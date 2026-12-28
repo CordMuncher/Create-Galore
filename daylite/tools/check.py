@@ -101,6 +101,8 @@ VARIANTS += [
     ("medium-dh", ["DISTANT_HORIZONS"], "medium", {}),
     ("ultra-up", ["UPSCALING"], "ultra", {}),
     ("low-colored", [], "low", {"COLORED_LIGHT": True}),
+    ("high-lamp-shadows", [], "high", {"LAMP_SHADOWS": True}),
+    ("ultra-plain-light", [], "ultra", {"COLORED_LIGHT": False}),
     ("medium-shade0", ["DISTANT_HORIZONS"], "medium", {"SHADE_QUALITY": "0"}),
     ("low-shade0", [], "low", {"SHADE_QUALITY": "0"}),
     ("medium-mobs", ["DISTANT_HORIZONS"], "medium", {"SHADOW_MOBS": True}),

@@ -28,6 +28,7 @@ const uint grid_mark = 0x43474731u;
 #define PAL_NO_COLLISION (1u << 23u)
 #define PAL_FULL_CUBE (1u << 24u)
 #define PAL_HAS_SHAPE (1u << 25u)
+#define PAL_HOLES (1u << 28u)
 
 const ivec3 grid_size = ivec3(VOX_X, VOX_Y, VOX_X);
 

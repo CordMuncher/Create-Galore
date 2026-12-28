@@ -61,6 +61,11 @@ const float entityShadowDistanceMul = 0.3; // [0.2 0.3 0.4 0.5 0.75 1.0] how far
 #ifdef COLORED_LIGHT
 #endif
 
+// The nearest lamps throw shadows, of whole blocks and of their shapes (lib/lamp_shadow.glsl). Needs COLORED_LIGHT.
+//#define LAMP_SHADOWS
+#ifdef LAMP_SHADOWS
+#endif
+
 // How far off plants still bend (blocks).
 #define SWAY_REACH 96.0 // [48.0 96.0 160.0]
 

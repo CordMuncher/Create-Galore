@@ -310,16 +310,7 @@ void main() {
             strongest += gives * sqr(max3(gives));
         }
     }
-    // Lamps of different colours add up to white, and in a white room that is all there would be. So the strongest at a place
-    // gives it its colour, as a painter would have it, and they mix where they are alike. How bright it is stays the same.
-    // And the eye, which takes amber for white where all the light is amber, sees it as the orange it is beside other
-    // colours: a warm lamp's hue is deepened by as much as the lamps here differ in theirs, and not at all among its like.
-    float bright = max3(direct);
-    vec3 hue = strongest / max(max3(strongest), 1e-12);
-    vec3 off = abs(direct / max(bright, 1e-12) - hue);
-    float warm = clamp(2.0 * (min(hue.r, 2.0 * hue.g) - hue.b), 0.0, 1.0);
-    hue = pow(max(hue, 1e-4), vec3(1.0 + warm * min(5.0 * max(max3(off) - 0.08, 0.0), 1.1)));
-    direct = hue * bright;
+    direct = lamps_together(direct, strongest);
     vec3 back = (around * spreads_on + walls * direct * wall_gives) / 6.0;
     back *= pane != 0u ? glass_colors[pane] : vec3(1.0);
     imageStore(cg_lamps_img, slot, lamps);

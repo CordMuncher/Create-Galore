@@ -1,6 +1,8 @@
-// Coloured light from the lamps (Ultra, or COLORED_LIGHT at any level). It spreads from block to block through the
+// Coloured light from the lamps (High and Ultra, or COLORED_LIGHT at any level). It spreads from block to block through the
 // Bridge's copy of the blocks round you (program/colored_light.csh says how): round pools that mix where they meet, a soft
-// edge behind a wall, a glow round a corner. Whole blocks stop it; a fence casts nothing.
+// edge behind a wall, a glow round a corner. Whole blocks stop it; a fence casts nothing. With LAMP_SHADOWS (Ultra) the
+// surfaces ask for each lamp itself whether they see it, and fences, stairs and cogwheels throw shadows
+// (lib/lamp_shadow.glsl).
 //
 // cg_glow_img holds it fixed to the world: a block keeps its slot (its place modulo the grid) as you move. Its first
 // half along x is the light there, linear, about 1 beside a lantern (a: 0 in a whole block or where nothing is known, else
@@ -117,6 +119,65 @@ vec3 facing_lamps(vec3 scene_pos, vec3 in_front, vec3 face, vec3 n) {
     }
     return faced / all;
 }
+
+#if defined LAMP_SHADOWS && defined LAMPS_CAST
+#include "/lib/lamp_shadow.glsl"
+
+// The light the lamps themselves throw on a surface, each only as far as it is seen from there. The block's words say
+// which lamps there are; how bright each one is comes from the lamp's own block and its distance, not from the light that
+// went round from block to block, so a strip of light behind a gap is as bright as the room it comes from.
+vec3 lamps_in_sight(vec3 scene_pos, vec3 in_front, vec3 face, vec3 n) {
+    vec3 p = scene_pos + cameraPositionFract;
+    ivec3 block = ivec3(floor(in_front + cameraPositionFract));
+    uvec4 lamps = texelFetch(cg_lamps_tex, grid_slot(cameraPositionInt + block), 0);
+    // (The weakest of four may give way to a fifth in the next block, or to none: see facing_lamps.)
+    float left_out = 0.0;
+    if (lamps.w != 0u) {
+        left_out = 1e3;
+        for (int k = 0; k < 4; k++) {
+            vec3 to_lamp = vec3(lamp_offset(lamps[k]) + block) + 0.5 - p;
+            left_out = min(left_out, sort_strength(lamp_sort_of(lamps[k])) * share_seen(lamp_share(lamps[k]))
+                    / (dot(to_lamp, to_lamp) + light_soft_core));
+        }
+    }
+    vec3 sum = vec3(0.0);
+    vec3 strongest = vec3(0.0);
+    for (int k = 0; k < 4 && lamps[k] != 0u; k++) {
+        ivec3 at = block + lamp_offset(lamps[k]);
+        uint entry = grid_word(cameraPositionInt + at) & 0xffffu;
+        uint facts = entry == 0u ? 0u : palette_word(entry, 0u);
+        vec4 lamp = lamp_of(entry, facts);
+        if (lamp.a <= 0.0) {
+            continue;
+        }
+        uint sort = lamp_sort_of(lamps[k]);
+        float share = share_seen(lamp_share(lamps[k]));
+        vec3 to_lamp = vec3(at) + 0.5 - p;
+        float far = max(length(to_lamp), 0.1);
+        vec3 gives = lamp.rgb * glass_colors[lamp_tint(lamps[k])] * (light_brightness(lamp.a) * light_falloff(far, light_reach(lamp.a)));
+        float solid = dot(face, n) > 0.5 ? 0.0 : 2.0; // (a plant: see facing_lamps)
+        float side = min(dot(n, to_lamp), 1.5 * dot(face, to_lamp) + solid * far) / far;
+        side = clamp((side + 0.1) / 1.1, 0.0, 1.0);
+        float seen = share;
+        // Lava is a whole lake of lamps, and a weak light hardly throws a shadow. Far off, a lamp's pool is too faint for one.
+        if (far < 16.0 && sort != SORT_LAVA && sort != SORT_WEAK && max3(gives) * side > 0.002) {
+            // Where its light sits in its block; of a block that shines as a whole, the point nearest to here.
+            bool whole = (facts & PAL_FULL_CUBE) != 0u;
+            uint w = palette_word(entry, 3u);
+            vec3 spot = whole ? clamp(p, vec3(at) - 0.01, vec3(at) + 1.01)
+                              : vec3(at) + vec3(uvec3(w, w >> 6u, w >> 12u) & 63u) / 32.0;
+            seen = mix(lamp_seen(p + face * 0.02, spot, at, whole ? 0.4 : 0.2), share, smoothstep(12.0, 16.0, far));
+        }
+        // A little of it gets everywhere off the things round about, else a shadow on a dark floor is a hole.
+        seen = side * mix(seen, 1.0, 0.03 * share);
+        float weak = sort_strength(sort) * share / (far * far + light_soft_core);
+        gives *= mix(seen, 0.5 * share, clamp(0.9 * left_out / max(weak, 1e-6), 0.0, 0.9));
+        sum += gives;
+        strongest += gives * sqr(max3(gives));
+    }
+    return lamps_together(sum, strongest);
+}
+#endif
 #endif
 
 // How bright the coloured light is laid down: 4 would be Vector's for a lamp in full view. A little less, for the walls'
@@ -136,8 +197,9 @@ vec3 lamp_by_level(float level, vec3 n) {
 }
 
 // The lamps' light on a surface, on the scale lib/lighting.glsl takes it (LightParts.block). face: the way its block's
-// side looks, n: with its relief; level: Minecraft's block light there (0..1).
-vec3 lamps_on(vec3 scene_pos, vec3 face, vec3 n, float level) {
+// side looks, n: with its relief; level: Minecraft's block light there (0..1). shadows: what stands before the lamps shows
+// (LAMP_SHADOWS; never on the hand, where a shadow only gets in the way).
+vec3 lamps_on(vec3 scene_pos, vec3 face, vec3 n, float level, bool shadows) {
     vec3 light = 4.0 * compress_light(lamp_by_level(level, n));
 #if defined COLORED_LIGHT_HERE
     vec3 at = scene_pos + face * 0.6;
@@ -146,15 +208,23 @@ vec3 lamps_on(vec3 scene_pos, vec3 face, vec3 n, float level) {
     if (colored.a > 0.0) {
         // What comes from the lamps themselves falls by the way the surface faces them, what has been round the room
         // everywhere alike.
-        vec3 relief = mix(facing_lamps(scene_pos, at, face, n), vec3(0.85), from_walls);
-        light = mix(light, lamps_level * compress_light(colored.rgb * relief), colored.a);
+        vec3 seen;
+#if defined LAMP_SHADOWS && defined LAMPS_CAST
+        if (shadows) {
+            seen = lamps_in_sight(scene_pos, at, face, n) + colored.rgb * (0.7 * from_walls);
+        } else
+#endif
+        {
+            seen = colored.rgb * mix(facing_lamps(scene_pos, at, face, n), vec3(0.85), from_walls);
+        }
+        light = mix(light, lamps_level * compress_light(seen), colored.a);
     }
 #endif
     return light;
 }
 
 vec3 lamps_on(vec3 scene_pos, vec3 n, float level) {
-    return lamps_on(scene_pos, n, n, level);
+    return lamps_on(scene_pos, n, n, level, false);
 }
 
 // The lamps' light in the air at a place (scene space): linear, in their own colours, about 1 beside a lantern, 0 where

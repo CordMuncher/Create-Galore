@@ -35,7 +35,7 @@ shadow map only by drawing less (a shorter shadow distance, or no shadow map).
 | Sun | the lie of the land, clouds, Minecraft's sky light | shadow map, 64 blocks | sharper, 80 blocks, soft edges | finest, 96 blocks |
 | Shade | what lies round each place: sky, bounce light, soft shadows | the same, quicker | the same | the same |
 | Corners | Minecraft's smooth lighting | from the depth buffer | the same | finer |
-| Lamps | Minecraft's light in amber | the same | each lamp's own colour, mixing, round corners | the same, on water too |
+| Lamps | Minecraft's light in amber | the same | each lamp's own colour, mixing, round corners | the same, and blocks, fences, stairs and cogwheels throw shadows in it |
 | Clouds | the same clouds, shapes and light | surer outlines | finer heaps close by, each in the shade of the next | the surest outlines |
 | Water | waves, sky, wakes, foam, wash; its colour laid over what is under it | bends what is under it | mirrors the shore | finer, further |
 | Surfaces | colour | gloss, wet ground | relief, puddles | shiny things mirror |
@@ -61,8 +61,9 @@ and foam; the hours, the sky, the haze and the grade are the painted daylight's.
    out the inside of a boat itself: Iris holds back the mask Minecraft has for it.)
 7. The hand-off to DLSS or FSR (`program/dlss.fsh`), then bloom and the final grade.
 
-Rays go through the blocks in step 3 only: two dozen for each cell of 2 blocks, a few thousand cells a frame, never one for a
-pixel or a lamp. The coloured light of High and Ultra spreads from block to block: whole blocks stop it, a fence doesn't.
+Rays go through the blocks in step 3, two dozen for each cell of 2 blocks, a few thousand cells a frame, and on Ultra in step 5
+for the lamps' shadows, below. The coloured light of High and Ultra spreads from block to block: whole blocks stop it, a
+fence doesn't.
 Both read the Bridge's copy of the blocks round you, 96 x 64 x 96 of them.
 
 That coloured light (`program/colored_light.csh`) is a box of 96 x 64 x 96 blocks round the camera. Each block keeps its four
@@ -74,6 +75,13 @@ each frame, and those round which nothing changes sleep. `lib/colored_light.glsl
 Where lamps of different colours meet, the strongest at a place gives it its colour, else they would add up to white. Glints on
 polished floors come from the sixteen lamps nearest you, not from a block's four: those change from block to block, and a glint
 would be cut there.
+
+On Ultra (`LAMP_SHADOWS`) each surface asks the lamps its block knows of whether it sees them: one walk from block to block to
+each, sixteen blocks at most, that tests whole blocks and the boxes of a shape (`lib/lamp_shadow.glsl`). A lamp in sight gives what
+its distance says, not what came round from block to block, so light through a gap is as bright as the room it comes from. The
+edges are soft by how deep the ray goes into what stands in the way, so there is nothing to smooth from frame to frame. Mobs,
+ships and turning machines throw no shadow in lamplight, and grates and bars half of one. In the rig a room with one lamp takes the light
+pass a fifth longer, a cabin with several about half: by the table above some 0.1 ms. By day, away from lamps, next to nothing.
 
 ## What a frame costs
 

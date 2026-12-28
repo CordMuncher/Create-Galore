@@ -3,6 +3,7 @@
 
 #include "/lib/settings.glsl"
 #define READ_COLORED_LIGHT
+#define LAMPS_CAST
 #define READ_SURROUNDINGS
 #include "/lib/gbuffer_read.glsl"
 #include "/lib/light.glsl"
@@ -76,7 +77,7 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     }
 #endif
     LightParts parts;
-    parts.block = lamps_on(scene, s.face, n, s.block) * lit_room(dist, vec2(s.block, s.sky), g_night);
+    parts.block = lamps_on(scene, s.face, n, s.block, true) * lit_room(dist, vec2(s.block, s.sky), g_night);
 #ifdef HAND_LIGHT
     parts.block = max(parts.block, held_light_on(dist, n, v));
 #endif

@@ -122,4 +122,18 @@ vec3 lamp_hue(uint word) {
     return sort_hues[lamp_sort_of(word)] * glass_colors[lamp_tint(word)];
 }
 
+// The light of a place's lamps together. sum: all of it; strongest: the same, each lamp weighed by its own strength twice.
+// Lamps of different colours add up to white, and in a white room that is all there would be. So the strongest at a place
+// gives it its colour, as a painter would have it, and they mix where they are alike. How bright it is stays the same.
+// And the eye, which takes amber for white where all the light is amber, sees it as the orange it is beside other
+// colours: a warm lamp's hue is deepened by as much as the lamps here differ in theirs, and not at all among its like.
+vec3 lamps_together(vec3 sum, vec3 strongest) {
+    float bright = max3(sum);
+    vec3 hue = strongest / max(max3(strongest), 1e-12);
+    vec3 off = abs(sum / max(bright, 1e-12) - hue);
+    float warm = clamp(2.0 * (min(hue.r, 2.0 * hue.g) - hue.b), 0.0, 1.0);
+    hue = pow(max(hue, 1e-4), vec3(1.0 + warm * min(5.0 * max(max3(off) - 0.08, 0.0), 1.1)));
+    return hue * bright;
+}
+
 #endif
