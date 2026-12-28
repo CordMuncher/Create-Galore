@@ -61,6 +61,24 @@ float in_hull(vec3 q, out float surface) {
     return inside;
 }
 
+// How much of Minecraft's block light counts aboard: a level says how far off a lamp is but not on which side, and a
+// surface seldom faces it square on.
+const float aboard_share = 0.7;
+
+// How surely a point (scene space) is aboard one of these ships, under its deck or up to a few blocks over it: 0 no .. 1.
+// The block copy knows neither the ship nor its lamps, so there Minecraft's own light has to say what those give.
+float on_board(vec3 q) {
+    float on = 0.0;
+    for (int i = 0; i < min(cg_wake_count, 8); i++) {
+        mat4 m = mover(i);
+        vec3 from_middle = q - m[0].xyz;
+        if (m[3].w > 0.0 && from_middle.y > -m[1].w - 0.5) {
+            on = max(on, (1.0 - smoothstep(0.0, 0.5, outline_distance(from_middle.xz, m))) * (1.0 - smoothstep(6.0, 8.0, from_middle.y)));
+        }
+    }
+    return on;
+}
+
 // How surely a look from a point aboard a ship (scene space) along r ends on that ship's own deck or floor: 0 no .. 1
 // yes, and where the sea's surface is round it (surface, scene space). The copy of the world holds no ship, so a cabin's
 // polished wall mirrored the sea bed straight through the floor. The list doesn't say how high a ship's sides are: most

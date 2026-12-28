@@ -94,7 +94,7 @@ ScreenHit screen_reflect(vec3 view_start, vec3 view_dir, int steps, float longes
                 h.fade = smoothstep(0.0, 0.08, min(edge.x, edge.y));
                 h.color = textureLod(colortex5, buv * size / window_size(), 0.0).rgb;
                 h.dist = distance(b, view_start);
-                h.material = int(texelFetch(colortex1, ivec2(buv * size), 0).a * 255.0 + 0.5);
+                h.material = int(texelFetch(colortex1, ivec2(buv * size), 0).a * 255.0 + 0.5) & (SURFACE_ABOARD - 1);
                 h.pos = b;
                 return h;
             }

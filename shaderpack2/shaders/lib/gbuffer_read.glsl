@@ -41,7 +41,9 @@ Surface read_surface(ivec2 texel) {
     vec4 l = texelFetch(colortex3, texel, 0);
     vec4 m = texelFetch(colortex4, texel, 0);
     s.albedo = srgb_to_linear(a.rgb);
-    s.material = int(a.a * 255.0 + 0.5);
+    int what = int(a.a * 255.0 + 0.5);
+    s.material = what & (SURFACE_ABOARD - 1);
+    s.aboard = what >= SURFACE_ABOARD;
     s.normal = decode_normal(n.xy);
     s.face = decode_normal(n.zw);
     s.block = l.x;

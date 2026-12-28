@@ -17,6 +17,7 @@
 #include "/lib/lighting.glsl"
 #include "/lib/eyes.glsl"
 #include "/lib/voxel_sample.glsl"
+#include "/lib/movers.glsl"
 
 #ifdef HAND_LIGHT
 uniform int heldItemId;  // item.properties: a light's number, as in block.properties
@@ -53,6 +54,10 @@ vec3 hand_light(vec3 n, vec2 levels, float glow) {
     }
     LightParts parts;
     parts.block = mix(vanilla_block_light(levels.x), block.rgb * 4.0, fade * block.a);
+    if (levels.x > 0.0) {
+        // A ship's own lamps, held back further: in a dim cabin a whole arm all in one warm tone sticks out.
+        parts.block = max(parts.block, vanilla_block_light(levels.x) * (0.6 * aboard_share * on_board(vec3(0.0))));
+    }
 #ifdef HAND_LIGHT
     parts.block = max(parts.block, max(held_glow(heldItemId, heldBlockLightValue),
                                        held_glow(heldItemId2, heldBlockLightValue2)));

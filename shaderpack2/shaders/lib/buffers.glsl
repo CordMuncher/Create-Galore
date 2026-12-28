@@ -69,6 +69,8 @@ const vec4 shadowcolor1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 #define MAT_MACHINE 8  // Create's machines through Colorwheel
 #define MAT_SNOW 9
 
+#define SURFACE_ABOARD 128 // added to the material in colortex1's alpha for a ship's blocks
+
 // colortex5's alpha where a mob or a boat is (1 on anything else, 0 on the sky): the programs that draw the world can't
 // read the G-buffer's first four buffers under Iris, and water asks what lies right under it.
 #define SCENE_ENTITY 0.5
@@ -76,6 +78,7 @@ const vec4 shadowcolor1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 struct Surface {
     vec3 albedo;    // linear
     int material;
+    bool aboard;    // a ship's block: neither it nor the ship's lamps are in the block copy
     vec3 normal;    // the texture's, world space
     vec3 face;      // the face's
     float block;    // Minecraft's block light, 0..1

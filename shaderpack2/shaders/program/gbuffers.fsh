@@ -35,6 +35,7 @@ flat in int v_block;
 flat in float v_emission;
 #if defined PROGRAM_TERRAIN
 in vec4 v_plant; // plants and leaves: the way they are lit from, and how deep in the plant this is (see gbuffers.vsh)
+flat in float v_aboard;
 #endif
 
 #ifdef COLORWHEEL
@@ -113,7 +114,6 @@ layout(location = 4) out vec4 out_motion;
 #if defined PROGRAM_TERRAIN && defined WET_GROUND
 #define RAIN_ON_GROUND
 #include "/lib/waves.glsl"
-uniform mat4 cg_object_motion; // set while Sable draws a ship (see gbuffers.vsh)
 #endif
 #endif
 
@@ -204,7 +204,7 @@ void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n
     float wet = g_water.w * rain_reach(v_light.y, face);
     if (wet > 0.0) {
         float pool = 0.0;
-        if (face.y > 0.9 && kind.pools > 0.0 && cg_object_motion[3][3] == 0.0) {
+        if (face.y > 0.9 && kind.pools > 0.0 && v_aboard < 0.5) {
             vec2 world = vec2(cameraPositionInt.xz & 0xffff) + (cameraPositionFract.xz + v_scene_pos.xz);
             pool = puddle_at(world, wet, clamp(v_ao, 0.0, 1.0), -stands, kind.pools);
         }
@@ -316,7 +316,7 @@ void main() {
         albedo *= mix(vec3(1.0), vec3(0.84, 0.92, 0.98), deep * (1.0 - pink));
     }
 #endif
-    float glow = glow_of(srgb_to_linear(albedo), v_block, v_emission);
+    float glow = glow_of(srgb_to_linear(albedo), v_block, v_emission * 15.0);
 #if defined PROGRAM_TERRAIN
     far_lamp_look(v_block, length(v_scene_pos), albedo, glow);
     if (v_block == BLOCK_LIGHT + KIND_LAVA) {
@@ -343,6 +343,9 @@ void main() {
     }
 #endif
 
+#if defined PROGRAM_TERRAIN
+    material += v_aboard > 0.5 ? SURFACE_ABOARD : 0;
+#endif
     out_albedo = vec4(albedo, float(material) / 255.0);
     out_normal = vec4(encode_normal(lit_from), encode_normal(face));
     out_light = vec4(light_levels(), shade, glow);

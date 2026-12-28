@@ -25,7 +25,6 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
 const ivec3 workGroups = ivec3(VOX_GROUPS_X, VOX_GROUPS_Y, VOX_GROUPS_X);
 const int look_frames = 128;
 
-uniform float frameTimeCounter;
 uniform int frameCounter;
 
 layout(r32ui) uniform uimage3D cg_vox_img; // read too: what changed since last frame
@@ -95,12 +94,6 @@ bool add_light(ivec3 world, uint entry, int kind, float level, out uint key) {
     } else {
         uint at = palette_word(entry, 3u);
         local = vec3(uvec3(at, at >> 6u, at >> 12u) & 63u) / 32.0;
-        if (kind == 25) {
-            // A nether portal's light drifts slowly about its block, as its swirl does.
-            vec3 h = hash33(uvec3(world + 4096));
-            float t = frameTimeCounter;
-            local += 0.12 * vec3(sin(t * 0.9 + h.x * TAU), sin(t * 0.7 + h.y * TAU), sin(t * 0.8 + h.z * TAU));
-        }
         local = clamp(local, 0.03, 0.97);
     }
     vec4 listed = light_kind(kind);
@@ -153,9 +146,6 @@ uint classify(ivec3 world, uint grid) {
                 s_keys[at] = key;
             }
         }
-        if (kind == 25) {
-            atomicOr(s_changed, 1u); // a nether portal's light drifts about its block (add_light): never still
-        }
         return word | VOX_LIGHT;
     }
     if (fluid && (walk_through || id == BLOCK_WATER)) {
@@ -185,6 +175,51 @@ uint classify(ivec3 world, uint grid) {
     return word | VOX_SOLID | ((p0 & PAL_FULL_CUBE) != 0u && !holes ? 0u : VOX_PART) | (holes ? VOX_HOLES : 0u);
 }
 
+// Whether two packed colours are alike. (A switched machine's texture may differ by a pixel or two.)
+bool colors_alike(uint a, uint b) {
+    const uvec4 at = uvec4(0u, 8u, 16u, 24u);
+    ivec4 way = abs(ivec4((uvec4(a) >> at) & 255u) - ivec4((uvec4(b) >> at) & 255u));
+    return max(max(way.x, way.y), max(way.z, way.w)) <= 12;
+}
+
+// Whether light takes two words' blocks for the same: what is worked out again when a block changes (program/sdf.csh,
+// voxel_light.csh, gi.csh: everything up to three tiles away, for half a second) needn't be for these two. Smog drifting
+// from a chimney, growing crops, redstone wire and most of what a machine switches change some block every few frames at
+// a busy base, and with each of them counted the light there never rested, at several milliseconds a frame.
+bool same_to_light(uint a, uint b) {
+    const uint stops = VOX_SOLID | VOX_SEE | VOX_WATER | VOX_LIGHT | VOX_PART | VOX_LEAVES | VOX_HOLES;
+    if (((a ^ b) & (stops | VOX_KNOWN)) != 0u) {
+        return false;
+    }
+    if ((a & stops) == 0u) {
+        return true; // light goes through both as through air
+    }
+    uint was = a & VOX_ENTRY;
+    uint now = b & VOX_ENTRY;
+    if (!colors_alike(palette_word(was, 1u), palette_word(now, 1u))) {
+        return false; // they throw back or let through another colour
+    }
+    if ((a & VOX_LIGHT) != 0u) {
+        // Lights are the same by their kind and strength, their place in the block and their own colour (add_light): a
+        // fire that ages, lava that flows on.
+        return ((palette_word(was, 0u) ^ palette_word(now, 0u)) & 0xfffffu) == 0u
+                && ((palette_word(was, 3u) ^ palette_word(now, 3u)) & 0x3ffffu) == 0u
+                && colors_alike(palette_word(was, 2u), palette_word(now, 2u));
+    }
+    if ((a & VOX_PART) != 0u) {
+        uint n = palette_box_count(was);
+        if (palette_box_count(now) != n || ((a & VOX_HOLES) != 0u && hole_table(was) != hole_table(now))) {
+            return false;
+        }
+        for (uint i = 0u; i < n; i++) {
+            if (palette_word(was, 4u + i) != palette_word(now, 4u + i)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 void main() {
     ivec3 tile = ivec3(gl_WorkGroupID);
     ivec3 cell = vox_box_lo() + tile * 8 + ivec3(gl_LocalInvocationID);
@@ -210,8 +245,8 @@ void main() {
         atomicOr(s_see, 1u);
     }
     // What changed since last frame, but for the sky light (no use to the block light): a block placed, broken or
-    // turned, or the slot taken by a block the box has just reached.
-    if (((was ^ word) & ~(15u << VOX_SKY_SHIFT)) != 0u) {
+    // turned, if light can tell, or the slot taken by a block the box has just reached.
+    if (((was ^ word) & ~(15u << VOX_SKY_SHIFT)) != 0u && !(vox_was_in_box(cell, 0) && same_to_light(was, word))) {
         atomicOr(s_changed, 1u);
     }
     if (was != word) {

@@ -40,8 +40,13 @@ void main() {
         if (pushed || dot(vs_scene, vs_scene) < shadow_sway_reach * shadow_sway_reach) {
             // A ship's blocks don't stand on the world's grid.
             vec3 off_grid = abs(fract(vs_scene + to_middle + cameraPositionFract) - 0.5);
+            bool aboard = max3(off_grid) > 0.004;
+            float sky = clamp(gl_MultiTexCoord1.y / 240.0, 0.0, 1.0);
+            if (number == BLOCK_LEAVES) {
+                sky = leaf_sky(vs_scene, sky, aboard);
+            }
             vec3 moved = plant_offset(number, vs_scene, to_middle, mat3(shadowModelViewInverse) * (gl_NormalMatrix * gl_Normal),
-                                      clamp(gl_MultiTexCoord1.y / 240.0, 0.0, 1.0), max3(off_grid) > 0.004,
+                                      sky, aboard,
                                       shadow_sway_reach, frameTimeCounter,
                                       gust_at(plant_gust_place(number, vs_scene, to_middle), frameTimeCounter),
                                       pushed ? wash_at(foot) : vec3(0.0), pushed ? crowd_at(foot) : vec3(0.0));
