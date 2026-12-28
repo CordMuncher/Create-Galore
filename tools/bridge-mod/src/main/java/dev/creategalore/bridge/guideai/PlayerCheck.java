@@ -61,7 +61,7 @@ final class PlayerCheck {
     }
 
     /** Where a player can be: feet in {@code cell} on a floor at {@code top}, or holding a ladder there. */
-    private record Node(BlockPos cell, double top, boolean climb, boolean ground) {
+    record Node(BlockPos cell, double top, boolean climb, boolean ground) {
         Vec3 eye() {
             return new Vec3(cell.getX() + 0.5, top + EYE, cell.getZ() + 0.5);
         }
@@ -73,7 +73,7 @@ final class PlayerCheck {
     }
 
     /** The blocks of a model as a world of their own, air everywhere else. */
-    private record Cells(Map<BlockPos, BlockState> blocks) implements BlockGetter {
+    record Cells(Map<BlockPos, BlockState> blocks) implements BlockGetter {
         @Override
         public BlockEntity getBlockEntity(BlockPos pos) {
             return null;
@@ -178,22 +178,7 @@ final class PlayerCheck {
         final double ground = low - (parks && blocks.entrySet().stream().anyMatch(e -> e.getKey().getY() == low
                 && id(e.getValue()).equals("offroad:wheel_mount")) ? VehicleCheck.WHEEL_FOOT : 0);
 
-        Map<BlockPos, Node> aboard = new HashMap<>();
-        for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
-            BlockPos p = e.getKey();
-            if (climbs(e.getValue())) aboard.put(p, new Node(p, p.getY(), true, false));
-            BlockPos cell = p.above();
-            if (aboard.containsKey(cell)) continue;
-            Double top = VehicleCheck.footing(blocks, getter, Vec3.atBottomCenterOf(cell).add(0, 0.25, 0));
-            // A slab or the low side of a slope: they stand on the highest of it under their feet.
-            if (top == null && under(getter, p, e.getValue()) >= 0.4) top = p.getY() + Math.min(1, under(getter, p, e.getValue()));
-            if (top == null || top < cell.getY() - 0.6 || top > cell.getY() + 0.25) continue;
-            if (!free(blocks, getter, cell, top, top + HEIGHT)) {
-                top = Math.max(top, p.getY() + Math.min(1, under(getter, p, e.getValue())));
-                if (!free(blocks, getter, cell, top, top + HEIGHT)) continue;
-            }
-            aboard.put(cell, new Node(cell, top, false, false));
-        }
+        Map<BlockPos, Node> aboard = standing(blocks, getter);
         // Landed, it rests on its lowest blocks: the ground's top is their bottom, and a player can stand anywhere
         // around and under it that leaves room.
         Map<BlockPos, Node> landed = new HashMap<>(aboard);
@@ -322,6 +307,27 @@ final class PlayerCheck {
         }
     }
 
+    /** Every place on the build itself where a player can stand, or hold a ladder. */
+    static Map<BlockPos, Node> standing(Map<BlockPos, BlockState> blocks, BlockGetter getter) {
+        Map<BlockPos, Node> aboard = new HashMap<>();
+        for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
+            BlockPos p = e.getKey();
+            if (climbs(e.getValue())) aboard.put(p, new Node(p, p.getY(), true, false));
+            BlockPos cell = p.above();
+            if (aboard.containsKey(cell)) continue;
+            Double top = VehicleCheck.footing(blocks, getter, Vec3.atBottomCenterOf(cell).add(0, 0.25, 0));
+            // A slab or the low side of a slope: they stand on the highest of it under their feet.
+            if (top == null && under(getter, p, e.getValue()) >= 0.4) top = p.getY() + Math.min(1, under(getter, p, e.getValue()));
+            if (top == null || top < cell.getY() - 0.6 || top > cell.getY() + 0.25) continue;
+            if (!free(blocks, getter, cell, top, top + HEIGHT)) {
+                top = Math.max(top, p.getY() + Math.min(1, under(getter, p, e.getValue())));
+                if (!free(blocks, getter, cell, top, top + HEIGHT)) continue;
+            }
+            aboard.put(cell, new Node(cell, top, false, false));
+        }
+        return aboard;
+    }
+
     /** Can a player climb aboard from the ground the vehicle has landed on, and walk to the helm? */
     private static void boarding(Map<BlockPos, BlockState> blocks, BlockGetter getter, Map<BlockPos, Node> landed, Set<Node> crew,
                                  Set<Node> helm, List<BlockPos> seats, double groundY, List<String> faults) {
@@ -380,16 +386,23 @@ final class PlayerCheck {
      * Every place a player gets to from {@code start} (or, {@code back}, every place they get to {@code start} from):
      * stepping and jumping up to 1.25 between neighbouring places with room to pass, dropping up to 3.5, and climbing.
      */
-    private static Set<Node> walk(Map<BlockPos, BlockState> blocks, BlockGetter getter, Map<BlockPos, Node> nodes, Set<Node> start,
+    static Set<Node> walk(Map<BlockPos, BlockState> blocks, BlockGetter getter, Map<BlockPos, Node> nodes, Set<Node> start,
                                   boolean back) {
-        Set<Node> seen = new HashSet<>(start);
+        return steps(blocks, getter, nodes, start, back).keySet();
+    }
+
+    /** As {@link #walk}, with how many moves each place takes. */
+    static Map<Node, Integer> steps(Map<BlockPos, BlockState> blocks, BlockGetter getter, Map<BlockPos, Node> nodes, Set<Node> start,
+                                    boolean back) {
+        Map<Node, Integer> seen = new HashMap<>();
+        for (Node n : start) seen.put(n, 0);
         ArrayDeque<Node> todo = new ArrayDeque<>(start);
         while (!todo.isEmpty()) {
             Node a = todo.poll();
             for (Node b : near(nodes, a)) {
-                if (seen.contains(b)) continue;
+                if (seen.containsKey(b)) continue;
                 if (back ? !step(blocks, getter, b, a) : !step(blocks, getter, a, b)) continue;
-                seen.add(b);
+                seen.put(b, seen.get(a) + 1);
                 todo.add(b);
             }
         }
@@ -475,7 +488,7 @@ final class PlayerCheck {
     }
 
     /** Whether a player about the parked vehicle at {@code n} can click {@code target}, standing or crouched, its doors and hatches open. */
-    private static boolean clicks(Map<BlockPos, BlockState> blocks, BlockGetter getter, Node n, BlockPos target, double groundY) {
+    static boolean clicks(Map<BlockPos, BlockState> blocks, BlockGetter getter, Node n, BlockPos target, double groundY) {
         for (double down : new double[] {0, CROUCH})
             for (double dx = -0.3; dx <= 0.31; dx += 0.3)
                 for (double dz = -0.3; dz <= 0.31; dz += 0.3)

@@ -14,19 +14,21 @@ import net.minecraft.world.item.Items;
 
 /**
  * What a player finds in their hands in the test world: the Field Guide, the way out, a wrench, goggles and glue, and
- * fuel for whatever the build burns. It never runs out, since a used stack is topped up a moment later, and none of it
+ * fuel for whatever the build burns, the parts its own steps ask for, and Scaffolding. It never runs out, since a used stack is topped up a moment later, and none of it
  * ever leaves.
  */
 final class TrialKit {
     /** The way out sits in the last slot of the hotbar. */
     static final int WAKE_SLOT = 8;
+    /** Slots of the pack left free, for what the player picks up (a broken-off Physics Assembler, say). */
+    private static final int KEPT_FREE = 6;
 
     private final List<ItemStack> hotbar = new ArrayList<>(), pack = new ArrayList<>();
 
     private TrialKit() {
     }
 
-    static TrialKit of(Set<String> blocks) {
+    static TrialKit of(Set<String> blocks, String words) {
         TrialKit kit = new TrialKit();
         kit.hotbar.add(GuideCleanup.currentGuide());
         kit.hotbar.add(full(Items.COAL_BLOCK));
@@ -35,6 +37,7 @@ final class TrialKit {
         // With it on them the exact warmth of the air shows beside the hotbar.
         kit.add(kit.hotbar, "cold_sweat:thermometer");
         List<ItemStack> fuel = new ArrayList<>();
+        for (String id : TrialParts.taken(blocks)) kit.add(fuel, id);
         if (blocks.stream().anyMatch(TrialKit::burnsLiquid)) {
             fuel.add(new ItemStack(Items.LAVA_BUCKET));
             kit.add(fuel, "tfmg:gasoline_bucket", "tfmg:diesel_bucket", "tfmg:kerosene_bucket", "tfmg:lpg_bucket");
@@ -46,7 +49,33 @@ final class TrialKit {
         for (ItemStack s : fuel) (kit.hotbar.size() < WAKE_SLOT ? kit.hotbar : kit.pack).add(s);
         kit.pack.add(full(Items.COAL));
         kit.pack.add(full(Items.COAL_BLOCK));
+        // To get at whatever sits high, and to take the build apart again once its own assembler is broken off.
+        kit.pack.add(full(Items.SCAFFOLDING));
+        kit.add(kit.pack, "simulated:physics_assembler");
+        kit.more(words, blocks);
         return kit;
+    }
+
+    /** Adds what the Book's words about the build name, as far as there is room; returns the pack slots it filled. */
+    List<Integer> more(String words, Set<String> blocks) {
+        List<Integer> added = new ArrayList<>();
+        for (Item item : TrialParts.named(words, blocks)) {
+            if (pack.size() >= Inventory.INVENTORY_SIZE - Inventory.getSelectionSize() - KEPT_FREE) break;
+            if (item == Trials.WAKE_UP.get() || hotbar.stream().anyMatch(s -> s.is(item)) || pack.stream().anyMatch(s -> s.is(item))) continue;
+            added.add(pack.size());
+            pack.add(full(item));
+        }
+        return added;
+    }
+
+    /** The Book named something else while the player is in there: into their pack with it. */
+    void hand(ServerPlayer player, String words, Set<String> blocks) {
+        for (int i : more(words, blocks)) {
+            Inventory inv = player.getInventory();
+            int slot = Inventory.getSelectionSize() + i;
+            if (inv.getItem(slot).isEmpty()) inv.setItem(slot, pack.get(i).copy());
+            else inv.add(pack.get(i).copy());
+        }
     }
 
     private static boolean burnsLiquid(String id) {

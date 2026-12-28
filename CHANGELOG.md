@@ -5,6 +5,25 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.7.9
+
+The test world for the Book's builds hands you every part and lets you climb aboard.
+
+### Added
+- Create Galore Bridge 1.222.0. Update the server and every player together.
+- Test world: a build you can't get into from where you stand now has a staircase to its way in, such as a submarine's hatch. It goes away once the build is assembled. An iron hatch at the way in stands open, and a Lever to shut it is in your inventory.
+- Test world: Scaffolding and a spare Physics Assembler are in your inventory.
+- Ask the Book: the steps for submarines and larger boats say how to get aboard a freshly printed one, which hangs above the water until it is assembled.
+
+### Fixed
+- Test world: what the book's steps tell you to add by hand, such as the Shaft for a submarine's Electrolyzer, is in your inventory now. That goes for later answers on the same page too.
+- Test world: the dock has ladders in its edge, so you can climb back up after falling into the water.
+- Test world: a build drawn with empty space under it stands on the ground instead of hovering over it.
+- "The underground air is calm" no longer comes up while you swim in the sea or stand under open sky. It shows only with ground overhead, and "You return to the surface" no longer follows every swim.
+
+### Removed
+- Nothing.
+
 ## 0.7.8
 
 A fix for walls of random block textures that hung in the air near Create machines and went away when you moved.
