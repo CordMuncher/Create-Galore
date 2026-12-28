@@ -33,6 +33,12 @@ import org.slf4j.LoggerFactory;
  * draws them ({@link #cube}): a part shown or hidden (Fresh Animations' blinking eyes, a sheared sheep) changes how
  * many vertices come before the rest of the model, and counted together every vertex after it would be matched to
  * another one's place last frame, a motion of up to a block for that frame.
+ *
+ * A cube's vertices never change, only the pose it is drawn with. So nothing is kept for each of its vertices: the pose
+ * is kept, and the way from this frame's pose back to last frame's takes all of them to where they were. A cube whose
+ * pose stands still in the world (a closed chest, a sign, a mob waiting for something) needs no motion of its own: its
+ * vertices say not known, and the pack's reprojection gives them the camera's, which is the same thing. A base is full of
+ * those. It is asked anew every frame against the frame before, so the frame a lid starts to lift already carries its motion.
  */
 public final class EntityMotion {
     public static final String ATTRIBUTE = "cg_prev_pos";
@@ -74,9 +80,19 @@ public final class EntityMotion {
     private static final boolean[] STACK_SHADOW_PLAYER = new boolean[MAX_DEPTH];
     private static int depth;
     private static Track current;
-    /** The cube drawing now within current, and how many of its vertices are still to come. */
-    private static Track cubeTrack;
+    /** How many vertices of the cube drawing now within current are still to come. */
     private static int cubeLeft;
+    /** The hand's cube drawing now: the hand moves in its own space, so its cubes keep their vertices. */
+    private static Track cubeTrack;
+    /** The cube drawing now moved in the world, and {@link #BACK} takes its vertices to where they were. */
+    private static boolean cubeMoved;
+    private static final Matrix4f BACK = new Matrix4f();
+    private static final Matrix4f BEFORE = new Matrix4f();
+    /**
+     * A cube stands still if it moved by less than this part of its distance, a few hundredths of a pixel at most: more than
+     * rounding makes of a position relative to a flying camera, and less than anyone could see.
+     */
+    private static final float STILL = 1.0e-5f;
     private static boolean handSpace;
     /** dlaaCubeMotion (testing): false counts a model's cubes together with the rest, as before. */
     private static boolean cubes = true;
@@ -142,6 +158,7 @@ public final class EntityMotion {
         current = null;
         cubeTrack = null;
         cubeLeft = 0;
+        cubeMoved = false;
         shadowPlayer = false;
         HandWatch.beginFrame(camera);
     }
@@ -153,6 +170,7 @@ public final class EntityMotion {
         current = null;
         cubeTrack = null;
         cubeLeft = 0;
+        cubeMoved = false;
     }
 
     /** An entity or block entity starts drawing (relative to the camera). Pair with {@link #end()}. */
@@ -185,6 +203,7 @@ public final class EntityMotion {
         depth++;
         cubeTrack = null;
         cubeLeft = 0;
+        cubeMoved = false;
         boolean shadows = ShadowRenderingState.areShadowsCurrentlyBeingRendered();
         if (shadows && HandWatch.on() && key == net.minecraft.client.Minecraft.getInstance().getCameraEntity()) {
             HandWatch.shadowPlayerDraw();
@@ -209,6 +228,7 @@ public final class EntityMotion {
         depth--;
         cubeTrack = null;
         cubeLeft = 0;
+        cubeMoved = false;
         if (depth < MAX_DEPTH) {
             current = STACK[depth];
             handSpace = STACK_HAND[depth];
@@ -221,17 +241,65 @@ public final class EntityMotion {
     }
 
     /**
-     * A model cube starts drawing its {@code vertices} vertices (the cube mixins): they are counted on their own, within
-     * what draws now, as this cube's vertices last frame.
+     * A model cube starts drawing its {@code vertices} vertices with {@code pose} (the cube mixins): they are matched on
+     * their own, within what draws now, to this cube last frame.
      */
-    public static void cube(Object cube, int vertices) {
+    public static void cube(Object cube, int vertices, Matrix4f pose) {
         if (!cubes || current == null || !RenderSystem.isOnRenderThread()) {
             return;
         }
-        Track track = current.cubes.computeIfAbsent(cube, k -> new Track());
-        track.enter(frame);
-        cubeTrack = track;
         cubeLeft = vertices;
+        if (handSpace) {
+            Track track = current.handCubes.computeIfAbsent(cube, k -> new Track());
+            track.enter(frame);
+            cubeTrack = track;
+            return;
+        }
+        int before = current.poses.add(cube, pose);
+        cubeMoved = before >= 0 && moved(current.poses.last, 12 * before, pose);
+    }
+
+    /**
+     * Whether a cube drawn with {@code pose} now, and with the one at {@code i} of {@code last} last frame, moved in the
+     * world. If so, {@link #BACK} takes a vertex relative to the camera now to where it was, relative to the camera now.
+     */
+    private static boolean moved(float[] last, int i, Matrix4f pose) {
+        float x = last[i + 9] + camDX;
+        float y = last[i + 10] + camDY;
+        float z = last[i + 11] + camDZ;
+        float dx = x - pose.m30();
+        float dy = y - pose.m31();
+        float dz = z - pose.m32();
+        float turned = Math.abs(last[i] - pose.m00()) + Math.abs(last[i + 1] - pose.m01()) + Math.abs(last[i + 2] - pose.m02())
+                + Math.abs(last[i + 3] - pose.m10()) + Math.abs(last[i + 4] - pose.m11()) + Math.abs(last[i + 5] - pose.m12())
+                + Math.abs(last[i + 6] - pose.m20()) + Math.abs(last[i + 7] - pose.m21()) + Math.abs(last[i + 8] - pose.m22());
+        float far = Math.max(0.25f, Math.abs(x) + Math.abs(y) + Math.abs(z));
+        if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) + turned <= STILL * far) {
+            return false;
+        }
+        if (dx * dx + dy * dy + dz * dz > MAX_JUMP * MAX_JUMP) {
+            return false;
+        }
+        BEFORE.set(last[i], last[i + 1], last[i + 2], 0.0f, last[i + 3], last[i + 4], last[i + 5], 0.0f,
+                last[i + 6], last[i + 7], last[i + 8], 0.0f, x, y, z, 1.0f);
+        BEFORE.mulAffine(BACK.set(pose).invertAffine(), BACK);
+        // A part squashed flat, or to a point, has no way back: it goes with its pivot.
+        if (!(Math.abs(BACK.m00()) + Math.abs(BACK.m01()) + Math.abs(BACK.m02()) + Math.abs(BACK.m10()) + Math.abs(BACK.m11())
+                + Math.abs(BACK.m12()) + Math.abs(BACK.m20()) + Math.abs(BACK.m21()) + Math.abs(BACK.m22()) < 16.0f)) {
+            BACK.translation(dx, dy, dz);
+        }
+        return true;
+    }
+
+    /** Where a vertex at x, y, z of the cube drawing now was (see {@link #cube}). */
+    private static void writeCube(long pointer, float x, float y, float z) {
+        if (cubeMoved) {
+            put(pointer, BACK.m00() * x + BACK.m10() * y + BACK.m20() * z + BACK.m30(),
+                    BACK.m01() * x + BACK.m11() * y + BACK.m21() * z + BACK.m31(),
+                    BACK.m02() * x + BACK.m12() * y + BACK.m22() * z + BACK.m32(), WORLD);
+        } else {
+            unknown(pointer);
+        }
     }
 
     /** Writes the attribute at {@code pointer} for a vertex at x, y, z (as written to the buffer). */
@@ -248,6 +316,10 @@ public final class EntityMotion {
         track.drawn++;
         if (cubeLeft > 0) {
             cubeLeft--;
+            if (!handSpace) {
+                writeCube(pointer, x, y, z);
+                return;
+            }
             track = cubeTrack;
         }
         if (handSpace) {
@@ -305,16 +377,12 @@ public final class EntityMotion {
             return;
         }
         thing.drawn += count;
-        while (count > 0) {
-            // First the cube's own vertices, then the rest as the thing's.
-            boolean cube = cubeLeft > 0;
-            int n = cube ? Math.min(cubeLeft, count) : count;
-            if (cube) {
-                cubeLeft -= n;
-            }
-            (cube ? cubeTrack : thing).writeWorld(vertex, offset, stride, n);
-            vertex += (long) n * stride;
-            count -= n;
+        // First the cube's own vertices, then the rest as the thing's.
+        for (; cubeLeft > 0 && count > 0; cubeLeft--, count--, vertex += stride) {
+            writeCube(vertex + offset, MemoryUtil.memGetFloat(vertex), MemoryUtil.memGetFloat(vertex + 4), MemoryUtil.memGetFloat(vertex + 8));
+        }
+        if (count > 0) {
+            thing.writeWorld(vertex, offset, stride, count);
         }
     }
 
@@ -329,9 +397,9 @@ public final class EntityMotion {
         MemoryUtil.memPutFloat(pointer + 12, w);
     }
 
-    /** One thing's (or one of its cubes') vertex positions this frame and last frame, in drawing order. */
+    /** One thing's (or one of the hand's cubes') vertex positions this frame and last frame, in drawing order. */
     private static final class Track {
-        /** Frames between sweeps of a thing's cubes. */
+        /** Frames between sweeps of the hand's cubes. */
         private static final long PRUNE_EVERY = 64;
         private long frame = Long.MIN_VALUE;
         private long pruned;
@@ -339,8 +407,10 @@ public final class EntityMotion {
         int nowCount;
         float[] last = new float[3 * 64];
         int lastCount;
-        /** Its cubes, each counted on its own (see {@link #cube}). */
-        final Map<Object, Track> cubes = new IdentityHashMap<>();
+        /** Its cubes, each matched on its own (see {@link #cube}). */
+        final Poses poses = new Poses();
+        /** The same for the hand's, which keep their vertices. */
+        final Map<Object, Track> handCubes = new IdentityHashMap<>(0);
         /** Vertices it drew this frame and last, cubes' included (for the hand watch). */
         int drawn;
         int drawnBefore = -1;
@@ -358,8 +428,8 @@ public final class EntityMotion {
             // session the tracks, their cubes and the cubes' vertices took over 6 GB and the heap ran full.
             if (current - pruned >= PRUNE_EVERY) {
                 pruned = current;
-                if (!cubes.isEmpty()) {
-                    cubes.values().removeIf(t -> t.frame < current - 1);
+                if (!handCubes.isEmpty()) {
+                    handCubes.values().removeIf(t -> t.frame < current - 1);
                 }
             }
             boolean consecutive = frame == current - 1;
@@ -371,6 +441,7 @@ public final class EntityMotion {
             now = swap;
             lastCount = consecutive ? nowCount : 0;
             nowCount = 0;
+            poses.enter(consecutive);
             frame = current;
             return changed;
         }
@@ -417,6 +488,85 @@ public final class EntityMotion {
             now[3 * i + 1] = y;
             now[3 * i + 2] = z;
             return i;
+        }
+    }
+
+    /**
+     * The cubes one thing draws, in drawing order, this frame and last frame, each with its pose (its first three rows,
+     * column by column). A model draws the same cubes in the same order nearly every frame, so a cube is nearly always
+     * the next one of last frame's, and no map is needed to find it.
+     */
+    private static final class Poses {
+        private Object[] nowCubes = new Object[0];
+        private float[] now = new float[0];
+        private int nowCount;
+        private Object[] lastCubes = new Object[0];
+        float[] last = new float[0];
+        private int lastCount;
+        /** The place in last frame's order after the cube matched last. */
+        private int next;
+
+        /** A new frame; {@code consecutive} if the thing was drawn last frame too. */
+        void enter(boolean consecutive) {
+            // What was last frame's becomes this frame's to fill. Its cubes are let go: some models are built anew while
+            // the game runs, and would be held for as long as their mob lives.
+            java.util.Arrays.fill(lastCubes, 0, lastCount, null);
+            Object[] cubes = lastCubes;
+            lastCubes = nowCubes;
+            nowCubes = cubes;
+            float[] poses = last;
+            last = now;
+            now = poses;
+            lastCount = nowCount;
+            nowCount = 0;
+            next = 0;
+            if (!consecutive) {
+                java.util.Arrays.fill(lastCubes, 0, lastCount, null);
+                lastCount = 0;
+            }
+        }
+
+        /** A cube draws with {@code pose}: which one of last frame's it is, -1 if it wasn't drawn then. */
+        int add(Object cube, Matrix4f pose) {
+            int i = nowCount++;
+            if (i == nowCubes.length) {
+                nowCubes = java.util.Arrays.copyOf(nowCubes, Math.max(8, 2 * i));
+                now = java.util.Arrays.copyOf(now, 12 * nowCubes.length);
+            }
+            nowCubes[i] = cube;
+            float[] to = now;
+            i *= 12;
+            to[i] = pose.m00();
+            to[i + 1] = pose.m01();
+            to[i + 2] = pose.m02();
+            to[i + 3] = pose.m10();
+            to[i + 4] = pose.m11();
+            to[i + 5] = pose.m12();
+            to[i + 6] = pose.m20();
+            to[i + 7] = pose.m21();
+            to[i + 8] = pose.m22();
+            to[i + 9] = pose.m30();
+            to[i + 10] = pose.m31();
+            to[i + 11] = pose.m32();
+            // Parts hidden since last frame are passed over; one shown anew isn't found and leaves the place as it is.
+            int at = find(cube, next, lastCount);
+            if (at < 0) {
+                at = find(cube, 0, next);
+            }
+            if (at >= 0) {
+                lastCubes[at] = null; // a cube drawn twice (an enchanted armour's shine) is matched to each in turn
+                next = at + 1;
+            }
+            return at;
+        }
+
+        private int find(Object cube, int from, int to) {
+            for (int i = from; i < to; i++) {
+                if (lastCubes[i] == cube) {
+                    return i;
+                }
+            }
+            return -1;
         }
     }
 }

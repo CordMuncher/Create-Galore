@@ -12,16 +12,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Create: Propulsion's rocket thrusters tell the shader pack's air wash how their exhaust blows (see
- * {@link AirWashSources}): against their push, harder with the throttle.
+ * {@link AirWashSources}): against their push, harder with the throttle. At every return of its tick, not only the last:
+ * on the player's side the tick ends early (Create: Propulsion 1.1.5), and the last one is the server's.
  */
 @Pseudo
 @Mixin(value = AbstractThrusterBlockEntity.class, remap = false)
 public abstract class ThrusterWashMixin {
-    @Inject(method = "tick()V", at = @At("TAIL"))
+    @Inject(method = "tick()V", at = @At("RETURN"))
     private void create_galore_bridge$wash(CallbackInfo ci) {
         AbstractThrusterBlockEntity thruster = (AbstractThrusterBlockEntity) (Object) this;
         Level level = thruster.getLevel();
-        if (level == null || !level.isClientSide || !thruster.isController() || !thruster.isVisuallyActive()) {
+        if (level == null || !level.isClientSide || thruster.isRemoved() || !thruster.isController() || !thruster.isVisuallyActive()) {
             return;
         }
         Vector3d push = thruster.getThrustDirectionLocal();
