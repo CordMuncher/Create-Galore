@@ -102,6 +102,7 @@ layout(location = 2) out vec2 out_motion;
 
 #if defined PROGRAM_BLOCK
 uniform int blockEntityId; // block.properties' number of the block entity being drawn
+flat in float v_moving_block;
 
 // The end portal and gateway: a window onto deep space, five layers of stars at different depths drifting slowly
 // past each other (as Minecraft's own does), in the portal's pale teal and green. rgb its colour (sRGB, as albedo),
@@ -158,8 +159,10 @@ void main() {
 #if defined PROGRAM_BLOCK
     // Moving blocks one sees through (smog on its way up from a fire): Iris draws them here with the solid ones, and this
     // pass keeps one surface a pixel. So only as many pixels as the block is dense show it, others every frame, and the
-    // upscaler makes a veil of them. (Of six ways to pick them this one left the least grain, standing and walking.)
-    if (color.a < 0.95 && !end_portal && ign(floor(gl_FragCoord.xy) + 5.588238 * float(frameCounter & 63)) > color.a) {
+    // upscaler makes a veil of them. (Of six ways to pick them this one left the least grain, standing and walking. Not the
+    // water in tanks and basins, which comes here as well: it would turn grainy.)
+    if (v_moving_block > 0.5 && color.a < 0.95 && !end_portal
+            && ign(floor(gl_FragCoord.xy) + 5.588238 * float(frameCounter & 63)) > color.a) {
         discard;
     }
 #endif

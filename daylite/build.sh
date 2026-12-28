@@ -4,7 +4,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="$(mkdir -p "${1:-$HERE/dist}" && cd "${1:-$HERE/dist}" && pwd)"
-VERSION=0.3
+VERSION=0.4
 ZIP="$OUT/daylite-$VERSION.zip"
 python3 "$HERE/shared.py" --check
 python3 "$HERE/programs.py" --check
