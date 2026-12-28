@@ -18,6 +18,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class EmfCubeMotionMixin {
     @Inject(method = "compile", at = @At("HEAD"))
     private void create_galore_bridge$cubeMotion(PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int color, CallbackInfo ci) {
-        EntityMotion.cube(this, ((EntityMotion.Cube) this).create_galore_bridge$vertices());
+        EntityMotion.cube(this, ((EntityMotion.Cube) this).create_galore_bridge$vertices(), pose.pose());
     }
 }
