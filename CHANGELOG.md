@@ -5,6 +5,21 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.107
+
+With DLSS or FSR on, mobs and chests take less work to draw, and more groundwork for future shader packs.
+
+### Added
+- Create Galore Bridge 1.213.0.
+- Groundwork for future shader packs: the exhaust of Create: Propulsion's thrusters now counts as moving air. The shader packs you have now don't use it, so nothing changes with them.
+
+### Fixed
+- With DLSS, DLAA or FSR on, the motion of mobs, chests and signs was worked out corner by corner every frame, also for those standing still. It is now worked out once for each moving part, and not at all for what stands still, so a base full of animals and chests takes less processor time. They look the same.
+- With shaders switched off, the Bridge kept the last few machines near you in memory until you left the world.
+
+### Removed
+- Nothing.
+
 ## 0.6.106
 
 Ask the Book keeps your pages in order and your half-typed questions safe.
