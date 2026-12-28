@@ -1442,7 +1442,7 @@
   "expect": {
     "built": true,
     "has": [
-      "it hangs 7.1\u00b0 bow (-z) down",
+      "it hangs 7.0\u00b0 bow (-z) down",
       "Each block the gondola slides",
       "slide it 1 block toward the stern (+z)"
     ],

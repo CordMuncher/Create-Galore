@@ -6,7 +6,8 @@
   "front": "north",
   "facts": ["8.9 blocks/s", "turns 16 to 29 degrees/s", "mass 366", "sits 2 deep", "level at every speed"],
   "use": [
-    "Print it over open water 4 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Right-click the Physics Assembler and it settles in and floats by itself.",
+    "Print it over open water 4 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Work the Physics Assembler and it settles in and floats by itself.",
+    "To work the Physics Assembler, hold right-click on it, push the mouse forward until its lever is all the way over, and let go. Once the vehicle is assembled, break the assembler and keep it: the vehicle stays whole, and any Physics Assembler placed on it later takes it apart again.",
     "Put any furnace fuel in the Boat Engine at the stern, stand at its tiller and hold on: it is throttle and rudder in one."
   ],
   "colors": {

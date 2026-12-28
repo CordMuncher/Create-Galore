@@ -13,7 +13,8 @@
   ],
   "use": [
     "Print it on open flat ground with the nose toward a clear run (50 blocks); every engine cold and the throttle shut.",
-    "Use the Physics Assembler under the belly, behind the wheels, from the ground, then right-click each Swivel Bearing (in the wing and at the tail) and the Propeller Bearing with an empty hand so each takes hold of its part.",
+    "Work the Physics Assembler under the belly, behind the wheels, from the ground, then right-click each Swivel Bearing (in the wing and at the tail) and the Propeller Bearing with an empty hand so each takes hold of its part.",
+    "To work the Physics Assembler, hold right-click on it, push the mouse forward until its lever is all the way over, and let go. Once the vehicle is assembled, break the assembler and keep it: the vehicle stays whole, and any Physics Assembler placed on it later takes it apart again.",
     "Fuel the engines last: any furnace fuel, a stack of coal blocks lasts hours.",
     "Get in by the glass doors; the ladder is on the left.",
     "Right-click the Control Stand with an empty hand to fly, Esc lets go: the mouse or WASD is the stick (back is nose up), R opens the throttle, V closes it, Z and C brake the left and right wheel.",

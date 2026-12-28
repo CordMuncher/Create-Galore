@@ -89,6 +89,7 @@ public final class CreateGaloreBridge {
         SharedSchematics.register(modBus);
         SchematicannonGlue.register(modBus);
         WheelMountSchematics.register(modBus);
+        ThrusterHatchSchematics.register(modBus);
         FlightControlSchematics.register(modBus);
         SpeedControllerSchematics.register(modBus);
         AnimalCare.register();

@@ -5,15 +5,74 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
-## 0.7.3
+## 0.7.8
 
 Airships hold still in the picture while you fly them.
 
 ### Added
-- Create Galore Bridge 1.216.0. Update the server and every player together.
+- Create Galore Bridge 1.221.0. Update the server and every player together.
 
 ### Fixed
 - With DLSS, FSR or frame generation on (Photon), parts of a moving airship, boat or other ship flickered and tore. DLSS was told that the ship's stained glass and tinted windows, controls such as steering wheels and levers, the letters on signs and the outline around the block you look at stood still in the world while the ship moved on. They now move with their ship.
+
+### Removed
+- Nothing.
+
+## 0.7.7
+
+A small speed-up. Four mods asked the same questions over and over while a frame was being made, and the answers are now found once or sooner. Nothing looks or behaves differently. In a test copy of the pack at a busy base, those questions went from about 12% to 4% of the work on Minecraft's main thread, roughly 1 ms a frame by estimate. How much it gives on your machine depends on what is in view.
+
+### Added
+- Create Galore Bridge 1.220.0. Update the server and every player together.
+
+### Fixed
+- Iron's Spells: for every mob drawn, the game checked in a slow way whether you wear the Ring of Invisibility. That check is now much cheaper.
+- Subtle Effects: the search for places for fireflies and biome particles looked up the season and biome at every spot first, up to four times for the same one. It now rules out spots in solid blocks, water and light first, and looks up each biome once. Fireflies appear where and as often as before.
+- IrisVeil: at every draw it searched for a part of Create Simulated by name. It now finds it once.
+- The Aether: looking for a worn cape no longer spreads over several processor cores, which the frame had to wait for.
+
+### Removed
+- Nothing.
+
+## 0.7.6
+
+Ask the Book's vehicles: thrusters that stay fed, doors you fit through, and nothing that opens by itself.
+
+### Added
+- Create Galore Bridge 1.219.0. Update the server and every player together.
+- Ask the Book tells you to take the Physics Assembler out once a vehicle is assembled, and balances the vehicle as it is without it. The vehicle stays in one piece, and any Physics Assembler placed on it later takes it apart again. The Field Guide's ship page says so too.
+- Ask the Book's check notices a door, trapdoor or gate that a throttle, lever, steering wheel or Redstone Link beside it opens and shuts by accident.
+
+### Fixed
+- Create Propulsion: a Solid Fuel Thruster next to a barrel of fuel burned one item and stopped. It takes the next one by itself only with its hatch open, and every thruster starts with the hatch shut. Thrusters printed from a schematic now keep the hatch as it was saved, Ask the Book prints them with it open, and it tells you to right-click a thruster placed by hand once with a Wrench. Thrusters you already have need that one click too.
+- Ask the Book knows which engines never take fuel from a barrel beside them (Portable Engines, Boat Engines, burners), that a hopper doesn't feed a Blaze Burner, and that a liquid Thruster needs a pump. Its check says so when a build gets it wrong.
+- Ask the Book took a one-block trapdoor in a side wall for a way in. Its check now measures whether a player fits through.
+- The finished cars had such trapdoors for doors, and steering or the throttle flapped them. Ten cars now have real doors with a window, and the buggy, both vintage cars and the monster truck are open at the seats. Print a car again to get the change.
+- The side panels of four finished planes (biplane, stunt plane, triplane, coal jet) flapped with the controls, and so did the gunship's left door. They are fixed panels now; the gunship keeps its right door.
+
+### Removed
+- Nothing.
+
+## 0.7.5
+
+### Added
+- Create Galore Bridge 1.218.0. Update the server and every player together.
+
+### Fixed
+- Running thrusters no longer drag the frame rate down near their exhaust. The smoke puffs grew so big that dozens of them each filled the screen, and a shader pack lit every one of them, even those hidden behind others. The exhaust now covers the screen only a few times over; the biggest puffs are thinned out up close, and flames and smoke further away stay as they were.
+
+### Removed
+- Nothing.
+
+## 0.7.4
+
+Cars and other builds that run on burners start after being printed.
+
+### Added
+- Create Galore Bridge 1.217.0. Update the server and every player together.
+
+### Fixed
+- Create Propulsion: a Solid Burner or Liquid Burner placed by a Schematicannon, or printed in the Book's test world, had room for no heat at all. It burned its fuel, stayed cold, and the Stirling Engine on top never turned, so cars and other vehicles built from a schematic never started. Printed burners now heat up like ones placed by hand. Burners that were already printed are repaired by themselves, with their fuel kept, when the area they are in loads.
 
 ### Removed
 - Nothing.

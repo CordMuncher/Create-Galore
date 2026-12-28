@@ -1,4 +1,4 @@
-<!-- sources sha256:a6bb5a8d3a1a331ed83df77c26a9a4007672f2c18c020498e313f2e703165a49 -->
+<!-- sources sha256:cb706c897db13822e005cb5857ef0a7fcbe0d94d8753aa1978172981c9103afd -->
 # Flight (flight)
 Create Aeronautics ships, lift, thrust, steering, wind, dangers and sky destinations.
 
@@ -17,7 +17,7 @@ Create Aeronautics ships, lift, thrust, steering, wind, dangers and sky destinat
 - Ship = normal build turned into Simulated Contraption (see glossary/sub_level) by Physics Assembler [simulated:physics_assembler]; glue (see glossary/super_glue) decides membership: only glued groups move together
 - shows recipe simulated:physics_assembler; more Simulated parts in JEI (see start_here/tools)
 - Assemble: glue the ship, hold right-click on assembler, pull lever
-  - once built, any Physics Assembler can disassemble (see glossary/assemble) the ship
+  - once built, the assembler can be broken and kept: the ship stays whole and about 1 mass lighter; any Physics Assembler placed on it later can disassemble (see glossary/assemble) the ship, and assemble it again. While the first one is still aboard, only that one can
   - ship stays fully usable: walk on it, open chests, run machines
 - Gluing a ship: one glue box around the whole ship is enough; glue boxes that overlap or touch (share a face) count as one. Starting from the block on the assembler's sticky face, every block touching an aboard block by a face or an edge inside that glue comes along (also blocks that stick or hang on their own, like slime). A block touching the rest only at a corner, or floating free, stays behind; so do a glue box standing apart from the ship (even by one block), air, plain water/lava, and unbreakable blocks
 - Checking the glue: hold Super Glue or Honey Glue near the assembler (or wear Goggles and look at it): blue outline = goes aboard, red checkered = inside the glue but stays behind; a line above the hotbar gives the counts. Ground or seabed inside the glue and touching the hull comes along too
@@ -99,9 +99,9 @@ Create Aeronautics ships, lift, thrust, steering, wind, dangers and sky destinat
 
 ## flight/propulsion | Thrusters and Engines
 - Create Propulsion: Simulated adds fuel thrusters, electric ion thrusters, steerable vector thrusters, wings, heat engines; need Aeronautics physics to be useful
-- Thruster [createpropulsion:thruster]: burns piped liquid fuel, throttled by redstone; oxidizer adds efficiency bonus; build 2x2 or 3x3 blocks of them; pipe fuel into the end opposite the flame
+- Thruster [createpropulsion:thruster]: burns piped liquid fuel, throttled by redstone; oxidizer adds efficiency bonus; build 2x2 or 3x3 blocks of them; pipe fuel into the end opposite the flame with a Mechanical Pump on the pipe: it draws nothing from a tank by itself
 - Fuels accepted: Turpentine (from Pine Resin); TFMG diesel, gasoline, kerosene, naphtha; Northstar hydrocarbon, methane, biofuel, liquid hydrogen. Wrong fluid = no thrust (see industry/tfmg_oil) (see space/rocket_building)
-- Solid Fuel Thruster [createpropulsion:solid_fuel_thruster]: burns items not fluid: coal, charcoal, wood, Blaze Cake; easy start (coal, charcoal, planks all work); only on/off (any redstone signal = full power); keep ~10 blocks clear behind the flame; holds 1 fuel item, coal lasts ~3 min at full power; wrench opens its hatch, then it pulls the next item from a chest/container against its intake end (opposite the flame)
+- Solid Fuel Thruster [createpropulsion:solid_fuel_thruster]: burns items not fluid: coal, charcoal, wood, Blaze Cake; easy start (coal, charcoal, planks all work); only on/off (any redstone signal = full power); keep ~10 blocks clear behind the flame; holds 1 fuel item, not a stack: coal lasts ~3 min at full power, a coal block ~13; its hatch is shut when placed, and shut it takes nothing from a barrel beside it: right-click it once with a Wrench to open the hatch (again shuts it), then it pulls the next item from a barrel/chest against its intake end (opposite the flame, the side it pushes toward), and from no other side
 - Ion Thruster [createpropulsion:ion_thruster]: Forge energy, no fuel; stores energy; generators can feed it from below (see industry/electricity)
 - Vector Thruster [createpropulsion:vector_thruster]: tilts to push any direction under redstone control; needs platinum (this mod adds it as an ore)
 - Wing [createpropulsion:wing]: plain wing blocks, lift like a Create sail at four times the weight; smelt one -> Tempered Wing; Copycat (see glossary/copycat) Wings copy another block's look in three thicknesses: thin weighs and lifts like a sail, middle lifts 1.5x for the same weight, thick weighs and lifts 2x
