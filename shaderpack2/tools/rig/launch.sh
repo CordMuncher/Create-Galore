@@ -29,8 +29,8 @@ echo "overrideWidth:${RES%x*}" >> "$SLIM/options.txt"
 echo "overrideHeight:${RES#*x}" >> "$SLIM/options.txt"
 echo "fullscreen:false" >> "$SLIM/options.txt"
 echo "onboardAccessibility:false" >> "$SLIM/options.txt" # (its welcome screen would hold up the start)
-# A game stopped while it started leaves the Bridge's note that FSR crashed, and every later picture would go without it.
-rm -f "$SLIM"/create-galore-dlss/fsr3-crashed.txt
+# A game stopped while it started leaves the Bridge's note that FSR was starting or crashed, and every later picture would go without it.
+rm -f "$SLIM"/create-galore-dlss/fsr3-{crashed,starting}.txt
 export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe MALLOC_ARENA_MAX=2
 args=(--main-dir "$MAIN" start --mc-dir "$SLIM" --resolution "$RES"
       --jvm-arg=-Xmx"${HEAP:-6G}" --jvm-arg=-Xms2G)

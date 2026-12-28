@@ -96,7 +96,7 @@ if with_options(settings, levels[START_LEVEL]).split() != settings.split():
 VARIANTS = []
 for level in levels:
     VARIANTS.append((level, [], level, {}))
-    VARIANTS.append((level + "-dh-up", ["DISTANT_HORIZONS", "UPSCALING"], level, {}))
+    VARIANTS.append((level + "-dh-up", ["DISTANT_HORIZONS", "UPSCALING", "MC_GL_ARB_cull_distance"], level, {})) # (as on a card: dh.vsh)
 VARIANTS += [
     ("medium-dh", ["DISTANT_HORIZONS"], "medium", {}),
     ("ultra-up", ["UPSCALING"], "ultra", {}),
@@ -227,6 +227,8 @@ for folder in (root, root / "world-1", root / "world1"):
                     body = CLRWL + body  # Colorwheel puts its material code before the pack's own.
             if prog.name.startswith("dh_") and prog.suffix == ".vsh":
                 body = "int dhMaterialId;\n" + body  # Iris declares it in Distant Horizons' vertex programs
+            if "MC_GL_ARB_cull_distance" in defines and prog.name.startswith("dh_"):
+                version = version.replace("430", "450")  # glslangValidator doesn't know the extension; from 4.5 on it is built in
             stage = {".vsh": "vert", ".gsh": "geom", ".fsh": "frag", ".csh": "comp"}[prog.suffix]
             if stage == "comp":
                 version = version.replace("compatibility", "core")

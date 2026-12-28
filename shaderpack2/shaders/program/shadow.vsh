@@ -34,14 +34,20 @@ void main() {
     int number = int(mc_Entity.x + 0.5);
     if (plant_moves(number)) {
         vec3 to_middle = at_midBlock.xyz / 64.0;
-        // A ship's blocks don't stand on the world's grid.
-        vec3 off_grid = abs(fract(vs_scene + to_middle + cameraPositionFract) - 0.5);
         vec3 foot = plant_foot(number, vs_scene, to_middle);
-        vec3 moved = plant_offset(number, vs_scene, to_middle, mat3(shadowModelViewInverse) * (gl_NormalMatrix * gl_Normal),
-                                  clamp(gl_MultiTexCoord1.y / 240.0, 0.0, 1.0), max3(off_grid) > 0.004,
-                                  shadow_sway_reach, frameTimeCounter, wash_at(foot), crowd_at(foot));
-        vs_scene += moved;
-        view.xyz += mat3(shadowModelView) * moved;
+        bool pushed = wash_mask(foot) != 0u; // by your machines or somebody's feet: most of the world isn't
+        // Past where they still sway only what is pushed moves.
+        if (pushed || dot(vs_scene, vs_scene) < shadow_sway_reach * shadow_sway_reach) {
+            // A ship's blocks don't stand on the world's grid.
+            vec3 off_grid = abs(fract(vs_scene + to_middle + cameraPositionFract) - 0.5);
+            vec3 moved = plant_offset(number, vs_scene, to_middle, mat3(shadowModelViewInverse) * (gl_NormalMatrix * gl_Normal),
+                                      clamp(gl_MultiTexCoord1.y / 240.0, 0.0, 1.0), max3(off_grid) > 0.004,
+                                      shadow_sway_reach, frameTimeCounter,
+                                      gust_at(plant_gust_place(number, vs_scene, to_middle), frameTimeCounter),
+                                      pushed ? wash_at(foot) : vec3(0.0), pushed ? crowd_at(foot) : vec3(0.0));
+            vs_scene += moved;
+            view.xyz += mat3(shadowModelView) * moved;
+        }
     }
 #endif
     vec4 clip = gl_ProjectionMatrix * view;
@@ -54,5 +60,13 @@ void main() {
     vs_block = int(mc_Entity.x + 0.5);
 #else
     vs_block = 0;
+#endif
+
+#ifdef PROGRAM_SHADOW_SOLID
+    // Iris draws these with both sides, but of a whole block the light only ever meets the sides that look at it: the
+    // others are taken out before they cost anything.
+    if ((gl_NormalMatrix * gl_Normal).z < -0.01) {
+        gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+    }
 #endif
 }

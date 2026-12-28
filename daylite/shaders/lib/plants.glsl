@@ -9,9 +9,8 @@
 // - What is sheltered is still: the sky light says how much wind gets there, so nothing moves in a cave or a house.
 // Slow and wide, never a shiver: the wind arrives with the gusts and the rest of the time things barely breathe.
 //
-// Vector's file, but for one thing: there every question about a plant asks the gust anew (now, a frame ago, and again for
-// the sheen on it), and each time costs as much as all the rest of the vertex. Here the caller asks once for both times
-// (gust_pair, at plant_gust_place) and hands the answer round. The plants move the same.
+// What the gust does at a plant costs as much as all the rest of the vertex, and it is wanted for now, for a frame ago and
+// for the sheen on it: the caller asks once for both times (gust_pair, at plant_gust_place) and hands the answer round.
 
 #if !defined LIB_PLANTS
 #define LIB_PLANTS

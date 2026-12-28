@@ -25,8 +25,6 @@
 //   3, a body (its place is its feet): its radius, its height | how far it counts (0..1), - | its speed (x, z) | - | -, the
 //      kind.
 // The Bridge's AirWash marks the columns by the same reaches as below: a change here needs one there.
-//
-// Vector's file but for one line: how a plant turns over under somebody's feet (wash_body).
 
 #if !defined LIB_WASH
 #define LIB_WASH

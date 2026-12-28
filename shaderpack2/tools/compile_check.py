@@ -65,7 +65,7 @@ VARIANTS = [
     ("", [], []),
     ("dh", ["DISTANT_HORIZONS"], []),
     ("up", ["UPSCALING"], []),
-    ("dh-up", ["DISTANT_HORIZONS", "UPSCALING"], []),
+    ("dh-up", ["DISTANT_HORIZONS", "UPSCALING", "MC_GL_ARB_cull_distance"], []), # (as on a real card: dh.vsh)
     ("nopixel", [], [flip("PIXEL_LIGHT", False)]),
     ("nogi-nossao", [], [flip("GI", False), flip("SSAO", False)]),
     ("nohand-nospec", [], [flip("HAND_LIGHT", False), flip("LIGHT_SPECULAR", False)]),
@@ -184,6 +184,8 @@ for prog in progs:
         if prog.name.startswith("dh_") and prog.suffix == ".vsh":
             body = "int dhMaterialId;\n" + body  # Iris declares it in Distant Horizons' vertex programs
         version = lines[0]
+        if "MC_GL_ARB_cull_distance" in defines and prog.name.startswith("dh_"):
+            version = version.replace("430", "450")  # glslangValidator doesn't know the extension; from 4.5 on it is built in
         stage = {".vsh": "vert", ".gsh": "geom", ".fsh": "frag", ".csh": "comp"}[prog.suffix]
         if stage == "comp":
             version = version.replace("compatibility", "core")
