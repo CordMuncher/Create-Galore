@@ -27,6 +27,14 @@ public final class GuideAiNet {
 
     /** AWAY: the player isn't looking at any page (a new blank page, or the book closed). */
     public static final int LIST = 0, OPEN = 1, ASK = 2, DELETE = 3, SAVE = 4, AWAY = 5;
+    /**
+     * Keeping pages in order, each answered with the list. PIN: text "1" or "". RENAME: text is the title. MOVE: text is
+     * the folder's id, "" for none. FOLDER_NEW: text is the name, pageId a page to put in it (or ""). FOLDER_RENAME and
+     * FOLDER_DELETE: pageId is the folder's id.
+     */
+    public static final int PIN = 6, RENAME = 7, MOVE = 8, FOLDER_NEW = 9, FOLDER_RENAME = 10, FOLDER_DELETE = 11;
+    /** Longest title of a page and name of a folder. */
+    public static final int MAX_TITLE = 60, MAX_FOLDER_NAME = 32;
     /** Page kinds: a conversation, or a page keeping one saved drawing or model. */
     public static final int KIND_CHAT = ThreadStore.KIND_CHAT, KIND_DRAWING = ThreadStore.KIND_DRAWING, KIND_MODEL = ThreadStore.KIND_MODEL;
     public static final int WHO_PLAYER = 0, WHO_BOOK = 1, WHO_NOTE = 2, WHO_DIAGRAM = 3, WHO_CARD = 4;
@@ -36,18 +44,22 @@ public final class GuideAiNet {
      * drawing on a page as a page of its own (text: the drawing's {@link #drawingKey}). Every request carries the
      * player's field of view (degrees, vertical) and window aspect, so the book knows how much of the world was on
      * their screen when they asked. A question that starts a new page carries a ticket the screen made up, which comes
-     * back on that page's view so the screen knows the new page is the one it asked on.
+     * back on that page's view so the screen knows the new page is the one it asked on, and the folder the page goes into ("" for none).
      */
-    public record Request(int action, String pageId, String text, int fov, float aspect, String ticket) implements CustomPacketPayload {
+    public record Request(int action, String pageId, String text, int fov, float aspect, String ticket, String folder) implements CustomPacketPayload {
         public static final Type<Request> TYPE = new Type<>(id("ask_request"));
-        static final StreamCodec<ByteBuf, Request> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, Request::action,
-                ByteBufCodecs.stringUtf8(64), Request::pageId,
-                ByteBufCodecs.stringUtf8(MAX_QUESTION * 4), Request::text,
-                ByteBufCodecs.VAR_INT, Request::fov,
-                ByteBufCodecs.FLOAT, Request::aspect,
-                ByteBufCodecs.stringUtf8(64), Request::ticket,
-                Request::new);
+        private static final StreamCodec<ByteBuf, String> ID = ByteBufCodecs.stringUtf8(64), TEXT = ByteBufCodecs.stringUtf8(MAX_QUESTION * 4);
+        // More fields than StreamCodec.composite takes, so written out.
+        static final StreamCodec<ByteBuf, Request> CODEC = StreamCodec.of((buf, r) -> {
+            ByteBufCodecs.VAR_INT.encode(buf, r.action);
+            ID.encode(buf, r.pageId);
+            TEXT.encode(buf, r.text);
+            ByteBufCodecs.VAR_INT.encode(buf, r.fov);
+            buf.writeFloat(r.aspect);
+            ID.encode(buf, r.ticket);
+            ID.encode(buf, r.folder);
+        }, buf -> new Request(ByteBufCodecs.VAR_INT.decode(buf), ID.decode(buf), TEXT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
+                buf.readFloat(), ID.decode(buf), ID.decode(buf)));
 
         @Override
         public Type<Request> type() {
@@ -57,10 +69,10 @@ public final class GuideAiNet {
 
     /**
      * One page in the list: writing, the book is answering on it now; unread, an answer came that they haven't opened;
-     * asks, the book put a card of choices on it and waits for theirs.
+     * asks, the book put a card of choices on it and waits for theirs; folder, the id of the one it is in ("" for none).
      */
     public record Summary(String id, String title, int questions, long updated, int kind, boolean writing, boolean unread,
-                          boolean asks) {
+                          boolean asks, boolean pinned, String folder) {
         private static final StreamCodec<ByteBuf, String> ID = ByteBufCodecs.stringUtf8(64), TITLE = ByteBufCodecs.stringUtf8(256);
         // More fields than StreamCodec.composite takes, so written out.
         static final StreamCodec<ByteBuf, Summary> CODEC = StreamCodec.of((buf, s) -> {
@@ -72,17 +84,28 @@ public final class GuideAiNet {
             buf.writeBoolean(s.writing);
             buf.writeBoolean(s.unread);
             buf.writeBoolean(s.asks);
+            buf.writeBoolean(s.pinned);
+            ID.encode(buf, s.folder);
         }, buf -> new Summary(ID.decode(buf), TITLE.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf),
-                ByteBufCodecs.VAR_INT.decode(buf), buf.readBoolean(), buf.readBoolean(), buf.readBoolean()));
+                ByteBufCodecs.VAR_INT.decode(buf), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), ID.decode(buf)));
     }
 
-    /** Server to client: whether the voice is on here, a line to show if not, and the player's pages. */
-    public record Pages(boolean enabled, String notice, List<Summary> pages) implements CustomPacketPayload {
+    /** A folder of the player's pages. */
+    public record Folder(String id, String name) {
+        static final StreamCodec<ByteBuf, Folder> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(64), Folder::id,
+                ByteBufCodecs.stringUtf8(256), Folder::name,
+                Folder::new);
+    }
+
+    /** Server to client: whether the voice is on here, a line to show if not, and the player's pages and folders. */
+    public record Pages(boolean enabled, String notice, List<Summary> pages, List<Folder> folders) implements CustomPacketPayload {
         public static final Type<Pages> TYPE = new Type<>(id("ask_pages"));
         static final StreamCodec<ByteBuf, Pages> CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, Pages::enabled,
                 ByteBufCodecs.stringUtf8(1024), Pages::notice,
                 ByteBufCodecs.collection(ArrayList::new, Summary.CODEC, 256), Pages::pages,
+                ByteBufCodecs.collection(ArrayList::new, Folder.CODEC, 64), Pages::folders,
                 Pages::new);
 
         @Override
@@ -185,7 +208,8 @@ public final class GuideAiNet {
             // Version 2 (pack 0.2.22): page kinds and saving drawings. Version 3: field of view in requests, claim box.
             // Version 4: several pages written at once, unread pages, answer notices.
             // Version 5: cards of choices.
-            var registrar = event.registrar("5").optional();
+            // Version 6: pinned pages, titles of the player's own, folders.
+            var registrar = event.registrar("6").optional();
             registrar.playToServer(Request.TYPE, codec(Request.CODEC), (payload, context) -> GuideAi.handle(payload, context.player()));
             registrar.playToClient(Pages.TYPE, codec(Pages.CODEC),
                     (payload, context) -> dev.creategalore.bridge.client.GuideAiClient.onPages(payload));

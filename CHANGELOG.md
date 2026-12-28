@@ -5,6 +5,67 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.107
+
+With DLSS or FSR on, mobs and chests take less work to draw, and more groundwork for future shader packs.
+
+### Added
+- Create Galore Bridge 1.213.0.
+- Groundwork for future shader packs: the exhaust of Create: Propulsion's thrusters now counts as moving air. The shader packs you have now don't use it, so nothing changes with them.
+
+### Fixed
+- With DLSS, DLAA or FSR on, the motion of mobs, chests and signs was worked out corner by corner every frame, also for those standing still. It is now worked out once for each moving part, and not at all for what stands still, so a base full of animals and chests takes less processor time. They look the same.
+- With shaders switched off, the Bridge kept the last few machines near you in memory until you left the world.
+
+### Removed
+- Nothing.
+
+## 0.6.106
+
+Ask the Book keeps your pages in order and your half-typed questions safe.
+
+### Added
+- Create Galore Bridge 1.212.0. Update the server and every player together: an older one on either side turns Ask the Book off until both match.
+- Ask the Book: pin pages to the top, give them names of your own, and sort them into folders. A page started inside a folder stays in it. Your old pages are all still there.
+- Pinned pages and pages in folders no longer drop out when the book reaches 50 pages (up to 50 of them are kept on top of that).
+
+### Fixed
+- Closing the book halfway through a question lost what you had typed. The question now stays on its page, the book opens there again next time, and it's still there after leaving the game. Choices picked on a card but not sent stay too, until you leave the world.
+- A half-typed question no longer follows you onto another page: every page keeps its own.
+- Tearing a page out of the book asks for a second click, so a slip of the mouse can't lose a page.
+
+### Removed
+- Nothing.
+
+## 0.6.105
+
+Mobs, chests and items take less work to draw while a shader pack is on.
+
+### Added
+- Create Galore Bridge 1.211.0.
+- A switch for the fix below: `-Dcreate_galore_bridge.bulkModels=false` in the instance's Java arguments goes back to the old way. Use it if mobs, chests or items ever look broken with a shader pack on.
+
+### Fixed
+- With any shader pack loaded, Sodium wrote the models of mobs, chests and items one corner at a time instead of in one go. The Bridge brings the quick way back, so they take less processor time to draw. It matters most around a base with many animals and chests; without shaders nothing changes.
+- The flying moonworm in the Twilight Forest was lit from the wrong side with a shader pack on.
+
+### Removed
+- Nothing.
+
+## 0.6.104
+
+More groundwork for future shader packs. With the shader packs you have now, nothing changes.
+
+### Added
+- Create Galore Bridge 1.210.0.
+- More groundwork for future shader packs: a shader pack can ask the Bridge what moves the air and the water around you (propellers, thrusters, jets, fans, ships' screws, craft and trains that pass by, players and animals), so its plants and water can move with them, and how thick the smog around you is.
+
+### Fixed
+- The map of the far land's heights that the Bridge gives a shader pack could stop growing for the rest of a session when Distant Horizons lost a question. The Bridge now reads those heights itself, and much sooner.
+
+### Removed
+- Nothing.
+
 ## 0.6.103
 
 No more walls of block textures hanging in the air.

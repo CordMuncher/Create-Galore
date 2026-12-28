@@ -86,7 +86,7 @@ public final class GuideAi {
     private static String serverDay = "";
     private static int serverAskedToday;
     /**
-     * Book requests a client can send at will (open, list, save, delete, ask): each can answer with a whole page, so a
+     * Book requests a client can send at will (open, list, save, delete, ask, pin, rename, move): each can answer with a whole page, so a
      * client sending them nonstop is slowed down. Far above what clicking through the book does.
      */
     private static final dev.creategalore.bridge.PlayerRateLimit REQUESTS = new dev.creategalore.bridge.PlayerRateLimit(20, 5.0);
@@ -280,7 +280,7 @@ public final class GuideAi {
         if (request.action() != GuideAiNet.AWAY && !REQUESTS.tryAcquire(player.getUUID())) return;
         Live l = live;
         if (l == null) {
-            send(player, new GuideAiNet.Pages(false, offNotice, List.of()));
+            send(player, new GuideAiNet.Pages(false, offNotice, List.of(), List.of()));
             return;
         }
         ThreadStore.Book book = l.store.book(player.getUUID());
@@ -314,15 +314,73 @@ public final class GuideAi {
                 }
                 sendPages(player, book, "");
             }
-            case GuideAiNet.ASK -> ask(l, player, book, request.pageId(), request.text(), request.fov(), request.aspect(), request.ticket());
+            case GuideAiNet.ASK -> ask(l, player, book, request.pageId(), request.text(), request.fov(), request.aspect(), request.ticket(),
+                    request.folder());
             case GuideAiNet.SAVE -> save(l, player, book, request.pageId(), request.text());
+            case GuideAiNet.PIN, GuideAiNet.RENAME, GuideAiNet.MOVE, GuideAiNet.FOLDER_NEW, GuideAiNet.FOLDER_RENAME, GuideAiNet.FOLDER_DELETE -> {
+                String notice = arrange(book, request.action(), request.pageId(), request.text());
+                l.store.save(id);
+                sendPages(player, book, notice);
+            }
             default -> {
             }
         }
     }
 
+    /** Pins, titles and folders; returns the line to show over the list when it can't be done, else "". */
+    private static String arrange(ThreadStore.Book book, int action, String target, String text) {
+        String full = "Your book keeps up to " + ThreadStore.MAX_KEPT + " pages pinned or in folders. Unpin or move one out first.";
+        ThreadStore.Page page = book.page(target);
+        ThreadStore.Folder folder = book.folder(target);
+        // A page being kept for the first time needs room among the kept ones; saved drawings have a limit of their own.
+        boolean room = page == null || page.kept() || page.kind != ThreadStore.KIND_CHAT || ThreadStore.kept(book) < ThreadStore.MAX_KEPT;
+        switch (action) {
+            case GuideAiNet.PIN -> {
+                if (page == null) return "That page is gone.";
+                if (!text.isEmpty() && !room) return full;
+                page.pinned = !text.isEmpty();
+            }
+            case GuideAiNet.RENAME -> {
+                if (page == null) return "That page is gone.";
+                String title = name(text, GuideAiNet.MAX_TITLE);
+                if (!title.isEmpty()) page.title = title;
+            }
+            case GuideAiNet.MOVE -> {
+                if (page == null) return "That page is gone.";
+                if (!text.isEmpty() && book.folder(text) == null) return "That folder is gone.";
+                if (!text.isEmpty() && !room) return full;
+                page.folder = text;
+            }
+            case GuideAiNet.FOLDER_NEW -> {
+                String title = name(text, GuideAiNet.MAX_FOLDER_NAME);
+                if (title.isEmpty()) return "";
+                if (book.folders.size() >= ThreadStore.MAX_FOLDERS)
+                    return "Your book holds " + ThreadStore.MAX_FOLDERS + " folders. Tear one out to make another.";
+                if (!room) return full;
+                ThreadStore.Folder made = ThreadStore.newFolder(book, title);
+                if (page != null) page.folder = made.id;
+            }
+            case GuideAiNet.FOLDER_RENAME -> {
+                if (folder == null) return "That folder is gone.";
+                String title = name(text, GuideAiNet.MAX_FOLDER_NAME);
+                if (!title.isEmpty()) folder.name = title;
+            }
+            case GuideAiNet.FOLDER_DELETE -> {
+                if (folder != null) ThreadStore.removeFolder(book, folder);
+            }
+            default -> {
+            }
+        }
+        return "";
+    }
+
+    /** A title the player typed, on one line and without control or formatting characters. */
+    private static String name(String raw, int max) {
+        return GuideAiNet.clip(raw.replaceAll("[\\p{Cntrl}\u00a7]", " ").replaceAll("\\s+", " ").strip(), max).strip();
+    }
+
     private static void ask(Live l, ServerPlayer player, ThreadStore.Book book, String pageId, String rawQuestion, int fov, float aspect,
-                            String ticket) {
+                            String ticket, String folder) {
         UUID id = player.getUUID();
         String question = GuideAiNet.clip(rawQuestion.replaceAll("[\\p{Cntrl}&&[^\n]]", " ").strip(), GuideAiNet.MAX_QUESTION);
         ThreadStore.Page page = pageId.isEmpty() ? null : book.page(pageId);
@@ -369,7 +427,12 @@ public final class GuideAi {
             return;
         }
         boolean fresh = page == null;
-        if (page == null) page = l.store.newPage(book, GuideAiNet.clip(question.replace('\n', ' '), 60), ThreadStore.KIND_CHAT);
+        if (page == null) {
+            // Started from inside a folder, it goes in there while there is room to keep it.
+            boolean fits = ThreadStore.kept(book) < ThreadStore.MAX_KEPT;
+            page = l.store.newPage(book, GuideAiNet.clip(question.replace('\n', ' '), GuideAiNet.MAX_TITLE), ThreadStore.KIND_CHAT);
+            if (fits && book.folder(folder) != null) page.folder = folder;
+        }
         boolean cardOpen = Cards.open(page.entries);
         ThreadStore.touch(book, page);
         page.entries.add(new GuideAiNet.Entry(GuideAiNet.WHO_PLAYER, question));
@@ -545,8 +608,10 @@ public final class GuideAi {
         List<GuideAiNet.Summary> list = new ArrayList<>();
         for (ThreadStore.Page p : book.pages)
             list.add(new GuideAiNet.Summary(p.id, GuideAiNet.clip(p.title, 64), p.questions, p.updated, p.kind,
-                    isPending(player.getUUID(), p.id), p.unread, Cards.open(p.entries)));
-        send(player, new GuideAiNet.Pages(true, notice, list));
+                    isPending(player.getUUID(), p.id), p.unread, Cards.open(p.entries), p.pinned, p.folder));
+        List<GuideAiNet.Folder> folders = new ArrayList<>();
+        for (ThreadStore.Folder f : book.folders) folders.add(new GuideAiNet.Folder(f.id, f.name));
+        send(player, new GuideAiNet.Pages(true, notice, list, folders));
     }
 
     private static void sendView(ServerPlayer player, ThreadStore.Page page, String notice) {
