@@ -182,8 +182,8 @@ float glow_of(vec3 albedo, int id, float emission) {
             || kind == KIND_LAVA || kind == KIND_MAGMA || kind == 24 || kind == 25 || kind == 32);
     float peak = max3(albedo);
     float hot = all_over ? smoothstep(0.15, 0.6, luminance(albedo)) : smoothstep(0.55, 0.9, peak);
-    float strength = listed ? light_kind(kind).a / 22.0 : emission / 15.0;
-    return hot * clamp(strength, 0.3, 1.2);
+    // (What Minecraft gives a light of 1 or 2, a mushroom or a brewing stand, only just shows it.)
+    return hot * (listed ? clamp(light_kind(kind).a / 22.0, 0.3, 1.2) : emission / 15.0);
 }
 
 #endif

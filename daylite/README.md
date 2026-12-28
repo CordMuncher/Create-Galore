@@ -90,7 +90,19 @@ than the lamps of the copy give, a ship, what stands on it and your hand are lit
 
 ## What a frame costs
 
-By day over a meadow, in milliseconds, the upscaler left out. **These are estimates: nobody has timed the pack on a real card.**
+Timed on a real card so far: version 0.2 on an RTX 4080 SUPER at a busy base, from a boat, at 1440p with DLAA (no lower
+resolution) and without frame generation. Painted Daylight 1.2 was timed at dusk, Daylite by night.
+
+| | Medium | High | Ultra | Painted Daylight |
+|---|---|---|---|---|
+| Frames a second | 78 | 67 | 65 | 45 |
+| The card, ms a frame (the upscaler counted) | 10.0 | 12.2 | 12.8 | 18.7 |
+| The processor, ms a frame (waiting counted) | 12.4 | 14.7 | 15.1 | 21.8 |
+
+It depends on where you look: over that whole session Medium ran at 54 to 80, High at 42 to 68, Ultra at 44 to 65 and Painted
+Daylight at 34 to 47.
+
+By day over a meadow, in milliseconds, the upscaler left out. **These are estimates**, made before that:
 
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|

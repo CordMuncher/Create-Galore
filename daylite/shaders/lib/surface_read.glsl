@@ -10,7 +10,6 @@
 #include "/lib/globals.glsl"
 #if defined PROGRAM_TERRAIN && defined WET_GROUND
 #define RAIN_ON_GROUND
-uniform mat4 cg_object_motion; // set while Sable draws a ship (see gbuffers.vsh)
 #if SURFACE_DETAIL >= 2 && defined RAIN_RINGS
 #include "/lib/waves.glsl"
 #endif
@@ -102,7 +101,7 @@ void read_texture_surface(vec3 color, inout vec3 albedo, inout Surface s) {
         // Soaked, it is darker and deeper in colour, as the water in it swallows light, with a film of water over it.
         float pool = 0.0;
 #if SURFACE_DETAIL >= 2
-        if (s.face.y > 0.9 && kind.pools > 0.0 && cg_object_motion[3][3] == 0.0) {
+        if (s.face.y > 0.9 && kind.pools > 0.0 && !s.aboard) {
             pool = puddle_at(world, wet, s.ao, -stands, kind.pools);
 #ifdef RAIN_RINGS
             if (pool > 0.0 && g_water.x > 0.0) {

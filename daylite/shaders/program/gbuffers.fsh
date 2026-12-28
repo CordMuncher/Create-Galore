@@ -230,7 +230,7 @@ void main() {
         s.material = MAT_SNOW;
     }
 #endif
-    float glow = glow_of(srgb_to_linear(albedo), v_block, v_emission);
+    float glow = glow_of(srgb_to_linear(albedo), v_block, v_emission * 15.0);
 #if defined PROGRAM_TERRAIN
     far_lamp_look(v_block, length(v_scene_pos), albedo, glow);
     if (v_block == BLOCK_LIGHT + KIND_LAVA) {

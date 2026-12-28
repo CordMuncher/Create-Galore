@@ -3,8 +3,9 @@
 //
 // - Grass, flowers and crops bend over from the root, the whole plant as one, both halves of a tall one too: everything
 //   is worked out for the middle of the plant's foot, so all its corners agree.
-// - Leaves move with the crown they are in: a wide slow lean and roll of whole limbs, and a small stir of the twigs over
-//   it. It is worked out from each corner's place alone, so blocks that touch stay joined.
+// - Leaves move with the crown they are in: a wide slow lean and roll of whole limbs, and a small stir of the boughs over
+//   it. It is worked out from each corner's place alone, so blocks that touch stay joined, and it changes so little from
+//   one side of a block to the other that the faces, which lie slantwise over each other (leaf_ruffle), stay as they lie.
 // - Vines lift off their wall, water plants wave in the current, a hanging lantern swings from its hook.
 // - What is sheltered is still: the sky light says how much wind gets there, so nothing moves in a cave or a house.
 // Slow and wide, never a shiver: the wind arrives with the gusts and the rest of the time things barely breathe.
@@ -30,6 +31,35 @@ float plant_swing(float seconds, float rounds_an_hour, float start) {
 // How much of the wind gets to a place, from Minecraft's sky light there (0..1): none under a roof or deep in a wood.
 float plant_open(float sky) {
     return smoothstep(0.3, 0.72, sky);
+}
+
+// The sky light (0..1) that says how much wind gets to a corner of a leaf block. The corner's own won't do: smooth lighting
+// takes it from the blocks in front of each face, so under a crown's edge the faces that meet in a corner have different
+// ones, and swaying by different amounts they come apart and go through each other. So it is taken from the eight blocks
+// round the place (the Bridge's block grid), blended in between: whichever face or block asks, a place has one answer.
+// Past the grid, and on ships (whose blocks aren't in it), all there is to know is whether any sky gets there at all.
+float leaf_sky(vec3 scene, float own, bool aboard) {
+    float some = smoothstep(0.0, 0.1, own);
+    // (The grid moves with you in steps of 8 blocks: it always reaches this far.)
+    vec3 past = abs(scene) - vec3(VOX_X / 2 - 10, VOX_Y / 2 - 10, VOX_X / 2 - 10);
+    float near = 1.0 - smoothstep(-8.0, 0.0, max3(past));
+    if (aboard || near <= 0.0) {
+        return some;
+    }
+    vec3 at = scene + cameraPositionFract - 0.5;
+    ivec3 low = ivec3(floor(at));
+    vec3 f = at - vec3(low);
+    float sky = 0.0;
+    for (int i = 0; i < 8; i++) {
+        ivec3 o = ivec3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
+        uint word = grid_word(cameraPositionInt + low + o);
+        if (word == 0u) {
+            return some;
+        }
+        vec3 w = mix(1.0 - f, f, vec3(o));
+        sky += float((word >> 16u) & 15u) / 15.0 * (w.x * w.y * w.z);
+    }
+    return mix(some, sky, near);
 }
 
 // Two random numbers for the plant standing in a column of blocks.
@@ -113,19 +143,20 @@ vec3 plant_bend(vec2 lean, float height, float tall) {
     return vec3(way.x * side, drop, way.y * side);
 }
 
-// Leaves: the corner's place in the world (gust_place, and its height).
+// Leaves: at is the corner's place in the world (gust_place, and its height).
 vec3 leaf_sway(vec3 at, float open, float seconds, float g) {
     g *= wind_force();
     const float turn = TAU / gust_wrap;
-    // Limbs: rolls some eleven blocks across, a breath of four or five seconds.
-    float a = at.x * (turn * 131.0) + at.z * (turn * 97.0) + at.y * 0.21 - plant_swing(seconds, 830.0, 0.0);
-    float b = at.x * (turn * -89.0) + at.z * (turn * 149.0) + at.y * 0.16 - plant_swing(seconds, 710.0, 0.3);
-    // Twigs: three blocks across, once in a second and a half.
-    float c = at.x * (turn * 611.0) + at.z * (turn * 367.0) + at.y * 1.1 - plant_swing(seconds, 2310.0, 0.0);
-    float d = at.x * (turn * -401.0) + at.z * (turn * 653.0) + at.y * 1.3 - plant_swing(seconds, 2730.0, 0.6);
+    // Limbs: rolls some seventeen blocks across, a breath of four or five seconds.
+    float a = at.x * (turn * 92.0) + at.z * (turn * 68.0) + at.y * 0.15 - plant_swing(seconds, 830.0, 0.0);
+    float b = at.x * (turn * -62.0) + at.z * (turn * 104.0) + at.y * 0.11 - plant_swing(seconds, 710.0, 0.3);
+    // Boughs: ten blocks across, once in a second and a half. (No shorter: in waves of three blocks each face bent its
+    // own way, and where two cross at a flat angle the line between them ran to and fro over the leaves like wax.)
+    float c = at.x * (turn * 169.0) + at.z * (turn * 104.0) + at.y * 0.3 - plant_swing(seconds, 2310.0, 0.0);
+    float d = at.x * (turn * -114.0) + at.z * (turn * 184.0) + at.y * 0.33 - plant_swing(seconds, 2730.0, 0.6);
     vec3 limb = vec3(sin(a), 0.45 * sin(a + b), sin(b)) * (0.028 + 0.055 * g);
-    vec3 twig = vec3(sin(c), 0.6 * sin(c + d), sin(d)) * (0.008 + 0.022 * g);
-    return (vec3(gust_way.x, -0.15, gust_way.y) * (0.16 * g) + limb + twig) * open;
+    vec3 bough = vec3(sin(c), 0.6 * sin(c + d), sin(d)) * (0.008 + 0.022 * g);
+    return (vec3(gust_way.x, -0.15, gust_way.y) * (0.16 * g) + limb + bough) * open;
 }
 
 // Leaves that stick out: each face of a leaf block grows a quarter past the block and tilts a little its own way, so a
@@ -142,7 +173,8 @@ vec3 leaf_ruffle(vec3 to_middle, vec3 normal, vec3 dice, float away) {
 }
 
 // Where the wind moves a corner of a block. number: the block's (block.properties); scene: the corner (scene space);
-// to_middle: from it to its block's middle (at_midBlock / 64); normal: its face's; sky: the sky light there (0..1);
+// to_middle: from it to its block's middle (at_midBlock / 64); normal: its face's; sky: the sky light there (0..1), for
+// leaves leaf_sky's;
 // aboard: it is part of a ship, whose blocks don't stand on the world's grid; far: from how far off (blocks) it stands still;
 // seconds: the clock; gust: the gust then, at plant_gust_place; wash and crowd: lib/wash.glsl's at the foot of the plant
 // (plant_foot).
@@ -167,8 +199,12 @@ int stalk_under(vec3 middle) {
     return 3;
 }
 
-// The middle of the plant's foot, scene space (a tall plant's upper half stands on its lower one's).
+// Where to ask what pushes the plant (lib/wash.glsl): the middle of its foot, scene space (a tall plant's upper half stands
+// on its lower one's); for leaves the corner itself, as they are moved corner by corner.
 vec3 plant_foot(int number, vec3 scene, vec3 to_middle) {
+    if (number == BLOCK_LEAVES) {
+        return scene;
+    }
     return scene + to_middle - vec3(0.0, number == BLOCK_TALL_UPPER ? 1.5 : 0.5, 0.0);
 }
 

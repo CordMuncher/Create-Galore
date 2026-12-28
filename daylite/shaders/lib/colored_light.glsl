@@ -243,7 +243,8 @@ vec3 lamps_on(vec3 scene_pos, vec3 face, vec3 n, float level, bool shadows, bool
         if (aboard && level > 0.0) {
             vec3 told = lamp_by_level(level, n);
             float same = smoothstep(0.08, 0.3, max3(colored.rgb) / max(max3(told), 1e-4));
-            light = mix(max(light, 4.0 * compress_light(told)), light, same);
+            // (Not all of it: a level says how far off a lamp is, not on which side, and few faces look straight at it.)
+            light = mix(max(light, 4.0 * compress_light(0.7 * told)), light, same);
         }
     }
 #endif

@@ -69,6 +69,16 @@ vec4 cg_flw_prev_pos = vec4(0.0);
 // Set by the Bridge while Sable draws a ship: takes a vertex from where it is now (relative to the camera) to where
 // the ship had it last frame. All 0 for everything else.
 uniform mat4 cg_object_motion;
+#if defined PROGRAM_BLOCK
+// The same for every ship on the move, by its number. What a machine draws in the blocks' own vertex format (wheels,
+// levers, most of Create's models) and the letters of signs has no room for last frame's place, so the Bridge writes
+// SHIP_TAG and the ship's number where such a vertex has a second block number, or a letter the item it is part of. A
+// Bridge that doesn't know this leaves both far below SHIP_TAG.
+#define SHIP_TAG 22000
+#define SHIP_SLOTS 32
+uniform mat4 cg_ship_motion[SHIP_SLOTS];
+uniform int currentRenderedItemId;
+#endif
 #endif
 
 #if defined PROGRAM_TERRAIN || defined PROGRAM_WATER
@@ -94,6 +104,12 @@ vec4 previous_clip_position(vec3 scene_pos, vec3 scene_was, vec4 clip) {
     vec4 clip_prev = clip; // the hand moves with the camera
 #else
     vec3 scene_prev = cg_object_motion[3][3] != 0.0 ? (cg_object_motion * vec4(scene_was, 1.0)).xyz : scene_was;
+#if defined PROGRAM_BLOCK
+    int ship = max(int(floor(mc_Entity.y + 0.5)), currentRenderedItemId) - SHIP_TAG;
+    if (ship > 0 && ship < SHIP_SLOTS && cg_ship_motion[ship][3][3] != 0.0) {
+        scene_prev = (cg_ship_motion[ship] * vec4(scene_was, 1.0)).xyz;
+    }
+#endif
 #endif
 #ifdef ENTITY_FORMAT
     bool drawn_moving = (cg_prev_pos.w == 2.0 || cg_prev_pos.w == 3.0) && cg_prev_pos.xyz != gl_Vertex.xyz;
@@ -129,6 +145,9 @@ vec3 sway(int number, inout vec4 view_pos, inout vec3 scene_pos, out vec3 scene_
     vec3 normal = mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal);
     float sky = clamp(gl_MultiTexCoord1.y / 240.0, 0.0, 1.0);
     bool aboard = of_a_ship();
+    if (number == BLOCK_LEAVES) {
+        sky = leaf_sky(rest, sky, aboard);
+    }
     vec3 foot = plant_foot(number, rest, to_middle);
     float before = frameTimeCounter - frameTime;
     // Your machines' air and who stands here, now and a frame ago: one look says that there is neither, as nearly always.
@@ -153,26 +172,30 @@ vec3 sway(int number, inout vec4 view_pos, inout vec3 scene_pos, out vec3 scene_
 // The same, and how a plant is lit: as part of a mass, not as the flat cards it is made of.
 void sway_and_shade(int number, inout vec4 view_pos, inout vec3 scene_pos, out vec3 scene_was) {
     vec3 rest = scene_pos;
-    scene_was = rest;
     vec3 to_middle = at_midBlock.xyz / 64.0;
+    vec3 face = mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal);
+    if (number == BLOCK_LEAVES) {
+        // First to where the corner sticks out to, then the wind there: a leaf's face lies over its neighbours' and
+        // through them, and moved by the wind of anywhere else it would slide through them back and forth.
+        vec3 block = rest + to_middle + cameraPositionFract;
+        ivec3 cell = ivec3(floor(block)) + cameraPositionInt;
+        cell.xz &= 2047;
+        // (A ship's leaves would turn with every block it moves, so there they all lie alike.)
+        vec3 dice = of_a_ship() ? vec3(0.5) : hash33(uvec3(cell + 512));
+        vec3 ruffle = leaf_ruffle(to_middle, face, dice, length(rest));
+        scene_pos += ruffle;
+        view_pos.xyz += mat3(gbufferModelView) * ruffle;
+    }
+    scene_was = scene_pos;
     // (Turf doesn't move but shows the gust that runs over it, corner by corner.)
-    vec2 gust = gust_pair(number == BLOCK_TURF ? gust_place(rest) : plant_gust_place(number, rest, to_middle),
+    vec2 gust = gust_pair(number == BLOCK_TURF ? gust_place(rest) : plant_gust_place(number, scene_pos, to_middle),
                           frameTimeCounter, frameTimeCounter - frameTime);
     vec3 lean = plant_moves(number) ? sway(number, view_pos, scene_pos, scene_was, gust) : vec3(0.0);
     vec2 place = gust_place(rest + to_middle);
     bool tinted = min(v_color.r, min(v_color.g, v_color.b)) < 0.99; // the biome's colour is on it: not dirt, not petals
     float open = plant_open(clamp(gl_MultiTexCoord1.y / 240.0, 0.0, 1.0));
     if (number == BLOCK_LEAVES) {
-        vec3 face = mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal);
         v_plant = crown_far(rest, face); // (Vector asks its block copy how deep in the crown this is)
-        ivec3 block = ivec3(floor(vec3(place.x, rest.y + to_middle.y + cameraPositionFract.y + float(cameraPositionInt.y), place.y)));
-        block.xz &= 2047; // gust_place's own repeat, else every leaf turns at once where you cross it
-        // (A ship's leaves would turn with every block it moves, so there they all lie alike.)
-        vec3 dice = of_a_ship() ? vec3(0.5) : hash33(uvec3(block + 512));
-        vec3 ruffle = leaf_ruffle(to_middle, face, dice, length(rest));
-        scene_pos += ruffle;
-        scene_was += ruffle;
-        view_pos.xyz += mat3(gbufferModelView) * ruffle;
         if (tinted) {
             // Leaves turn over in a gust too and show their pale backs, so it can be followed on through a wood.
             v_color.rgb = leaf_green(v_color.rgb, gust_place(rest)) * gust_sheen(0.7 * gust.x * open);
