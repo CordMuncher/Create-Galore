@@ -5,6 +5,20 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.7.8
+
+A fix for walls of random block textures that hung in the air near Create machines and went away when you moved.
+
+### Added
+- Create Galore Bridge 1.221.0. Update the server and every player together.
+
+### Fixed
+- Walls of random block textures near Create machines. Flywheel, which draws Create's moving parts, and Colorwheel, which does so under shader packs, copy a table of all contraptions, trains and ships to the graphics card every frame. They made too little room for it there, so about 5 kB a frame landed in memory that belonged to something else. When that was Sodium's list of see-through blocks, their corners jumped to random places and stretched across the sky. The table now has enough room. This happened only with graphics cards that support OpenGL 4.6 (all current NVIDIA cards), with any shader pack and without one. The copying is measured to stay in its place now; that it was behind every wall players saw is very likely, but still has to show in play.
+- Flywheel also had its copying start before it had told the driver about the list of what to copy where. It now tells it first.
+
+### Removed
+- Nothing.
+
 ## 0.7.7
 
 A small speed-up. Four mods asked the same questions over and over while a frame was being made, and the answers are now found once or sooner. Nothing looks or behaves differently. In a test copy of the pack at a busy base, those questions went from about 12% to 4% of the work on Minecraft's main thread, roughly 1 ms a frame by estimate. How much it gives on your machine depends on what is in view.
