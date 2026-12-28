@@ -171,8 +171,9 @@ final class AskScreen extends Screen {
             title = resume.isEmpty() ? newTitle() : "";
             draft = AskDrafts.get(resume);
             GuideAiClient.unread.remove(resume);
-            // The list still comes for a new page: it says whether the book has a voice here.
-            GuideAiClient.send(resume.isEmpty() ? GuideAiNet.LIST : GuideAiNet.OPEN, resume, "");
+            // The list comes too: it names the folders, and says whether the book has a voice here.
+            GuideAiClient.send(GuideAiNet.LIST, "", "");
+            if (!resume.isEmpty()) GuideAiClient.send(GuideAiNet.OPEN, resume, "");
         }
     }
 
