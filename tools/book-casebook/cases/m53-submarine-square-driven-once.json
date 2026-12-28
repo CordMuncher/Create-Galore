@@ -1,5 +1,5 @@
 {
- "title": "A Submarine Propeller square driven through one block counts as turning: no undriven-propeller PROBLEM, push toward the bow, speed and turn as measured in a pool (4.8 b/s, 24\u00b0/s one side)",
+ "title": "A Submarine Propeller square driven through one block counts as turning: no undriven-propeller PROBLEM, push toward the bow, speed and turn as measured in a pool (4.8 b/s, 24°/s one side)",
  "from": "2026-11-13 report (pack 0.6.79): asked whether the book can build real submarines; its stand-in sub had no air, rudders that never moved and prop squares flagged as undriven",
  "roots": [
   "R3",
@@ -97,7 +97,7 @@
    },
    {
     "key": "U",
-    "block": "minecraft:iron_trapdoor[half=bottom,open=false,facing=north]"
+    "block": "minecraft:copper_trapdoor[half=bottom,open=false,facing=south]"
    },
    {
     "key": "V",
@@ -122,6 +122,10 @@
    {
     "key": "a",
     "block": "simulated:throttle_lever[face=floor,facing=north,inverted=true]"
+   },
+   {
+    "key": "e",
+    "block": "create:encased_fluid_pipe[west=true,south=true,north=false,east=false,up=false,down=false]"
    }
   ],
   "layers": [
@@ -170,7 +174,7 @@
     "S...V...S",
     "S.......S",
     "S......WS",
-    "S....CCNS",
+    "S....CeNS",
     "SC....EBS",
     "SB....CMS",
     "SA.....YS",

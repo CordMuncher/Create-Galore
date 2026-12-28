@@ -351,6 +351,13 @@ final class PlayerCheck {
         if (reached.stream().anyMatch(sits)) return;
         // Shutters up on a cabin are not to blame: only what they get to from outside.
         List<BlockPos> met = tight.stream().filter(p -> reached.stream().anyMatch(n -> n.cell.distManhattan(p) <= 2)).sorted().toList();
+        Set<BlockPos> locked = DoorCheck.locked(blocks, getter);
+        BlockPos shut = met.stream().filter(locked::contains).findFirst().orElse(null);
+        if (shut != null) {
+            faults.add("once it has landed no one can climb aboard: no one can open the " + name(blocks.get(shut)) + " at " + xyz(shut)
+                    + ": " + DoorCheck.UNLOCK);
+            return;
+        }
         if (!met.isEmpty()) {
             String doors = met.stream().limit(4).map(p -> name(blocks.get(p)) + " at " + xyz(p)).reduce((a, b) -> a + ", " + b).orElse("");
             faults.add("once it has landed no one can climb aboard: a player is 1.8 high and 0.6 wide, and doesn't fit through the "

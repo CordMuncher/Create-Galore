@@ -1,5 +1,6 @@
 package dev.creategalore.bridge.guideai;
 
+import dev.creategalore.bridge.mixin.TrapDoorTypeAccessor;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -15,6 +16,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DiodeBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.LightningRodBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -26,7 +29,8 @@ import net.minecraft.world.phys.AABB;
  * The doors, trapdoors and gates of a vehicle: whether a player fits through them, open or shut, by the shapes the game
  * gives them, and whether a control beside them opens and shuts them by accident. A trapdoor set in a wall is no door:
  * open it stands across the way, shut it lies across it (in the top half) or on the sill (in the bottom half, which does
- * let a player over it when the cell above is free). All of them follow any redstone signal that reaches them.
+ * let a player over it when the cell above is free). All of them follow any redstone signal that reaches them, and iron
+ * ones follow nothing else: with no button, plate or lever to work it, an iron door stays as it was built.
  */
 final class DoorCheck {
     /** Half a player's width, with the slack the crew's walk leaves everywhere, and how high they stand. */
@@ -40,6 +44,55 @@ final class DoorCheck {
     /** A block a player opens and shuts to pass. */
     static boolean opens(BlockState s) {
         return s.getBlock() instanceof DoorBlock || s.getBlock() instanceof TrapDoorBlock || s.getBlock() instanceof FenceGateBlock;
+    }
+
+    /** Whether a hand opens it: iron doors and trapdoors, and what mods make like them, only follow redstone. */
+    static boolean byHand(BlockState s) {
+        if (s.getBlock() instanceof DoorBlock d) return d.type().canOpenByHand();
+        return !(s.getBlock() instanceof TrapDoorBlock t) || ((TrapDoorTypeAccessor) t).create_galore_bridge$type().canOpenByHand();
+    }
+
+    /** Whether the door, trapdoor or gate at {@code p} can be opened and shut: by hand, or by a signal that reaches either half of it. */
+    static boolean works(Map<BlockPos, BlockState> blocks, BlockGetter getter, BlockPos p) {
+        BlockState s = blocks.get(p);
+        if (byHand(s) || worked(blocks, getter, p)) return true;
+        if (!(s.getBlock() instanceof DoorBlock)) return false;
+        BlockPos half = s.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER ? p.below() : p.above();
+        return blocks.containsKey(half) && worked(blocks, getter, half);
+    }
+
+    /** Whether something a crew can use sends a signal there: a Lightning Rod does so only when it is struck. */
+    private static boolean worked(Map<BlockPos, BlockState> blocks, BlockGetter getter, BlockPos p) {
+        return sources(blocks, getter, p).stream().anyMatch(q -> !(blocks.get(q).getBlock() instanceof LightningRodBlock));
+    }
+
+    /** The doors and trapdoors shut for good: iron, with nothing on board to work them. */
+    static Set<BlockPos> locked(Map<BlockPos, BlockState> blocks, BlockGetter getter) {
+        Set<BlockPos> out = new TreeSet<>();
+        blocks.forEach((p, s) -> {
+            if (opens(s) && !s.getValue(BlockStateProperties.OPEN) && !works(blocks, getter, p)) out.add(p);
+        });
+        return out;
+    }
+
+    /** What to do about a door that is {@link #locked}. */
+    static final String UNLOCK = "iron only opens to redstone, and nothing on board works it. Use one a hand opens from both "
+            + "sides (copper, wood, locometal), or put a button beside it on each side";
+
+    /**
+     * Whether a player on the ladder under the hatch at {@code p} can't get out over its rim. The ladder ends at the hatch's
+     * own cell, and an open trapdoor carries it on only when it faces the way the ladder does.
+     */
+    static boolean stuck(Map<BlockPos, BlockState> blocks, BlockGetter getter, BlockPos p) {
+        BlockState s = blocks.get(p), below = blocks.get(p.below());
+        if (!(s.getBlock() instanceof TrapDoorBlock) || below == null || !PlayerCheck.climbs(below)) return false;
+        if (below.getBlock() instanceof LadderBlock && below.getValue(LadderBlock.FACING) == s.getValue(TrapDoorBlock.FACING)) return false;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos q = p.relative(d);
+            BlockState t = blocks.get(q);
+            if (t == null || opens(t) || t.getCollisionShape(getter, q).max(Direction.Axis.Y) <= 0.2) return false;
+        }
+        return true;
     }
 
     /**
@@ -74,9 +127,9 @@ final class DoorCheck {
         for (BlockPos q : BlockPos.betweenClosed(BlockPos.containing(way.minX, way.minY, way.minZ), BlockPos.containing(way.maxX, way.maxY, way.maxZ))) {
             BlockState s = blocks.get(q);
             if (s == null || !opens(s)) continue;
-            boolean free = false;
+            boolean free = false, works = works(blocks, getter, q);
             for (boolean open : new boolean[] {true, false})
-                free |= s.setValue(BlockStateProperties.OPEN, open).getCollisionShape(getter, q).move(q.getX(), q.getY(), q.getZ()).toAabbs()
+                free |= (works || s.getValue(BlockStateProperties.OPEN) == open) && s.setValue(BlockStateProperties.OPEN, open).getCollisionShape(getter, q).move(q.getX(), q.getY(), q.getZ()).toAabbs()
                         .stream().noneMatch(b -> b.intersects(way));
             if (!free) return false;
         }
@@ -92,7 +145,7 @@ final class DoorCheck {
             for (Direction d : new Direction[] {Direction.EAST, Direction.SOUTH})
                 if (through(blocks, getter, foot, d)) return;
             // A hatch, open, stands aside of whoever climbs or drops through.
-            if (s.getBlock() instanceof TrapDoorBlock && hatch(blocks, p)) return;
+            if (s.getBlock() instanceof TrapDoorBlock && hatch(blocks, p) && (s.getValue(TrapDoorBlock.OPEN) || works(blocks, getter, p))) return;
             out.add(p);
         });
         return out;
@@ -146,6 +199,9 @@ final class DoorCheck {
                     maybe.computeIfAbsent(name(s) + " at " + xyz(p), k -> new TreeSet<>()).add(source(blocks, q, t));
             }
         }
+        Set<String> locked = new TreeSet<>();
+        locked(blocks, getter).forEach(p -> locked.add(name(blocks.get(p)) + " at " + xyz(p)));
+        if (!locked.isEmpty()) notes.add("no one can open the " + String.join(", ", locked) + ": " + UNLOCK);
         bad.forEach((door, source) -> faults.add("the " + door + " opens and shuts by itself whenever the " + String.join(" or the ", source) + " changes, since a "
                 + "door, trapdoor or gate follows any redstone signal beside it or in the block it stands on. Keep a cell between "
                 + "them: move the control, move the door, or leave the way in open"));
@@ -214,7 +270,7 @@ final class DoorCheck {
         return BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString();
     }
 
-    private static String name(BlockState s) {
+    static String name(BlockState s) {
         return s.getBlock().getName().getString();
     }
 

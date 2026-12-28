@@ -5,6 +5,24 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.7.10
+
+The book's submarines can be boarded, dived and left again.
+
+### Added
+- Create Galore Bridge 1.223.0. Update the server and every player together.
+- Ask the Book: the submarines have ladders down the outside of the hull, so you can climb from the water to the hatch. Print one again to get them.
+- Ask the Book: the build check refuses a submarine whose hatch nobody can open or climb out of, and a sea water pipe that also touches the Oxygen Diffuser. On other builds it points out iron doors and trapdoors that nothing works.
+
+### Fixed
+- Ask the Book: the hatches of the submarines opened only to redstone, and nothing on board worked them. They are copper or locometal now, and open by hand from both sides.
+- Ask the Book: a pipe in the submarines burst soon after the Electrolyzer was switched on, because sea water and oxygen met in it. An Encased Fluid Pipe keeps them apart now.
+- Ask the Book: a new submarine dived to 20 blocks by itself as soon as its air was on. It waits at the surface now until you set a depth.
+- Ask the Book: the steps for a first dive say to shut the hatch before the air goes on. An open hatch, even at the surface, lets the sea fill the cabin. The Field Guide says so too.
+
+### Removed
+- Iron hatches from the book's submarines.
+
 ## 0.7.9
 
 The test world for the Book's builds hands you every part and lets you climb aboard.
