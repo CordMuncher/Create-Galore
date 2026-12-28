@@ -1064,7 +1064,7 @@ hash = "5930680aa592130a2306ae7e452b88a1f52f4eb013f3331bd1fb6a5605e64b50"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/field_guide_ai/start_here.md"
-hash = "275078d198a92c2c666965c3dd271ee55665c24bffd93a76773a61e5ca1c989b"
+hash = "c326d4c1c0ecdd59b268950615db1d9a4806ff24f8bb94004cf8f76af52cc3bb"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/field_guide_ai/survival.md"
@@ -1964,7 +1964,7 @@ hash = "7ce7fbaeb8ff9acfbcd1bab45ceab92557c498f37dc0f87c5bfcb2f0fd2b234d"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/start_here/welcome.json"
-hash = "444ef98c53a446c36ae65700c11a97dd21a773acde2fca8fdd6f1f22f964efad"
+hash = "e9592956c247b24f619eca26fba1967e348fb3b7ae193abe26cd9730d6d84004"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/start_here/where_to_begin.json"
@@ -5064,8 +5064,8 @@ hash = "db683b65dc15a03dd6de2d34d5dc6ad0e3490744ced513a8cc584784ee9d3d8b"
 metafile = true
 
 [[files]]
-file = "mods/create-galore-bridge-1.211.0.jar"
-hash = "e38a140c4e504ad9132db3cb0d3b1a9e1ed7baf21c6baa6af92f2ee59044b11c"
+file = "mods/create-galore-bridge-1.212.0.jar"
+hash = "636e4380c4f29aaa6ff524a506eb569db116a00de2bb7c6a82421c37505f28f9"
 
 [[files]]
 file = "mods/create-galore-fishing-0.3.33.jar"

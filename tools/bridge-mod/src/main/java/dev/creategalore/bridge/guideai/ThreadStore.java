@@ -30,6 +30,9 @@ import org.slf4j.Logger;
 final class ThreadStore {
     private static final Logger LOG = LogUtils.getLogger();
     static final int MAX_PAGES = 50;
+    /** Conversations a player can keep by pinning them or putting them in a folder; those never fall out. */
+    static final int MAX_KEPT = 50;
+    static final int MAX_FOLDERS = 30;
     /** After this many questions the book suggests a new page: every follow-up re-sends the whole page. */
     static final int SUGGEST_NEW_PAGE = 15;
     static final int MAX_QUESTIONS = 30;
@@ -50,21 +53,45 @@ final class ThreadStore {
         int questions;
         /** An answer came while the page wasn't open; cleared when it is opened. */
         boolean unread;
+        boolean pinned;
+        /** The id of the folder it is in, or "" when it is in none. */
+        String folder = "";
         final List<GuideAiNet.Entry> entries = new ArrayList<>();
         JsonArray messages = new JsonArray();
 
         Page(String id) {
             this.id = id;
         }
+
+        /** The player put it somewhere to keep it. */
+        boolean kept() {
+            return pinned || !folder.isEmpty();
+        }
+    }
+
+    static final class Folder {
+        final String id;
+        String name;
+
+        Folder(String id, String name) {
+            this.id = id;
+            this.name = name;
+        }
     }
 
     static final class Book {
         final List<Page> pages = new ArrayList<>();
+        final List<Folder> folders = new ArrayList<>();
         String day = "";
         int askedToday;
 
         Page page(String id) {
             for (Page p : pages) if (p.id.equals(id)) return p;
+            return null;
+        }
+
+        Folder folder(String id) {
+            for (Folder f : folders) if (f.id.equals(id)) return f;
             return null;
         }
     }
@@ -80,32 +107,61 @@ final class ThreadStore {
         return books.computeIfAbsent(player, this::load);
     }
 
-    /** Saved drawings never fall out: when the book is full, the oldest conversation goes. */
+    /** When the book is full, the oldest conversation goes. */
     Page newPage(Book book, String title, int kind) {
-        Page page = new Page(HexFormat.of().formatHex(randomBytes()));
+        Page page = new Page(newId());
         page.title = title;
         page.kind = kind;
         page.updated = System.currentTimeMillis();
         book.pages.add(0, page);
-        for (int i = book.pages.size() - 1; i > 0 && chats(book) > MAX_PAGES; i--)
-            if (book.pages.get(i).kind == KIND_CHAT) book.pages.remove(i);
+        for (Page out = nextOut(book, page); out != null; out = nextOut(book, page)) book.pages.remove(out);
         return page;
     }
 
-    private static int chats(Book book) {
+    /**
+     * The page that has to go to make room, or null while everything fits: the conversation used longest ago. Saved
+     * drawings and pages the player pinned or put in a folder never fall out.
+     */
+    private static Page nextOut(Book book, Page added) {
+        Page oldest = null;
+        int loose = 0;
+        for (Page p : book.pages) {
+            if (p.kind != KIND_CHAT || p.kept()) continue;
+            loose++;
+            if (p != added) oldest = p;
+        }
+        return loose > MAX_PAGES ? oldest : null;
+    }
+
+    /** Conversations the player keeps, against {@link #MAX_KEPT}. */
+    static int kept(Book book) {
         int n = 0;
-        for (Page p : book.pages) if (p.kind == KIND_CHAT) n++;
+        for (Page p : book.pages) if (p.kind == KIND_CHAT && p.kept()) n++;
         return n;
     }
 
     static int saved(Book book) {
-        return book.pages.size() - chats(book);
+        int n = 0;
+        for (Page p : book.pages) if (p.kind != KIND_CHAT) n++;
+        return n;
     }
 
-    private static byte[] randomBytes() {
+    static Folder newFolder(Book book, String name) {
+        Folder folder = new Folder(newId(), name);
+        book.folders.add(folder);
+        return folder;
+    }
+
+    /** The folder goes; its pages stay in the book. */
+    static void removeFolder(Book book, Folder folder) {
+        book.folders.remove(folder);
+        for (Page p : book.pages) if (p.folder.equals(folder.id)) p.folder = "";
+    }
+
+    private static String newId() {
         byte[] b = new byte[6];
         RANDOM.nextBytes(b);
-        return b;
+        return HexFormat.of().formatHex(b);
     }
 
     /** Most recently used first. */
@@ -121,6 +177,14 @@ final class ThreadStore {
         JsonObject root = new JsonObject();
         root.addProperty("day", book.day);
         root.addProperty("asked_today", book.askedToday);
+        JsonArray folders = new JsonArray();
+        for (Folder f : book.folders) {
+            JsonObject o = new JsonObject();
+            o.addProperty("id", f.id);
+            o.addProperty("name", f.name);
+            folders.add(o);
+        }
+        root.add("folders", folders);
         JsonArray pages = new JsonArray();
         for (Page p : book.pages) {
             JsonObject o = new JsonObject();
@@ -131,6 +195,8 @@ final class ThreadStore {
             o.addProperty("updated", p.updated);
             o.addProperty("questions", p.questions);
             if (p.unread) o.addProperty("unread", true);
+            if (p.pinned) o.addProperty("pinned", true);
+            if (!p.folder.isEmpty()) o.addProperty("folder", p.folder);
             JsonArray entries = new JsonArray();
             for (GuideAiNet.Entry e : p.entries) {
                 JsonObject eo = new JsonObject();
@@ -166,6 +232,13 @@ final class ThreadStore {
             JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
             book.day = GuideText.string(root, "day");
             book.askedToday = root.has("asked_today") ? root.get("asked_today").getAsInt() : 0;
+            if (root.has("folders")) {
+                for (JsonElement fe : root.getAsJsonArray("folders")) {
+                    JsonObject o = fe.getAsJsonObject();
+                    Folder f = new Folder(GuideText.string(o, "id"), GuideText.string(o, "name"));
+                    if (!f.id.isEmpty()) book.folders.add(f);
+                }
+            }
             for (JsonElement pe : root.getAsJsonArray("pages")) {
                 JsonObject o = pe.getAsJsonObject();
                 Page p = new Page(GuideText.string(o, "id"));
@@ -175,6 +248,9 @@ final class ThreadStore {
                 p.updated = o.get("updated").getAsLong();
                 p.questions = o.get("questions").getAsInt();
                 p.unread = o.has("unread") && o.get("unread").getAsBoolean();
+                p.pinned = o.has("pinned") && o.get("pinned").getAsBoolean();
+                p.folder = GuideText.string(o, "folder");
+                if (book.folder(p.folder) == null) p.folder = "";
                 for (JsonElement ee : o.getAsJsonArray("entries")) {
                     JsonObject eo = ee.getAsJsonObject();
                     p.entries.add(new GuideAiNet.Entry(eo.get("who").getAsInt(), GuideText.string(eo, "text")));

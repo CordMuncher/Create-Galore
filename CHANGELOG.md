@@ -5,6 +5,23 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.106
+
+Ask the Book keeps your pages in order and your half-typed questions safe.
+
+### Added
+- Create Galore Bridge 1.212.0. Update the server and every player together: an older one on either side turns Ask the Book off until both match.
+- Ask the Book: pin pages to the top, give them names of your own, and sort them into folders. A page started inside a folder stays in it. Your old pages are all still there.
+- Pinned pages and pages in folders no longer drop out when the book reaches 50 pages (up to 50 of them are kept on top of that).
+
+### Fixed
+- Closing the book halfway through a question lost what you had typed. The question now stays on its page, the book opens there again next time, and it's still there after leaving the game. Choices picked on a card but not sent stay too, until you leave the world.
+- A half-typed question no longer follows you onto another page: every page keeps its own.
+- Tearing a page out of the book asks for a second click, so a slip of the mouse can't lose a page.
+
+### Removed
+- Nothing.
+
 ## 0.6.105
 
 Mobs, chests and items take less work to draw while a shader pack is on.

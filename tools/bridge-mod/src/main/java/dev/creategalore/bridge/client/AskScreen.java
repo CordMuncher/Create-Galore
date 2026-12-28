@@ -33,7 +33,8 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * Asking the Field Guide, drawn as the guide itself: its dark slate background, its frame and a sheet of its paper.
- * Two views: the player's pages (each a separate conversation, newest first) and one open page, laid out like a chat
+ * Two views: the player's pages (each a separate conversation: pinned ones, then folders, then the rest, newest first)
+ * and one open page, laid out like a chat
  * with the player's questions on the right and the book's answers on the left. While the book answers, its words are
  * typed onto the page with a soft scratch of the quill, a little cog turns, and a line says what the book is up to.
  * Answers keep their shape: headings, bullets, bold words, item icons and drawings. Everything shown comes from the
@@ -85,10 +86,22 @@ final class AskScreen extends Screen {
     private String title = "";
     private List<GuideAiNet.Entry> entries = List.of();
     private List<GuideAiNet.Summary> pages = List.of();
+    private List<GuideAiNet.Folder> folders = List.of();
+    /** The folder the list shows, or "" for all pages. An open page keeps it, to go back there. */
+    private String folder = "";
+    /** The page being put in a folder, or "": the list shows the folders to choose from. */
+    private String moving = "";
+    /** What is being given a name, the id of it, and the name typed so far. */
+    private Naming naming = Naming.NOTHING;
+    private String namingId = "", nameText = "";
+    private EditBox namer;
+    private int ticks;
+    private BookButton nameButton;
     /** The open page's kind: a conversation, or a page keeping a saved drawing (no question line there). */
     private int kind = GuideAiNet.KIND_CHAT;
     private boolean pending, enabled = true, heard;
     private String notice = "";
+    /** The question line's text; {@link AskDrafts} keeps it for when the player comes back to the page. */
     private String draft = "", lastQuestion = "";
     /** Sent with the first question on a new page; the view that comes back with it is that page. */
     private String ticket = "";
@@ -150,6 +163,113 @@ final class AskScreen extends Screen {
     AskScreen(Screen parent) {
         super(Component.literal("Ask the Book"));
         this.parent = parent;
+        // Closed with a question half typed: back to that page, the question still on its line.
+        String resume = AskDrafts.page();
+        if (resume != null) {
+            folder = AskDrafts.folder();
+            pageId = resume;
+            title = resume.isEmpty() ? newTitle() : "";
+            draft = AskDrafts.get(resume);
+            GuideAiClient.unread.remove(resume);
+            // The list still comes for a new page: it says whether the book has a voice here.
+            GuideAiClient.send(resume.isEmpty() ? GuideAiNet.LIST : GuideAiNet.OPEN, resume, "");
+        }
+    }
+
+    private enum Naming {
+        NOTHING, PAGE, FOLDER, NEW_FOLDER
+    }
+
+    /** One row of the list: a page, a folder, or neither (the line a new folder is named on, or "Not in a folder"). */
+    private record Line(GuideAiNet.Summary page, GuideAiNet.Folder folder, boolean create) {
+    }
+
+    /** The list as it stands: all pages, one folder's, or the folders a page can go in. */
+    private List<Line> lines() {
+        List<Line> lines = new ArrayList<>();
+        if (naming == Naming.NEW_FOLDER) lines.add(new Line(null, null, true));
+        if (!moving.isEmpty()) {
+            for (GuideAiNet.Folder f : folders) lines.add(new Line(null, f, false));
+            GuideAiNet.Summary page = page(moving);
+            if (page != null && !page.folder().isEmpty()) lines.add(new Line(null, null, false));
+            return lines;
+        }
+        // A pinned page stays on top of the whole list even from inside a folder.
+        for (GuideAiNet.Summary p : pages) if (p.pinned() && (folder.isEmpty() || p.folder().equals(folder))) lines.add(new Line(p, null, false));
+        if (folder.isEmpty()) for (GuideAiNet.Folder f : folders) lines.add(new Line(null, f, false));
+        for (GuideAiNet.Summary p : pages) if (!p.pinned() && p.folder().equals(folder)) lines.add(new Line(p, null, false));
+        return lines;
+    }
+
+    private GuideAiNet.Summary page(String id) {
+        for (GuideAiNet.Summary p : pages) if (p.id().equals(id)) return p;
+        return null;
+    }
+
+    private String folderName(String id) {
+        for (GuideAiNet.Folder f : folders) if (f.id().equals(id)) return f.name();
+        return "";
+    }
+
+    private String newTitle() {
+        String name = folderName(folder);
+        return name.isEmpty() ? "New page" : "New page in " + name;
+    }
+
+    private void startNaming(Naming what, String id, String text) {
+        naming = what;
+        namingId = id;
+        nameText = text;
+        if (what == Naming.NEW_FOLDER) listOffset = 0;
+        rebuildWidgets();
+    }
+
+    private void stopNaming() {
+        naming = Naming.NOTHING;
+        namingId = nameText = "";
+        rebuildWidgets();
+    }
+
+    private void saveName() {
+        String name = nameText.strip();
+        if (name.isEmpty()) return;
+        switch (naming) {
+            case PAGE -> GuideAiClient.send(GuideAiNet.RENAME, namingId, name);
+            case FOLDER -> GuideAiClient.send(GuideAiNet.FOLDER_RENAME, namingId, name);
+            case NEW_FOLDER -> {
+                GuideAiClient.send(GuideAiNet.FOLDER_NEW, moving, name);
+                moving = "";
+            }
+            default -> {
+            }
+        }
+        stopNaming();
+    }
+
+    /** The line a name is typed on, with its Save and cancel buttons ending at right. */
+    private void addNamer(int x, int y, int right) {
+        namer = new EditBox(font, x + 4, y + 4, right - 52 - x - 8, 10, Component.literal("Name")) {
+            @Override
+            public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+                g.fill(getX() - 4, getY() - 4, getX() + width + 4, getY() + 12, BUTTON_EDGE);
+                g.fill(getX() - 3, getY() - 3, getX() + width + 3, getY() + 11, 0xFF3B2E22);
+                super.renderWidget(g, mouseX, mouseY, partialTick);
+            }
+        };
+        namer.setBordered(false);
+        namer.setMaxLength(naming == Naming.PAGE ? GuideAiNet.MAX_TITLE : GuideAiNet.MAX_FOLDER_NAME);
+        namer.setTextColor(0xFFFFFFFF);
+        namer.setHint(Component.literal(naming == Naming.PAGE ? "Name this page..." : "Name this folder...").withStyle(ChatFormatting.GRAY));
+        namer.setValue(nameText);
+        nameButton = addRenderableWidget(new BookButton(right - 50, y, 34, 16, Component.literal("Save"), this::saveName));
+        nameButton.active = !nameText.isBlank();
+        namer.setResponder(s -> {
+            nameText = s;
+            nameButton.active = !s.isBlank();
+        });
+        addRenderableWidget(namer);
+        addRenderableWidget(new IconButton(right - 14, y + 1, IconButton.CROSS, "Cancel", this::stopNaming));
+        setInitialFocus(namer);
     }
 
     private void geometry() {
@@ -175,27 +295,48 @@ final class AskScreen extends Screen {
     protected void init() {
         geometry();
         findCard();
+        namer = null;
         if (!heard && pages.isEmpty() && pageId == null) GuideAiClient.send(GuideAiNet.LIST, "", "");
         if (pageId == null) {
-            BookButton newPage = addRenderableWidget(new BookButton(textX, barY, 70, 16, Component.literal("New page"), this::openNew));
-            newPage.active = enabled && GuideAiClient.serverHasVoice();
+            input = null;
+            askButton = null;
+            boolean voice = enabled && GuideAiClient.serverHasVoice();
+            int bx = textX;
+            if (!moving.isEmpty()) {
+                addRenderableWidget(new BookButton(bx, barY, 66, 16, Component.literal("Cancel"), () -> {
+                    moving = "";
+                    stopNaming();
+                }));
+                bx += 70;
+            } else {
+                if (!folder.isEmpty()) {
+                    BookButton all = addRenderableWidget(new BookButton(bx, barY, 66, 16, Component.literal("All pages"), () -> {
+                        folder = "";
+                        listOffset = 0;
+                        stopNaming();
+                    }));
+                    all.glow = GuideAiClient.unread.stream().map(this::page).anyMatch(p -> p != null && !p.folder().equals(folder));
+                    bx += 70;
+                }
+                addRenderableWidget(new BookButton(bx, barY, 66, 16, Component.literal("New page"), this::openNew)).active = voice;
+                bx += 70;
+            }
+            if (folder.isEmpty() || !moving.isEmpty())
+                addRenderableWidget(new BookButton(bx, barY, 66, 16, Component.literal("New folder"),
+                        () -> startNaming(Naming.NEW_FOLDER, "", ""))).active = voice;
             Component back = Component.literal(parent == null ? "Close" : "Back to the guide");
             int bw = font.width(back) + 16;
             addRenderableWidget(new BookButton(textX + textW - bw, barY, bw, 16, back, this::onClose));
             int rows = listRows();
-            for (int i = 0; i < rows && listOffset + i < pages.size(); i++) {
-                GuideAiNet.Summary p = pages.get(listOffset + i);
-                int y = contentTop + 16 + i * 24;
-                addRenderableWidget(new PageRow(textX, y, textW - 18, 22, p));
-                BookButton tear = addRenderableWidget(new BookButton(textX + textW - 14, y + 5, 12, 12, Component.literal("x"),
-                        () -> GuideAiClient.send(GuideAiNet.DELETE, p.id(), "")));
-                tear.setTooltip(Tooltip.create(Component.literal("Tear out this page")));
-            }
+            List<Line> lines = lines();
+            listOffset = Math.max(0, Math.min(listOffset, lines.size() - rows));
+            for (int i = 0; i < rows && listOffset + i < lines.size(); i++) addLine(lines.get(listOffset + i), contentTop + 16 + i * 24);
         } else if (kind != GuideAiNet.KIND_CHAT) {
             input = null;
             askButton = null;
             allPages();
             addRenderableWidget(new BookButton(textX + 70, barY, 66, 16, Component.literal("New page"), this::openNew));
+            addTitle();
         } else {
             input = new EditBox(font, textX + 4, inputY + 4, textW - 48, 10, Component.literal("Your question"));
             input.setBordered(false);
@@ -204,7 +345,7 @@ final class AskScreen extends Screen {
             input.setHint(Component.literal(card == null ? "Ask the book about the pack..." : "Or type your own answer...").withStyle(ChatFormatting.GRAY));
             input.setValue(draft);
             input.setResponder(s -> {
-                draft = s;
+                setDraft(s);
                 updateAsk();
             });
             addRenderableWidget(input);
@@ -219,12 +360,70 @@ final class AskScreen extends Screen {
             };
             sound.setTooltip(Tooltip.create(Component.literal("The quill's scratching while the book writes")));
             updateAsk();
+            addTitle();
         }
     }
 
-    /** "All pages", glowing while another page has an answer waiting. */
+    /** Over an open page: a pencil beside its title, or the line to type a new one on. */
+    private void addTitle() {
+        if (pageId.isEmpty() || title.isEmpty()) return;
+        if (naming == Naming.PAGE) addNamer(textX, paperY + 6, textX + textW);
+        else addRenderableWidget(new IconButton(textX + textW - 14, paperY + 7, IconButton.PENCIL, "Rename this page",
+                () -> startNaming(Naming.PAGE, pageId, title)));
+    }
+
+    /** One row of the list with its little buttons. */
+    private void addLine(Line line, int y) {
+        int right = textX + textW, by = y + 4;
+        GuideAiNet.Summary p = line.page;
+        GuideAiNet.Folder f = line.folder;
+        if (!moving.isEmpty() && !line.create) {
+            String page = moving, to = f == null ? "" : f.id();
+            addRenderableWidget(new FolderRow(textX, y, textW, 22, f, () -> {
+                GuideAiClient.send(GuideAiNet.MOVE, page, to);
+                moving = "";
+                stopNaming();
+            }));
+        } else if (line.create || naming != Naming.NOTHING && namingId.equals(p != null ? p.id() : f.id())) {
+            addNamer(textX + 22, y + 3, right);
+        } else if (p != null) {
+            addRenderableWidget(new PageRow(textX, y, textW - 60, 22, p));
+            IconButton pin = addRenderableWidget(new IconButton(right - 56, by, IconButton.PIN, p.pinned() ? "Unpin" : "Pin to the top",
+                    () -> GuideAiClient.send(GuideAiNet.PIN, p.id(), p.pinned() ? "" : "1")));
+            pin.on = p.pinned();
+            addRenderableWidget(new IconButton(right - 42, by, IconButton.FOLDER, "Put in a folder", () -> {
+                moving = p.id();
+                listOffset = 0;
+                stopNaming();
+                // No folder yet: straight to naming the first one.
+                if (folders.isEmpty()) startNaming(Naming.NEW_FOLDER, "", "");
+            }));
+            addRenderableWidget(new IconButton(right - 28, by, IconButton.PENCIL, "Rename", () -> startNaming(Naming.PAGE, p.id(), p.title())));
+            IconButton tear = addRenderableWidget(new IconButton(right - 14, by, IconButton.CROSS, "Tear out this page",
+                    () -> GuideAiClient.send(GuideAiNet.DELETE, p.id(), "")));
+            tear.confirm = "Click again to tear out this page for good";
+        } else {
+            addRenderableWidget(new FolderRow(textX, y, textW - 32, 22, f, () -> {
+                folder = f.id();
+                listOffset = 0;
+                stopNaming();
+            }));
+            addRenderableWidget(new IconButton(right - 28, by, IconButton.PENCIL, "Rename", () -> startNaming(Naming.FOLDER, f.id(), f.name())));
+            IconButton tear = addRenderableWidget(new IconButton(right - 14, by, IconButton.CROSS, "Remove this folder",
+                    () -> GuideAiClient.send(GuideAiNet.FOLDER_DELETE, f.id(), "")));
+            tear.confirm = "Click again to remove this folder. Its pages stay in the book.";
+        }
+    }
+
+    private void setDraft(String text) {
+        draft = text;
+        if (pageId != null) AskDrafts.put(pageId, text);
+    }
+
+    /** "All pages" (or back to the folder), glowing while another page has an answer waiting. */
     private void allPages() {
-        BookButton all = addRenderableWidget(new BookButton(textX, barY, 66, 16, Component.literal("All pages"), this::backToList));
+        BookButton all = addRenderableWidget(new BookButton(textX, barY, 66, 16,
+                Component.literal(folder.isEmpty() ? "All pages" : "Folder"), this::backToList));
         all.glow = GuideAiClient.unread.stream().anyMatch(id -> !id.equals(pageId));
         if (all.glow) all.setTooltip(Tooltip.create(Component.literal("The book has answered on another page")));
     }
@@ -250,7 +449,7 @@ final class AskScreen extends Screen {
         if (askButton != null) askButton.active = enabled && !pending && !toSend().isEmpty();
     }
 
-    /** The card still waiting for an answer: the book's last word on the page. New cards start with nothing picked. */
+    /** The card still waiting for an answer: the book's last word on the page. Picks made on it before are still there. */
     private void findCard() {
         String json = "";
         if (pageId != null && kind == GuideAiNet.KIND_CHAT && !pending) {
@@ -263,8 +462,7 @@ final class AskScreen extends Screen {
         cardJson = json;
         card = json.isEmpty() ? null : cards.computeIfAbsent(json, AskCard::parse);
         if (card != null && card.questions().isEmpty()) card = null;
-        picked = new int[card == null ? 0 : card.questions().size()];
-        java.util.Arrays.fill(picked, -1);
+        picked = card == null ? new int[0] : AskDrafts.picks(pageId, json, card.questions().size());
         toCard = card != null;
     }
 
@@ -303,7 +501,9 @@ final class AskScreen extends Screen {
         ticket = "";
         pageId = "";
         kind = GuideAiNet.KIND_CHAT;
-        title = "New page";
+        title = newTitle();
+        draft = AskDrafts.get("");
+        naming = Naming.NOTHING;
         entries = List.of();
         pending = false;
         notice = "";
@@ -320,6 +520,8 @@ final class AskScreen extends Screen {
         ticket = "";
         GuideAiClient.unread.remove(id);
         title = "";
+        draft = AskDrafts.get(id);
+        naming = Naming.NOTHING;
         entries = List.of();
         notice = "";
         stickToBottom = true;
@@ -331,6 +533,7 @@ final class AskScreen extends Screen {
 
     private void backToList() {
         pageId = null;
+        naming = Naming.NOTHING;
         pending = false;
         ticket = "";
         notice = "";
@@ -343,7 +546,8 @@ final class AskScreen extends Screen {
         if (!enabled || pending || question.isEmpty()) return;
         lastQuestion = draft;
         if (pageId == null || pageId.isEmpty()) ticket = Long.toHexString(RANDOM.nextLong());
-        GuideAiClient.send(GuideAiNet.ASK, pageId == null ? "" : pageId, question, ticket);
+        AskDrafts.sent(pageId == null ? "" : pageId, ticket, draft);
+        GuideAiClient.send(GuideAiNet.ASK, pageId == null ? "" : pageId, question, ticket, folder);
         pending = true;
         notice = "";
         clearLive();
@@ -356,9 +560,13 @@ final class AskScreen extends Screen {
         heard = true;
         enabled = update.enabled();
         pages = update.pages();
+        folders = update.folders();
+        // Gone since: the folder shown here, or whatever was being moved or named.
+        if (folderName(folder).isEmpty()) folder = "";
+        if (page(moving) == null) moving = "";
+        if (naming == Naming.PAGE && page(namingId) == null || naming == Naming.FOLDER && folderName(namingId).isEmpty()) naming = Naming.NOTHING;
         GuideAiClient.syncUnread(pages);
         if (pageId != null) GuideAiClient.unread.remove(pageId);
-        listOffset = Math.max(0, Math.min(listOffset, pages.size() - listRows()));
         laidOut = null;
         if (!enabled) pageId = null;
         // A page that was torn out elsewhere goes back to the list.
@@ -371,6 +579,10 @@ final class AskScreen extends Screen {
             notice = update.notice();
             pending = false;
             ticket = "";
+        } else if (pageId.isEmpty()) {
+            title = newTitle();
+        } else {
+            title = page(pageId).title();
         }
         rebuildWidgets();
     }
@@ -382,7 +594,15 @@ final class AskScreen extends Screen {
         boolean adopt = pageId != null && pageId.isEmpty() && !ticket.isEmpty() && ticket.equals(view.ticket());
         if (pageId == null || !(adopt || pageId.equals(view.pageId()))) return;
         ticket = "";
-        pageId = view.pageId();
+        // The question is on the page now, so the line it was typed on can clear; a refused one stays to retry.
+        if (view.pending() && draft.equals(lastQuestion)) setDraft("");
+        if (adopt) {
+            // Whatever they typed since belongs to the page the question made.
+            String more = draft;
+            setDraft("");
+            pageId = view.pageId();
+            setDraft(more);
+        }
         GuideAiClient.unread.remove(pageId);
         title = view.title();
         boolean kindChanged = kind != view.kind();
@@ -390,8 +610,6 @@ final class AskScreen extends Screen {
         if (kindChanged) geometry();
         boolean finished = pending && !view.pending();
         entries = view.entries();
-        // The question is on the page now, so the line it was typed on can clear; a refused one stays to retry.
-        if (view.pending() && draft.equals(lastQuestion)) draft = "";
         if (finished) {
             // Keep typing the answer that just arrived from where the live text had got to.
             int last = -1;
@@ -450,6 +668,16 @@ final class AskScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (namer != null && namer.isFocused() && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
+            saveName();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_ESCAPE && (naming != Naming.NOTHING || pageId == null && !moving.isEmpty())) {
+            // Out of the naming or the choosing, not out of the book.
+            if (naming == Naming.NOTHING || folders.isEmpty()) moving = "";
+            stopNaming();
+            return true;
+        }
         if (input != null && pageId != null && input.isFocused() && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
             ask();
             return true;
@@ -498,7 +726,7 @@ final class AskScreen extends Screen {
         boolean handled = super.mouseClicked(mouseX, mouseY, button);
         // A button that switched views was replaced, but the screen still focuses it: typing went nowhere and Space
         // pressed it again. Focus the question line instead.
-        if (getFocused() != null && !children().contains(getFocused())) setFocused(pageId != null ? input : null);
+        if (getFocused() != null && !children().contains(getFocused())) setFocused(namer != null ? namer : pageId != null ? input : null);
         return handled;
     }
 
@@ -529,7 +757,7 @@ final class AskScreen extends Screen {
             return true;
         }
         if (pageId == null) {
-            int max = Math.max(0, pages.size() - listRows());
+            int max = Math.max(0, lines().size() - listRows());
             int next = Math.max(0, Math.min(max, listOffset - (int) Math.signum(scrollY)));
             if (next != listOffset) {
                 listOffset = next;
@@ -558,10 +786,18 @@ final class AskScreen extends Screen {
         g.fill(paperX + paperW - 2, paperY, paperX + paperW, paperY + paperH, PAPER_SHADE);
         nineSlice(g, FRAME, frameX, frameY, frameW, frameH, 140, 50);
         // The heading, the way the guide titles its pages: dark ink over a rule.
-        String heading = pageId == null ? "Ask the Book" : (title.isEmpty() ? "..." : title);
-        heading = font.plainSubstrByWidth(heading, textW);
-        Component h = Component.literal(heading).withStyle(ChatFormatting.BOLD);
-        g.drawString(font, h, paperX + (paperW - font.width(h)) / 2, paperY + 9, INK, false);
+        String heading = pageId != null ? (title.isEmpty() ? "..." : title) : !moving.isEmpty() ? "Put in which folder?"
+                : !folder.isEmpty() ? folderName(folder) : "Ask the Book";
+        if (pageId == null || naming != Naming.PAGE) {
+            // Bold letters are a pixel wider; the pencil sits at the end of an open page's title.
+            Component h = Component.literal(heading).withStyle(ChatFormatting.BOLD);
+            int room = textW - (pageId == null ? 0 : 32);
+            while (font.width(h) > room && !heading.isEmpty()) {
+                heading = heading.substring(0, heading.length() - 1);
+                h = Component.literal(heading.stripTrailing() + "...").withStyle(ChatFormatting.BOLD);
+            }
+            g.drawString(font, h, paperX + (paperW - font.width(h)) / 2, paperY + 9, INK, false);
+        }
         g.fill(textX + 10, paperY + 20, textX + textW - 10, paperY + 21, RULE);
         g.fill(textX + 10, paperY + 21, textX + textW - 10, paperY + 22, PAPER_SHADE);
         if (pageId != null && kind == GuideAiNet.KIND_CHAT) {
@@ -605,10 +841,16 @@ final class AskScreen extends Screen {
         }
         if (pageId == null) {
             if (!notice.isEmpty()) centered(g, contentTop + 2, notice, enabled ? WARN : FADED);
-            else if (heard && pages.isEmpty() && enabled)
+            else if (heard && enabled && !moving.isEmpty()) {
+                GuideAiNet.Summary p = page(moving);
+                g.drawString(font, font.plainSubstrByWidth("Moving: " + (p == null ? "" : p.title()), textW), textX, contentTop + 2, FADED, false);
+            } else if (heard && enabled && !folder.isEmpty() && lines().isEmpty())
+                centered(g, contentTop + 20, "Nothing in this folder yet. Start a new page here, or use the folder button beside "
+                        + "any page to put it in.", FADED);
+            else if (heard && pages.isEmpty() && folders.isEmpty() && naming == Naming.NOTHING && enabled)
                 centered(g, contentTop + 20, "No pages yet. Start a new page and ask the book anything about the pack: how "
                         + "something is made, what to do next, or why a machine won't run.", FADED);
-            else g.drawString(font, "Your pages", textX, contentTop + 2, FADED, false);
+            else g.drawString(font, folder.isEmpty() ? "Your pages" : "Pages in this folder", textX, contentTop + 2, FADED, false);
             return;
         }
         advanceTyping();
@@ -1156,10 +1398,18 @@ final class AskScreen extends Screen {
         if (minecraft != null) minecraft.setScreen(parent);
     }
 
+    /** Every two seconds what they typed is written down, so a crash costs a few words at most. */
+    @Override
+    public void tick() {
+        super.tick();
+        if (++ticks % 40 == 0) AskDrafts.leave(pageId, folder);
+    }
+
     /** Closed or left for another screen: answers from now on are unread and come as a notice. */
     @Override
     public void removed() {
         GuideAiClient.send(GuideAiNet.AWAY, "", "");
+        AskDrafts.leave(pageId, folder);
         super.removed();
     }
 
@@ -1201,6 +1451,100 @@ final class AskScreen extends Screen {
         }
     }
 
+    /** A tiny button with a picture on it, for the ends of the list's rows. */
+    private final class IconButton extends AbstractButton {
+        static final String[] PIN = {"..###..", "..###..", "..###..", ".#####.", "...#...", "...#...", "...#..."};
+        static final String[] FOLDER = {"###....", "#######", "#.....#", "#.....#", "#.....#", "#######", "......."};
+        static final String[] PENCIL = {".....#.", "....###", "...###.", "..###..", ".###...", "###....", "##....."};
+        static final String[] CROSS = {".......", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "......."};
+        private final String[] picture;
+        private final String hint;
+        private final Runnable action;
+        /** Pressed in: what it does is on now. */
+        boolean on;
+        /** Asks for a second click, with this hint, before it does what can't be undone. */
+        String confirm = "";
+        private boolean armed;
+
+        IconButton(int x, int y, String[] picture, String hint, Runnable action) {
+            super(x, y, 13, 13, Component.literal(hint));
+            this.picture = picture;
+            this.hint = hint;
+            this.action = action;
+            setTooltip(Tooltip.create(Component.literal(hint)));
+        }
+
+        @Override
+        public void onPress() {
+            if (confirm.isEmpty() || armed) action.run();
+            else arm(true);
+        }
+
+        private void arm(boolean now) {
+            armed = now;
+            setMessage(Component.literal(now ? confirm : hint));
+            setTooltip(Tooltip.create(getMessage()));
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            if (armed && !isHovered() && !isFocused()) arm(false);
+            boolean lit = isHovered() || isFocused();
+            plate(g, getX(), getY(), width, height, armed ? WARN : on ? HEAD : lit ? BUTTON_HOVER : BUTTON, lit || on ? BUTTON_EDGE : RULE);
+            int ink = armed || on ? PAPER : lit ? INK : FADED;
+            for (int row = 0; row < picture.length; row++)
+                for (int col = 0; col < picture[row].length(); col++)
+                    if (picture[row].charAt(col) == '#') g.fill(getX() + 3 + col, getY() + 3 + row, getX() + 4 + col, getY() + 4 + row, ink);
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            defaultButtonNarrationText(output);
+        }
+    }
+
+    /** A folder in the list, or (with none) the line that takes a page out of its folder. */
+    private final class FolderRow extends AbstractButton {
+        private final Runnable action;
+        private final boolean none, unread;
+        private final String meta;
+
+        FolderRow(int x, int y, int w, int h, GuideAiNet.Folder folder, Runnable action) {
+            super(x, y, w, h, Component.literal(folder == null ? "Not in a folder" : folder.name()));
+            this.action = action;
+            this.none = folder == null;
+            int held = 0, fresh = 0;
+            for (GuideAiNet.Summary p : pages) {
+                if (none || !p.folder().equals(folder.id())) continue;
+                held++;
+                if (GuideAiClient.unread.contains(p.id())) fresh++;
+            }
+            this.unread = fresh > 0 && moving.isEmpty();
+            this.meta = none ? "Back among all your pages" : (held == 0 ? "Empty" : held + (held == 1 ? " page" : " pages"))
+                    + (unread ? fresh == 1 ? ", a new answer" : ", " + fresh + " new answers" : "");
+        }
+
+        @Override
+        public void onPress() {
+            action.run();
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            if (unread) glowAround(g, getX(), getY(), width, height);
+            if (unread) plate(g, getX(), getY(), width, height, UNREAD_FILL, 0xFF000000 | GLOW);
+            else if (isHovered() || isFocused()) plate(g, getX(), getY(), width, height, ROW_HOVER, RULE);
+            g.renderItem(new ItemStack(none ? Items.PAPER : Items.BOOK), getX() + 3, getY() + 3);
+            g.drawString(font, font.plainSubstrByWidth(getMessage().getString(), width - 28), getX() + 24, getY() + 3, INK, false);
+            g.drawString(font, meta, getX() + 24, getY() + 12, unread ? 0xFF2F6B22 : FADED, false);
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            defaultButtonNarrationText(output);
+        }
+    }
+
     /** One of the player's pages in the list, like a line in the guide's table of contents. */
     private final class PageRow extends AbstractButton {
         private final GuiGraphicsSummary summary;
@@ -1228,9 +1572,11 @@ final class AskScreen extends Screen {
             else g.renderItem(icon(summary.page.kind()), getX() + 3, getY() + 3);
             int tx = getX() + 24, tw = width - 28;
             g.drawString(font, font.plainSubstrByWidth(summary.page.title(), tw), tx, getY() + 3, INK, false);
+            String unsent = AskDrafts.get(summary.page.id()), in = folder.isEmpty() ? folderName(summary.page.folder()) : "";
             String meta = summary.page.writing() ? "The book is writing" + ".".repeat((int) (Util.getMillis() / 400 % 4))
                     : summary.page.asks() ? "The book is waiting for your choice"
-                    : unread ? "New answer, " + summary.meta : summary.meta;
+                    : unread ? "New answer, " + summary.meta
+                    : !unsent.isEmpty() ? "Not sent yet: " + unsent : (in.isEmpty() ? "" : "In " + in + ", ") + summary.meta;
             g.drawString(font, font.plainSubstrByWidth(meta, tw), tx, getY() + 12, unread ? 0xFF2F6B22 : FADED, false);
         }
 

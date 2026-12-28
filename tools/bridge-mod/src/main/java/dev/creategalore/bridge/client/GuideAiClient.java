@@ -32,7 +32,10 @@ public final class GuideAiClient {
             modBus.addListener(GuideAiClient::decorate);
         }
         // Another server, another book: what was unread there means nothing here.
-        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> unread.clear());
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
+            unread.clear();
+            AskDrafts.forget();
+        });
         NeoForge.EVENT_BUS.addListener(ClaimBoxView::render);
         // /askbook opens the same screen without the guide in hand.
         NeoForge.EVENT_BUS.addListener((RegisterClientCommandsEvent event) -> event.getDispatcher().register(
@@ -137,10 +140,14 @@ public final class GuideAiClient {
     }
 
     static void send(int action, String pageId, String text, String ticket) {
+        send(action, pageId, text, ticket, "");
+    }
+
+    static void send(int action, String pageId, String text, String ticket, String folder) {
         if (!serverHasVoice()) return;
         Minecraft mc = Minecraft.getInstance();
         float aspect = (float) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight());
-        PacketDistributor.sendToServer(new GuideAiNet.Request(action, pageId, text, mc.options.fov().get(), aspect, ticket));
+        PacketDistributor.sendToServer(new GuideAiNet.Request(action, pageId, text, mc.options.fov().get(), aspect, ticket, folder));
     }
 
     /** Pages with an answer the player hasn't opened yet, as the server last said plus answers since. */
@@ -212,6 +219,7 @@ public final class GuideAiClient {
     public static void onPages(GuideAiNet.Pages pages) {
         // Also sent on joining, so the Field Guide can glow for answers left unread last time.
         syncUnread(pages.pages());
+        if (pages.enabled()) AskDrafts.keepOnly(pages.pages().stream().map(GuideAiNet.Summary::id).collect(java.util.stream.Collectors.toSet()));
         if (Minecraft.getInstance().screen instanceof AskScreen ask) ask.showPages(pages);
     }
 
@@ -220,6 +228,7 @@ public final class GuideAiClient {
     }
 
     public static void onView(GuideAiNet.View view) {
+        AskDrafts.arrived(view);
         if (Minecraft.getInstance().screen instanceof AskScreen ask) ask.showView(view);
     }
 }
