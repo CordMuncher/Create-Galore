@@ -248,7 +248,8 @@ void main() {
             bool fits = w != 0u && all(lessThan(abs(o), ivec3(32))) && far < 26.0;
             uint sort = lamp_sort_of(w);
             word_of[i] = fits ? lamp_word(o, lamp_share(w), 0u, sort) : 0u;
-            weight_of[i] = fits ? sort_strength(sort) * light_falloff(far, 30.0) * float(lamp_share(w)) : 0.0;
+            // (The share twice: a lamp in full view goes before a nearer one whose light only comes round a corner.)
+            weight_of[i] = fits ? sort_strength(sort) * light_falloff(far, 30.0) * sqr(float(lamp_share(w))) : 0.0;
         }
         // What was chosen last time stays unless another matters twice as much, else two that matter alike would take turns.
         for (int i = 0; i < 24; i++) {
