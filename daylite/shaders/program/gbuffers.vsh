@@ -26,6 +26,9 @@ out vec2 v_light;      // block and sky light, 0..1
 out float v_ao;        // the corner shading Sodium hands over (separateAo), 1 in the open
 flat out int v_block;  // the block's number in block.properties (terrain and water), else 0
 flat out float v_emission; // the light the block gives, 0..1
+#if defined PROGRAM_TERRAIN || defined PROGRAM_WATER
+flat out float v_aboard; // 1 for a ship's blocks
+#endif
 #if defined PROGRAM_TERRAIN
 out vec4 v_plant;      // plants and leaves: xyz the way they are lit from (their normal as a mass), w how deep in the
                        // plant this is (0 a tip .. 1 the root, or a crown's heart)
@@ -66,6 +69,16 @@ vec4 cg_flw_prev_pos = vec4(0.0);
 // Set by the Bridge while Sable draws a ship: takes a vertex from where it is now (relative to the camera) to where
 // the ship had it last frame. All 0 for everything else.
 uniform mat4 cg_object_motion;
+#endif
+
+#if defined PROGRAM_TERRAIN || defined PROGRAM_WATER
+// Whether this is a ship's block: Sable draws those with the ship's own place and turn in the matrix, all others come with
+// the camera's alone. (cg_object_motion doesn't say it: it is 0 for a ship that lies still.)
+bool of_a_ship() {
+    mat4 off = gl_ModelViewMatrix - gbufferModelView;
+    vec4 most = max(max(abs(off[0]), abs(off[1])), max(abs(off[2]), abs(off[3])));
+    return max(max3(most.xyz), most.w) > 1e-3;
+}
 #endif
 
 #ifdef OWN_MOTION
@@ -115,7 +128,7 @@ vec3 sway(int number, inout vec4 view_pos, inout vec3 scene_pos, out vec3 scene_
     vec3 to_middle = at_midBlock.xyz / 64.0;
     vec3 normal = mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal);
     float sky = clamp(gl_MultiTexCoord1.y / 240.0, 0.0, 1.0);
-    bool aboard = cg_object_motion[3][3] != 0.0;
+    bool aboard = of_a_ship();
     vec3 foot = plant_foot(number, rest, to_middle);
     float before = frameTimeCounter - frameTime;
     // Your machines' air and who stands here, now and a frame ago: one look says that there is neither, as nearly always.
@@ -155,7 +168,7 @@ void sway_and_shade(int number, inout vec4 view_pos, inout vec3 scene_pos, out v
         ivec3 block = ivec3(floor(vec3(place.x, rest.y + to_middle.y + cameraPositionFract.y + float(cameraPositionInt.y), place.y)));
         block.xz &= 2047; // gust_place's own repeat, else every leaf turns at once where you cross it
         // (A ship's leaves would turn with every block it moves, so there they all lie alike.)
-        vec3 dice = cg_object_motion[3][3] != 0.0 ? vec3(0.5) : hash33(uvec3(block + 512));
+        vec3 dice = of_a_ship() ? vec3(0.5) : hash33(uvec3(block + 512));
         vec3 ruffle = leaf_ruffle(to_middle, face, dice, length(rest));
         scene_pos += ruffle;
         scene_was += ruffle;
@@ -255,6 +268,7 @@ void main() {
 #if defined PROGRAM_TERRAIN || defined PROGRAM_WATER
     v_block = int(mc_Entity.x + 0.5);
     v_emission = clamp(at_midBlock.w / 15.0, 0.0, 1.0);
+    v_aboard = of_a_ship() ? 1.0 : 0.0;
 #if defined PROGRAM_WATER
     // Minecraft cuts it out of the flowing water's picture as high as the face is, 16 texels to the block.
     v_tall = abs(gl_MultiTexCoord0.y - mc_midTexCoord.y) * float(textureSize(gtexture, 0).y) / 8.0;

@@ -23,6 +23,9 @@ in vec2 v_light;
 in float v_ao;
 flat in int v_block;
 flat in float v_emission;
+#if defined PROGRAM_TERRAIN || defined PROGRAM_WATER
+flat in float v_aboard; // 1 for a ship's blocks
+#endif
 #if defined PROGRAM_WATER
 in float v_tall; // an upright face of water: how high it is (blocks)
 #endif
@@ -178,6 +181,11 @@ void main() {
     s.metal = 0.0;
     s.subsurface = 0.0;
     s.drawing = 1.0;
+#if defined PROGRAM_TERRAIN
+    s.aboard = v_aboard > 0.5;
+#else
+    s.aboard = false;
+#endif
 #if defined HAND
     s.material = MAT_HAND;
 #elif defined COLORWHEEL
@@ -389,7 +397,12 @@ void main() {
 #ifdef PROGRAM_HAND_WATER
     vec3 light = hand_light(n, light_levels(), 0.0);
 #else
-    vec3 light = forward_light(n, v_scene_pos, light_levels(), 1.0);
+#if defined PROGRAM_WATER
+    bool aboard = v_aboard > 0.5;
+#else
+    const bool aboard = false;
+#endif
+    vec3 light = forward_light(n, v_scene_pos, light_levels(), 1.0, aboard);
 #endif
 #if defined PROGRAM_WEATHER
     // Minecraft's rain is painted ink blue. A drop has no colour, it shows the light round it: silver threads, thinner

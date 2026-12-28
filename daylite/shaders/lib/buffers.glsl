@@ -5,7 +5,8 @@
 // colortex2  x: the way it is lit from (its texture's normal, or its mass's), octahedral, 8 bits each; y: Minecraft's
 //            block light and sky light; z: the corner shading, and its glow or how its texel stands out (see below);
 //            w: how smooth it is, and how metallic, or for leaves and plants how much light goes through
-// colortex4  the surface's colour (sRGB), and in alpha what it is (MAT_, 4 bits) and which way its face looks (3 bits)
+// colortex4  the surface's colour (sRGB), and in alpha what it is (MAT_, 4 bits) and which way its face looks (3 bits),
+//            and whether it is part of a ship (1 bit)
 //            (4 and not 1, because Iris lets the programs that draw the world read colortex4 and up only, and water asks
 //            what lies under it)
 // colortex5  the lit scene before anything see-through and before the air, for what water shows of what is under it
@@ -63,6 +64,7 @@ struct Surface {
     float metal;
     float subsurface; // plants and leaves: how much light comes through
     float drawing;  // the texel's brightness over its texture's average (linear; 1 where that isn't known)
+    bool aboard;    // part of a ship: neither it nor its lamps are in the Bridge's copy of the blocks
 };
 
 bool mat_thin(int material) {
@@ -117,7 +119,7 @@ void read_glow_code(float code, out float emission, out float drawing) {
 
 // A surface into the two buffers. albedo: sRGB.
 void write_surface(vec3 albedo, Surface s, out vec4 a, out vec4 b) {
-    a = vec4(albedo, float(s.material | (face_code(s.face) << 4)) / 255.0);
+    a = vec4(albedo, float(s.material | (face_code(s.face) << 4) | (s.aboard ? 128 : 0)) / 255.0);
     vec2 n = encode_normal(s.normal);
     b = vec4(pack_two(n.x, n.y), pack_two(s.block, s.sky), pack_two(s.ao, glow_code(s.emission, s.drawing)),
              pack_two(s.smoothness, mat_thin(s.material) ? s.subsurface : s.metal));
@@ -129,7 +131,8 @@ Surface read_surface(vec4 a, vec4 b) {
     s.albedo = srgb_to_linear(a.rgb);
     s.material = what & 15;
     s.normal = decode_normal(unpack_two(b.x));
-    s.face = face_of(what >> 4, s.normal);
+    s.face = face_of((what >> 4) & 7, s.normal);
+    s.aboard = what >= 128;
     vec2 light = unpack_two(b.y);
     s.block = light.x;
     s.sky = light.y;

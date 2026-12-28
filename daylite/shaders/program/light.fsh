@@ -15,6 +15,7 @@
 #include "/lib/far_lights.glsl"
 #include "/lib/far_slope.glsl"
 #include "/lib/air.glsl"
+#include "/lib/bad_frame.glsl"
 
 uniform sampler2D colortex0; // light added before this pass (glowing eyes, the enchantment glint)
 #ifdef VOLUME_CLOUDS
@@ -77,7 +78,8 @@ vec3 light_surface(Surface s, vec3 scene, bool lod, ivec2 texel) {
     }
 #endif
     LightParts parts;
-    parts.block = lamps_on(scene, s.face, n, s.block, true) * lit_room(dist, vec2(s.block, s.sky), g_night);
+    bool aboard = s.aboard || s.material == MAT_ENTITY || s.material == MAT_MACHINE; // (what may stand on a ship)
+    parts.block = lamps_on(scene, s.face, n, s.block, true, aboard) * lit_room(dist, vec2(s.block, s.sky), g_night);
 #ifdef HAND_LIGHT
     parts.block = max(parts.block, held_light_on(dist, n, v));
 #endif
@@ -248,6 +250,12 @@ void main() {
             return;
         }
         color = light_surface(s, scene, shows == 2, texel) + added;
+        // One pixel whose light can't be worked out stays one: kept in colortex5, next frame's mirrors and the water would
+        // pass it on.
+        if (bad_value(color)) {
+            color = vec3(0.0);
+            note_bad(BAD_BEFORE_DLSS);
+        }
     }
 #if DEBUG_VIEW != 0
     out_color.rgb = color;

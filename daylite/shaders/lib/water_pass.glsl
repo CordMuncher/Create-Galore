@@ -305,7 +305,7 @@ vec3 lamp_paths(vec3 scene, vec3 to_eye, vec3 n, float rough, float fresnel) {
         float strength = 30.0 / (d2 + 30.0) * share / (4.0 * max(dot(n, to_eye), 0.05) * sqr(sqr(max(h.y, 0.1))));
         // Never brighter than the lamp's own mirror image, and in a deeper, yellower version of its colour: the water's
         // blue is under it, which would else turn amber to pink.
-        light *= light / max(max3(light), 1e-4) * vec3(1.0, 1.6, 0.1);
+        light *= light / max(max3(light), 1e-4) * vec3(1.0, 1.35, 0.4); // (Vector's, so both shores look alike)
         sum += light * (1.0 - exp(-strength)) * (1.0 - smoothstep(900.0, 1600.0, d2)) * (1.0 - smoothstep(0.7, 1.0, aside));
     }
     // From afar, where water mirrors the most and a whole row of lamps falls into one spot, it stays under their own

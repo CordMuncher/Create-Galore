@@ -105,14 +105,14 @@ vec3 forward_light(vec3 n, vec3 scene_pos, vec3 lamps, vec2 levels, float ao, ve
     return mix_light(parts);
 }
 
-vec3 forward_light(vec3 n, vec3 scene_pos, vec2 levels, float ao) {
+vec3 forward_light(vec3 n, vec3 scene_pos, vec2 levels, float ao, bool aboard) {
     vec3 reach = vec3(0.0);
 #if defined SUNLIGHT || defined WORLD_END
     if (sun_facing(n, g_light_dir.xyz) > 0.0) {
         reach = sun_through(scene_pos, n, levels.y, 0.0) * cloud_shadow(scene_pos);
     }
 #endif
-    return forward_light(n, scene_pos, lamps_on(scene_pos, n, levels.x), levels, ao, reach);
+    return forward_light(n, scene_pos, lamps_on(scene_pos, n, n, levels.x, false, aboard), levels, ao, reach);
 }
 
 #endif

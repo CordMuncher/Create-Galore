@@ -40,7 +40,7 @@ vec3 held_light_on(float dist, vec3 n, vec3 to_eye) {
 // n: the way the point faces (world space); levels: Minecraft's block and sky light on it (0..1); glow: its own light.
 vec3 hand_light(vec3 n, vec2 levels, float glow) {
     LightParts parts;
-    parts.block = lamps_on(n * 0.3, n, levels.x);
+    parts.block = lamps_on(n * 0.3, n, n, levels.x, false, true);
 #ifdef HAND_LIGHT
     parts.block = max(parts.block, max(held_glow(heldItemId, heldBlockLightValue),
                                        held_glow(heldItemId2, heldBlockLightValue2)));

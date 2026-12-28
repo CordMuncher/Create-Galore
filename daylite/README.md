@@ -84,6 +84,10 @@ ships and moving contraptions throw no shadow in lamplight, a cogwheel's stands 
 In the rig a room with one lamp takes the light pass a fifth longer, a cabin with several about half: by the table above some
 0.1 ms. Where no lamp is near nothing is walked, though the longer program may cost a card a little there as well.
 
+A ship's blocks aren't in the Bridge's copy, nor are the lamps on board. Where Minecraft's own light level says far more
+than the lamps of the copy give, a ship, what stands on it and your hand are lit by that level, as on Low and Medium
+(`lamps_on()`, `aboard`). The G-buffer keeps a bit for a ship's blocks; the vertex stage knows them by their matrix.
+
 ## What a frame costs
 
 By day over a meadow, in milliseconds, the upscaler left out. **These are estimates: nobody has timed the pack on a real card.**

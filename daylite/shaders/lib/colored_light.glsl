@@ -208,8 +208,11 @@ vec3 lamp_by_level(float level, vec3 n) {
 
 // The lamps' light on a surface, on the scale lib/lighting.glsl takes it (LightParts.block). face: the way its block's
 // side looks, n: with its relief; level: Minecraft's block light there (0..1). shadows: what stands before the lamps shows
-// (LAMP_SHADOWS; never on the hand, where a shadow only gets in the way).
-vec3 lamps_on(vec3 scene_pos, vec3 face, vec3 n, float level, bool shadows) {
+// (LAMP_SHADOWS; never on the hand, where a shadow only gets in the way). aboard: it is part of a ship or may stand on one.
+// A ship's blocks aren't in the Bridge's copy, nor are its lamps, so by the copy alone a boat lies dark under its own
+// lantern. Minecraft's level does know them: where it says far more than all the light the copy's lamps send there, it has
+// seen one they don't know, and stands in.
+vec3 lamps_on(vec3 scene_pos, vec3 face, vec3 n, float level, bool shadows, bool aboard) {
     vec3 light = vec3(0.0);
     float known = 0.0;
 #if defined COLORED_LIGHT_HERE
@@ -237,16 +240,17 @@ vec3 lamps_on(vec3 scene_pos, vec3 face, vec3 n, float level, bool shadows) {
             light = colored.rgb * mix(facing_lamps(scene_pos, at, face, n), vec3(0.85), from_walls);
         }
         light = lamps_level * compress_light(light);
+        if (aboard && level > 0.0) {
+            vec3 told = lamp_by_level(level, n);
+            float same = smoothstep(0.08, 0.3, max3(colored.rgb) / max(max3(told), 1e-4));
+            light = mix(max(light, 4.0 * compress_light(told)), light, same);
+        }
     }
 #endif
     if (known < 1.0) {
         light = mix(4.0 * compress_light(lamp_by_level(level, n)), light, known);
     }
     return light;
-}
-
-vec3 lamps_on(vec3 scene_pos, vec3 n, float level) {
-    return lamps_on(scene_pos, n, n, level, false);
 }
 
 // The lamps' light in the air at a place (scene space): linear, in their own colours, about 1 beside a lantern, 0 where

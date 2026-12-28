@@ -114,6 +114,7 @@ void main() {
     s.metal = 0.0;
     s.subsurface = 0.0;
     s.drawing = 1.0;
+    s.aboard = false;
 #ifdef PROGRAM_DH_TERRAIN
     // The meadows' and woods' patches of colour go on where Minecraft's own chunks end (program/gbuffers.vsh).
     if (v_material == DH_BLOCK_GRASS) {

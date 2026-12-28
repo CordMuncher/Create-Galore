@@ -35,7 +35,7 @@ void main() {
         imageStore(cg_ao_img, half_texel, vec4(1.0, 1e4, 0.0, 0.0));
         return;
     }
-    vec3 n = mat3(gbufferModelView) * face_of(what >> 4, decode_normal(unpack_two(texelFetch(colortex2, texel, 0).x)));
+    vec3 n = mat3(gbufferModelView) * face_of((what >> 4) & 7, decode_normal(unpack_two(texelFetch(colortex2, texel, 0).x)));
     vec3 t, b;
     basis(n, t, b);
     // The four directions, one for each texel of a 2 x 2 block.
@@ -61,5 +61,7 @@ void main() {
         float before = is_hand_depth(d) ? 0.0 : pixel_to_view(q, d).z - at.z;
         shut += before > 0.02 ? 1.0 - smoothstep(reach, reach * 1.5, before) : 0.0;
     }
-    imageStore(cg_ao_img, half_texel, vec4(pow(1.0 - shut / float(looks), 0.88), -view.z, 0.0, 0.0));
+    // (Never below 0: with every look shut, a card that multiplies and subtracts in one step comes out a hair under it, and
+    // a power of that is not a number. It turned the pixels round it black, and white where a machine's metal mirrored them.)
+    imageStore(cg_ao_img, half_texel, vec4(pow(max(1.0 - shut / float(looks), 0.0), 0.88), -view.z, 0.0, 0.0));
 }
