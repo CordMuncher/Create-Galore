@@ -59,6 +59,16 @@ vec4 cg_flw_prev_pos = vec4(0.0);
 // Set by the Bridge while Sable draws a ship: takes a vertex from where it is now (relative to the camera) to where
 // the ship had it last frame. All 0 for everything else.
 uniform mat4 cg_object_motion;
+#if defined PROGRAM_BLOCK
+// The same for every ship on the move, by its number. What a machine draws in the blocks' own vertex format (wheels,
+// levers, most of Create's models) and the letters of signs has no room for last frame's place, so the Bridge writes
+// SHIP_TAG and the ship's number where such a vertex has a second block number, or a letter the item it is part of. A
+// Bridge that doesn't know this leaves both far below SHIP_TAG.
+#define SHIP_TAG 22000
+#define SHIP_SLOTS 32
+uniform mat4 cg_ship_motion[SHIP_SLOTS];
+uniform int currentRenderedItemId;
+#endif
 #endif
 
 #ifdef OWN_MOTION
@@ -74,6 +84,12 @@ vec4 previous_clip_position(vec3 scene_pos, vec3 scene_was, vec4 clip) {
     vec4 clip_prev = clip; // the hand moves with the camera
 #else
     vec3 scene_prev = cg_object_motion[3][3] != 0.0 ? (cg_object_motion * vec4(scene_was, 1.0)).xyz : scene_was;
+#if defined PROGRAM_BLOCK
+    int ship = max(int(floor(mc_Entity.y + 0.5)), currentRenderedItemId) - SHIP_TAG;
+    if (ship > 0 && ship < SHIP_SLOTS && cg_ship_motion[ship][3][3] != 0.0) {
+        scene_prev = (cg_ship_motion[ship] * vec4(scene_was, 1.0)).xyz;
+    }
+#endif
 #endif
 #ifdef ENTITY_FORMAT
     bool drawn_moving = (cg_prev_pos.w == 2.0 || cg_prev_pos.w == 3.0) && cg_prev_pos.xyz != gl_Vertex.xyz;
