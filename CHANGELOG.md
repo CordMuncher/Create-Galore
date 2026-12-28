@@ -5,6 +5,19 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.7.4
+
+Cars and other builds that run on burners start after being printed.
+
+### Added
+- Create Galore Bridge 1.217.0. Update the server and every player together.
+
+### Fixed
+- Create Propulsion: a Solid Burner or Liquid Burner placed by a Schematicannon, or printed in the Book's test world, had room for no heat at all. It burned its fuel, stayed cold, and the Stirling Engine on top never turned, so cars and other vehicles built from a schematic never started. Printed burners now heat up like ones placed by hand. Burners that were already printed are repaired by themselves, with their fuel kept, when the area they are in loads.
+
+### Removed
+- Nothing.
+
 ## 0.7.2
 
 Turning on shaders no longer throws you off the server.
