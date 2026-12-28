@@ -289,7 +289,7 @@ public final class Presentation {
 
     public static void waitForSwapChain() {
         if (active()) {
-            presenter.waitForSwapChainSignal();
+            presenter.waitForSwapChainSignal(dev.creategalore.bridge.latency.FrameLatency.pacerRuns());
         }
     }
 

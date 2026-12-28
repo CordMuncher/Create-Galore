@@ -5,6 +5,17 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.7.1
+
+### Added
+- Create Galore Bridge 1.215.0. Only players need it; the server works with either version.
+
+### Fixed
+- Perfect Presentation on DirectX 12 with GPU pacing on: the processor may start a frame while the graphics card still draws the one before. They used to take turns when frame generation was off, which cost frames with heavy shader packs.
+
+### Removed
+- Nothing.
+
 ## 0.7.0
 
 Close your eyes and try a build out before you gather a single block for it.

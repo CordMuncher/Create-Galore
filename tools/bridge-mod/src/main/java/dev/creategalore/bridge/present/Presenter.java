@@ -16,8 +16,11 @@ interface Presenter extends AutoCloseable {
 
     void setSyncInterval(int interval);
 
-    /** Waits for the swap chain's frame latency object (frame latency 1) before a frame starts. */
-    void waitForSwapChainSignal();
+    /**
+     * Waits for the swap chain's frame latency object (frame latency 1) before a frame starts. {@code overlap}: the GPU
+     * pacer keeps the queue short, so the presenter may let the CPU start a frame while the one before is still drawn.
+     */
+    void waitForSwapChainSignal(boolean overlap);
 
     /** Copies the game's colour texture to the swap chain's back buffer. */
     void blitToSwapChain(int glTexture);

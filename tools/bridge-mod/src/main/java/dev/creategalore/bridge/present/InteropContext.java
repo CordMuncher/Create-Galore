@@ -260,7 +260,7 @@ final class InteropContext implements Presenter {
     }
 
     @Override
-    public void waitForSwapChainSignal() {
+    public void waitForSwapChainSignal(boolean overlap) {
         int result = (int) Ffi.call("PI:I", waitForSingleObject, waitHandle, 1000);
         switch (result) {
             case 0 -> { }

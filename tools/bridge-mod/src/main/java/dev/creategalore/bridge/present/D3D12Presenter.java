@@ -158,6 +158,8 @@ final class D3D12Presenter implements Presenter {
     private boolean presentGenerates;
     /** A frame went to frame generation's backend (cg_fg_frame) since the last Present. */
     private boolean frameSent;
+    /** This swap chain's frame latency object has one signal more than it started with (see waitForSwapChainSignal). */
+    private boolean overlapping;
     private boolean resizePending;
     private int pendingWidth;
     private int pendingHeight;
@@ -389,8 +391,30 @@ final class D3D12Presenter implements Presenter {
         syncInterval = Math.max(0, interval);
     }
 
+    /**
+     * At frame latency 1 a frame starts only once the one before has left the present queue. With a heavy shader pack
+     * the CPU then feeds the shadow map to a GPU that has run dry, and the two take turns: on the RTX 4080 SUPER 46 fps
+     * with the GPU 85% busy, against 58 fps at 100% with DLSS Frame Generation, whose swap chain has no such wait. With
+     * {@code overlap} one wait is left out, so the object keeps one signal in hand for as long as the swap chain lives
+     * and the CPU may be one frame further ahead; the GPU pacer keeps that from becoming input lag. Without it that
+     * signal is taken back by waiting twice, as lowering the swap chain's frame latency doesn't do that.
+     */
     @Override
-    public void waitForSwapChainSignal() {
+    public void waitForSwapChainSignal(boolean overlap) {
+        if (!(frameGeneration && fgOn) && overlap != overlapping) {
+            overlapping = overlap;
+            LOG.info("Perfect Presentation: the CPU may start a frame {}", overlap
+                    ? "while the one before is still in the present queue, the GPU pacer keeps the queue short"
+                    : "once the one before has left the present queue");
+            if (overlap) {
+                return;
+            }
+            waitForSignal();
+        }
+        waitForSignal();
+    }
+
+    private void waitForSignal() {
         int result = (int) Ffi.call("I:I", waitFrame, 1000);
         switch (result) {
             case 0 -> { }
@@ -745,6 +769,7 @@ final class D3D12Presenter implements Presenter {
         }
         int result = (int) Ffi.call("I:I", fgEnable, on ? 1 : 0);
         drainFrameGenLog();
+        overlapping = false; // a new swap chain, with a new frame latency object
         if (result < 0) {
             throw new IllegalStateException(errorText());
         }

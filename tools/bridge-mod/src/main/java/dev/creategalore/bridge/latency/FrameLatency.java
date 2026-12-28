@@ -190,6 +190,11 @@ public final class FrameLatency {
         }
     }
 
+    /** True while the GPU pacer keeps the frames queued on the GPU few. */
+    public static boolean pacerRuns() {
+        return pacer != null;
+    }
+
     /** The frame's OpenGL work is all sent (just before it goes to the window). */
     public static void frameSubmitted() {
         if (reflexSleeping) {
