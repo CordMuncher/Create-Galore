@@ -8,6 +8,7 @@ import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour;
 import com.simibubi.create.foundation.utility.BlockHelper;
 import dev.creategalore.bridge.CopycatSkins;
+import dev.creategalore.bridge.ThrusterHatchSchematics;
 import dev.creategalore.bridge.WheelMountSchematics;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -42,7 +43,7 @@ final class BuildSettings {
     private static final Set<String> SETTINGS = Set.of("ScrollValue", "ScrollValue1", "ScrollValue2", "ScrollValueTowards", "DualRowValue",
             "FrequencyFirst", "FrequencyLast", "Filter", "FilterAmount", "UpTo", "Filters", "Mode", "Instructions", "InteractionPoints",
             "Modules", "ControllerData", "low_signal", "high_signal", "MinRange", "MaxRange", "LaserColor", "Rainbow", "front_text", "back_text",
-            "is_waxed", "patterns");
+            "is_waxed", "patterns", ThrusterHatchSchematics.HATCH);
 
     private BuildSettings() {
     }

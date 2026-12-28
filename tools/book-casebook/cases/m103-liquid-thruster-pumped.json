@@ -1,0 +1,60 @@
+{
+ "title": "A liquid Thruster behind a Mechanical Pump and a tank is fed",
+ "from": "2026-12-28 report: a blimp's thrusters burned out beside the barrels of fuel the book had put in front of them",
+ "roots": [
+  "R1",
+  "R3"
+ ],
+ "kind": "model",
+ "model": {
+  "title": "Thruster pod",
+  "size_x": 5,
+  "size_y": 4,
+  "size_z": 6,
+  "blocks": [
+   {
+    "block": "minecraft:spruce_planks",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "x2": 4,
+    "y2": 0,
+    "z2": 5
+   },
+   {
+    "block": "minecraft:lever[face=floor,facing=north]",
+    "x": 3,
+    "y": 1,
+    "z": 3
+   },
+   {
+    "block": "createpropulsion:thruster[facing=north]",
+    "x": 2,
+    "y": 1,
+    "z": 3
+   },
+   {
+    "block": "create:mechanical_pump[facing=south]",
+    "x": 2,
+    "y": 1,
+    "z": 2
+   },
+   {
+    "block": "create:fluid_tank",
+    "x": 2,
+    "y": 1,
+    "z": 1
+   }
+  ],
+  "part_of_vehicle": true,
+  "for_later": true,
+  "draft": true
+ },
+ "expect": {
+  "built": true,
+  "has": [],
+  "lacks": [
+   "gets no fuel"
+  ]
+ }
+}

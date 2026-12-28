@@ -1,0 +1,16 @@
+{
+ "title": "A one-block trapdoor in a car's side is no way in: open it stands across the way, shut it lies across it",
+ "from": "2026-12-28 report: the book took a trapdoor in a side wall for a door a player fits through",
+ "roots": [
+  "R3"
+ ],
+ "kind": "schematic",
+ "schematic": "pickup-trapdoor-door",
+ "expect": {
+  "built": false,
+  "has": [
+   "doesn't fit through the",
+   "Copycat Trapdoor at 0,1,8"
+  ]
+ }
+}

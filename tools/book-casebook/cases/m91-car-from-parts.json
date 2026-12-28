@@ -134,6 +134,16 @@
     "z": 6,
     "x2": 1,
     "y2": 2,
+    "z2": 6,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:gray_stained_glass",
+    "x": 1,
+    "y": 2,
+    "z": 8,
+    "x2": 1,
+    "y2": 2,
     "z2": 8,
     "shape": "box"
    },
@@ -162,6 +172,16 @@
     "x": 5,
     "y": 2,
     "z": 6,
+    "x2": 5,
+    "y2": 2,
+    "z2": 6,
+    "shape": "box"
+   },
+   {
+    "block": "minecraft:gray_stained_glass",
+    "x": 5,
+    "y": 2,
+    "z": 8,
     "x2": 5,
     "y2": 2,
     "z2": 8,

@@ -12,9 +12,10 @@
   ],
   "joins": "Goes at x 1, y 0, z 0 of a model 7 wide: frame x 1 to 5, body sides x 0 and 6. Axles on rows 3 and 14, seats on row 7 (x 2 and 4, driver at 4), wheel on row 8, engines on row 13, frame rows 0 to 16. Keep every cell it fills. Free above the engines from y 2.",
   "use": [
-    "Print it on flat ground with room ahead: glue, link signals, tires, suspension and lever positions come with the schematic. Right-click the Physics Assembler (on the floor behind the seats), then fuel it. It stands still until the throttle moves, because the lever prints at its brake end.",
-    "Fuel: any furnace fuel in every Solid Burner, right-clicked from outside through the wheel openings; one Coal burns about 160 seconds and a burner holds a stack. The engines start by themselves.",
-    "Get in: click the painted door panel (a Copycat Trapdoor) to flip it up, climb the ladder in the sill, right-click the seat.",
+    "Print it on flat ground with room ahead: glue, link signals, tires, suspension and lever positions come with the schematic. Work the Physics Assembler (on the floor behind the seats), then fuel it. It stands still until the throttle moves, because the lever prints at its brake end.",
+    "To work the Physics Assembler, hold right-click on it, push the mouse forward until its lever is all the way over, and let go. Once the vehicle is assembled, break the assembler and keep it: the vehicle stays whole, and any Physics Assembler placed on it later takes it apart again.",
+    "Fuel: any furnace fuel in every Solid Burner, right-clicked from outside through the wheel openings; one Coal burns about 160 seconds and a burner holds a stack. The engines start by themselves once every burner is lit and warm, up to half a minute later.",
+    "Get in: right-click a door to open it, climb the ladder in the sill under it, walk in and right-click the seat.",
     "Drive: hold right-click on the Throttle Lever and move the mouse. One end is brakes on, the other full speed, and the brakes hold again when it goes back. The Steering Wheel works the same way and stays where it is left, so turn it back to go straight. The small lever beside the throttle is reverse: stop first."
   ],
   "cells": {

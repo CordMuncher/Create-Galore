@@ -1,0 +1,21 @@
+{
+ "title": "A car with doors two high in front of open sills passes, and the player is told to take the Physics Assembler out",
+ "from": "2026-12-28 report: the book took a trapdoor in a side wall for a door a player fits through",
+ "roots": [
+  "R3"
+ ],
+ "kind": "schematic",
+ "schematic": "pickup",
+ "expect": {
+  "built": true,
+  "has": [
+   "Nothing here stops it working",
+   "without its Physics Assembler",
+   "break it then and keep it"
+  ],
+  "lacks": [
+   "PROBLEM",
+   "doesn't fit through"
+  ]
+ }
+}

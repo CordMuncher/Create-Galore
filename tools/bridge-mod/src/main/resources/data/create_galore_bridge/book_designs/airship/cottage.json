@@ -6,7 +6,8 @@
   "front": "north",
   "facts": ["8.2 blocks/s", "turns 13 degrees/s", "stops climbing at y 250", "mass 377", "3 Portable Engines"],
   "use": [
-    "Right-click the Physics Assembler, then fuel the engines (the burner needs no fuel).",
+    "Work the Physics Assembler, then fuel the engines (the burner needs no fuel).",
+    "To work the Physics Assembler, hold right-click on it, push the mouse forward until its lever is all the way over, and let go. Once the vehicle is assembled, break the assembler and keep it: the vehicle stays whole, and any Physics Assembler placed on it later takes it apart again.",
     "Raise the lift lever beside the wheel and wait 20 to 30 seconds while the balloon fills; its top notch stops at y 250, lower notches lower.",
     "It stays parked until the Throttle Lever goes up: push it up in two steps, since slamming it dips the nose. The wheel steers: right is right."
   ],
