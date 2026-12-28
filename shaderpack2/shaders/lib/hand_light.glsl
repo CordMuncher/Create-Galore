@@ -55,7 +55,8 @@ vec3 hand_light(vec3 n, vec2 levels, float glow) {
     LightParts parts;
     parts.block = mix(vanilla_block_light(levels.x), block.rgb * 4.0, fade * block.a);
     if (levels.x > 0.0) {
-        parts.block = max(parts.block, vanilla_block_light(levels.x) * (aboard_share * on_board(vec3(0.0)))); // a ship's own lamps
+        // A ship's own lamps, held back further: in a dim cabin a whole arm all in one warm tone sticks out.
+        parts.block = max(parts.block, vanilla_block_light(levels.x) * (0.6 * aboard_share * on_board(vec3(0.0))));
     }
 #ifdef HAND_LIGHT
     parts.block = max(parts.block, max(held_glow(heldItemId, heldBlockLightValue),
