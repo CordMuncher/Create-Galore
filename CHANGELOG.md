@@ -5,6 +5,20 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.7.2
+
+Turning on shaders no longer throws you off the server.
+
+### Added
+- Create Galore Bridge 1.215.0. Update the server and every player together.
+
+### Fixed
+- Turning on or changing a shader pack while on a server could end in "Timed out" and the main menu. It happened most the first time a pack loaded, when loading takes longest, and with any shader pack. The game went quiet towards the server while it loaded, and the server took the player for gone. It now keeps answering until the shaders are ready, however long that takes. The game still stands still while they load.
+- Create Aeronautics: a shader load of more than 25 seconds could also leave ship movement on a slower connection until you rejoined. It stays on the fast one now.
+
+### Removed
+- Nothing.
+
 ## 0.7.1
 
 ### Added
