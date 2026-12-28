@@ -114,7 +114,6 @@ layout(location = 4) out vec4 out_motion;
 #if defined PROGRAM_TERRAIN && defined WET_GROUND
 #define RAIN_ON_GROUND
 #include "/lib/waves.glsl"
-uniform mat4 cg_object_motion; // set while Sable draws a ship (see gbuffers.vsh)
 #endif
 #endif
 
@@ -205,7 +204,7 @@ void read_texture_surface(vec3 color, vec3 face, inout vec3 albedo, inout vec3 n
     float wet = g_water.w * rain_reach(v_light.y, face);
     if (wet > 0.0) {
         float pool = 0.0;
-        if (face.y > 0.9 && kind.pools > 0.0 && cg_object_motion[3][3] == 0.0) {
+        if (face.y > 0.9 && kind.pools > 0.0 && v_aboard < 0.5) {
             vec2 world = vec2(cameraPositionInt.xz & 0xffff) + (cameraPositionFract.xz + v_scene_pos.xz);
             pool = puddle_at(world, wet, clamp(v_ao, 0.0, 1.0), -stands, kind.pools);
         }

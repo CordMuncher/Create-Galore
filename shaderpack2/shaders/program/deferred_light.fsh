@@ -285,7 +285,7 @@ void main() {
         if (s.material == MAT_ENTITY || (s.material == MAT_MACHINE && (vox_word(ivec3(floor(p - s.face * 0.3))) & VOX_ENTRY) == 0u)) {
             aboard = on_board(scene);
         }
-        parts.block = max(parts.block, vanilla_block * aboard);
+        parts.block = max(parts.block, vanilla_block * (aboard * aboard_share));
     }
     parts.block *= lit_room(length(scene), vec2(s.block, s.sky), g_night);
     if (s.emission > 0.0) {

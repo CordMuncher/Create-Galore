@@ -61,6 +61,10 @@ float in_hull(vec3 q, out float surface) {
     return inside;
 }
 
+// How much of Minecraft's block light counts aboard: a level says how far off a lamp is but not on which side, and a
+// surface seldom faces it square on.
+const float aboard_share = 0.7;
+
 // How surely a point (scene space) is aboard one of these ships, under its deck or up to a few blocks over it: 0 no .. 1.
 // The block copy knows neither the ship nor its lamps, so there Minecraft's own light has to say what those give.
 float on_board(vec3 q) {
