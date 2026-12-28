@@ -5,6 +5,21 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.6.105
+
+Mobs, chests and items take less work to draw while a shader pack is on.
+
+### Added
+- Create Galore Bridge 1.211.0.
+- A switch for the fix below: `-Dcreate_galore_bridge.bulkModels=false` in the instance's Java arguments goes back to the old way. Use it if mobs, chests or items ever look broken with a shader pack on.
+
+### Fixed
+- With any shader pack loaded, Sodium wrote the models of mobs, chests and items one corner at a time instead of in one go. The Bridge brings the quick way back, so they take less processor time to draw. It matters most around a base with many animals and chests; without shaders nothing changes.
+- The flying moonworm in the Twilight Forest was lit from the wrong side with a shader pack on.
+
+### Removed
+- Nothing.
+
 ## 0.6.104
 
 More groundwork for future shader packs. With the shader packs you have now, nothing changes.
