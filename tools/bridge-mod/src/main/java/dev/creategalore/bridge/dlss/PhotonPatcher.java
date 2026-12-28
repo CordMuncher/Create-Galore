@@ -427,8 +427,8 @@ public final class PhotonPatcher {
                             // Refraction data
                         """},
                 {"    // Refraction data\n", """
-                        #if defined CG_REACTIVE_MASK && (defined PROGRAM_GBUFFERS_WATER || defined PROGRAM_GBUFFERS_BLOCK_TRANSLUCENT)
-                            // Create Galore DLAA: a moving ship's glass, or letters on a sign it has (cg_ship.glsl).
+                        #if defined CG_REACTIVE_MASK && defined PROGRAM_GBUFFERS_WATER
+                            // Create Galore DLAA: a moving ship's glass (cg_ship.glsl).
                             cg_mark_ship();
                         #endif
 
@@ -518,8 +518,10 @@ public final class PhotonPatcher {
                         + "layout(location = " + EntityMotion.LOCATION + ") in vec4 cg_prev_pos;\n"
                         + "#endif\n"
                         + "\n#if defined CG_MOTION_GBUFFER && defined PROGRAM_GBUFFERS_BLOCK\n"
-                        + "// What a ship's block entity draws in the blocks' format has no room for a position: mc_Entity.y says which\n"
-                        + "// ship it is on (EntityMotion), and this is how each ship moved, as cg_object_motion has it (ObjectMotion).\n"
+                        + "// What a ship's block entity draws in the blocks' format, and the letters on its signs, have no room for a\n"
+                        + "// position: mc_Entity.y or currentRenderedItemId (which Iris takes from the vertex) says which ship it is on\n"
+                        + "// (EntityMotion), and this is how each ship moved, as cg_object_motion has it (ObjectMotion).\n"
+                        + "uniform int currentRenderedItemId;\n"
                         + "uniform mat4 cg_ship_motion[" + ObjectMotion.SHIP_SLOTS + "];\n"
                         + "#endif\n"},
                 {"    vec3 pos = transform(gl_ModelViewMatrix, gl_Vertex.xyz);\n"
@@ -706,7 +708,7 @@ public final class PhotonPatcher {
             b.append(i).append("}\n");
             b.append("#endif\n");
             b.append("#ifdef PROGRAM_GBUFFERS_BLOCK\n");
-            b.append(i).append("int cg_ship = int(floor(mc_Entity.y + 0.5)) - ").append(EntityMotion.SHIP_TAG).append(";\n");
+            b.append(i).append("int cg_ship = max(int(floor(mc_Entity.y + 0.5)), currentRenderedItemId) - ").append(EntityMotion.SHIP_TAG).append(";\n");
             b.append(i).append("if (!cg_carried && cg_ship > 0 && cg_ship < ").append(ObjectMotion.SHIP_SLOTS).append(") {\n");
             b.append(i).append("    cg_carried = true;\n");
             b.append(i).append("    cg_scene_prev = (cg_ship_motion[cg_ship] * vec4(pos, 1.0)).xyz;\n");
@@ -829,11 +831,11 @@ public final class PhotonPatcher {
     private static final String SHIP_INCLUDE_FILE = "shaders/include/cg_ship.glsl";
 
     /**
-     * shaders/include/cg_ship.glsl in the copy: the motion of the glass and other translucent blocks of Sable's ships, and
-     * of the letters on their signs. They draw into Photon's translucent layer, whose programs have no output left for a motion, and the depth DLSS gets is
+     * shaders/include/cg_ship.glsl in the copy: the motion of the glass and other translucent blocks of Sable's ships. They
+     * draw into Photon's translucent layer, whose program has no output left for a motion, and the depth DLSS gets is
      * theirs: taken for something standing still in the world, a window one flies along with got the motion of the whole
-     * flight, and DLSS and frame generation tore it apart. So their programs leave, for the nearest such surface of a
-     * pixel, its depth (24 bits, nearer is larger) and its ship's number (cg_object_ship, see {@link ObjectMotion}; from the vertices for the letters, see {@link EntityMotion#tag}), and
+     * flight, and DLSS and frame generation tore it apart. So the water program leaves, for the nearest such surface of a
+     * pixel, its depth (24 bits, nearer is larger) and its ship's number (cg_object_ship, see {@link ObjectMotion}), and
      * where that surface is the nearest of all, composite4 takes its motion from the ship's matrix.
      */
     private static final String SHIP_INCLUDE = """
@@ -845,19 +847,13 @@ public final class PhotonPatcher {
                 return 0xFFFFFFu - uint(clamp(depth, 0.0, 1.0) * 16777215.0);
             }
 
-            #if defined CG_REACTIVE_MASK && (defined PROGRAM_GBUFFERS_WATER || defined PROGRAM_GBUFFERS_BLOCK_TRANSLUCENT)
+            #if defined CG_REACTIVE_MASK && defined PROGRAM_GBUFFERS_WATER
             layout(r32ui) uniform uimage2D cg_ship_img;
-            #ifdef PROGRAM_GBUFFERS_WATER
             uniform int cg_object_ship; // the number of the ship drawing now, 0 for none or one standing still
-            #else
-            uniform int currentRenderedItemId; // for a ship's block entities 22000 plus its number, which Iris gives each vertex
-            #define cg_object_ship (currentRenderedItemId - 22000)
-            #endif
 
             void cg_mark_ship() {
-                int ship = cg_object_ship;
-                if (ship > 0 && ship < 32) {
-                    imageAtomicMax(cg_ship_img, ivec2(gl_FragCoord.xy), cg_ship_depth(gl_FragCoord.z) << 8u | uint(ship));
+                if (cg_object_ship > 0) {
+                    imageAtomicMax(cg_ship_img, ivec2(gl_FragCoord.xy), cg_ship_depth(gl_FragCoord.z) << 8u | uint(cg_object_ship));
                 }
             }
             #endif
@@ -1057,7 +1053,7 @@ public final class PhotonPatcher {
                     uint ship = imageLoad(cg_ship_img, texel).x;
                     vec2 own_motion;
                     if ((ship & 0xFFu) != 0u && abs(int(ship >> 8u) - int(cg_ship_depth(depth))) <= 2) {
-                        // A moving ship's glass, or the letters on a sign it has.
+                        // A moving ship's glass.
                         motion = cg_motion_on_ship(int(ship & 31u), view_pos, screen_pos.xy, render_res);
                     } else if (texelFetch(depthtex1, texel, 0).x == depth) {
                         if (cg_motion_decode(data, frameCounter, own_motion)) {

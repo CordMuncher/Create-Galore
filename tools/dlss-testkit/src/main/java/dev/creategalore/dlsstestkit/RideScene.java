@@ -80,6 +80,8 @@ final class RideScene {
     private static boolean built;
     private static volatile boolean active;
     private static int ticks;
+    private static final int SETTLE_TICKS = 8;
+    private static int settling;
     private static volatile float speed = 0.3f;
     private static volatile float heave;
     private static Path csvFile;
@@ -90,6 +92,7 @@ final class RideScene {
     static void build(Capture.Settings settings) {
         if (!built) {
             built = true;
+            settling = SETTLE_TICKS;
             String kind = "deck".equals(settings.rideShip) || "hull".equals(settings.rideShip)
                     || "airship".equals(settings.rideShip) ? settings.rideShip : "boat";
             Capture.server(REMOVE_SHIPS);
@@ -179,6 +182,12 @@ final class RideScene {
         }
         IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
         if (server == null || event.getServer() != server) {
+            return;
+        }
+        // A ship just assembled doesn't carry anyone for its first ticks: on a slow machine the player fell through it.
+        if (settling > 0) {
+            settling--;
+            Capture.runNow(server, String.format(Locale.ROOT, "tp @a %.2f %.2f %.2f", DECK_X, DECK_Y + 0.1, DECK_Z));
             return;
         }
         double dx = (ticks / LEG) % 2 == 0 ? speed : -speed;
