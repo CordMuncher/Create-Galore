@@ -5,13 +5,38 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
-## 0.7.1
+## 0.7.3
 
 ### Added
-- Create Galore Bridge 1.215.0. Only players need it; the server works with either version.
+- Create Galore Bridge 1.216.0. Only players need it; a server on 0.7.2 works with it.
 
 ### Fixed
 - Perfect Presentation on DirectX 12 with GPU pacing on: the processor may start a frame while the graphics card still draws the one before. They used to take turns when frame generation was off, which cost frames with heavy shader packs.
+
+### Removed
+- Nothing.
+
+## 0.7.2
+
+Turning on shaders no longer throws you off the server.
+
+### Added
+- Create Galore Bridge 1.215.0. Update the server and every player together.
+
+### Fixed
+- Turning on or changing a shader pack while on a server could end in "Timed out" and the main menu. It happened most the first time a pack loaded, when loading takes longest, and with any shader pack. The game went quiet towards the server while it loaded, and the server took the player for gone. It now keeps answering until the shaders are ready, however long that takes. The game still stands still while they load.
+- Create Aeronautics: a shader load of more than 25 seconds could also leave ship movement on a slower connection until you rejoined. It stays on the fast one now.
+
+### Removed
+- Nothing.
+
+## 0.7.1
+
+### Added
+- Create Galore Bridge 1.214.1. Update the server and every player together.
+
+### Fixed
+- The test world for the Book's builds hands you the real Field Guide. In 0.7.0 it was a plain book that couldn't be opened, so nobody could ask the Book for a change in there.
 
 ### Removed
 - Nothing.
