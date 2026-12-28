@@ -5,6 +5,25 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.7.6
+
+Ask the Book's vehicles: thrusters that stay fed, doors you fit through, and nothing that opens by itself.
+
+### Added
+- Create Galore Bridge 1.219.0. Update the server and every player together.
+- Ask the Book tells you to take the Physics Assembler out once a vehicle is assembled, and balances the vehicle as it is without it. The vehicle stays in one piece, and any Physics Assembler placed on it later takes it apart again. The Field Guide's ship page says so too.
+- Ask the Book's check notices a door, trapdoor or gate that a throttle, lever, steering wheel or Redstone Link beside it opens and shuts by accident.
+
+### Fixed
+- Create Propulsion: a Solid Fuel Thruster next to a barrel of fuel burned one item and stopped. It takes the next one by itself only with its hatch open, and every thruster starts with the hatch shut. Thrusters printed from a schematic now keep the hatch as it was saved, Ask the Book prints them with it open, and it tells you to right-click a thruster placed by hand once with a Wrench. Thrusters you already have need that one click too.
+- Ask the Book knows which engines never take fuel from a barrel beside them (Portable Engines, Boat Engines, burners), that a hopper doesn't feed a Blaze Burner, and that a liquid Thruster needs a pump. Its check says so when a build gets it wrong.
+- Ask the Book took a one-block trapdoor in a side wall for a way in. Its check now measures whether a player fits through.
+- The finished cars had such trapdoors for doors, and steering or the throttle flapped them. Ten cars now have real doors with a window, and the buggy, both vintage cars and the monster truck are open at the seats. Print a car again to get the change.
+- The side panels of four finished planes (biplane, stunt plane, triplane, coal jet) flapped with the controls, and so did the gunship's left door. They are fixed panels now; the gunship keeps its right door.
+
+### Removed
+- Nothing.
+
 ## 0.7.5
 
 ### Added

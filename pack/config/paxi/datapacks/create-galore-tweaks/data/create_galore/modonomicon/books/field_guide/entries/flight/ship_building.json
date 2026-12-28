@@ -35,7 +35,7 @@
     {
       "type": "modonomicon:text",
       "title": "Assembling",
-      "text": "Glue the ship, then **hold right-click** on the assembler and **pull the lever**.\n\n- Once built, any Physics Assembler can [#](7A3C9A)[disassemble](entry://glossary/assemble)[#]() the ship.\n- The ship stays fully usable: walk on it, open chests, run machines."
+      "text": "Glue the ship, then **hold right-click** on the assembler and **pull the lever**.\n\n- Once built, you can break the assembler and keep it: the ship stays whole. Any Physics Assembler placed on it later can [#](7A3C9A)[disassemble](entry://glossary/assemble)[#]() the ship.\n- The ship stays fully usable: walk on it, open chests, run machines."
     },
     {
       "type": "modonomicon:text",

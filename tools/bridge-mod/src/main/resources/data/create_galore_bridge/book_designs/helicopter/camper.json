@@ -12,7 +12,8 @@
   ],
   "use": [
     "Print it on open, flat ground with room for the 15-block rotor. The schematic carries its Super Glue, every Redstone Link signal, the stick's keys and all settings.",
-    "Use the Physics Assembler (on the cabin floor behind the right-hand front seat).",
+    "Work the Physics Assembler (on the cabin floor behind the right-hand front seat).",
+    "To work the Physics Assembler, hold right-click on it, push the mouse forward until its lever is all the way over, and let go. Once the vehicle is assembled, break the assembler and keep it: the vehicle stays whole, and any Physics Assembler placed on it later takes it apart again.",
     "Right-click the Swivel Bearing by the mast once with an empty hand (up the ladder on the left side).",
     "Put furnace fuel in all six Portable Engines (the front ones open to the back of the cabin, the rear pair from the roof behind the cowl). With the lever at zero it stays parked.",
     "Raise the Throttle Lever to climb: each notch sets a height about 8 blocks higher, from y 80 to y 200, and it then holds that height by itself.",
