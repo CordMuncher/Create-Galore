@@ -6,7 +6,7 @@
   "front": "north",
   "facts": ["3 to 4 blocks/s with the wind behind, 1 into it", "turns 5 to 8 degrees/s", "mass 168", "sits 2.2 deep"],
   "use": [
-    "Print it over open water 4 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Work the Physics Assembler and it settles in and floats by itself.",
+    "Print it over open water 4 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Work the Physics Assembler and it settles in and floats by itself. Until then its deck stands above the water, so print it beside a dock or a shore and climb aboard over Scaffolding stacked there; it has no glue, so none of it goes along.",
     "To work the Physics Assembler, hold right-click on it, push the mouse forward until its lever is all the way over, and let go. Once the vehicle is assembled, break the assembler and keep it: the vehicle stays whole, and any Physics Assembler placed on it later takes it apart again.",
     "Right-click the Swivel Bearing over the rudder once after assembling, or the wheel turns nothing.",
     "The wind drives it: best from behind, a third of that from the side, nothing past 120 degrees off. For calm days offer a small Boat Engine at the stern."

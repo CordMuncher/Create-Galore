@@ -540,6 +540,7 @@ public final class GuideAi {
         ServerPlayer player = l.server.getPlayerList().getPlayer(id);
         if (player == null || !book.pages.contains(page)) return;
         redesigned(player, book, page, outcome.diagrams);
+        if (outcome.answer != null && outcome.diagrams.isEmpty()) dev.creategalore.bridge.trial.Trials.answered(player, chat(page), outcome.answer);
         send(player, new GuideAiNet.Answered(page.id, GuideAiNet.clip(page.title, 64), outcome.answer != null, outcome.card != null));
         if (open) sendView(player, page, "");
         else if (!viewing.containsKey(id)) sendPages(player, book, "");
@@ -547,8 +548,8 @@ public final class GuideAi {
 
     // ---------- trying a build out (trial/Trials), server thread ----------
 
-    /** A build a player may try out: the conversation it belongs to, its structure file and whether that chat is paid for. */
-    public record Offer(String chat, String title, net.minecraft.nbt.CompoundTag structure, boolean paid) {
+    /** A build a player may try out: its conversation, its structure file, whether that chat is paid for and what the Book said about it. */
+    public record Offer(String chat, String title, net.minecraft.nbt.CompoundTag structure, boolean paid, String words) {
     }
 
     /** The model with this key on one of the player's pages, or null. */
@@ -568,11 +569,28 @@ public final class GuideAi {
             JsonObject model = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
             net.minecraft.nbt.CompoundTag structure = Models.isModel(model) ? ModelSchematic.of(model) : null;
             String chat = chat(page), title = GuideText.string(model, "title").strip();
-            return structure == null ? null : new Offer(chat, title.isEmpty() ? page.title : title, structure, book.tried.contains(chat));
+            return structure == null ? null : new Offer(chat, title.isEmpty() ? page.title : title, structure, book.tried.contains(chat),
+                    words(book.page(chat) == null ? page : book.page(chat), json));
         } catch (RuntimeException e) {
             LOG.warn("Field Guide voice: a model couldn't be read to try it out ({})", e.toString());
             return null;
         }
+    }
+
+    /** The Book's own words about a model: the answer it came with, and what was said after it until the next model. */
+    private static String words(ThreadStore.Page page, String json) {
+        int at = -1;
+        for (int i = 0; i < page.entries.size(); i++)
+            if (page.entries.get(i).who() == GuideAiNet.WHO_DIAGRAM && page.entries.get(i).text().equals(json)) at = i;
+        if (at < 0) return "";
+        int from = at, to = at + 1;
+        while (from > 0 && page.entries.get(from - 1).who() != GuideAiNet.WHO_PLAYER) from--;
+        while (to < page.entries.size() && page.entries.get(to).who() != GuideAiNet.WHO_DIAGRAM) to++;
+        // The words of the next model's own answer stand before it.
+        if (to < page.entries.size()) while (to > at + 1 && page.entries.get(to - 1).who() != GuideAiNet.WHO_PLAYER) to--;
+        StringBuilder out = new StringBuilder();
+        for (GuideAiNet.Entry e : page.entries.subList(from, to)) if (e.who() == GuideAiNet.WHO_BOOK) out.append(e.text()).append('\n');
+        return out.toString();
     }
 
     /** The conversation a page belongs to: a saved model counts as part of the one it came from. */
