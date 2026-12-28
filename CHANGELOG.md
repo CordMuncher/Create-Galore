@@ -5,6 +5,19 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.7.3
+
+Airships hold still in the picture while you fly them.
+
+### Added
+- Create Galore Bridge 1.216.0. Update the server and every player together.
+
+### Fixed
+- With DLSS, FSR or frame generation on (Photon), parts of a moving airship, boat or other ship flickered and tore. DLSS was told that the ship's stained glass and tinted windows, controls such as steering wheels and levers, the letters on signs and the outline around the block you look at stood still in the world while the ship moved on. They now move with their ship.
+
+### Removed
+- Nothing.
+
 ## 0.7.2
 
 Turning on shaders no longer throws you off the server.

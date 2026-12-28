@@ -53,7 +53,8 @@ public final class EntityMotion {
      * What a ship's block entities draw in the blocks' vertex format (steering wheels, levers and most of Create's models)
      * can't get the attribute: Iris, Sodium and Colorwheel all count on that format's size. Its mc_Entity has a second
      * number, though, which the patched pack doesn't use otherwise: it gets this plus the ship's number (see
-     * {@link ObjectMotion#ship}), and only while a pack takes motion vectors. Iris itself writes -1 or a block entity's id from block.properties there, which are never this large.
+     * {@link ObjectMotion#ship}), and only while a pack takes motion vectors. Iris itself writes -1 or a block entity's
+     * id from block.properties there, which are never this large. Letters say it as the item they are part of ({@link #tag}).
      */
     static final int SHIP_TAG = 22000;
     /** Blocks between frames: a vertex further from where it was is not the same vertex. */
