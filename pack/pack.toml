@@ -1,12 +1,12 @@
 name = "Create Galore"
 author = "Emre"
-version = "0.7.3"
+version = "0.7.5-fpstest1"
 pack-format = "packwiz:1.1.0"
 
 [index]
 file = "index.toml"
 hash-format = "sha256"
-hash = "f502e9809b11bee00428fc4145e7e8aa995b1a921ec046d7731980fa523c62b2"
+hash = "a1bcbda31ae78e9d95317670c95d75cd236101b8602ddb1a64ae920737bfb71b"
 
 [versions]
 minecraft = "1.21.1"
