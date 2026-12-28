@@ -41,6 +41,11 @@ in vec4 at_midBlock; // xyz towards the block's middle (in 1/64 blocks), w the l
 layout(location = 9) in vec4 cg_prev_pos;
 #endif
 
+#if defined PROGRAM_BLOCK
+in vec4 mc_Entity;             // only blocks on the move have it (see main)
+flat out float v_moving_block; // 1 for a whole block on the move (falling, pushed, rising smog), which Iris draws here too
+#endif
+
 #ifdef COLORWHEEL
 in vec4 mc_Entity;          // the block a contraption's vertex belongs to (Colorwheel hands it over)
 uniform int blockEntityId;  // and a machine's own, for its moving parts
@@ -229,6 +234,12 @@ void main() {
 
     v_block = 0;
     v_emission = 0.0;
+#if defined PROGRAM_BLOCK
+    // Such a block comes with its number in block.properties, as in a chunk; the water in Create's tanks and basins has -1
+    // there. Chests and the like have no such number at all, but the Bridge's place (never w 1, which a vertex without it
+    // reads): asked first, as a driver may hand them anything for mc_Entity.
+    v_moving_block = cg_prev_pos.w == 1.0 && mc_Entity.x > 0.0 ? 1.0 : 0.0;
+#endif
 #if defined PROGRAM_TERRAIN || defined PROGRAM_WATER
     v_block = int(mc_Entity.x + 0.5);
     v_emission = clamp(at_midBlock.w / 15.0, 0.0, 1.0);

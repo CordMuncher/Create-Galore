@@ -6,7 +6,7 @@ name is for its motion vectors: not only the camera's, but how each moving thing
 contraptions, ships, mobs, the hand), which is what lets DLSS and FSR keep them sharp. The Bridge's Upscaling &
 Display screen picks the upscaler and the render resolution; the pack has no settings of its own for them.
 
-**Work in progress: "painted daylight", version 1.2.** A fork of alpha 0.8.3 with a look of its own: the light of a landscape
+**Work in progress: "painted daylight", version 1.3.** A fork of alpha 0.8.3 with a look of its own: the light of a landscape
 painted out of doors. [ART.md](ART.md) is that look in eight rules, with the colours to aim for and a list of what never to
 do; everything below serves it. It lives on its own branch and is not in the modpack yet; 0.8.3 stays as it is. Grass that
 gives way to propellers, vehicles and animals (the air wash) and smog need the Create Galore Bridge built from this branch.
