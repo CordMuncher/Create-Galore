@@ -80,8 +80,9 @@ On Ultra (`LAMP_SHADOWS`) each surface asks the lamps its block knows of whether
 each, sixteen blocks at most, that tests whole blocks and the boxes of a shape (`lib/lamp_shadow.glsl`). A lamp in sight gives what
 its distance says, not what came round from block to block, so light through a gap is as bright as the room it comes from. The
 edges are soft by how deep the ray goes into what stands in the way, so there is nothing to smooth from frame to frame. Mobs,
-ships and turning machines throw no shadow in lamplight, and grates and bars half of one. In the rig a room with one lamp takes the light
-pass a fifth longer, a cabin with several about half: by the table above some 0.1 ms. By day, away from lamps, next to nothing.
+ships and moving contraptions throw no shadow in lamplight, a cogwheel's stands still, and grates and bars throw half of one.
+In the rig a room with one lamp takes the light pass a fifth longer, a cabin with several about half: by the table above some
+0.1 ms. Where no lamp is near nothing is walked, though the longer program may cost a card a little there as well.
 
 ## What a frame costs
 
