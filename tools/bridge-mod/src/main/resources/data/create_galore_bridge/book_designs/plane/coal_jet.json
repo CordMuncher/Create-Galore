@@ -13,8 +13,9 @@
   ],
   "use": [
     "Print it on open flat ground with the nose toward a clear run (100 blocks); every engine cold and the throttle shut.",
-    "Climb the ladder on the left side and use the Physics Assembler on the right wall by the seat, then right-click each Swivel Bearing and the Propeller Bearing with an empty hand so each takes hold of its part.",
-    "Fuel the engines last: any furnace fuel, a stack of coal blocks lasts hours.",
+    "Climb the ladder on the left side and work the Physics Assembler on the right wall by the seat, then right-click each Swivel Bearing and the Propeller Bearing with an empty hand so each takes hold of its part.",
+    "To work the Physics Assembler, hold right-click on it, push the mouse forward until its lever is all the way over, and let go. Once the vehicle is assembled, break the assembler and keep it: the vehicle stays whole, and any Physics Assembler placed on it later takes it apart again.",
+    "Fuel last: a stack of any furnace fuel in each Portable Engine, and one Coal Block in each Solid Fuel Thruster, which holds a single item.",
     "Right-click the Control Stand with an empty hand to fly, Esc lets go: the mouse or WASD is the stick (back is nose up), R opens the throttle, V closes it, Z and C brake the left and right wheel.",
     "Full throttle, pull back gently at about 20 blocks/s. Bank and hold the stick back to turn; ease off if it climbs by itself. Loops and rolls only above y 100. Land at low power on the main wheels.",
     "The throttle lights two thrusters, B the other six; each is full on or off. A coal block in each lasts about 13 minutes, so watch the clock and glide home with height to spare.",
