@@ -277,6 +277,16 @@ void main() {
     vec3 vanilla_block = vanilla_block_light(s.block);
     LightParts parts;
     parts.block = mix(vanilla_block, block * 4.0, fade * confidence);
+    if (!lod && s.block > 0.0) {
+        // A ship's own lamps aren't in the block copy, so by that alone a boat lies dark under its lantern. Minecraft's
+        // level on its blocks knows them, and on who stands there and the machines there too (one that turns in the world
+        // has its block in the copy).
+        float aboard = s.aboard ? 1.0 : 0.0;
+        if (s.material == MAT_ENTITY || (s.material == MAT_MACHINE && (vox_word(ivec3(floor(p - s.face * 0.3))) & VOX_ENTRY) == 0u)) {
+            aboard = on_board(scene);
+        }
+        parts.block = max(parts.block, vanilla_block * aboard);
+    }
     parts.block *= lit_room(length(scene), vec2(s.block, s.sky), g_night);
     if (s.emission > 0.0) {
         parts.block = max(parts.block, vanilla_block); // a lamp is never darker than Minecraft says on its own face

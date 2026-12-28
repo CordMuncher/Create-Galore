@@ -6,7 +6,7 @@ name is for its motion vectors: not only the camera's, but how each moving thing
 contraptions, ships, mobs, the hand), which is what lets DLSS and FSR keep them sharp. The Bridge's Upscaling &
 Display screen picks the upscaler and the render resolution; the pack has no settings of its own for them.
 
-**Work in progress: "painted daylight", version 1.3.** A fork of alpha 0.8.3 with a look of its own: the light of a landscape
+**Work in progress: "painted daylight", version 1.4.** A fork of alpha 0.8.3 with a look of its own: the light of a landscape
 painted out of doors. [ART.md](ART.md) is that look in eight rules, with the colours to aim for and a list of what never to
 do; everything below serves it. It lives on its own branch and is not in the modpack yet; 0.8.3 stays as it is. Grass that
 gives way to propellers, vehicles and animals (the air wash) and smog need the Create Galore Bridge built from this branch.
@@ -36,9 +36,10 @@ two share only the DLSS hand-off and the mods' plumbing (Colorwheel, Distant Hor
   through where two trapdoors meet at a corner or past the frame of a grate. Per block for everything, and per pixel
   near you for sharp shadows from lamps, sampled at a fraction of the pixels and filtered over frames. Which lights a
   spot gets is kept per 8-block patch of the world, never per part of the screen, so it doesn't change as you look
-  around. A block's light is traced again only where something within about 24 blocks of it changed (a block
-  placed or broken, a lamp lit or put out, a portal in view), and every 64 to 128 frames anyway; a lamp whose light
-  can't show on a pixel is skipped there.
+  around. A block's light is traced again only where something within about 24 blocks of it changed that light
+  can tell (a block placed or broken, a lamp lit or put out; not growing crops, drifting smog or a redstone wire), and
+  every 256 to 512 frames anyway; a lamp whose light can't show on a pixel is skipped there. Ships and their lamps
+  aren't in the copy, so what is on board also takes Minecraft's own light.
 - **Bounce light.** Sunlight, skylight and block light bounce off the blocks around you and take on their colour
   (far off, every other frame).
 - **Lamps make pools**: nearly even light for the few blocks round a lamp, then a soft step down, so the light has an
@@ -134,7 +135,8 @@ two share only the DLSS hand-off and the mods' plumbing (Colorwheel, Distant Hor
   every hour exactly.
   - **Plants** (`lib/plants.glsl`): grass, flowers and crops bend from the root, both halves of a tall one as one, and
     show the pale side of their blades, so a gust runs over a meadow as a light; leaves lean and roll by the limb and stir
-    by the twig; vines lift off their wall, water plants wave, hanging lanterns swing. Under a roof and in caves it is
+    by the bough, never by the twig: their faces cross each other at flat angles, and a wave only a few blocks long made
+    them slide through one another; vines lift off their wall, water plants wave, hanging lanterns swing. Under a roof and in caves it is
     still. Plants of the pack's mods are in the list too (`block.properties`). All of it has true motion vectors, and the
     shadows sway along up to 44 blocks from you. What your machines blow about and who walks through the grass comes from
     the Bridge (`lib/wash.glsl`).

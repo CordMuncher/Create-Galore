@@ -35,6 +35,7 @@ flat in int v_block;
 flat in float v_emission;
 #if defined PROGRAM_TERRAIN
 in vec4 v_plant; // plants and leaves: the way they are lit from, and how deep in the plant this is (see gbuffers.vsh)
+flat in float v_aboard;
 #endif
 
 #ifdef COLORWHEEL
@@ -316,7 +317,7 @@ void main() {
         albedo *= mix(vec3(1.0), vec3(0.84, 0.92, 0.98), deep * (1.0 - pink));
     }
 #endif
-    float glow = glow_of(srgb_to_linear(albedo), v_block, v_emission);
+    float glow = glow_of(srgb_to_linear(albedo), v_block, v_emission * 15.0);
 #if defined PROGRAM_TERRAIN
     far_lamp_look(v_block, length(v_scene_pos), albedo, glow);
     if (v_block == BLOCK_LIGHT + KIND_LAVA) {
@@ -343,6 +344,9 @@ void main() {
     }
 #endif
 
+#if defined PROGRAM_TERRAIN
+    material += v_aboard > 0.5 ? SURFACE_ABOARD : 0;
+#endif
     out_albedo = vec4(albedo, float(material) / 255.0);
     out_normal = vec4(encode_normal(lit_from), encode_normal(face));
     out_light = vec4(light_levels(), shade, glow);

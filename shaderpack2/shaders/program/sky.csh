@@ -188,7 +188,7 @@ void paint(ivec2 texel, vec3 sun) {
     vec2 uv = vec2(texel) / vec2(paint_size - 1);
     float around = uv.x * PI;
     float elevation = uv.y * uv.y * 0.5 * PI;
-    float near_sun = pow(0.5 + 0.5 * cos(around), mix(2.0, 1.2, uv.y));
+    float near_sun = pow(max(0.5 + 0.5 * cos(around), 0.0), mix(2.0, 1.2, uv.y));
     vec3 c = mix(paint_hour_sky(hour, uv.y, near_sun), paint_hour_sky(next, uv.y, near_sun), f);
     // The air round the sun is brighter, in its own colour.
     float cos_sun = cos(elevation) * cos(around) * sqrt(max(1.0 - sun.y * sun.y, 0.0)) + sin(elevation) * sun.y;
