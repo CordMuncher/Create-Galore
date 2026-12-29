@@ -77,7 +77,7 @@ import org.slf4j.LoggerFactory;
 public final class PhotonPatcher {
     private static final Logger LOG = LoggerFactory.getLogger("create_galore_bridge");
     /** Bumped when the patch changes, so existing copies are made again. */
-    private static final int PATCH_VERSION = 23; // 16 to 18 and 20 were test builds' own
+    private static final int PATCH_VERSION = 24; // 16 to 18 and 20 were test builds' own
     private static final String BASE_ZIP = "photon_v1.3a.zip";
     /** Colorwheel Patcher's copy of {@link #BASE_ZIP}; an outdated one gets a prefix and no longer matches. */
     private static final Pattern COLORWHEEL_ZIP = Pattern.compile("photon_v1\\.3a \\+ Clrwl_(\\d+)\\.(\\d+)\\.(\\d+)\\.zip");
@@ -151,6 +151,7 @@ public final class PhotonPatcher {
                 }
                 Files.writeString(work.resolve(MOTION_INCLUDE_FILE), MOTION_INCLUDE, StandardCharsets.UTF_8);
                 Files.writeString(work.resolve(REACTIVE_INCLUDE_FILE), REACTIVE_INCLUDE, StandardCharsets.UTF_8);
+                Files.writeString(work.resolve(SHIP_INCLUDE_FILE), SHIP_INCLUDE, StandardCharsets.UTF_8);
                 Files.writeString(work.resolve(RR_INCLUDE_FILE), RR_INCLUDE, StandardCharsets.UTF_8);
                 Files.writeString(work.resolve(PackProfile.FILE), PROFILE, StandardCharsets.UTF_8);
                 Files.writeString(work.resolve(MARKER), stamp + "\n", StandardCharsets.UTF_8);
@@ -232,6 +233,8 @@ public final class PhotonPatcher {
                                 + "# hands them over (see cg_reactive.glsl)\n"
                                 + "image.cg_reactive_img = none red_integer r32ui unsigned_int true true 1.0 1.0\n"
                                 + "image.cg_mask_img = none rg rg16f half_float false true 1.0 1.0\n"
+                                + "# Which moving ship's glass is nearest, by the ship's number (cleared every frame, see cg_ship.glsl)\n"
+                                + "image.cg_ship_img = none red_integer r32ui unsigned_int true true 1.0 1.0\n"
                                 + "# Create Galore Ray Reconstruction (experimental): its guides, written by deferred4 and the water program (see cg_rr.glsl)\n"
                                 + "image.cg_rr_albedo_img = none rgba rgba8 unsigned_byte false true 1.0 1.0\n"
                                 + "image.cg_rr_specular_img = none rgba rgba8 unsigned_byte false true 1.0 1.0\n"
@@ -401,7 +404,8 @@ public final class PhotonPatcher {
             }
         }
         edits.put("shaders/program/gbuffers_all_translucent.fsh", new String[][] {
-                {"#include \"/include/global.glsl\"\n", "#include \"/include/global.glsl\"\n#include \"/include/cg_reactive.glsl\"\n"},
+                {"#include \"/include/global.glsl\"\n", "#include \"/include/global.glsl\"\n#include \"/include/cg_reactive.glsl\"\n"
+                        + "#include \"/include/cg_ship.glsl\"\n"},
                 {"#include \"/include/utility/space_conversion.glsl\"\n",
                         "#include \"/include/utility/space_conversion.glsl\"\n#include \"/include/cg_rr.glsl\"\n"},
                 {"    // Get light colors\n", HIDDEN_DISCARD + "    // Get light colors\n"},
@@ -418,6 +422,14 @@ public final class PhotonPatcher {
                         #endif
                                 cg_rr_write_surface(ivec2(gl_FragCoord.xy), material, normal, NoV, cg_hit, false);
                             }
+                        #endif
+
+                            // Refraction data
+                        """},
+                {"    // Refraction data\n", """
+                        #if defined CG_REACTIVE_MASK && defined PROGRAM_GBUFFERS_WATER
+                            // Create Galore DLAA: a moving ship's glass (cg_ship.glsl).
+                            cg_mark_ship();
                         #endif
 
                             // Refraction data
@@ -504,6 +516,13 @@ public final class PhotonPatcher {
                         + "// relative to the camera now, w 3 in the vertex's own space with this frame's model-view (the hand), else\n"
                         + "// not known.\n"
                         + "layout(location = " + EntityMotion.LOCATION + ") in vec4 cg_prev_pos;\n"
+                        + "#endif\n"
+                        + "\n#if defined CG_MOTION_GBUFFER && defined PROGRAM_GBUFFERS_BLOCK\n"
+                        + "// What a ship's block entity draws in the blocks' format, and the letters on its signs, have no room for a\n"
+                        + "// position: mc_Entity.y or currentRenderedItemId (which Iris takes from the vertex) says which ship it is on\n"
+                        + "// (EntityMotion), and this is how each ship moved, as cg_object_motion has it (ObjectMotion).\n"
+                        + "uniform int currentRenderedItemId;\n"
+                        + "uniform mat4 cg_ship_motion[" + ObjectMotion.SHIP_SLOTS + "];\n"
                         + "#endif\n"},
                 {"    vec3 pos = transform(gl_ModelViewMatrix, gl_Vertex.xyz);\n"
                         + "    pos = view_to_scene_space(pos);\n"
@@ -549,7 +568,8 @@ public final class PhotonPatcher {
                         MOTION_FRAGMENT_OUTPUT + HAND_COVER_WRITE
                                 + "#if defined PROGRAM_GBUFFERS_PARTICLES\n    // Kill the little rain splash particles\n"},
         });
-        // Lines and leads never move by themselves; they still say so, so colortex2 never keeps an older motion under them.
+        // Lines and leads can't say how they move; they still say they are there, so colortex2 never keeps an older motion
+        // under them, and composite4 has the outline of a ship's block go with the ship (see CG_MOTION_LINE).
         edits.put("shaders/program/clrwl_solid.fsh", new String[][] {
                 {solidTargets[0][0], solidTargets[0][1] + MOTION_FRAGMENT_INPUTS},
                 {"#if defined PROGRAM_GBUFFERS_PARTICLES\n\t// Kill the little rain splash particles\n",
@@ -566,6 +586,7 @@ public final class PhotonPatcher {
                         "    gbuffer_data_1.w = pack_unorm_2x8(specular_map.zw);\n#endif\n\n"
                                 + "#ifdef CG_MOTION_GBUFFER\n"
                                 + "    gbuffer_data_1 = cg_motion_encode(vec4(0.0), vec4(0.0), false, frameCounter, view_res);\n"
+                                + "    gbuffer_data_1.z = CG_MOTION_LINE;\n"
                                 + "#endif\n}\n"},
         });
         // The texture mip bias follows the Bridge (cg_mip_bias, see global.glsl above).
@@ -686,6 +707,13 @@ public final class PhotonPatcher {
             b.append(i).append("    cg_scene_prev = view_to_scene_space(transform(gl_ModelViewMatrix, cg_prev_pos.xyz));\n");
             b.append(i).append("}\n");
             b.append("#endif\n");
+            b.append("#ifdef PROGRAM_GBUFFERS_BLOCK\n");
+            b.append(i).append("int cg_ship = max(int(floor(mc_Entity.y + 0.5)), currentRenderedItemId) - ").append(EntityMotion.SHIP_TAG).append(";\n");
+            b.append(i).append("if (!cg_carried && cg_ship > 0 && cg_ship < ").append(ObjectMotion.SHIP_SLOTS).append(") {\n");
+            b.append(i).append("    cg_carried = true;\n");
+            b.append(i).append("    cg_scene_prev = (cg_ship_motion[cg_ship] * vec4(pos, 1.0)).xyz;\n");
+            b.append(i).append("}\n");
+            b.append("#endif\n");
         }
         b.append("#endif\n");
         b.append(cont).append("pos = pos + cameraPosition;\n");
@@ -743,6 +771,8 @@ public final class PhotonPatcher {
             #endif
 
             #ifdef CG_MOTION_GBUFFER
+            #define CG_MOTION_LINE 0.5 // z where a line drew: composite4 works its motion out
+
             // Half floats by hand: Photon's programs are GLSL 4.00, packHalf2x16 needs 4.20. Below 2^-14 pixels is 0.
             uint cg_half_bits(float v) {
                 uint b = floatBitsToUint(v);
@@ -796,6 +826,39 @@ public final class PhotonPatcher {
                 if (gl_FragCoord.z > texelFetch(depthtex1, ivec2(gl_FragCoord.xy), 0).x + 1e-6) discard;
             #endif
 
+            """;
+
+    private static final String SHIP_INCLUDE_FILE = "shaders/include/cg_ship.glsl";
+
+    /**
+     * shaders/include/cg_ship.glsl in the copy: the motion of the glass and other translucent blocks of Sable's ships. They
+     * draw into Photon's translucent layer, whose program has no output left for a motion, and the depth DLSS gets is
+     * theirs: taken for something standing still in the world, a window one flies along with got the motion of the whole
+     * flight, and DLSS and frame generation tore it apart. So the water program leaves, for the nearest such surface of a
+     * pixel, its depth (24 bits, nearer is larger) and its ship's number (cg_object_ship, see {@link ObjectMotion}), and
+     * where that surface is the nearest of all, composite4 takes its motion from the ship's matrix.
+     */
+    private static final String SHIP_INCLUDE = """
+            // Create Galore DLAA: which moving ship a translucent block is part of (see PhotonPatcher in the Bridge).
+            #if !defined INCLUDE_CG_SHIP
+            #define INCLUDE_CG_SHIP
+
+            uint cg_ship_depth(float depth) {
+                return 0xFFFFFFu - uint(clamp(depth, 0.0, 1.0) * 16777215.0);
+            }
+
+            #if defined CG_REACTIVE_MASK && defined PROGRAM_GBUFFERS_WATER
+            layout(r32ui) uniform uimage2D cg_ship_img;
+            uniform int cg_object_ship; // the number of the ship drawing now, 0 for none or one standing still
+
+            void cg_mark_ship() {
+                if (cg_object_ship > 0) {
+                    imageAtomicMax(cg_ship_img, ivec2(gl_FragCoord.xy), cg_ship_depth(gl_FragCoord.z) << 8u | uint(cg_object_ship));
+                }
+            }
+            #endif
+
+            #endif
             """;
 
     private static final String REACTIVE_INCLUDE_FILE = "shaders/include/cg_reactive.glsl";
@@ -950,6 +1013,17 @@ public final class PhotonPatcher {
             uniform float cg_dlss_object_motion; // 0 while testing without it
             uniform float cg_dlss_residual_albedo; // 1 in the residual test view: surface colours instead of the lit scene
             uniform int frameCounter;
+
+            #include "/include/cg_ship.glsl"
+            layout(r32ui) readonly uniform uimage2D cg_ship_img;
+            uniform int cg_outline_ship; // the number of the ship whose block the player looks at, 0 for none
+            uniform mat4 cg_ship_motion[32]; // from where a point of the ship is now to where it was, relative to the camera
+
+            // The motion of something at view_pos on ship number id: from where the ship had it last frame.
+            vec2 cg_motion_on_ship(int id, vec3 view_pos, vec2 screen_pos, vec2 render_res) {
+                vec3 scene_prev = (cg_ship_motion[id] * vec4(view_to_scene_space(view_pos), 1.0)).xyz;
+                return (reproject_scene_space(scene_prev, false, false).xy - screen_pos) * render_res;
+            }
             #endif
 
             // texel is a render pixel: with TAAU the frame fills the lower left corner of the buffers at the render size.
@@ -974,11 +1048,22 @@ public final class PhotonPatcher {
                     motion = (previous.xy - screen_pos.xy) * render_res;
                 }
             #ifdef CG_MOTION_GBUFFER
-                // Something that moves by itself gave its own motion; behind a translucent surface that surface's stays.
-                vec2 own_motion;
-                if (cg_dlss_object_motion > 0.5 && !is_lod && cg_motion_decode(texelFetch(colortex2, texel, 0), frameCounter, own_motion)
-                        && texelFetch(depthtex1, texel, 0).x == depth) {
-                    motion = own_motion;
+                if (cg_dlss_object_motion > 0.5 && !is_lod && !sky) {
+                    vec4 data = texelFetch(colortex2, texel, 0);
+                    uint ship = imageLoad(cg_ship_img, texel).x;
+                    vec2 own_motion;
+                    if ((ship & 0xFFu) != 0u && abs(int(ship >> 8u) - int(cg_ship_depth(depth))) <= 2) {
+                        // A moving ship's glass.
+                        motion = cg_motion_on_ship(int(ship & 31u), view_pos, screen_pos.xy, render_res);
+                    } else if (texelFetch(depthtex1, texel, 0).x == depth) {
+                        if (cg_motion_decode(data, frameCounter, own_motion)) {
+                            // Something that moves by itself gave its own motion.
+                            motion = own_motion;
+                        } else if (abs(data.z - CG_MOTION_LINE) < 0.01) {
+                            // The outline of the block looked at.
+                            if (cg_outline_ship > 0) motion = cg_motion_on_ship(cg_outline_ship, view_pos, screen_pos.xy, render_res);
+                        }
+                    }
                 }
             #endif
                 // DLSS depth, reversed and infinite like most engines: 1 at the near plane, towards 0 far away, 0 sky.

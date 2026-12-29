@@ -79,7 +79,7 @@ public final class Capture {
         float shipSwayPerTick = 0.03f;
         /** The ride scene's ship: blocks it sails per server tick (0.3 is 6 blocks a second at 20 ticks a second). */
         float rideSpeedPerTick = 0.3f;
-        /** The ride scene's ship: "boat" (a deep hull and a mast), "hull" (a shallow hull) or "deck" (rides high). */
+        /** The ride scene's ship: "boat" (a deep hull and a mast), "hull" (a shallow hull), "deck" (rides high) or "airship" (glass, controls). */
         String rideShip = "boat";
         /** How far the ride scene's ship heaves up and down, like a boat on waves (0: it only floats). */
         float rideBobBlocks = 0.0f;

@@ -87,6 +87,9 @@ PC session (things that move, rain, fire and the portal).
   `NAME=X0,Y0,X1,Y1` boxes after the folder add a table each for one thing's pixels. Sub-pixel motion is too small to
   measure on blocky textures: for this check set `packSecondsPerFrame` (how far the shader pack's clock moves per
   frame, 1/60 normally) to 1.0 and the ship faster.
+- The `ride` viewpoint stands on a sailing ship (`rideSpeedPerTick`). `"rideShip": "airship"` gives it a bridge: a
+  windshield of plain and stained glass, controls, instruments and a sign. All of it goes with the player, so its motion
+  should be nearly 0. Start from a fresh copy of the test world.
 - The `effects` viewpoint looks at a second scene the kit builds over the lake west of the first, for things the
   motion vectors cannot follow: a nether portal, fire on netherrack, a campfire's smoke, a lava pool fed by a lava
   fall, a water fall, and rain (on at full strength while the camera is there, off again when it leaves). The pack's
