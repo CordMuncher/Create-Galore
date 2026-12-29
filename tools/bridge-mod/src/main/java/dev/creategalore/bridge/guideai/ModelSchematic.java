@@ -1,5 +1,6 @@
 package dev.creategalore.bridge.guideai;
 
+import dev.creategalore.bridge.DiveDepthSchematics;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -173,6 +174,12 @@ public final class ModelSchematic {
                     b.putInt("state", i);
                     CompoundTag set = data.get(p);
                     if (set != null) b.put("nbt", set.copy());
+                    // A new Onboard Computer is set to 20 blocks and would dive before anyone is aboard.
+                    if (DiveDepthSchematics.COMPUTER.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock())) && !b.getCompound("nbt").contains(DiveDepthSchematics.DEPTH)) {
+                        CompoundTag up = b.getCompound("nbt");
+                        up.putInt(DiveDepthSchematics.DEPTH, 0);
+                        b.put("nbt", up);
+                    }
                     blocks.add(b);
                 }
         if (blocks.isEmpty()) return null;

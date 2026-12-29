@@ -79,7 +79,8 @@ final class DesignBriefs {
             Mechanical Pump. \
             Way in: a player is 1.8 high and 0.6 wide. A door two high, a gap two high left open or a Fence Gate with nothing \
             above it lets them in, with steps or a ladder up to it; a trapdoor in a wall doesn't, open or shut (in a floor or a \
-            roof, over a ladder, it is a fine hatch). Doors, trapdoors and gates follow any redstone signal beside them or in \
+            roof, over a ladder, it is a fine hatch). No hand opens iron ones: take copper, wood or locometal, or put a button \
+            on each side. Doors, trapdoors and gates follow any redstone signal beside them or in \
             the block they stand on, so keep a cell between them and every lever, throttle, comparator and link receiver that \
             is there for something else. \
             Physics Assembler: a click does nothing. The player holds right-click on it, pushes the mouse forward until its \
@@ -405,8 +406,15 @@ final class DesignBriefs {
             stop pushing at 0.3 blocks/s for each RPM. Steer with a square each side slowed one side at a time by \
             comparators at the Steering Wheel, through Analog Transmissions with the Throttle Lever: 17 to 27 degrees/s. \
             A High Seas Rudder glued under a Swivel Bearing at the stern looks right on a patrol boat but turns only 9; \
-            never a Winds & Weather Rudder, which spins and tips it at the surface. The hatch is an iron trapdoor on top \
-            of a tower, above the waterline when surfaced, with a ladder down; every engine is reached from inside.""";
+            never a Winds & Weather Rudder, which spins and tips it at the surface. Printed over open water it hangs in the air \
+            until it is assembled, its hatch many blocks up, so tell the player how to get in: print it beside a dock or a \
+            shore, a block of water between, and stack Scaffolding up to the hatch a block clear of the hull (touching, it \
+            catches the hull as it drops and lays it over). The hatch is a copper trapdoor (iron ones open to no hand) on top \
+            of a tower, above the waterline when surfaced, facing as the ladder under it does, or no one climbs out over its \
+            rim. It is shut before the Electrolyzer goes on and whenever the air is on: open, even above the water, it lets \
+            the sea fill the cabin. A Copycat Ladder clad in hull material (a plain one gives way at 21 m) leads up outside \
+            from the middle of the hull, since it floats about 3 blocks higher until the air is on. Every engine is reached \
+            from inside.""";
 
     /**
      * Create machines that move items: what a belt line stands or falls by, and the halls build_model lays out. Handed over

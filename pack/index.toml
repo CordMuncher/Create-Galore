@@ -1052,7 +1052,7 @@ hash = "e325c385267b4993fcd4d7f7e284dbc634407e69e26c0856ccd38e945e9d4d56"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/field_guide_ai/ocean.md"
-hash = "c57e9d690cdfb11692bab9208e6ead10b56b31b12ffa08ce2119c78762b810fe"
+hash = "e8bb83d94049cc02c0bb4c2f79440d9f063f044c9800b543d0cdc2c64ec26661"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/field_guide_ai/space.md"
@@ -1064,7 +1064,7 @@ hash = "5930680aa592130a2306ae7e452b88a1f52f4eb013f3331bd1fb6a5605e64b50"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/field_guide_ai/start_here.md"
-hash = "96ba7ecaf918399f042fa8267d80cbedf6a7c9aab40e9be22c42b9ede1e22544"
+hash = "4ffd446410b13c066531c65cc880dcecbf187a394e8bf853f67d284b96b47c0d"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/field_guide_ai/survival.md"
@@ -1848,7 +1848,7 @@ hash = "df9dd4b67afb01c8d5c58f81b53e1621a263bab03ef87c5192b8b11361d9f64e"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/ocean/hulls_and_pressure.json"
-hash = "a4db1a303879a5c0b2a3ec7a0f5ecd27f494bcaa114a7e529d45dc1d8737932e"
+hash = "a0f5feb58e0a72b0bfad5cdedc4718bcaf9b7b89af1d8a9bae3c4385fe327945"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/ocean/sailing.json"
@@ -1864,7 +1864,7 @@ hash = "bc802e94bf77d25cd37dad06fb6f99570b424092e2aec7e59cf92dc0c7ebb76e"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/ocean/submarines.json"
-hash = "f1f0b21e846c66f42fab62545276fbc2912c191e411c1a334e7e279cfa8ddf77"
+hash = "ca4742af5c31c41315a1cf082b854ca2622213d8b542e34e862a36cace6a91c4"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/ocean/underwater_places.json"
@@ -1952,7 +1952,7 @@ hash = "c49e5689940eb84fd6ba54a95c147cc4695a29af79f80b4f670fab87027dc51a"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/start_here/imagine_a_build.json"
-hash = "322c8c0870e87546903aebc55785eb40cca625cc4f1ff63e64adf6f7a94ae159"
+hash = "c233de3232a36a646e5bdddac1b0d1de74c9e2aa3aa1d7a0f97eadb442359473"
 
 [[files]]
 file = "config/paxi/datapacks/create-galore-tweaks/data/create_galore/modonomicon/books/field_guide/entries/start_here/performance.json"
@@ -5069,7 +5069,7 @@ metafile = true
 
 [[files]]
 file = "mods/create-galore-bridge-1.224.0.jar"
-hash = "5931e1b294587c28a233acd81df4a0076a91ed8cb6ac61ada19ebc3e7c85d6a9"
+hash = "c0c7b275fc1fcd833163486b8983e5ddc0cb9f54a56931abe14e5fe8ca32f118"
 
 [[files]]
 file = "mods/create-galore-fishing-0.3.33.jar"

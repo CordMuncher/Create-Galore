@@ -6,11 +6,12 @@
   "front": "north",
   "facts": ["4.3 blocks/s", "turns 17 degrees/s", "mass 719", "level within 6 degrees, leans 9 in a hard turn", "stays dry"],
   "use": [
-    "Print it over open water 12 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Work the Physics Assembler and it settles in and floats by itself.",
+    "Print it over open water 12 or more blocks deep, its lowest layer in the first air block above the surface; the glue is in the schematic. Work the Physics Assembler and it settles in and floats by itself. It hangs above the water until then with its hatch on top, so print it beside a dock or a shore with a block of water between, and stack Scaffolding up and across to the hatch, a block clear of the hull: anything touching it catches the hull as it drops and lays it over. Scaffolding has no glue, so none of it goes aboard.",
+    "The hatch is the white trapdoor in the blowhole: right-click it to open and again to shut, from outside or from the ladder inside. From the water, ladders on both sides lead up onto the back. Shut it behind you.",
     "To work the Physics Assembler, hold right-click on it, push the mouse forward until its lever is all the way over, and let go. Once the vehicle is assembled, break the assembler and keep it: the vehicle stays whole, and any Physics Assembler placed on it later takes it apart again.",
-    "Fuel the four Portable Engines from inside; it stays put, because the Throttle Lever is printed at stop.",
-    "Put a Shaft in the Electrolyzer's module slot and switch it on in its screen. After about 20 seconds the air is on: wait for her to settle and shut the hatch before you dive or open the throttle.",
-    "Set a depth on the Onboard Computer: the first dive starts about 30 seconds later, then it holds that depth; set 0 to come up.",
+    "Fuel the four Portable Engines from inside (each takes the whole stack you hold); it stays put, because the Throttle Lever is printed at stop.",
+    "With the hatch shut, put a Shaft in the Electrolyzer's module slot and switch it on in its screen. After about 20 seconds the air is on and she settles about 3 blocks lower. Keep the hatch shut from then on: open, even at the surface, it lets the sea fill the cabin. To leave, climb out and shut it behind you.",
+    "Left-click the target depth on the Onboard Computer's screen, type a depth and press Enter: the first dive starts about 30 seconds later, then it holds that depth; set 0 to come up.",
     "The Throttle Lever sets the speed; the Steering Wheel slows one propeller to turn."
   ],
   "colors": {

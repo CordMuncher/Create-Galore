@@ -1,10 +1,10 @@
 {
   "kind": "submarine",
   "title": "Hatch tower",
-  "about": "The way in: a ladder, windows forward and an iron trapdoor on top.",
-  "size": "3 wide, 5 high, 3 long",
+  "about": "The way in: a ladder, windows forward, a copper trapdoor on top that opens by hand from both sides, and a ladder up the outside at the back.",
+  "size": "3 wide, 5 high, 4 long",
   "front": "north",
-  "joins": "x y z is the foot of the ladder, in a hole in the roof; carry the ladder on down to the floor against a wall south of it. The trapdoor must stay above the surfaced waterline.",
+  "joins": "x y z is the foot of the ladder, in a hole in the roof; carry the ladder on down to the floor against a wall south of it. Behind it, lead the outside ladder on down to the waterline. The trapdoor must stay above the surfaced waterline.",
   "origin": [
     1,
     0,

@@ -1,4 +1,4 @@
-<!-- sources sha256:09fe9b4b01c13c5bf90a54fc218f234ff4ac5b0e56818d43acf6b145c4ea40ac -->
+<!-- sources sha256:bf46f562833667c5e7b1d0df8e7187b3a525a9c0c688ac670e3b93c2e3b67dfb -->
 # The Ocean (ocean)
 Create Deep Seas (submarines, High Seas surface ships), Aquatic Ambitions, sea life mods, Aquamirae, diving, structures.
 
@@ -11,16 +11,16 @@ Create Deep Seas (submarines, High Seas surface ships), Aquatic Ambitions, sea l
 - Each empty tank lifts about 75 units of ship mass (`ballastLiftPerTank` in Deep Seas config (see glossary/config)). Plank ~1, iron block ~3.5, machines more; a small iron sub can need a dozen tanks.
 - Fit about mass / 75 tanks and a couple spare; more only slows the dive (each tank is 8000 mB the pumps must move first).
 - With full tanks a sub drops fast: past 15 blocks a second in deep water, so start pumping out before the bottom. A sub resting on the sea floor may only lift off once its tanks are nearly empty; give it a moment after the last tank drains.
-- Onboard Computer [create_submarine:command_sub]: depth autopilot. Click its screen to set target depth and speed; it drives the pumps to hold depth. With a Sonar on board it can also follow the sea floor and keep the keel clear.
+- Onboard Computer [create_submarine:command_sub]: depth autopilot. Click its screen to set target depth and speed; it drives the pumps to hold depth. A new one is set to 20 and dives by itself: set 0 first. With a Sonar on board it can also follow the sea floor and keep the keel clear.
 - Pump Controllers on the same ship are found automatically; pipe one between vent and tanks. More controllers or faster rotation = quicker dives. Without a Computer a Pump Controller works like an ordinary pump.
 - Sonar [create_submarine:sonar]: maps floor, rocks, ships and mines around you on the Computer's screen.
 - Pumps and thrusters run on Create rotation (see create_basics/rotation) and fluids (see create_basics/fluids).
 - Tip: press W over any Deep Seas block for its Ponder (see start_here/tools).
 - Submarine Propeller [create_submarine:submarine_propeller]: strong in water, useless in air. 4 in a 2x2 or 9 in a 3x3 square facing one way merge into one big propeller; a shaft into any one turns the whole square. Push direction depends on spin; a Wrench reverses it.
-- A sub that works: it counts as a submarine only while its Oxygen Diffuser runs (lever beside it, oxygen piped from an Electrolyzer with a Shaft in its module slot, own engine, switched on in its screen, sea water pumped in from a Ballast Vent). Without air it is a boat: tilts, cabin floods under water. Nothing may sit on top of an Electrolyzer or Diffuser (they break).
+- A sub that works: it counts as a submarine only while its Oxygen Diffuser runs (lever beside it, oxygen piped from an Electrolyzer with a Shaft in its module slot, own engine, switched on in its screen, sea water pumped in from a Ballast Vent). Without air it is a boat: tilts, cabin floods under water. Shut the hatch before the air goes on and keep it shut: open, even above the waterline, the cabin counts as sea and the crew drowns; shut again at the surface it is dry in seconds. A sea water pipe that also touches the Diffuser bursts (water meets oxygen): use an Encased Fluid Pipe beside it. Nothing may sit on top of an Electrolyzer or Diffuser (they break).
 - Ballast Tanks go in the roof: surfaced, a sub floats with its tanks at the waterline, so roof tanks keep hull and propellers under. Pump Controller on its own engine, piped to tanks and a floor Ballast Vent: at 32 RPM about 310 mB/s on the Computer's fast setting; ten tanks start down ~45 s after a depth is set; at 128 RPM with the vent touching a tank a big sub starts in ~30 s.
 - Drive: a 3x3 Submarine Propeller square each side of the stern, each on its own Portable Engine through an Analog Transmission: ~5 blocks/s at 32 RPM (a 2x2 pair ~2). Squares level with the middle of the sub's weight: under it they tip the bow up and drive it to the surface; over it they push the bow down.
-- Steer: a comparator each side of the Steering Wheel linked to that side's transmission; full turn stops one square and swings the sub ~25 deg/s. A Throttle Lever linked to both sets speed. No Winds & Weather Rudder on a sub or ship: spins and tips it at the surface. Board through an iron trapdoor in the roof with a ladder down; full blocks, machines and shut trapdoors seal; slabs, stairs and panes leak.
+- Steer: a comparator each side of the Steering Wheel linked to that side's transmission; full turn stops one square and swings the sub ~25 deg/s. A Throttle Lever linked to both sets speed. No Winds & Weather Rudder on a sub or ship: spins and tips it at the surface. Board through a copper trapdoor in the roof with a ladder down, trapdoor and ladder facing the same way (else no climbing out); no hand opens iron ones, they need a button on each side; full blocks, machines and shut trapdoors seal; slabs, stairs and panes leak.
 - Water Thruster [create_submarine:water_thruster]: uses water and rotation for thrust; more pressure and speed = faster.
 - Hull strength, oxygen, airlocks: Hulls and Pressure (see ocean/hulls_and_pressure). Surface ships and sails: Sailing (see ocean/sailing). Where to dive: Underwater Places (see ocean/underwater_places).
 - Deep Seas also holds an unfinished Create Abyss dimension; it only switches on in development builds, so it is not in this pack.
@@ -29,7 +29,7 @@ Create Deep Seas (submarines, High Seas surface ships), Aquatic Ambitions, sea l
 
 ## ocean/hulls_and_pressure | Hulls and Pressure
 - Deep water crushes blocks. Every block has a maximum depth; a ship is only as strong as its weakest block. Past its limit a block gives way: above a certain depth the room just floods through the hole; far deeper, a failing block implodes the whole ship.
-- Glass and wooden hatches give way first: use pressurized glass and iron hatches. Glass, Iron and Copper Pressurized Glass resist pressure; plain glass does not.
+- Glass and wooden hatches give way first: use pressurized glass and copper hatches (iron ones need a button on each side). Glass, Iron and Copper Pressurized Glass resist pressure; plain glass does not.
   - Iron Pressurized Glass [create_submarine:iron_pressurizer]; shows item create_submarine:iron_pressurizer
 - Goggles (see create_basics/tools_wrench) on a block show its hull tier: fragile, standard or reinforced.
 - Rated depths (the shape of the hull scales them up or down): plain glass 28 m, oak planks 44 m, wooden trapdoors and doors 49 m, copper trapdoors and doors 85 m, iron trapdoors and doors 99 m, iron block 101 m.
