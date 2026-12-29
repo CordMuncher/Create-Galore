@@ -183,7 +183,7 @@ final class DesignBriefs {
             What parts take: Tilt Adapters are andesite; a Portable Engine needs iron plate, an Engine Assembly and a blast \
             furnace; a Swivel Bearing an industrial iron block; the Propeller Bearing, Analog Transmission and Rotation Speed \
             Controller brass; the Control Stand copper casing, a Precision Mechanism and an Electron Tube, its modules brass \
-            casing and a transmitter; the private jet Control Units (diamonds). A plane is a brass-age build: when the player \
+            casing and a transmitter; the private jet Control Units (diamonds) and platinum. A plane is a brass-age build: when the player \
             can't make a part yet, show the plane anyway and say what to make first.""";
 
     static final String AIRSHIP = """
@@ -224,7 +224,7 @@ final class DesignBriefs {
             Lectern Controller (W, A, S, D) and one Throttle Lever for height, not a Steering Wheel.
             Start: a new helicopter starts from a finished design or from parts, both listed below, put into the model \
             with build_model's prefabs. Every one flies as it comes. Pick from what the \
-            player says: scout when they only want a helicopter (half the materials of the big ones, quick to climb), \
+            player says: scout when they only want a helicopter (half the materials of the big ones), \
             rescue to carry people, camper to live in, crane for a working machine, gunship for its looks. Make it \
             theirs: paint it (choose colours that suit what they said), then change it with from_draft where they want \
             something it lacks (a chest, a window, a stripe). When none of them is what they describe, put one together \
@@ -243,7 +243,7 @@ final class DesignBriefs {
             (cabin-section at z + 1 and z, cockpit-bubble, tail-cone, engine-deck, height-hold, rotor-28, boom-lattice, \
             tail, skids: 17.4, climbs 7.1); slim (body-slim, cockpit-tandem, cowl, engine-deck, height-hold, rotor-28, \
             boom-round, tail, skids-slim, stub-wings: 18, climbs 4.4); crane (spine, cockpit-bubble at z - 1, \
-            crane-legs, cargo-pod, engine-deck, height-hold, rotor-28, boom-round, tail: 18, climbs 7.8).
+            crane-legs, cargo-pod, engine-deck, height-hold, rotor-28, boom-round, tail: 18, climbs 7.8). Bush and crane may come out under 175: see Weight.
             How it flies: six Portable Engines turn one Rotation Speed Controller at 128 RPM, and that one line drives \
             everything. A Gyroscopic Propeller Bearing turns the main rotor and keeps the cabin hanging level under it. \
             The bearing stands on a small head on a Swivel Bearing: W and S tilt the head 22.5 degrees forward or back, \
@@ -254,8 +254,10 @@ final class DesignBriefs {
             climbs back: tell the player to leave that much room under them. All of them stay within 3 degrees of level \
             and turn 11 to 22 degrees a second, slowest at full speed.
             When you change one or judge one:
-            Weight: about 155 climbs 8 blocks/s, 200 climbs 4.5, 230 climbs 2 and does 10 instead of 18, 282 never \
-            leaves the ground. A dressed Copycat Block or Copycat Slab weighs 0.01 whatever it wears, a slope layer \
+            Weight: about 178 climbs 6 blocks/s, 200 climbs 4.5, 230 climbs 2 and does 10 instead of 18, 282 never \
+            leaves the ground. Below 175 the rotor lifts it near sea level with the lever at zero, so it takes off alone \
+            and can't land: bring a light one to 178 by putting real metal blocks (1 each) in place of dressed copycats \
+            round the mast. A dressed Copycat Block or Copycat Slab weighs 0.01 whatever it wears, a slope layer \
             0.125 for each layer, other copycat shapes 0.5, wool 0.25, planks and logs 0.5, metal and stone 1 or more. \
             So the skin is copycats and only what must work is real.
             Balance: the centre of mass belongs 0.15 to 0.5 blocks behind the mast. 0.3 ahead of it one did 21 blocks/s \
