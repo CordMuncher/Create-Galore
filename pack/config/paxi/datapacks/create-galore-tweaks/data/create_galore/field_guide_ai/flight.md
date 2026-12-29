@@ -1,4 +1,4 @@
-<!-- sources sha256:cb706c897db13822e005cb5857ef0a7fcbe0d94d8753aa1978172981c9103afd -->
+<!-- sources sha256:72afad1a6dc3de4c5b7fd7aefd38124dd5fc83aa88cb8c5ed95dad52e6df71b5 -->
 # Flight (flight)
 Create Aeronautics ships, lift, thrust, steering, wind, dangers and sky destinations.
 
@@ -213,6 +213,6 @@ Create Aeronautics ships, lift, thrust, steering, wind, dangers and sky destinat
 - Steering: the Steering Wheel swings the tail propeller's Swivel Bearing, or on a tilting craft two tail rotors push against each other and the stick stops one (11 to 22 degrees a second); it yaws on the spot, so an upright fin of several Symmetric Sails at the tail damps it: 2 by 3 fin = about 23 degrees a second at full wheel, stops a second or two after the wheel comes back; a 2-sail fin kept spinning up and coasted half a turn; after a turn it slides on the old way for a few seconds and loses speed
 - Keep the disc clear: nothing in the plane the blades sweep or touching them above or below; a fin touching a blade tip made the tail break off when the rotor spun up; hang fins under the boom or a block below the blades
 - Glue and assembly: the gearbox and propeller under the Swivel Bearing get their own Super Glue box (glued with the ship they stay behind when the swivel takes its propeller); Physics Assembler with every engine off, then right-click the Swivel Bearing with an empty hand; light the engines last or the rotor loses its blades
-- A helicopter that flies (in depth): scout 15 x 10 x 23: glass bubble for four, six Portable Engines on a bare deck, four slim blades of 28 sails 15 across on a tilting head, lattice boom, two tail rotors; flown from a Lectern Controller and one Throttle Lever: climbs up to 8 blocks a second, flies 18, within 3 degrees of level, hovers up to about y 160 (flown in a test world)
+- A helicopter that flies (in depth): scout 15 x 10 x 23: glass bubble for four, six Portable Engines on a bare deck, four slim blades of 28 sails 15 across on a tilting head, lattice boom, two tail rotors; flown from a Lectern Controller and one Throttle Lever: climbs about 6 blocks a second, flies 18, within 3 degrees of level, hovers up to about y 145 (flown in a test world)
 - Ask the Book: where the book has its voice, ask it for a helicopter (scout, rescue craft, sky crane, gunship or camper, in the player's colours and with their changes, or put together from their parts), as a 3D model to save as a schematic
 - Related: Designing Aircraft (see flight/aircraft_design), Propellers (see flight/propellers), Steering and Controls (see flight/controls), Building a Ship (see flight/ship_building)

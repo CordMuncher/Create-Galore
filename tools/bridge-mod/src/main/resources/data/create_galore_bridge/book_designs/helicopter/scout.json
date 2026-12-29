@@ -1,13 +1,13 @@
 {
   "kind": "helicopter",
   "title": "Scout",
-  "about": "A small open helicopter: glass bubble, bare machinery, lattice tail boom. Four seats. The cheapest to build and quick to climb, so offer it first.",
+  "about": "A small open helicopter: glass bubble, bare machinery, lattice tail boom. Four seats. The cheapest to build, so offer it first.",
   "front": "north",
   "facts": [
     "18.2 blocks/s forward, 8.4 back",
-    "climbs 8.0",
-    "hovers up to y 162",
-    "weight 155",
+    "climbs about 6",
+    "hovers up to y 145",
+    "weight 179",
     "about 540 items"
   ],
   "use": [
