@@ -5,6 +5,26 @@ workflow copies the section for the version in `pack/pack.toml` to the top of th
 fails when that section is missing. Notes never name the pack's owner or any player: say "a player reported" or just
 describe the fix (the build fails on a name it knows).
 
+## 0.7.11
+
+Six of the book's ready-made vehicles work as their steps say.
+
+### Added
+- Create Galore Bridge 1.224.0. Update the server and every player together.
+- Ask the Book: the steamer has a ladder and a trapdoor of its own out of the hold.
+
+### Fixed
+- Ask the Book: the private jet's fuel tanks took no lava by hand, so the bucket spilled over the wing. They are Platinum Fluid Vessels now, which take buckets, and the steps say so.
+- Ask the Book: turning the buggy hard left put its brakes on.
+- Ask the Book: the sky crane and the scout helicopter took off by themselves near sea level and would not land. They weigh a little more now and stay parked until you raise the lever. They climb about 6 blocks a second and hover up to about y 145. The Field Guide has the new numbers.
+- Ask the Book: the gunship's cockpit door opened by itself high up.
+- Ask the Book: nobody could climb out of the steamer's hold through its hatch.
+
+Print a vehicle again to get its fix.
+
+### Removed
+- Plain Fluid Tanks from the private jet.
+
 ## 0.7.10
 
 The book's submarines can be boarded, dived and left again.

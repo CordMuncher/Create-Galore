@@ -1,13 +1,13 @@
 {
   "kind": "helicopter",
   "title": "Sky crane",
-  "about": "A glass cab on a bare spine with tall legs and a cargo box hung between them. Two seats, the fastest and best climber. The box is fixed on, not a load it can drop.",
+  "about": "A glass cab on a bare spine with tall legs and a cargo box hung between them. Two seats, the fastest. The box is fixed on, not a load it can drop.",
   "front": "north",
   "facts": [
     "19.1 blocks/s forward, 9.1 back",
-    "climbs 8.4",
-    "hovers up to y 165",
-    "weight 150",
+    "climbs about 6",
+    "hovers up to y 145",
+    "weight 177",
     "about 560 items"
   ],
   "use": [
